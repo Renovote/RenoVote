@@ -456,9 +456,11 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
                         </div>
                         
                         {/* Phase label below bar */}
-                        <div className="mt-1 text-xs text-center text-muted-foreground">
-                          ${Number(phase.estimatedCost).toLocaleString()}
-                        </div>
+                        {getEffectiveVisibility(phase.id, 'phase').showPrice && (
+                          <div className="mt-1 text-xs text-center text-muted-foreground">
+                            ${Number(phase.estimatedCost).toLocaleString()}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -527,20 +529,25 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
               </div>
               {beforeIdeas.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {beforeIdeas.map((idea) => (
-                    <IdeaCard
-                      key={idea.id}
-                      id={idea.id}
-                      title={idea.title}
-                      description={idea.description || ""}
-                      imageUrl={idea.imageUrl || ""}
-                      status="completed"
-                      votes={idea.votes}
-                      estimatedCost={idea.estimatedCost ? Number(idea.estimatedCost) : undefined}
-                      rooms={idea.rooms || []}
-                      onRoomClick={(room) => toggleRoom(room)}
-                    />
-                  ))}
+                  {beforeIdeas.map((idea) => {
+                    const visibility = getEffectiveVisibility(idea.id, 'idea');
+                    return (
+                      <IdeaCard
+                        key={idea.id}
+                        id={idea.id}
+                        title={idea.title}
+                        description={idea.description || ""}
+                        imageUrl={idea.imageUrl || ""}
+                        status="completed"
+                        votes={idea.votes}
+                        estimatedCost={idea.estimatedCost ? Number(idea.estimatedCost) : undefined}
+                        rooms={idea.rooms || []}
+                        onRoomClick={(room) => toggleRoom(room)}
+                        showPrice={visibility.showPrice}
+                        showDates={visibility.showDates}
+                      />
+                    );
+                  })}
                 </div>
               ) : (
                 <Card>
@@ -563,20 +570,25 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
               </div>
               {currentIdeas.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {currentIdeas.map((idea) => (
-                    <IdeaCard
-                      key={idea.id}
-                      id={idea.id}
-                      title={idea.title}
-                      description={idea.description || ""}
-                      imageUrl={idea.imageUrl || ""}
-                      status="in-progress"
-                      votes={idea.votes}
-                      estimatedCost={idea.estimatedCost ? Number(idea.estimatedCost) : undefined}
-                      rooms={idea.rooms || []}
-                      onRoomClick={(room) => toggleRoom(room)}
-                    />
-                  ))}
+                  {currentIdeas.map((idea) => {
+                    const visibility = getEffectiveVisibility(idea.id, 'idea');
+                    return (
+                      <IdeaCard
+                        key={idea.id}
+                        id={idea.id}
+                        title={idea.title}
+                        description={idea.description || ""}
+                        imageUrl={idea.imageUrl || ""}
+                        status="in-progress"
+                        votes={idea.votes}
+                        estimatedCost={idea.estimatedCost ? Number(idea.estimatedCost) : undefined}
+                        rooms={idea.rooms || []}
+                        onRoomClick={(room) => toggleRoom(room)}
+                        showPrice={visibility.showPrice}
+                        showDates={visibility.showDates}
+                      />
+                    );
+                  })}
                 </div>
               ) : (
                 <Card>
@@ -599,20 +611,25 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
               </div>
               {plannedIdeas.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {plannedIdeas.map((idea) => (
-                    <IdeaCard
-                      key={idea.id}
-                      id={idea.id}
-                      title={idea.title}
-                      description={idea.description || ""}
-                      imageUrl={idea.imageUrl || ""}
-                      status="pending"
-                      votes={idea.votes}
-                      estimatedCost={idea.estimatedCost ? Number(idea.estimatedCost) : undefined}
-                      rooms={idea.rooms || []}
-                      onRoomClick={(room) => toggleRoom(room)}
-                    />
-                  ))}
+                  {plannedIdeas.map((idea) => {
+                    const visibility = getEffectiveVisibility(idea.id, 'idea');
+                    return (
+                      <IdeaCard
+                        key={idea.id}
+                        id={idea.id}
+                        title={idea.title}
+                        description={idea.description || ""}
+                        imageUrl={idea.imageUrl || ""}
+                        status="pending"
+                        votes={idea.votes}
+                        estimatedCost={idea.estimatedCost ? Number(idea.estimatedCost) : undefined}
+                        rooms={idea.rooms || []}
+                        onRoomClick={(room) => toggleRoom(room)}
+                        showPrice={visibility.showPrice}
+                        showDates={visibility.showDates}
+                      />
+                    );
+                  })}
                 </div>
               ) : (
                 <Card>
