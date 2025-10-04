@@ -7,6 +7,8 @@ import {
   floorplanRooms,
   costItems,
   projectVisibilitySettings,
+  phaseVisibilityOverrides,
+  ideaVisibilityOverrides,
   type User,
   type UpsertUser,
   type Project,
@@ -23,6 +25,10 @@ import {
   type InsertCostItem,
   type ProjectVisibilitySettings,
   type InsertProjectVisibilitySettings,
+  type PhaseVisibilityOverride,
+  type InsertPhaseVisibilityOverride,
+  type IdeaVisibilityOverride,
+  type InsertIdeaVisibilityOverride,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql } from "drizzle-orm";
@@ -74,6 +80,16 @@ export interface IStorage {
   // Visibility settings operations
   getVisibilitySettings(projectId: string): Promise<ProjectVisibilitySettings | undefined>;
   upsertVisibilitySettings(settings: InsertProjectVisibilitySettings): Promise<ProjectVisibilitySettings>;
+
+  // Phase visibility override operations
+  getPhaseVisibilityOverride(phaseId: string): Promise<PhaseVisibilityOverride | undefined>;
+  upsertPhaseVisibilityOverride(override: InsertPhaseVisibilityOverride): Promise<PhaseVisibilityOverride>;
+  deletePhaseVisibilityOverride(phaseId: string): Promise<void>;
+
+  // Idea visibility override operations
+  getIdeaVisibilityOverride(ideaId: string): Promise<IdeaVisibilityOverride | undefined>;
+  upsertIdeaVisibilityOverride(override: InsertIdeaVisibilityOverride): Promise<IdeaVisibilityOverride>;
+  deleteIdeaVisibilityOverride(ideaId: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -279,6 +295,62 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return settings;
+  }
+
+  // Phase visibility override operations
+  async getPhaseVisibilityOverride(phaseId: string): Promise<PhaseVisibilityOverride | undefined> {
+    const [override] = await db
+      .select()
+      .from(phaseVisibilityOverrides)
+      .where(eq(phaseVisibilityOverrides.phaseId, phaseId));
+    return override;
+  }
+
+  async upsertPhaseVisibilityOverride(overrideData: InsertPhaseVisibilityOverride): Promise<PhaseVisibilityOverride> {
+    const [override] = await db
+      .insert(phaseVisibilityOverrides)
+      .values(overrideData)
+      .onConflictDoUpdate({
+        target: phaseVisibilityOverrides.phaseId,
+        set: {
+          ...overrideData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return override;
+  }
+
+  async deletePhaseVisibilityOverride(phaseId: string): Promise<void> {
+    await db.delete(phaseVisibilityOverrides).where(eq(phaseVisibilityOverrides.phaseId, phaseId));
+  }
+
+  // Idea visibility override operations
+  async getIdeaVisibilityOverride(ideaId: string): Promise<IdeaVisibilityOverride | undefined> {
+    const [override] = await db
+      .select()
+      .from(ideaVisibilityOverrides)
+      .where(eq(ideaVisibilityOverrides.ideaId, ideaId));
+    return override;
+  }
+
+  async upsertIdeaVisibilityOverride(overrideData: InsertIdeaVisibilityOverride): Promise<IdeaVisibilityOverride> {
+    const [override] = await db
+      .insert(ideaVisibilityOverrides)
+      .values(overrideData)
+      .onConflictDoUpdate({
+        target: ideaVisibilityOverrides.ideaId,
+        set: {
+          ...overrideData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return override;
+  }
+
+  async deleteIdeaVisibilityOverride(ideaId: string): Promise<void> {
+    await db.delete(ideaVisibilityOverrides).where(eq(ideaVisibilityOverrides.ideaId, ideaId));
   }
 }
 

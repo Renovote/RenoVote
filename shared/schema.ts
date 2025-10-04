@@ -191,3 +191,42 @@ export const insertProjectVisibilitySettingsSchema = createInsertSchema(projectV
 
 export type InsertProjectVisibilitySettings = z.infer<typeof insertProjectVisibilitySettingsSchema>;
 export type ProjectVisibilitySettings = typeof projectVisibilitySettings.$inferSelect;
+
+// Phase Visibility Overrides (per-item exceptions to global settings)
+export const phaseVisibilityOverrides = pgTable("phase_visibility_overrides", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  phaseId: varchar("phase_id").notNull().unique().references(() => phases.id, { onDelete: "cascade" }),
+  showPrice: boolean("show_price"),
+  showProgress: boolean("show_progress"),
+  showDates: boolean("show_dates"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertPhaseVisibilityOverrideSchema = createInsertSchema(phaseVisibilityOverrides).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertPhaseVisibilityOverride = z.infer<typeof insertPhaseVisibilityOverrideSchema>;
+export type PhaseVisibilityOverride = typeof phaseVisibilityOverrides.$inferSelect;
+
+// Idea Visibility Overrides (per-item exceptions to global settings)
+export const ideaVisibilityOverrides = pgTable("idea_visibility_overrides", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  ideaId: varchar("idea_id").notNull().unique().references(() => ideas.id, { onDelete: "cascade" }),
+  showPrice: boolean("show_price"),
+  showDates: boolean("show_dates"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertIdeaVisibilityOverrideSchema = createInsertSchema(ideaVisibilityOverrides).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertIdeaVisibilityOverride = z.infer<typeof insertIdeaVisibilityOverrideSchema>;
+export type IdeaVisibilityOverride = typeof ideaVisibilityOverrides.$inferSelect;
