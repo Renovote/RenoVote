@@ -1,16 +1,16 @@
 import { PublicHeader } from "@/components/PublicHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ProgressBar } from "@/components/ProgressBar";
-import { Clock, CheckCircle2, Calendar } from "lucide-react";
-import { useState } from "react";
+import { Slider } from "@/components/ui/slider";
+import { IdeaCard } from "@/components/IdeaCard";
+import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { Phase, Idea } from "@shared/schema";
+import type { Phase, Idea, FloorplanRoom } from "@shared/schema";
 import heroImage from "@assets/generated_images/Hero_renovation_showcase_image_df482ec3.png";
 
 export default function LandingPage() {
-  const [selectedPhase, setSelectedPhase] = useState("all");
+  const [selectedRooms, setSelectedRooms] = useState<string[]>([]);
+  const [timelineValue, setTimelineValue] = useState([100]);
 
   const { data: phases } = useQuery<Phase[]>({
     queryKey: ["/api/projects", "default", "phases"],
@@ -22,9 +22,46 @@ export default function LandingPage() {
     retry: false,
   });
 
-  const completedPhases = phases?.filter(p => p.status === "completed") || [];
-  const currentPhase = phases?.find(p => p.status === "in-progress" || (p.status !== "completed" && p.progress > 0));
-  const plannedPhases = phases?.filter(p => p.status === "pending" && p.progress === 0) || [];
+  const { data: floorplanRooms } = useQuery<FloorplanRoom[]>({
+    queryKey: ["/api/projects", "default", "floorplan-rooms"],
+    retry: false,
+  });
+
+  const toggleRoom = (roomName: string) => {
+    setSelectedRooms(prev =>
+      prev.includes(roomName) 
+        ? prev.filter(r => r !== roomName)
+        : [...prev, roomName]
+    );
+  };
+
+  // Filter ideas by selected rooms
+  const filteredIdeas = useMemo(() => {
+    if (!ideas) return [];
+    if (selectedRooms.length === 0) return ideas;
+    
+    return ideas.filter(idea => 
+      idea.rooms && idea.rooms.some(room => selectedRooms.includes(room))
+    );
+  }, [ideas, selectedRooms]);
+
+  // Organize ideas by status
+  const beforeIdeas = filteredIdeas.filter(idea => idea.status === "completed");
+  const currentIdeas = filteredIdeas.filter(idea => idea.status === "in-progress");
+  const plannedIdeas = filteredIdeas.filter(idea => idea.status === "pending");
+
+  // Sort timeline phases by progress
+  const sortedPhases = useMemo(() => {
+    if (!phases) return [];
+    return [...phases].sort((a, b) => {
+      if (a.status === "completed" && b.status !== "completed") return -1;
+      if (a.status !== "completed" && b.status === "completed") return 1;
+      return a.progress - b.progress;
+    });
+  }, [phases]);
+
+  // Get current phase marker position based on slider value
+  const currentPhaseIndex = Math.floor((timelineValue[0] / 100) * Math.max(0, sortedPhases.length - 1));
 
   return (
     <div className="min-h-screen bg-background">
@@ -48,183 +85,259 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Phase Timeline */}
-      {phases && phases.length > 0 && (
+      {/* Interactive Floorplan */}
+      {floorplanRooms && floorplanRooms.length > 0 && (
+        <section className="max-w-7xl mx-auto px-6 py-12">
+          <div className="mb-8">
+            <h2 className="text-3xl font-bold mb-2">Explore by Room</h2>
+            <p className="text-muted-foreground">Click on rooms to filter ideas by location</p>
+          </div>
+
+          <Card className="overflow-hidden">
+            <CardContent className="p-6">
+              <div className="relative w-full" style={{ paddingBottom: "56.25%" }}>
+                <div className="absolute inset-0 bg-muted/20 border-2 border-muted-foreground/20 rounded-lg">
+                  {floorplanRooms.map((room) => {
+                    const isSelected = selectedRooms.includes(room.name);
+                    const x = parseFloat(room.x);
+                    const y = parseFloat(room.y);
+                    
+                    return (
+                      <button
+                        key={room.id}
+                        onClick={() => toggleRoom(room.name)}
+                        className={`absolute transform -translate-x-1/2 -translate-y-1/2 px-4 py-2 rounded-lg text-sm font-medium transition-all hover-elevate ${
+                          isSelected
+                            ? 'bg-primary text-primary-foreground ring-2 ring-primary'
+                            : 'bg-card border border-border hover:bg-accent'
+                        }`}
+                        style={{
+                          left: `${x}%`,
+                          top: `${y}%`,
+                        }}
+                        data-testid={`button-room-${room.name.toLowerCase().replace(/\s+/g, '-')}`}
+                      >
+                        {room.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              {selectedRooms.length > 0 && (
+                <div className="mt-4 flex gap-2 flex-wrap">
+                  <span className="text-sm text-muted-foreground">Filtering by:</span>
+                  {selectedRooms.map(room => (
+                    <Badge
+                      key={room}
+                      variant="default"
+                      className="cursor-pointer"
+                      onClick={() => toggleRoom(room)}
+                      data-testid={`badge-selected-room-${room.toLowerCase().replace(/\s+/g, '-')}`}
+                    >
+                      {room} ×
+                    </Badge>
+                  ))}
+                  <button
+                    onClick={() => setSelectedRooms([])}
+                    className="text-sm text-muted-foreground hover:text-foreground underline"
+                    data-testid="button-clear-room-filters"
+                  >
+                    Clear all
+                  </button>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </section>
+      )}
+
+      {/* Project Timeline Slider */}
+      {sortedPhases && sortedPhases.length > 0 && (
         <section className="max-w-7xl mx-auto px-6 py-12">
           <div className="mb-8">
             <h2 className="text-3xl font-bold mb-2">Project Timeline</h2>
-            <p className="text-muted-foreground">Track our renovation progress through each phase</p>
+            <p className="text-muted-foreground">Explore the renovation phases over time</p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-            {phases.map((phase) => {
-              const status = phase.status === "completed" ? "completed" 
-                : phase.progress > 0 ? "current" 
-                : "planned";
-              
-              return (
-                <Card 
-                  key={phase.id}
-                  className={`cursor-pointer transition-all hover-elevate ${
-                    selectedPhase === phase.id ? 'ring-2 ring-primary' : ''
-                  }`}
-                  onClick={() => setSelectedPhase(phase.id)}
-                  data-testid={`card-phase-${phase.id}`}
-                >
-                  <CardHeader className="pb-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <CardTitle className="text-base leading-tight">{phase.name}</CardTitle>
-                      {status === "completed" && (
-                        <CheckCircle2 className="h-5 w-5 text-chart-3 flex-shrink-0" />
-                      )}
-                      {status === "current" && (
-                        <Clock className="h-5 w-5 text-primary flex-shrink-0" />
-                      )}
-                      {status === "planned" && (
-                        <Calendar className="h-5 w-5 text-muted-foreground flex-shrink-0" />
-                      )}
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-2">
-                      <Badge 
-                        variant={status === "completed" ? "default" : "secondary"}
+          <Card>
+            <CardContent className="p-8">
+              <div className="space-y-6">
+                <Slider
+                  value={timelineValue}
+                  onValueChange={setTimelineValue}
+                  max={100}
+                  step={1}
+                  className="w-full"
+                  data-testid="slider-timeline"
+                />
+                
+                <div className="flex justify-between items-start">
+                  {sortedPhases.map((phase, index) => (
+                    <div
+                      key={phase.id}
+                      className={`flex flex-col items-center text-center transition-opacity ${
+                        index === currentPhaseIndex ? 'opacity-100' : 'opacity-40'
+                      }`}
+                      style={{ width: `${100 / sortedPhases.length}%` }}
+                    >
+                      <div className={`w-3 h-3 rounded-full mb-2 ${
+                        index === currentPhaseIndex ? 'bg-primary' : 'bg-muted-foreground'
+                      }`} />
+                      <p className="text-xs font-medium mb-1">{phase.name}</p>
+                      <Badge
+                        variant={phase.status === "completed" ? "default" : "secondary"}
                         className={
-                          status === "completed" 
+                          phase.status === "completed" 
                             ? "bg-chart-3 text-white" 
-                            : status === "current"
+                            : phase.status === "in-progress"
                             ? "bg-primary text-primary-foreground"
                             : ""
                         }
                       >
-                        {status === "completed" ? "Completed" : status === "current" ? "In Progress" : "Planned"}
+                        {phase.status === "completed" ? "Done" : phase.status === "in-progress" ? "Active" : "Planned"}
                       </Badge>
-                      <ProgressBar value={phase.progress} />
-                      <p className="text-sm text-muted-foreground">{phase.progress}% complete</p>
+                      <p className="text-xs text-muted-foreground mt-1">{phase.progress}%</p>
                     </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
+                  ))}
+                </div>
+
+                {sortedPhases[currentPhaseIndex] && (
+                  <Card className="bg-muted/30">
+                    <CardHeader>
+                      <CardTitle className="text-lg">{sortedPhases[currentPhaseIndex].name}</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      {sortedPhases[currentPhaseIndex].description && (
+                        <p className="text-sm text-muted-foreground mb-3">
+                          {sortedPhases[currentPhaseIndex].description}
+                        </p>
+                      )}
+                      <div className="flex gap-6 text-sm">
+                        <div>
+                          <span className="text-muted-foreground">Budget:</span>{" "}
+                          <span className="font-semibold">
+                            ${Number(sortedPhases[currentPhaseIndex].estimatedCost).toLocaleString()}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Progress:</span>{" "}
+                          <span className="font-semibold">{sortedPhases[currentPhaseIndex].progress}%</span>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+              </div>
+            </CardContent>
+          </Card>
         </section>
       )}
 
-      {/* Before, Current, Planned Tabs */}
+      {/* Before, Current, Planned Ideas */}
       <section className="max-w-7xl mx-auto px-6 pb-16">
-        <Tabs defaultValue="current" className="w-full">
-          <TabsList className="grid w-full max-w-md mx-auto grid-cols-3 mb-8">
-            <TabsTrigger value="before" data-testid="tab-before">Before</TabsTrigger>
-            <TabsTrigger value="current" data-testid="tab-current">Current</TabsTrigger>
-            <TabsTrigger value="planned" data-testid="tab-planned">Planned</TabsTrigger>
-          </TabsList>
-          
-          <TabsContent value="before" className="space-y-6">
-            <div>
-              <h3 className="text-2xl font-bold mb-4">Before Renovation</h3>
-              <p className="text-muted-foreground mb-6">
-                The original state of the ice house before any work began
+        <div className="space-y-16">
+          {/* Before Section */}
+          <div>
+            <div className="mb-6">
+              <h2 className="text-3xl font-bold mb-2">Before Renovation</h2>
+              <p className="text-muted-foreground">
+                Original state and completed transformations
               </p>
             </div>
-            {completedPhases.length > 0 && (
+            {beforeIdeas.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {completedPhases.map((phase) => (
-                  <Card key={phase.id} className="overflow-hidden">
-                    <CardContent className="pt-6">
-                      <h4 className="font-semibold mb-2">{phase.name}</h4>
-                      <p className="text-sm text-muted-foreground">{phase.description || "Phase completed"}</p>
-                      <p className="text-sm text-muted-foreground mt-2">Budget: ${Number(phase.estimatedCost).toLocaleString()}</p>
-                    </CardContent>
-                  </Card>
+                {beforeIdeas.map((idea) => (
+                  <IdeaCard
+                    key={idea.id}
+                    id={idea.id}
+                    title={idea.title}
+                    description={idea.description || ""}
+                    imageUrl={idea.imageUrl || ""}
+                    status="completed"
+                    votes={idea.votes}
+                    estimatedCost={idea.estimatedCost ? Number(idea.estimatedCost) : undefined}
+                    rooms={idea.rooms || []}
+                    onRoomClick={(room) => toggleRoom(room)}
+                  />
                 ))}
               </div>
+            ) : (
+              <Card>
+                <CardContent className="py-12 text-center text-muted-foreground">
+                  No completed ideas yet
+                </CardContent>
+              </Card>
             )}
-          </TabsContent>
-          
-          <TabsContent value="current" className="space-y-6">
-            <div>
-              <h3 className="text-2xl font-bold mb-4">Current Progress</h3>
-              <p className="text-muted-foreground mb-6">
-                See what we're working on right now
+          </div>
+
+          {/* Current Section */}
+          <div>
+            <div className="mb-6">
+              <h2 className="text-3xl font-bold mb-2">Current Progress</h2>
+              <p className="text-muted-foreground">
+                Ideas currently being implemented
               </p>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {currentPhase && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle>{currentPhase.name} - {currentPhase.progress}% Complete</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    {currentPhase.description && (
-                      <p className="text-muted-foreground">{currentPhase.description}</p>
-                    )}
-                    <ProgressBar value={currentPhase.progress} />
-                    <div className="space-y-2">
-                      <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground">Budget:</span>
-                        <span className="font-semibold">${Number(currentPhase.estimatedCost).toLocaleString()}</span>
-                      </div>
-                      <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground">Spent:</span>
-                        <span className="font-semibold">${Number(currentPhase.actualCost).toLocaleString()}</span>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
-              
-              {ideas && ideas.length > 0 && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Popular Ideas</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-3">
-                      {ideas
-                        .sort((a, b) => b.votes - a.votes)
-                        .slice(0, 3)
-                        .map((idea) => (
-                          <div key={idea.id} className="flex items-start gap-3 pb-3 border-b last:border-0">
-                            {idea.imageUrl && (
-                              <img src={idea.imageUrl} alt={idea.title} className="w-16 h-16 object-cover rounded" />
-                            )}
-                            <div className="flex-1">
-                              <p className="font-medium">{idea.title}</p>
-                              <p className="text-sm text-muted-foreground line-clamp-1">{idea.description}</p>
-                              <p className="text-xs text-muted-foreground mt-1">{idea.votes} votes</p>
-                            </div>
-                          </div>
-                        ))}
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
-            </div>
-          </TabsContent>
-          
-          <TabsContent value="planned" className="space-y-6">
-            <div>
-              <h3 className="text-2xl font-bold mb-4">What's Coming Next</h3>
-              <p className="text-muted-foreground mb-6">
-                Upcoming phases and design concepts
-              </p>
-            </div>
-            {plannedPhases.length > 0 && (
+            {currentIdeas.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {plannedPhases.map((phase, index) => (
-                  <Card key={phase.id} className="overflow-hidden">
-                    <CardContent className="pt-6">
-                      <Badge className="mb-2">Phase {index + completedPhases.length + 2}</Badge>
-                      <h4 className="font-semibold mb-2">{phase.name}</h4>
-                      <p className="text-sm text-muted-foreground">{phase.description || "Coming soon"}</p>
-                      <p className="text-sm text-muted-foreground mt-2">Estimated: ${Number(phase.estimatedCost).toLocaleString()}</p>
-                    </CardContent>
-                  </Card>
+                {currentIdeas.map((idea) => (
+                  <IdeaCard
+                    key={idea.id}
+                    id={idea.id}
+                    title={idea.title}
+                    description={idea.description || ""}
+                    imageUrl={idea.imageUrl || ""}
+                    status="in-progress"
+                    votes={idea.votes}
+                    estimatedCost={idea.estimatedCost ? Number(idea.estimatedCost) : undefined}
+                    rooms={idea.rooms || []}
+                    onRoomClick={(room) => toggleRoom(room)}
+                  />
                 ))}
               </div>
+            ) : (
+              <Card>
+                <CardContent className="py-12 text-center text-muted-foreground">
+                  No ideas in progress
+                </CardContent>
+              </Card>
             )}
-          </TabsContent>
-        </Tabs>
+          </div>
+
+          {/* Planned Section */}
+          <div>
+            <div className="mb-6">
+              <h2 className="text-3xl font-bold mb-2">Planned Ideas</h2>
+              <p className="text-muted-foreground">
+                Future concepts and upcoming changes
+              </p>
+            </div>
+            {plannedIdeas.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {plannedIdeas.map((idea) => (
+                  <IdeaCard
+                    key={idea.id}
+                    id={idea.id}
+                    title={idea.title}
+                    description={idea.description || ""}
+                    imageUrl={idea.imageUrl || ""}
+                    status="pending"
+                    votes={idea.votes}
+                    estimatedCost={idea.estimatedCost ? Number(idea.estimatedCost) : undefined}
+                    rooms={idea.rooms || []}
+                    onRoomClick={(room) => toggleRoom(room)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <Card>
+                <CardContent className="py-12 text-center text-muted-foreground">
+                  No planned ideas yet
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </div>
       </section>
     </div>
   );

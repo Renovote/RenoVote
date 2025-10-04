@@ -155,6 +155,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/projects/default/floorplan-rooms", async (req, res) => {
+    try {
+      const allProjects = await db.select().from(projects).limit(1);
+      if (allProjects.length === 0) {
+        return res.json([]);
+      }
+      const rooms = await storage.getFloorplanRoomsByProjectId(allProjects[0].id);
+      res.json(rooms);
+    } catch (error) {
+      console.error("Error fetching public floorplan rooms:", error);
+      res.status(500).json({ message: "Failed to fetch floorplan rooms" });
+    }
+  });
+
   // Phase routes
   app.get("/api/projects/:projectId/phases", async (req, res) => {
     try {
