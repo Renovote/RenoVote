@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import type { Phase, FloorplanRoom } from "@shared/schema";
 
 interface AddIdeaDialogProps {
@@ -39,6 +40,7 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
     estimatedCost: "",
     phaseId: "",
     selectedRooms: [] as string[],
+    isPublic: false,
   });
   const [newRoomName, setNewRoomName] = useState("");
   const [image, setImage] = useState<File | null>(null);
@@ -91,7 +93,8 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
         description: "", 
         estimatedCost: "", 
         phaseId: "",
-        selectedRooms: [] 
+        selectedRooms: [],
+        isPublic: false
       });
       setImage(null);
     },
@@ -171,6 +174,7 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
     data.append("estimatedCost", formData.estimatedCost || "0");
     data.append("status", "pending");
     data.append("rooms", JSON.stringify(formData.selectedRooms));
+    data.append("isPublic", String(formData.isPublic));
     
     if (image) {
       data.append("image", image);
@@ -313,6 +317,21 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
                   value={formData.estimatedCost}
                   onChange={(e) => setFormData({ ...formData, estimatedCost: e.target.value })}
                   data-testid="input-idea-cost"
+                />
+              </div>
+
+              <div className="flex items-center justify-between rounded-lg border p-4">
+                <div className="space-y-0.5">
+                  <Label htmlFor="idea-public">Make Public</Label>
+                  <p className="text-sm text-muted-foreground">
+                    Publish this idea to your public showcase
+                  </p>
+                </div>
+                <Switch
+                  id="idea-public"
+                  checked={formData.isPublic}
+                  onCheckedChange={(checked) => setFormData({ ...formData, isPublic: checked })}
+                  data-testid="switch-idea-public"
                 />
               </div>
 

@@ -11,6 +11,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
@@ -28,6 +29,7 @@ export function AddPhaseDialog({ projectId }: AddPhaseDialogProps) {
     name: "",
     description: "",
     estimatedCost: "",
+    isPublic: false,
   });
   const { toast } = useToast();
 
@@ -42,7 +44,7 @@ export function AddPhaseDialog({ projectId }: AddPhaseDialogProps) {
         description: "Your new phase has been added to the project.",
       });
       setOpen(false);
-      setFormData({ name: "", description: "", estimatedCost: "" });
+      setFormData({ name: "", description: "", estimatedCost: "", isPublic: false });
     },
     onError: () => {
       toast({
@@ -76,6 +78,7 @@ export function AddPhaseDialog({ projectId }: AddPhaseDialogProps) {
       status: "pending",
       progress: 0,
       order: maxOrder + 1,
+      isPublic: formData.isPublic,
     });
   };
 
@@ -129,6 +132,21 @@ export function AddPhaseDialog({ projectId }: AddPhaseDialogProps) {
                 value={formData.estimatedCost}
                 onChange={(e) => setFormData({ ...formData, estimatedCost: e.target.value })}
                 data-testid="input-phase-budget"
+              />
+            </div>
+
+            <div className="flex items-center justify-between rounded-lg border p-4">
+              <div className="space-y-0.5">
+                <Label htmlFor="phase-public">Make Public</Label>
+                <p className="text-sm text-muted-foreground">
+                  Publish this phase to your public showcase
+                </p>
+              </div>
+              <Switch
+                id="phase-public"
+                checked={formData.isPublic}
+                onCheckedChange={(checked) => setFormData({ ...formData, isPublic: checked })}
+                data-testid="switch-phase-public"
               />
             </div>
           </div>
