@@ -170,3 +170,24 @@ export const insertCostItemSchema = createInsertSchema(costItems).omit({
 
 export type InsertCostItem = z.infer<typeof insertCostItemSchema>;
 export type CostItem = typeof costItems.$inferSelect;
+
+// Project Visibility Settings
+export const projectVisibilitySettings = pgTable("project_visibility_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  projectId: varchar("project_id").notNull().unique().references(() => projects.id, { onDelete: "cascade" }),
+  defaultNewItemsPublic: boolean("default_new_items_public").notNull().default(false),
+  showPricesPublic: boolean("show_prices_public").notNull().default(true),
+  showProgressPublic: boolean("show_progress_public").notNull().default(true),
+  showDatesPublic: boolean("show_dates_public").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertProjectVisibilitySettingsSchema = createInsertSchema(projectVisibilitySettings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertProjectVisibilitySettings = z.infer<typeof insertProjectVisibilitySettingsSchema>;
+export type ProjectVisibilitySettings = typeof projectVisibilitySettings.$inferSelect;

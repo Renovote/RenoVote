@@ -9,6 +9,7 @@ import {
   insertVoteSchema,
   insertFloorplanRoomSchema,
   insertCostItemSchema,
+  insertProjectVisibilitySettingsSchema,
   projects,
   phases,
   ideas
@@ -127,10 +128,73 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Visibility settings routes
+  app.get("/api/projects/:projectId/visibility-settings", isAuthenticated, async (req, res) => {
+    try {
+      const settings = await storage.getVisibilitySettings(req.params.projectId);
+      if (!settings) {
+        const defaultSettings = {
+          projectId: req.params.projectId,
+          defaultNewItemsPublic: false,
+          showPricesPublic: true,
+          showProgressPublic: true,
+          showDatesPublic: true,
+        };
+        return res.json(defaultSettings);
+      }
+      res.json(settings);
+    } catch (error) {
+      console.error("Error fetching visibility settings:", error);
+      res.status(500).json({ message: "Failed to fetch visibility settings" });
+    }
+  });
+
+  app.put("/api/projects/:projectId/visibility-settings", isAuthenticated, async (req, res) => {
+    try {
+      const data = insertProjectVisibilitySettingsSchema.parse({
+        projectId: req.params.projectId,
+        ...req.body,
+      });
+      const settings = await storage.upsertVisibilitySettings(data);
+      res.json(settings);
+    } catch (error) {
+      console.error("Error updating visibility settings:", error);
+      res.status(400).json({ message: "Failed to update visibility settings" });
+    }
+  });
+
   // Public routes to get default project data (only public items)
   app.get("/api/projects/default/phases", async (req, res) => {
     try {
       const allPhases = await db.select().from(phases).where(eq(phases.isPublic, true));
+      
+      const allProjects = await db.select().from(projects);
+      if (allProjects.length > 0) {
+        const visibilitySettings = await storage.getVisibilitySettings(allProjects[0].id);
+        
+        const filteredPhases = allPhases.map(phase => {
+          const filtered: any = { ...phase };
+          
+          if (visibilitySettings && !visibilitySettings.showPricesPublic) {
+            filtered.estimatedCost = "0";
+            filtered.actualCost = "0";
+          }
+          
+          if (visibilitySettings && !visibilitySettings.showProgressPublic) {
+            filtered.progress = 0;
+          }
+          
+          if (visibilitySettings && !visibilitySettings.showDatesPublic) {
+            filtered.startDate = null;
+            filtered.endDate = null;
+          }
+          
+          return filtered;
+        });
+        
+        return res.json(filteredPhases);
+      }
+      
       res.json(allPhases);
     } catch (error) {
       console.error("Error fetching public phases:", error);
@@ -141,11 +205,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/projects/default/ideas", async (req, res) => {
     try {
       const publicIdeas = await db.select().from(ideas).where(eq(ideas.isPublic, true));
+      
+      const allProjects = await db.select().from(projects);
+      let visibilitySettings = null;
+      if (allProjects.length > 0) {
+        visibilitySettings = await storage.getVisibilitySettings(allProjects[0].id);
+      }
+      
       const ideasWithVotes = await Promise.all(
         publicIdeas.map(async (idea) => {
           const votes = await storage.getVotesByIdeaId(idea.id);
           const totalVotes = votes.reduce((sum, vote) => sum + vote.value, 0);
-          return { ...idea, votes: totalVotes };
+          const ideaWithVotes: any = { ...idea, votes: totalVotes };
+          
+          if (visibilitySettings && !visibilitySettings.showPricesPublic) {
+            ideaWithVotes.estimatedCost = "0";
+            ideaWithVotes.actualCost = "0";
+          }
+          
+          if (visibilitySettings && !visibilitySettings.showDatesPublic) {
+            ideaWithVotes.plannedDate = null;
+          }
+          
+          return ideaWithVotes;
         })
       );
       res.json(ideasWithVotes);
@@ -187,6 +269,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/phases", isAuthenticated, async (req, res) => {
     try {
       const data = insertPhaseSchema.parse(req.body);
+      
+      if (data.isPublic === undefined && data.projectId) {
+        const visibilitySettings = await storage.getVisibilitySettings(data.projectId);
+        if (visibilitySettings) {
+          data.isPublic = visibilitySettings.defaultNewItemsPublic;
+        }
+      }
+      
       const phase = await storage.createPhase(data);
       res.json(phase);
     } catch (error) {
@@ -268,6 +358,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         imageUrl,
         createdById: userId,
       });
+      
+      if (data.isPublic === undefined && data.projectId) {
+        const visibilitySettings = await storage.getVisibilitySettings(data.projectId);
+        if (visibilitySettings) {
+          data.isPublic = visibilitySettings.defaultNewItemsPublic;
+        }
+      }
+      
       const idea = await storage.createIdea(data);
       res.json(idea);
     } catch (error) {

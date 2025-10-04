@@ -12,6 +12,25 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### October 4, 2025 - Publish Management System
+- **Feature**: Comprehensive publish management with global visibility controls and pending changes workflow
+- **Schema Changes**: Added `project_visibility_settings` table with:
+  - `defaultNewItemsPublic`: Control whether new phases/ideas are public by default
+  - `showPricesPublic`: Hide/show estimated and actual costs on public showcase
+  - `showProgressPublic`: Hide/show progress percentages on public showcase
+  - `showDatesPublic`: Hide/show timeline dates on public showcase
+- **API Endpoints**:
+  - `GET /api/projects/:projectId/visibility-settings` - Fetch visibility settings
+  - `PUT /api/projects/:projectId/visibility-settings` - Update visibility settings
+- **Dashboard UI**:
+  - New "Publish" navigation item in authenticated dashboard sidebar
+  - Pending Changes section showing all private (unpublished) phases and ideas
+  - Individual publish buttons for each item with loading states
+  - Global Visibility Settings section with toggle switches for all visibility options
+- **Automatic Defaults**: New phases and ideas automatically inherit the `defaultNewItemsPublic` setting
+- **Public Showcase Filtering**: Public endpoints (`/api/projects/default/phases` and `/api/projects/default/ideas`) now respect visibility settings and filter out hidden fields (prices, progress, dates) based on configuration
+- **User Control**: Complete control over what information is visible on the public showcase, allowing granular privacy management
+
 ### October 4, 2025 - Public/Private Visibility System
 - **Feature**: Added comprehensive visibility control system for fine-grained content publishing
 - **Schema Changes**: Added `isPublic` boolean field (default: false) to projects, phases, and ideas

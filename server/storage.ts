@@ -6,6 +6,7 @@ import {
   votes,
   floorplanRooms,
   costItems,
+  projectVisibilitySettings,
   type User,
   type UpsertUser,
   type Project,
@@ -20,6 +21,8 @@ import {
   type InsertFloorplanRoom,
   type CostItem,
   type InsertCostItem,
+  type ProjectVisibilitySettings,
+  type InsertProjectVisibilitySettings,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql } from "drizzle-orm";
@@ -67,6 +70,10 @@ export interface IStorage {
   createCostItem(item: InsertCostItem): Promise<CostItem>;
   updateCostItem(id: string, item: Partial<InsertCostItem>): Promise<CostItem>;
   deleteCostItem(id: string): Promise<void>;
+
+  // Visibility settings operations
+  getVisibilitySettings(projectId: string): Promise<ProjectVisibilitySettings | undefined>;
+  upsertVisibilitySettings(settings: InsertProjectVisibilitySettings): Promise<ProjectVisibilitySettings>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -248,6 +255,30 @@ export class DatabaseStorage implements IStorage {
 
   async deleteCostItem(id: string): Promise<void> {
     await db.delete(costItems).where(eq(costItems.id, id));
+  }
+
+  // Visibility settings operations
+  async getVisibilitySettings(projectId: string): Promise<ProjectVisibilitySettings | undefined> {
+    const [settings] = await db
+      .select()
+      .from(projectVisibilitySettings)
+      .where(eq(projectVisibilitySettings.projectId, projectId));
+    return settings;
+  }
+
+  async upsertVisibilitySettings(settingsData: InsertProjectVisibilitySettings): Promise<ProjectVisibilitySettings> {
+    const [settings] = await db
+      .insert(projectVisibilitySettings)
+      .values(settingsData)
+      .onConflictDoUpdate({
+        target: projectVisibilitySettings.projectId,
+        set: {
+          ...settingsData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return settings;
   }
 }
 

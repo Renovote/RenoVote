@@ -19,15 +19,19 @@ import { FloorplanViewer } from "@/components/FloorplanViewer";
 import { CostBreakdown } from "@/components/CostBreakdown";
 import { AddIdeaDialog } from "@/components/AddIdeaDialog";
 import { AddPhaseDialog } from "@/components/AddPhaseDialog";
-import { Home, LayoutDashboard, Lightbulb, DollarSign, Map, Settings, LogOut, X, Filter } from "lucide-react";
+import { PublishPreviewDialog } from "@/components/PublishPreviewDialog";
+import { Home, LayoutDashboard, Lightbulb, DollarSign, Map, Settings, LogOut, X, Filter, Upload } from "lucide-react";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
-import type { Project, Phase, Idea, FloorplanRoom } from "@shared/schema";
+import type { Project, Phase, Idea, FloorplanRoom, ProjectVisibilitySettings } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import {
   Select,
   SelectContent,
@@ -41,6 +45,7 @@ const menuItems = [
   { title: "Ideas", icon: Lightbulb, id: "ideas" },
   { title: "Floorplan", icon: Map, id: "floorplan" },
   { title: "Budget", icon: DollarSign, id: "budget" },
+  { title: "Publish", icon: Upload, id: "publish" },
 ];
 
 export default function ProjectDashboard() {
@@ -69,6 +74,56 @@ export default function ProjectDashboard() {
   const { data: floorplanRooms } = useQuery<FloorplanRoom[]>({
     queryKey: ["/api/projects", currentProject?.id, "floorplan-rooms"],
     enabled: !!currentProject,
+  });
+
+  const { data: visibilitySettings } = useQuery<ProjectVisibilitySettings>({
+    queryKey: ["/api/projects", currentProject?.id, "visibility-settings"],
+    enabled: !!currentProject,
+  });
+
+  const { toast } = useToast();
+
+  const updateVisibilitySettings = useMutation({
+    mutationFn: async (settings: Partial<ProjectVisibilitySettings>) => {
+      if (!currentProject?.id) throw new Error("No project selected");
+      const response = await apiRequest("PUT", `/api/projects/${currentProject.id}/visibility-settings`, settings);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "visibility-settings"] });
+      toast({ title: "Settings updated successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to update settings", variant: "destructive" });
+    },
+  });
+
+  const publishPhase = useMutation({
+    mutationFn: async (phaseId: string) => {
+      const response = await apiRequest("PATCH", `/api/phases/${phaseId}/visibility`, { isPublic: true });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "phases"] });
+      toast({ title: "Phase published successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to publish phase", variant: "destructive" });
+    },
+  });
+
+  const publishIdea = useMutation({
+    mutationFn: async (ideaId: string) => {
+      const response = await apiRequest("PATCH", `/api/ideas/${ideaId}/visibility`, { isPublic: true });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "ideas"] });
+      toast({ title: "Idea published successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to publish idea", variant: "destructive" });
+    },
   });
 
   const filteredIdeas = ideas?.filter((idea) => {
@@ -385,6 +440,71 @@ export default function ProjectDashboard() {
                   ) : (
                     <p className="text-muted-foreground">No budget data yet.</p>
                   )}
+                </div>
+              </div>
+            )}
+
+            {activeView === "publish" && (
+              <div className="space-y-6 max-w-screen-2xl mx-auto">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h1 className="text-3xl font-bold">Publish Management</h1>
+                    <p className="text-muted-foreground">Control what gets published to the public showcase</p>
+                  </div>
+                  <PublishPreviewDialog 
+                    projectId={currentProject?.id}
+                    phases={phases}
+                    ideas={ideas}
+                  />
+                </div>
+
+                <div className="bg-card rounded-lg p-12 border text-center">
+                  <div className="max-w-md mx-auto space-y-4">
+                    <Upload className="h-16 w-16 mx-auto text-muted-foreground opacity-50" />
+                    <div>
+                      <h2 className="text-xl font-semibold mb-2">Preview Your Public Showcase</h2>
+                      <p className="text-muted-foreground">
+                        See exactly how your content will appear on the public page, toggle visibility settings with live preview, and publish items when you're ready.
+                      </p>
+                    </div>
+                    <div className="pt-4">
+                      <PublishPreviewDialog 
+                        projectId={currentProject?.id}
+                        phases={phases}
+                        ideas={ideas}
+                      />
+                    </div>
+                    
+                    {phases && ideas && (
+                      <div className="pt-4 flex justify-center gap-6 text-sm text-muted-foreground">
+                        <div>
+                          <span className="font-medium">{phases.filter(p => p.isPublic).length}</span> of <span className="font-medium">{phases.length}</span> phases public
+                        </div>
+                        <div>
+                          <span className="font-medium">{ideas.filter(i => i.isPublic).length}</span> of <span className="font-medium">{ideas.length}</span> ideas public
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="pt-2">
+                      <div className="flex items-center justify-between p-3 border rounded-md bg-muted/30">
+                        <div className="space-y-0.5 text-left">
+                          <Label htmlFor="default-public-inline">Default New Items to Public</Label>
+                          <p className="text-xs text-muted-foreground">
+                            New phases and ideas will be public by default
+                          </p>
+                        </div>
+                        <Switch
+                          id="default-public-inline"
+                          checked={visibilitySettings?.defaultNewItemsPublic ?? false}
+                          onCheckedChange={(checked) => {
+                            updateVisibilitySettings.mutate({ defaultNewItemsPublic: checked });
+                          }}
+                          data-testid="switch-default-public"
+                        />
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             )}
