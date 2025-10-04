@@ -51,6 +51,9 @@ interface PhaseCardProps {
   description?: string;
   isPublic?: boolean;
   onClick?: () => void;
+  showPrice?: boolean;
+  showProgress?: boolean;
+  showDates?: boolean;
 }
 
 export function PhaseCard({ 
@@ -63,7 +66,10 @@ export function PhaseCard({
   actualCost,
   description,
   isPublic = false,
-  onClick
+  onClick,
+  showPrice = true,
+  showProgress = true,
+  showDates = true,
 }: PhaseCardProps) {
   const isOverBudget = actualCost > estimatedCost;
   const [showDeleteAlert, setShowDeleteAlert] = useState(false);
@@ -235,35 +241,39 @@ export function PhaseCard({
         </CardHeader>
       
       <CardContent className="space-y-4">
-        <div>
-          <div className="flex justify-between text-sm mb-2">
-            <span className="text-muted-foreground">Progress</span>
-            <span className="font-semibold">{progress}%</span>
+        {showProgress && (
+          <div>
+            <div className="flex justify-between text-sm mb-2">
+              <span className="text-muted-foreground">Progress</span>
+              <span className="font-semibold">{progress}%</span>
+            </div>
+            <ProgressBar value={progress} />
           </div>
-          <ProgressBar value={progress} />
-        </div>
+        )}
         
-        <div className="flex items-center justify-between pt-2 border-t">
-          <div className="flex items-center gap-2">
-            <DollarSign className="h-4 w-4 text-muted-foreground" />
+        {showPrice && (
+          <div className={`flex items-center justify-between ${showProgress ? 'pt-2 border-t' : ''}`}>
+            <div className="flex items-center gap-2">
+              <DollarSign className="h-4 w-4 text-muted-foreground" />
+              <div className="text-sm">
+                <span className="text-muted-foreground">Budget: </span>
+                <span className="font-mono font-semibold" data-testid="text-estimated-cost">
+                  ${estimatedCost.toLocaleString()}
+                </span>
+              </div>
+            </div>
+            
             <div className="text-sm">
-              <span className="text-muted-foreground">Budget: </span>
-              <span className="font-mono font-semibold" data-testid="text-estimated-cost">
-                ${estimatedCost.toLocaleString()}
+              <span className="text-muted-foreground">Spent: </span>
+              <span 
+                className={`font-mono font-semibold ${isOverBudget ? 'text-destructive' : 'text-chart-3'}`}
+                data-testid="text-actual-cost"
+              >
+                ${actualCost.toLocaleString()}
               </span>
             </div>
           </div>
-          
-          <div className="text-sm">
-            <span className="text-muted-foreground">Spent: </span>
-            <span 
-              className={`font-mono font-semibold ${isOverBudget ? 'text-destructive' : 'text-chart-3'}`}
-              data-testid="text-actual-cost"
-            >
-              ${actualCost.toLocaleString()}
-            </span>
-          </div>
-        </div>
+        )}
       </CardContent>
     </Card>
 
