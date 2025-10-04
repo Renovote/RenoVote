@@ -14,7 +14,9 @@ import {
   insertIdeaVisibilityOverrideSchema,
   projects,
   phases,
-  ideas
+  ideas,
+  phaseVisibilityOverrides,
+  ideaVisibilityOverrides
 } from "@shared/schema";
 import { db } from "./db";
 import { eq } from "drizzle-orm";
@@ -244,25 +246,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (allProjects.length > 0) {
         const visibilitySettings = await storage.getVisibilitySettings(allProjects[0].id);
         
-        const filteredPhases = allPhases.map(phase => {
-          const filtered: any = { ...phase };
-          
-          if (visibilitySettings && !visibilitySettings.showPricesPublic) {
-            filtered.estimatedCost = "0";
-            filtered.actualCost = "0";
-          }
-          
-          if (visibilitySettings && !visibilitySettings.showProgressPublic) {
-            filtered.progress = 0;
-          }
-          
-          if (visibilitySettings && !visibilitySettings.showDatesPublic) {
-            filtered.startDate = null;
-            filtered.endDate = null;
-          }
-          
-          return filtered;
-        });
+        // Fetch all phase overrides in parallel
+        const filteredPhases = await Promise.all(
+          allPhases.map(async (phase) => {
+            const filtered: any = { ...phase };
+            const override = await storage.getPhaseVisibilityOverride(phase.id);
+            
+            // Apply price visibility (override takes precedence)
+            const showPrice = override && override.showPrice !== null 
+              ? override.showPrice 
+              : (visibilitySettings?.showPricesPublic ?? true);
+            if (!showPrice) {
+              filtered.estimatedCost = "0";
+              filtered.actualCost = "0";
+            }
+            
+            // Apply progress visibility (override takes precedence)
+            const showProgress = override && override.showProgress !== null 
+              ? override.showProgress 
+              : (visibilitySettings?.showProgressPublic ?? true);
+            if (!showProgress) {
+              filtered.progress = 0;
+            }
+            
+            // Apply dates visibility (override takes precedence)
+            const showDates = override && override.showDates !== null 
+              ? override.showDates 
+              : (visibilitySettings?.showDatesPublic ?? true);
+            if (!showDates) {
+              filtered.startDate = null;
+              filtered.endDate = null;
+            }
+            
+            return filtered;
+          })
+        );
         
         return res.json(filteredPhases);
       }
@@ -289,13 +307,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const votes = await storage.getVotesByIdeaId(idea.id);
           const totalVotes = votes.reduce((sum, vote) => sum + vote.value, 0);
           const ideaWithVotes: any = { ...idea, votes: totalVotes };
+          const override = await storage.getIdeaVisibilityOverride(idea.id);
           
-          if (visibilitySettings && !visibilitySettings.showPricesPublic) {
+          // Apply price visibility (override takes precedence)
+          const showPrice = override && override.showPrice !== null 
+            ? override.showPrice 
+            : (visibilitySettings?.showPricesPublic ?? true);
+          if (!showPrice) {
             ideaWithVotes.estimatedCost = "0";
             ideaWithVotes.actualCost = "0";
           }
           
-          if (visibilitySettings && !visibilitySettings.showDatesPublic) {
+          // Apply dates visibility (override takes precedence)
+          const showDates = override && override.showDates !== null 
+            ? override.showDates 
+            : (visibilitySettings?.showDatesPublic ?? true);
+          if (!showDates) {
             ideaWithVotes.plannedDate = null;
           }
           
