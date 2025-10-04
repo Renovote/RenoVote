@@ -288,31 +288,35 @@ export function IdeaCard({
               </div>
             </div>
           )}
-          <div className="absolute top-3 left-3 flex gap-2">
-            <Button
-              variant="secondary"
-              size="icon"
-              className="h-8 w-8 opacity-90 hover:opacity-100"
-              onClick={handleEdit}
-              data-testid={`button-edit-idea-${id}`}
-            >
-              <Edit className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="destructive"
-              size="icon"
-              className="h-8 w-8 opacity-90 hover:opacity-100"
-              onClick={() => setShowDeleteAlert(true)}
-              data-testid={`button-delete-idea-${id}`}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          </div>
+          {inPreviewMode && (
+            <div className="absolute top-3 left-3 flex gap-2">
+              <Button
+                variant="secondary"
+                size="icon"
+                className="h-8 w-8 opacity-90 hover:opacity-100"
+                onClick={handleEdit}
+                data-testid={`button-edit-idea-${id}`}
+              >
+                <Edit className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="destructive"
+                size="icon"
+                className="h-8 w-8 opacity-90 hover:opacity-100"
+                onClick={() => setShowDeleteAlert(true)}
+                data-testid={`button-delete-idea-${id}`}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
           <div className="absolute top-3 right-3 flex gap-2">
-            <Badge variant={isPublic ? "default" : "secondary"} className="gap-1">
-              {isPublic ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
-              {isPublic ? "Public" : "Private"}
-            </Badge>
+            {inPreviewMode && (
+              <Badge variant={isPublic ? "default" : "secondary"} className="gap-1">
+                {isPublic ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
+                {isPublic ? "Public" : "Private"}
+              </Badge>
+            )}
             <StatusBadge status={status} />
             {inPreviewMode && onEditIdea && (
               <Button
@@ -340,7 +344,7 @@ export function IdeaCard({
                   onEditIdea(idea, visibilityOverride);
                 }}
                 className="bg-background/80 hover:bg-background"
-                data-testid={`button-edit-visibility-${id}`}
+                data-testid={`gear-idea-${id}`}
               >
                 <Settings className="h-4 w-4" />
               </Button>
