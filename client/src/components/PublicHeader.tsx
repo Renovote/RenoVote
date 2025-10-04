@@ -22,7 +22,7 @@ export function PublicHeader() {
           <Button 
             variant="default" 
             size="sm" 
-            onClick={() => setLocation("/dashboard")}
+            onClick={() => window.location.href = "/api/login"}
             data-testid="button-login"
           >
             <LogIn className="h-4 w-4 mr-2" />

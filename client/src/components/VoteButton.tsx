@@ -18,9 +18,9 @@ export function VoteButton({ ideaId, initialVotes = 0 }: VoteButtonProps) {
   const voteMutation = useMutation({
     mutationFn: async (value: number) => {
       if (value === 0) {
-        return await apiRequest(`/api/votes/${ideaId}`, "DELETE");
+        return await apiRequest("DELETE", `/api/votes/${ideaId}`);
       }
-      return await apiRequest("/api/votes", "POST", {
+      return await apiRequest("POST", "/api/votes", {
         ideaId,
         value,
       });

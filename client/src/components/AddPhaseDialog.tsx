@@ -33,7 +33,7 @@ export function AddPhaseDialog({ projectId }: AddPhaseDialogProps) {
 
   const createPhaseMutation = useMutation({
     mutationFn: async (data: InsertPhase) => {
-      return await apiRequest(`/api/phases`, "POST", data);
+      return await apiRequest("POST", `/api/phases`, data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "phases"] });
