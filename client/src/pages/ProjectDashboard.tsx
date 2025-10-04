@@ -221,6 +221,7 @@ export default function ProjectDashboard() {
                           progress={phase.progress}
                           estimatedCost={Number(phase.estimatedCost)}
                           actualCost={Number(phase.actualCost)}
+                          isPublic={phase.isPublic}
                           onClick={() => handlePhaseClick(phase.id)}
                         />
                       ))
@@ -322,6 +323,7 @@ export default function ProjectDashboard() {
                           votes={idea.votes}
                           estimatedCost={Number(idea.estimatedCost || 0)}
                           rooms={idea.rooms || []}
+                          isPublic={idea.isPublic}
                           onRoomClick={handleRoomClick}
                         />
                       );

@@ -1,8 +1,10 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { StatusBadge, type Status } from "./StatusBadge";
 import { ProgressBar } from "./ProgressBar";
-import { MoreVertical, DollarSign, Trash2, Edit } from "lucide-react";
+import { MoreVertical, DollarSign, Trash2, Edit, Globe, Lock } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -44,6 +46,7 @@ interface PhaseCardProps {
   estimatedCost: number;
   actualCost: number;
   description?: string;
+  isPublic?: boolean;
   onClick?: () => void;
 }
 
@@ -56,6 +59,7 @@ export function PhaseCard({
   estimatedCost, 
   actualCost,
   description,
+  isPublic = false,
   onClick
 }: PhaseCardProps) {
   const isOverBudget = actualCost > estimatedCost;
@@ -65,6 +69,7 @@ export function PhaseCard({
     name: title,
     description: description || "",
     estimatedCost: estimatedCost.toString(),
+    isPublic: isPublic,
   });
   const { toast } = useToast();
 
@@ -89,7 +94,7 @@ export function PhaseCard({
   });
 
   const updatePhaseMutation = useMutation({
-    mutationFn: async (data: { name: string; description: string; estimatedCost: string }) => {
+    mutationFn: async (data: { name: string; description: string; estimatedCost: string; isPublic: boolean }) => {
       return await apiRequest("PATCH", `/api/phases/${id}`, data);
     },
     onSuccess: () => {
@@ -119,6 +124,7 @@ export function PhaseCard({
       name: title,
       description: description || "",
       estimatedCost: estimatedCost.toString(),
+      isPublic: isPublic,
     });
     setShowEditDialog(true);
   };
@@ -137,7 +143,13 @@ export function PhaseCard({
       >
         <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 pb-4">
           <div className="flex-1 space-y-1">
-            <CardTitle className="text-xl">{title}</CardTitle>
+            <div className="flex items-center gap-2 flex-wrap">
+              <CardTitle className="text-xl">{title}</CardTitle>
+              <Badge variant={isPublic ? "default" : "secondary"} className="gap-1" data-testid={`badge-phase-visibility-${id}`}>
+                {isPublic ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
+                {isPublic ? "Public" : "Private"}
+              </Badge>
+            </div>
             {description && (
               <p className="text-sm text-muted-foreground">{description}</p>
             )}
@@ -260,6 +272,21 @@ export function PhaseCard({
                 value={formData.estimatedCost}
                 onChange={(e) => setFormData({ ...formData, estimatedCost: e.target.value })}
                 data-testid="input-edit-phase-budget"
+              />
+            </div>
+
+            <div className="flex items-center justify-between space-x-2">
+              <div className="space-y-0.5">
+                <Label htmlFor="edit-phase-public">Public Visibility</Label>
+                <p className="text-sm text-muted-foreground">
+                  Make this phase visible on the public showcase
+                </p>
+              </div>
+              <Switch
+                id="edit-phase-public"
+                checked={formData.isPublic}
+                onCheckedChange={(checked) => setFormData({ ...formData, isPublic: checked })}
+                data-testid="switch-edit-phase-public"
               />
             </div>
           </div>

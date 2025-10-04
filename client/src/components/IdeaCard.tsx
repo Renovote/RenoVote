@@ -1,9 +1,10 @@
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { VoteButton } from "./VoteButton";
 import { StatusBadge, type Status } from "./StatusBadge";
-import { DollarSign, MapPin, Trash2, Edit, X, Upload, Plus } from "lucide-react";
+import { DollarSign, MapPin, Trash2, Edit, X, Upload, Plus, Globe, Lock } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -48,6 +49,7 @@ interface IdeaCardProps {
   votes: number;
   estimatedCost?: number;
   rooms?: string[];
+  isPublic?: boolean;
   onRoomClick?: (room: string) => void;
 }
 
@@ -61,6 +63,7 @@ export function IdeaCard({
   votes,
   estimatedCost,
   rooms = [],
+  isPublic = false,
   onRoomClick
 }: IdeaCardProps) {
   const [showDeleteAlert, setShowDeleteAlert] = useState(false);
@@ -71,6 +74,7 @@ export function IdeaCard({
     description: description,
     estimatedCost: estimatedCost?.toString() || "",
     selectedRooms: rooms,
+    isPublic: isPublic,
   });
   const [newRoomName, setNewRoomName] = useState("");
   const [image, setImage] = useState<File | null>(null);
@@ -198,6 +202,7 @@ export function IdeaCard({
       description: description,
       estimatedCost: estimatedCost?.toString() || "",
       selectedRooms: rooms,
+      isPublic: isPublic,
     });
     setImage(null);
     setShowEditDialog(true);
@@ -211,6 +216,7 @@ export function IdeaCard({
     data.append("description", formData.description);
     data.append("estimatedCost", formData.estimatedCost || "0");
     data.append("rooms", JSON.stringify(formData.selectedRooms));
+    data.append("isPublic", formData.isPublic.toString());
     
     if (image) {
       data.append("image", image);
@@ -290,7 +296,11 @@ export function IdeaCard({
               <Trash2 className="h-4 w-4" />
             </Button>
           </div>
-          <div className="absolute top-3 right-3">
+          <div className="absolute top-3 right-3 flex gap-2">
+            <Badge variant={isPublic ? "default" : "secondary"} className="gap-1">
+              {isPublic ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
+              {isPublic ? "Public" : "Private"}
+            </Badge>
             <StatusBadge status={status} />
           </div>
         </div>
@@ -400,6 +410,21 @@ export function IdeaCard({
                 value={formData.estimatedCost}
                 onChange={(e) => setFormData({ ...formData, estimatedCost: e.target.value })}
                 data-testid="input-edit-idea-cost"
+              />
+            </div>
+
+            <div className="flex items-center justify-between space-x-2">
+              <div className="space-y-0.5">
+                <Label htmlFor="edit-public">Public Visibility</Label>
+                <p className="text-sm text-muted-foreground">
+                  Make this idea visible on the public showcase
+                </p>
+              </div>
+              <Switch
+                id="edit-public"
+                checked={formData.isPublic}
+                onCheckedChange={(checked) => setFormData({ ...formData, isPublic: checked })}
+                data-testid="switch-edit-idea-public"
               />
             </div>
 
