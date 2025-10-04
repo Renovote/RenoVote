@@ -4,7 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { VoteButton } from "./VoteButton";
 import { StatusBadge, type Status } from "./StatusBadge";
-import { DollarSign, MapPin, Trash2, Edit, X, Upload, Plus, Globe, Lock } from "lucide-react";
+import { DollarSign, MapPin, Trash2, Edit, X, Upload, Plus, Globe, Lock, Settings } from "lucide-react";
+import { usePreviewMode } from "@/contexts/PreviewModeContext";
+import type { Idea, IdeaVisibilityOverride } from "@shared/schema";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -80,6 +82,12 @@ export function IdeaCard({
   const [image, setImage] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+  const { inPreviewMode, onEditIdea } = usePreviewMode();
+  
+  const { data: visibilityOverride } = useQuery<IdeaVisibilityOverride | null>({
+    queryKey: ["/api/ideas", id, "visibility-override"],
+    enabled: !!id && inPreviewMode,
+  });
 
   const { data: phases, isLoading: isPhasesLoading } = useQuery<Phase[]>({
     queryKey: ["/api/projects", projectId, "phases"],
@@ -302,6 +310,37 @@ export function IdeaCard({
               {isPublic ? "Public" : "Private"}
             </Badge>
             <StatusBadge status={status} />
+            {inPreviewMode && onEditIdea && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const idea: Idea = {
+                    id,
+                    projectId: projectId!,
+                    phaseId: null,
+                    title,
+                    description,
+                    imageUrl,
+                    status,
+                    estimatedCost: estimatedCost?.toString() || null,
+                    actualCost: null,
+                    rooms: rooms,
+                    plannedDate: null,
+                    isPublic,
+                    createdById: "",
+                    createdAt: new Date(),
+                    updatedAt: new Date(),
+                  };
+                  onEditIdea(idea, visibilityOverride);
+                }}
+                className="bg-background/80 hover:bg-background"
+                data-testid={`button-edit-visibility-${id}`}
+              >
+                <Settings className="h-4 w-4" />
+              </Button>
+            )}
           </div>
         </div>
       

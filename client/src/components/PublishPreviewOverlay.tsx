@@ -1,0 +1,102 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { PreviewModeContext } from "@/contexts/PreviewModeContext";
+import LandingPage from "@/pages/LandingPage";
+import type { Phase, Idea, PhaseVisibilityOverride, IdeaVisibilityOverride, ProjectVisibilitySettings } from "@shared/schema";
+import { ItemVisibilitySettings } from "./ItemVisibilitySettings";
+import { SettingsPanel } from "./SettingsPanel";
+
+interface PublishPreviewOverlayProps {
+  open: boolean;
+  onClose: () => void;
+  projectId?: string;
+}
+
+export function PublishPreviewOverlay({ open, onClose, projectId }: PublishPreviewOverlayProps) {
+  const [editingItem, setEditingItem] = useState<{
+    type: "phase" | "idea";
+    item: Phase | Idea;
+    override: PhaseVisibilityOverride | IdeaVisibilityOverride | null;
+  } | null>(null);
+
+  const { data: visibilitySettings } = useQuery<ProjectVisibilitySettings>({
+    queryKey: ["/api/projects", projectId, "visibility-settings"],
+    enabled: !!projectId && open,
+  });
+
+  const handleEditPhase = (phase: Phase, override?: PhaseVisibilityOverride | null) => {
+    setEditingItem({
+      type: "phase",
+      item: phase,
+      override: override || null,
+    });
+  };
+
+  const handleEditIdea = (idea: Idea, override?: IdeaVisibilityOverride | null) => {
+    setEditingItem({
+      type: "idea",
+      item: idea,
+      override: override || null,
+    });
+  };
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-background">
+      {/* Top bar */}
+      <div className="flex items-center justify-between border-b px-4 h-14">
+        <div className="flex items-center gap-2">
+          <h2 className="text-lg font-semibold">Publish Preview</h2>
+          <span className="text-sm text-muted-foreground">
+            This is how your public showcase will appear
+          </span>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={onClose}
+          data-testid="button-close-preview"
+        >
+          <X className="h-5 w-5" />
+        </Button>
+      </div>
+
+      {/* Main content: split view */}
+      <div className="flex h-[calc(100vh-3.5rem)]">
+        {/* Left: Preview */}
+        <div className="flex-1 overflow-auto border-r">
+          <PreviewModeContext.Provider
+            value={{
+              inPreviewMode: true,
+              onEditPhase: handleEditPhase,
+              onEditIdea: handleEditIdea,
+            }}
+          >
+            <LandingPage />
+          </PreviewModeContext.Provider>
+        </div>
+
+        {/* Right: Settings */}
+        <div className="w-80 overflow-auto p-4">
+          <SettingsPanel projectId={projectId} visibilitySettings={visibilitySettings} />
+        </div>
+      </div>
+
+      {/* Item editing drawer */}
+      {editingItem && (
+        <ItemVisibilitySettings
+          open={!!editingItem}
+          onClose={() => setEditingItem(null)}
+          type={editingItem.type}
+          item={editingItem.item}
+          override={editingItem.override}
+          projectId={projectId}
+        />
+      )}
+    </div>
+  );
+}

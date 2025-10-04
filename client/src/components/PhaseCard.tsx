@@ -4,7 +4,10 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { StatusBadge, type Status } from "./StatusBadge";
 import { ProgressBar } from "./ProgressBar";
-import { MoreVertical, DollarSign, Trash2, Edit, Globe, Lock } from "lucide-react";
+import { MoreVertical, DollarSign, Trash2, Edit, Globe, Lock, Settings } from "lucide-react";
+import { usePreviewMode } from "@/contexts/PreviewModeContext";
+import { useQuery } from "@tanstack/react-query";
+import type { Phase, PhaseVisibilityOverride } from "@shared/schema";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -72,6 +75,12 @@ export function PhaseCard({
     isPublic: isPublic,
   });
   const { toast } = useToast();
+  const { inPreviewMode, onEditPhase } = usePreviewMode();
+  
+  const { data: visibilityOverride } = useQuery<PhaseVisibilityOverride | null>({
+    queryKey: ["/api/phases", id, "visibility-override"],
+    enabled: !!id && inPreviewMode,
+  });
 
   const deletePhaseMutation = useMutation({
     mutationFn: async () => {
@@ -156,7 +165,36 @@ export function PhaseCard({
           </div>
           <div className="flex items-center gap-2">
             <StatusBadge status={status} />
-            {id && (
+            {inPreviewMode && id && onEditPhase && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const phase: Phase = {
+                    id: id!,
+                    projectId: projectId!,
+                    name: title,
+                    description: description || null,
+                    status,
+                    progress,
+                    estimatedCost: estimatedCost.toString(),
+                    actualCost: actualCost.toString(),
+                    order: 0,
+                    startDate: null,
+                    endDate: null,
+                    isPublic,
+                    createdAt: new Date(),
+                    updatedAt: new Date(),
+                  };
+                  onEditPhase(phase, visibilityOverride);
+                }}
+                data-testid={`button-edit-visibility-${id}`}
+              >
+                <Settings className="h-4 w-4" />
+              </Button>
+            )}
+            {id && !inPreviewMode && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button 
