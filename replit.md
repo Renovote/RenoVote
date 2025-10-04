@@ -27,11 +27,20 @@ Preferred communication style: Simple, everyday language.
   - Global defaults: "Defaults for New Items" panel controls what newly created content inherits
   - Per-item overrides: Click gear icon on any item to override global defaults for that specific item
   - Override precedence: If override exists and is not null, it takes precedence over global setting
+- **Security Architecture**:
+  - Public endpoints (`/api/projects/default/*`) return ONLY items with `isPublic: true` 
+  - Public endpoints apply visibility settings to filter which fields are shown (price, progress, dates)
+  - Preview mode (authenticated only) shows ALL items including private ones for editing
+  - Edit controls (gear icons, edit dialogs) ONLY render when `inPreviewMode: true` (requires authentication)
+  - Two-layer security: isPublic flag controls item visibility, visibility settings control field visibility
 - **API Endpoints**:
-  - `/api/projects/:projectId/visibility-settings` - Global defaults CRUD
-  - `/api/phases/:phaseId/visibility-override` - Phase-specific override CRUD
-  - `/api/ideas/:ideaId/visibility-override` - Idea-specific override CRUD
-  - Public endpoints (`/api/projects/default/phases|ideas`) merge overrides with global settings
+  - `/api/projects/:projectId/visibility-settings` - Global defaults CRUD (authenticated)
+  - `/api/phases/:phaseId/visibility-override` - Phase-specific override CRUD (authenticated)
+  - `/api/ideas/:ideaId/visibility-override` - Idea-specific override CRUD (authenticated)
+  - `/api/projects/:projectId/phase-visibility-overrides` - Batch fetch all phase overrides (authenticated)
+  - `/api/projects/:projectId/idea-visibility-overrides` - Batch fetch all idea overrides (authenticated)
+  - `/api/projects/default/phases` - Public phases (unauthenticated, returns all fields for isPublic items)
+  - `/api/projects/default/ideas` - Public ideas (unauthenticated, returns all fields for isPublic items)
 - **Query Invalidation**: All visibility mutations invalidate relevant queries ensuring preview updates instantly
 - **User Control**: Complete granular control - set sensible defaults for new content, then customize individual items as needed
 

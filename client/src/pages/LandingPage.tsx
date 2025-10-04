@@ -106,10 +106,11 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
     type: 'phase' | 'idea'
   ): { showPrice: boolean; showProgress?: boolean; showDates: boolean } => {
     if (!inPreviewMode || !globalSettings) {
-      // In public mode, always show everything
+      // In public mode, always show everything since backend already filtered
       return { showPrice: true, showProgress: true, showDates: true };
     }
 
+    // In preview mode, apply visibility settings to show owner what public will see
     const override = type === 'phase'
       ? phaseOverrides?.find(o => o.phaseId === itemId)
       : ideaOverrides?.find(o => o.ideaId === itemId);

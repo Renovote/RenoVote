@@ -261,15 +261,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Public routes to get default project data (only public items)
   app.get("/api/projects/default/phases", async (req, res) => {
     try {
-      const allPhases = await db.select().from(phases).where(eq(phases.isPublic, true));
+      // Only return phases marked as public
+      const publicPhases = await db.select().from(phases).where(eq(phases.isPublic, true));
       
       const allProjects = await db.select().from(projects);
       if (allProjects.length > 0) {
         const visibilitySettings = await storage.getVisibilitySettings(allProjects[0].id);
         
-        // Fetch all phase overrides in parallel
+        // Apply visibility settings to filter what fields public can see
         const filteredPhases = await Promise.all(
-          allPhases.map(async (phase) => {
+          publicPhases.map(async (phase) => {
             const filtered: any = { ...phase };
             const override = await storage.getPhaseVisibilityOverride(phase.id);
             
@@ -306,7 +307,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json(filteredPhases);
       }
       
-      res.json(allPhases);
+      res.json(publicPhases);
     } catch (error) {
       console.error("Error fetching public phases:", error);
       res.status(500).json({ message: "Failed to fetch phases" });
@@ -315,6 +316,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/projects/default/ideas", async (req, res) => {
     try {
+      // Only return ideas marked as public
       const publicIdeas = await db.select().from(ideas).where(eq(ideas.isPublic, true));
       
       const allProjects = await db.select().from(projects);
@@ -323,6 +325,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         visibilitySettings = await storage.getVisibilitySettings(allProjects[0].id);
       }
       
+      // Apply visibility settings to filter what fields public can see
       const ideasWithVotes = await Promise.all(
         publicIdeas.map(async (idea) => {
           const votes = await storage.getVotesByIdeaId(idea.id);
