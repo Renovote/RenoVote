@@ -14,9 +14,10 @@ import floorplanImage from "@assets/generated_images/Sample_floorplan_blueprint_
 
 interface FloorplanViewerProps {
   projectId?: string;
+  onRoomClick?: (roomName: string) => void;
 }
 
-export function FloorplanViewer({ projectId }: FloorplanViewerProps) {
+export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps) {
   const [zoom, setZoom] = useState(1);
   const [addingRoom, setAddingRoom] = useState(false);
   const [newRoomName, setNewRoomName] = useState("");
@@ -258,10 +259,16 @@ export function FloorplanViewer({ projectId }: FloorplanViewerProps) {
             {rooms && rooms.map((room) => (
               <div
                 key={room.id}
-                className="absolute transform -translate-x-1/2 -translate-y-1/2 cursor-pointer hover-elevate transition-all"
+                className="absolute transform -translate-x-1/2 -translate-y-1/2 cursor-pointer hover-elevate active-elevate-2 transition-all"
                 style={{ 
                   left: `${room.x}%`, 
                   top: `${room.y}%`,
+                }}
+                onClick={(e) => {
+                  if (onRoomClick) {
+                    e.stopPropagation();
+                    onRoomClick(room.name);
+                  }
                 }}
                 data-testid={`marker-room-${room.id}`}
               >

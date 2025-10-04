@@ -19,13 +19,14 @@ import { FloorplanViewer } from "@/components/FloorplanViewer";
 import { CostBreakdown } from "@/components/CostBreakdown";
 import { AddIdeaDialog } from "@/components/AddIdeaDialog";
 import { AddPhaseDialog } from "@/components/AddPhaseDialog";
-import { Home, LayoutDashboard, Lightbulb, DollarSign, Map, Settings, LogOut } from "lucide-react";
+import { Home, LayoutDashboard, Lightbulb, DollarSign, Map, Settings, LogOut, X, Filter } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import type { Project, Phase, Idea } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
 
 const menuItems = [
   { title: "Overview", icon: LayoutDashboard, id: "overview" },
@@ -36,6 +37,8 @@ const menuItems = [
 
 export default function ProjectDashboard() {
   const [activeView, setActiveView] = useState("overview");
+  const [selectedRoom, setSelectedRoom] = useState<string | null>(null);
+  const [selectedPhase, setSelectedPhase] = useState<string | null>(null);
   const { user } = useAuth();
 
   const { data: projects, isLoading: loadingProjects } = useQuery<Project[]>({
@@ -54,6 +57,27 @@ export default function ProjectDashboard() {
     queryKey: ["/api/projects", currentProject?.id, "ideas"],
     enabled: !!currentProject,
   });
+
+  const filteredIdeas = ideas?.filter((idea) => {
+    if (selectedRoom && !idea.rooms?.includes(selectedRoom)) return false;
+    if (selectedPhase && idea.phaseId !== selectedPhase) return false;
+    return true;
+  });
+
+  const handleRoomClick = (room: string) => {
+    setSelectedRoom(room === selectedRoom ? null : room);
+    setActiveView("ideas");
+  };
+
+  const handlePhaseClick = (phaseId: string) => {
+    setSelectedPhase(phaseId === selectedPhase ? null : phaseId);
+    setActiveView("ideas");
+  };
+
+  const clearFilters = () => {
+    setSelectedRoom(null);
+    setSelectedPhase(null);
+  };
 
   const style = {
     "--sidebar-width": "16rem",
@@ -178,11 +202,13 @@ export default function ProjectDashboard() {
                         <PhaseCard
                           key={phase.id}
                           id={phase.id}
+                          projectId={currentProject?.id}
                           title={phase.name}
                           status={phase.status === "completed" ? "completed" : "in-progress"}
                           progress={phase.progress}
                           estimatedCost={Number(phase.estimatedCost)}
                           actualCost={Number(phase.actualCost)}
+                          onClick={() => handlePhaseClick(phase.id)}
                         />
                       ))
                     ) : (
@@ -213,15 +239,37 @@ export default function ProjectDashboard() {
                   <AddIdeaDialog projectId={currentProject?.id} />
                 </div>
 
+                {(selectedRoom || selectedPhase) && (
+                  <div className="flex items-center gap-2 p-4 bg-muted rounded-lg">
+                    <Filter className="h-4 w-4 text-muted-foreground" />
+                    <span className="text-sm font-medium">Active Filters:</span>
+                    {selectedPhase && (
+                      <Badge variant="default" className="gap-1">
+                        Phase: {phases?.find(p => p.id === selectedPhase)?.name}
+                        <X className="h-3 w-3 cursor-pointer" onClick={() => setSelectedPhase(null)} />
+                      </Badge>
+                    )}
+                    {selectedRoom && (
+                      <Badge variant="default" className="gap-1">
+                        Room: {selectedRoom}
+                        <X className="h-3 w-3 cursor-pointer" onClick={() => setSelectedRoom(null)} />
+                      </Badge>
+                    )}
+                    <Button variant="ghost" size="sm" onClick={clearFilters} data-testid="button-clear-filters">
+                      Clear All
+                    </Button>
+                  </div>
+                )}
+
                 {loadingIdeas ? (
                   <div className="columns-1 md:columns-2 lg:columns-3 xl:columns-4 gap-4">
                     <Skeleton className="h-64 w-full rounded-lg mb-4" />
                     <Skeleton className="h-64 w-full rounded-lg mb-4" />
                     <Skeleton className="h-64 w-full rounded-lg mb-4" />
                   </div>
-                ) : ideas && ideas.length > 0 ? (
+                ) : filteredIdeas && filteredIdeas.length > 0 ? (
                   <div className="columns-1 md:columns-2 lg:columns-3 xl:columns-4 gap-4">
-                    {ideas.map((idea) => {
+                    {filteredIdeas.map((idea) => {
                       const status = idea.status === "completed" ? "completed" 
                         : idea.status === "approved" ? "approved" 
                         : idea.status === "rejected" ? "rejected"
@@ -230,6 +278,7 @@ export default function ProjectDashboard() {
                         <IdeaCard
                           key={idea.id}
                           id={idea.id}
+                          projectId={currentProject?.id}
                           title={idea.title}
                           description={idea.description || ""}
                           imageUrl={idea.imageUrl || ""}
@@ -237,9 +286,15 @@ export default function ProjectDashboard() {
                           votes={idea.votes}
                           estimatedCost={Number(idea.estimatedCost || 0)}
                           rooms={idea.rooms || []}
+                          onRoomClick={handleRoomClick}
                         />
                       );
                     })}
+                  </div>
+                ) : selectedRoom || selectedPhase ? (
+                  <div className="text-center p-8">
+                    <p className="text-muted-foreground">No ideas match the selected filters.</p>
+                    <Button variant="outline" className="mt-4" onClick={clearFilters}>Clear Filters</Button>
                   </div>
                 ) : (
                   <p className="text-muted-foreground">No ideas yet. Add one to get started!</p>
@@ -250,10 +305,10 @@ export default function ProjectDashboard() {
             {activeView === "floorplan" && (
               <div className="space-y-6 max-w-screen-2xl mx-auto">
                 <div>
-                  <h1 className="text-3xl font-bold">Floorplan</h1>
-                  <p className="text-muted-foreground">Interactive floor layout with room markers</p>
+                  <h1 className="text-3xl font-bold">Interactive Floorplan</h1>
+                  <p className="text-muted-foreground">Click room markers to filter ideas by room</p>
                 </div>
-                <FloorplanViewer projectId={currentProject?.id} />
+                <FloorplanViewer projectId={currentProject?.id} onRoomClick={handleRoomClick} />
               </div>
             )}
 
