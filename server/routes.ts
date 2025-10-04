@@ -10,6 +10,8 @@ import {
   insertFloorplanRoomSchema,
   insertCostItemSchema,
   insertProjectVisibilitySettingsSchema,
+  insertPhaseVisibilityOverrideSchema,
+  insertIdeaVisibilityOverrideSchema,
   projects,
   phases,
   ideas
@@ -160,6 +162,76 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error updating visibility settings:", error);
       res.status(400).json({ message: "Failed to update visibility settings" });
+    }
+  });
+
+  // Phase visibility override routes
+  app.get("/api/phases/:phaseId/visibility-override", isAuthenticated, async (req, res) => {
+    try {
+      const override = await storage.getPhaseVisibilityOverride(req.params.phaseId);
+      res.json(override || null);
+    } catch (error) {
+      console.error("Error fetching phase visibility override:", error);
+      res.status(500).json({ message: "Failed to fetch visibility override" });
+    }
+  });
+
+  app.put("/api/phases/:phaseId/visibility-override", isAuthenticated, async (req, res) => {
+    try {
+      const data = insertPhaseVisibilityOverrideSchema.parse({
+        phaseId: req.params.phaseId,
+        ...req.body,
+      });
+      const override = await storage.upsertPhaseVisibilityOverride(data);
+      res.json(override);
+    } catch (error) {
+      console.error("Error updating phase visibility override:", error);
+      res.status(400).json({ message: "Failed to update visibility override" });
+    }
+  });
+
+  app.delete("/api/phases/:phaseId/visibility-override", isAuthenticated, async (req, res) => {
+    try {
+      await storage.deletePhaseVisibilityOverride(req.params.phaseId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting phase visibility override:", error);
+      res.status(500).json({ message: "Failed to delete visibility override" });
+    }
+  });
+
+  // Idea visibility override routes
+  app.get("/api/ideas/:ideaId/visibility-override", isAuthenticated, async (req, res) => {
+    try {
+      const override = await storage.getIdeaVisibilityOverride(req.params.ideaId);
+      res.json(override || null);
+    } catch (error) {
+      console.error("Error fetching idea visibility override:", error);
+      res.status(500).json({ message: "Failed to fetch visibility override" });
+    }
+  });
+
+  app.put("/api/ideas/:ideaId/visibility-override", isAuthenticated, async (req, res) => {
+    try {
+      const data = insertIdeaVisibilityOverrideSchema.parse({
+        ideaId: req.params.ideaId,
+        ...req.body,
+      });
+      const override = await storage.upsertIdeaVisibilityOverride(data);
+      res.json(override);
+    } catch (error) {
+      console.error("Error updating idea visibility override:", error);
+      res.status(400).json({ message: "Failed to update visibility override" });
+    }
+  });
+
+  app.delete("/api/ideas/:ideaId/visibility-override", isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteIdeaVisibilityOverride(req.params.ideaId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting idea visibility override:", error);
+      res.status(500).json({ message: "Failed to delete visibility override" });
     }
   });
 
