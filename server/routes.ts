@@ -9,7 +9,9 @@ import {
   insertVoteSchema,
   insertFloorplanRoomSchema,
   insertCostItemSchema,
-  projects 
+  projects,
+  phases,
+  ideas
 } from "@shared/schema";
 import { db } from "./db";
 import { eq } from "drizzle-orm";
@@ -128,27 +130,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Public routes to get default project data (only public items)
   app.get("/api/projects/default/phases", async (req, res) => {
     try {
-      const allProjects = await db.select().from(projects).where(eq(projects.isPublic, true)).limit(1);
-      if (allProjects.length === 0) {
-        return res.json([]);
-      }
-      const allPhases = await storage.getPhasesByProjectId(allProjects[0].id);
-      const publicPhases = allPhases.filter(phase => phase.isPublic);
-      res.json(publicPhases);
+      const allPhases = await db.select().from(phases).where(eq(phases.isPublic, true));
+      res.json(allPhases);
     } catch (error) {
-      console.error("Error fetching phases:", error);
+      console.error("Error fetching public phases:", error);
       res.status(500).json({ message: "Failed to fetch phases" });
     }
   });
 
   app.get("/api/projects/default/ideas", async (req, res) => {
     try {
-      const allProjects = await db.select().from(projects).where(eq(projects.isPublic, true)).limit(1);
-      if (allProjects.length === 0) {
-        return res.json([]);
-      }
-      const allIdeas = await storage.getIdeasByProjectId(allProjects[0].id);
-      const publicIdeas = allIdeas.filter(idea => idea.isPublic);
+      const publicIdeas = await db.select().from(ideas).where(eq(ideas.isPublic, true));
       const ideasWithVotes = await Promise.all(
         publicIdeas.map(async (idea) => {
           const votes = await storage.getVotesByIdeaId(idea.id);
@@ -158,7 +150,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       );
       res.json(ideasWithVotes);
     } catch (error) {
-      console.error("Error fetching ideas:", error);
+      console.error("Error fetching public ideas:", error);
       res.status(500).json({ message: "Failed to fetch ideas" });
     }
   });

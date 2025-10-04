@@ -10,6 +10,24 @@ The platform is built as a full-stack web application with a React frontend and 
 
 Preferred communication style: Simple, everyday language.
 
+## Recent Changes
+
+### October 4, 2025 - Public/Private Visibility System
+- **Feature**: Added comprehensive visibility control system for fine-grained content publishing
+- **Schema Changes**: Added `isPublic` boolean field (default: false) to projects, phases, and ideas
+- **API Endpoints**: Created visibility toggle endpoints:
+  - `PATCH /api/projects/:id/visibility` - Toggle project visibility
+  - `PATCH /api/phases/:id/visibility` - Toggle phase visibility
+  - `PATCH /api/ideas/:id/visibility` - Toggle idea visibility
+- **Public Showcase**: Updated public landing routes to filter only public items:
+  - `/api/projects/default/phases` - Returns only public phases
+  - `/api/projects/default/ideas` - Returns only public ideas
+- **UI Components**: 
+  - Added visibility badges to IdeaCard and PhaseCard (Globe icon = public, Lock icon = private)
+  - Added visibility toggle switches in edit dialogs with descriptive help text
+  - Privacy-first approach: all items default to private until explicitly made public
+- **User Control**: Owners can independently control visibility for each phase and idea, allowing selective showcase content
+
 ## System Architecture
 
 ### Frontend Architecture
