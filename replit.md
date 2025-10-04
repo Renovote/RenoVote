@@ -12,24 +12,28 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
-### October 4, 2025 - Publish Management System
-- **Feature**: Comprehensive publish management with global visibility controls and pending changes workflow
-- **Schema Changes**: Added `project_visibility_settings` table with:
-  - `defaultNewItemsPublic`: Control whether new phases/ideas are public by default
-  - `showPricesPublic`: Hide/show estimated and actual costs on public showcase
-  - `showProgressPublic`: Hide/show progress percentages on public showcase
-  - `showDatesPublic`: Hide/show timeline dates on public showcase
-- **API Endpoints**:
-  - `GET /api/projects/:projectId/visibility-settings` - Fetch visibility settings
-  - `PUT /api/projects/:projectId/visibility-settings` - Update visibility settings
+### October 4, 2025 - Inline Preview with Two-Tier Visibility System
+- **Feature**: Live inline preview of public showcase with unified visibility management combining global defaults and per-item overrides
+- **Schema Changes**:
+  - `project_visibility_settings` table with global defaults for new items
+  - `phase_visibility_overrides` and `idea_visibility_overrides` tables for per-item customization
+  - Override fields (showPrice, showProgress, showDates) are nullable - null means use global default
 - **Dashboard UI**:
-  - New "Publish" navigation item in authenticated dashboard sidebar
-  - Pending Changes section showing all private (unpublished) phases and ideas
-  - Individual publish buttons for each item with loading states
-  - Global Visibility Settings section with toggle switches for all visibility options
-- **Automatic Defaults**: New phases and ideas automatically inherit the `defaultNewItemsPublic` setting
-- **Public Showcase Filtering**: Public endpoints (`/api/projects/default/phases` and `/api/projects/default/ideas`) now respect visibility settings and filter out hidden fields (prices, progress, dates) based on configuration
-- **User Control**: Complete control over what information is visible on the public showcase, allowing granular privacy management
+  - Redesigned "Publish" view shows split-screen layout within dashboard (sidebar remains visible)
+  - Left pane: Live preview of LandingPage with PreviewModeContext enabling gear icons on cards
+  - Right pane: Unified settings panel combining global defaults and stats
+  - Click gear icons on preview items to open per-item override drawer
+- **Visibility Logic**: Two-tier precedence system
+  - Global defaults: "Defaults for New Items" panel controls what newly created content inherits
+  - Per-item overrides: Click gear icon on any item to override global defaults for that specific item
+  - Override precedence: If override exists and is not null, it takes precedence over global setting
+- **API Endpoints**:
+  - `/api/projects/:projectId/visibility-settings` - Global defaults CRUD
+  - `/api/phases/:phaseId/visibility-override` - Phase-specific override CRUD
+  - `/api/ideas/:ideaId/visibility-override` - Idea-specific override CRUD
+  - Public endpoints (`/api/projects/default/phases|ideas`) merge overrides with global settings
+- **Query Invalidation**: All visibility mutations invalidate relevant queries ensuring preview updates instantly
+- **User Control**: Complete granular control - set sensible defaults for new content, then customize individual items as needed
 
 ### October 4, 2025 - Public/Private Visibility System
 - **Feature**: Added comprehensive visibility control system for fine-grained content publishing
