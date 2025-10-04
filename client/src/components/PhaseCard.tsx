@@ -160,7 +160,7 @@ export function PhaseCard({
           <div className="flex-1 space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
               <CardTitle className="text-xl">{title}</CardTitle>
-              {inPreviewMode && (
+              {projectId && (
                 <Badge variant={isPublic ? "default" : "secondary"} className="gap-1" data-testid={`badge-phase-visibility-${id}`}>
                   {isPublic ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
                   {isPublic ? "Public" : "Private"}
@@ -202,7 +202,7 @@ export function PhaseCard({
                 <Settings className="h-4 w-4" />
               </Button>
             )}
-            {id && inPreviewMode && (
+            {id && projectId && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button 

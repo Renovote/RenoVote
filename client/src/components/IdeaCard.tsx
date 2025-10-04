@@ -288,7 +288,7 @@ export function IdeaCard({
               </div>
             </div>
           )}
-          {inPreviewMode && (
+          {projectId && (
             <div className="absolute top-3 left-3 flex gap-2">
               <Button
                 variant="secondary"
@@ -311,7 +311,7 @@ export function IdeaCard({
             </div>
           )}
           <div className="absolute top-3 right-3 flex gap-2">
-            {inPreviewMode && (
+            {projectId && (
               <Badge variant={isPublic ? "default" : "secondary"} className="gap-1">
                 {isPublic ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
                 {isPublic ? "Public" : "Private"}
