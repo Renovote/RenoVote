@@ -92,6 +92,16 @@ export function ItemVisibilitySettings({
       return apiRequest("PUT", endpoint, settings);
     },
     onSuccess: () => {
+      // Invalidate all relevant queries to refresh the preview
+      queryClient.invalidateQueries({
+        queryKey: [type === "phase" ? "/api/phases" : "/api/ideas", item.id, "visibility-override"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["/api/projects", projectId, type === "phase" ? "phases" : "ideas"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: [type === "phase" ? "/api/projects/default/phases" : "/api/projects/default/ideas"],
+      });
       toast({
         title: "Override saved",
         description: "Visibility override has been updated",
@@ -112,6 +122,16 @@ export function ItemVisibilitySettings({
         showPrice: null,
         showProgress: null,
         showDates: null,
+      });
+      // Invalidate all relevant queries to refresh the preview
+      queryClient.invalidateQueries({
+        queryKey: [type === "phase" ? "/api/phases" : "/api/ideas", item.id, "visibility-override"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["/api/projects", projectId, type === "phase" ? "phases" : "ideas"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: [type === "phase" ? "/api/projects/default/phases" : "/api/projects/default/ideas"],
       });
       toast({
         title: "Override removed",
