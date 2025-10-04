@@ -19,7 +19,7 @@ import { FloorplanViewer } from "@/components/FloorplanViewer";
 import { CostBreakdown } from "@/components/CostBreakdown";
 import { AddIdeaDialog } from "@/components/AddIdeaDialog";
 import { AddPhaseDialog } from "@/components/AddPhaseDialog";
-import { PublishPreviewDialog } from "@/components/PublishPreviewDialog";
+import { PublishPreviewOverlay } from "@/components/PublishPreviewOverlay";
 import { Home, LayoutDashboard, Lightbulb, DollarSign, Map, Settings, LogOut, X, Filter, Upload } from "lucide-react";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -451,7 +451,7 @@ export default function ProjectDashboard() {
                     <h1 className="text-3xl font-bold">Publish Management</h1>
                     <p className="text-muted-foreground">Control what gets published to the public showcase</p>
                   </div>
-                  <PublishPreviewDialog 
+                  <PublishPreviewOverlay 
                     projectId={currentProject?.id}
                     phases={phases}
                     ideas={ideas}
@@ -468,7 +468,7 @@ export default function ProjectDashboard() {
                       </p>
                     </div>
                     <div className="pt-4">
-                      <PublishPreviewDialog 
+                      <PublishPreviewOverlay 
                         projectId={currentProject?.id}
                         phases={phases}
                         ideas={ideas}

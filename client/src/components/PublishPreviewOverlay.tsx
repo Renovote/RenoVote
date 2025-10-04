@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { X } from "lucide-react";
+import { X, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { PreviewModeContext } from "@/contexts/PreviewModeContext";
@@ -10,12 +10,13 @@ import { ItemVisibilitySettings } from "./ItemVisibilitySettings";
 import { SettingsPanel } from "./SettingsPanel";
 
 interface PublishPreviewOverlayProps {
-  open: boolean;
-  onClose: () => void;
   projectId?: string;
+  phases?: Phase[];
+  ideas?: Idea[];
 }
 
-export function PublishPreviewOverlay({ open, onClose, projectId }: PublishPreviewOverlayProps) {
+export function PublishPreviewOverlay({ projectId, phases, ideas }: PublishPreviewOverlayProps) {
+  const [open, setOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<{
     type: "phase" | "idea";
     item: Phase | Idea;
@@ -43,10 +44,21 @@ export function PublishPreviewOverlay({ open, onClose, projectId }: PublishPrevi
     });
   };
 
-  if (!open) return null;
-
   return (
-    <div className="fixed inset-0 z-50 bg-background">
+    <>
+      <Button
+        onClick={() => setOpen(true)}
+        variant="default"
+        size="lg"
+        className="gap-2"
+        data-testid="button-open-preview"
+      >
+        <Eye className="h-5 w-5" />
+        Preview Public Showcase
+      </Button>
+
+      {open && (
+        <div className="fixed inset-0 z-50 bg-background">
       {/* Top bar */}
       <div className="flex items-center justify-between border-b px-4 h-14">
         <div className="flex items-center gap-2">
@@ -58,45 +70,47 @@ export function PublishPreviewOverlay({ open, onClose, projectId }: PublishPrevi
         <Button
           variant="ghost"
           size="icon"
-          onClick={onClose}
+          onClick={() => setOpen(false)}
           data-testid="button-close-preview"
         >
           <X className="h-5 w-5" />
         </Button>
       </div>
 
-      {/* Main content: split view */}
-      <div className="flex h-[calc(100vh-3.5rem)]">
-        {/* Left: Preview */}
-        <div className="flex-1 overflow-auto border-r">
-          <PreviewModeContext.Provider
-            value={{
-              inPreviewMode: true,
-              onEditPhase: handleEditPhase,
-              onEditIdea: handleEditIdea,
-            }}
-          >
-            <LandingPage />
-          </PreviewModeContext.Provider>
-        </div>
+          {/* Main content: split view */}
+          <div className="flex h-[calc(100vh-3.5rem)]">
+            {/* Left: Preview */}
+            <div className="flex-1 overflow-auto border-r">
+              <PreviewModeContext.Provider
+                value={{
+                  inPreviewMode: true,
+                  onEditPhase: handleEditPhase,
+                  onEditIdea: handleEditIdea,
+                }}
+              >
+                <LandingPage />
+              </PreviewModeContext.Provider>
+            </div>
 
-        {/* Right: Settings */}
-        <div className="w-80 overflow-auto p-4">
-          <SettingsPanel projectId={projectId} visibilitySettings={visibilitySettings} />
-        </div>
-      </div>
+            {/* Right: Settings */}
+            <div className="w-80 overflow-auto p-4">
+              <SettingsPanel projectId={projectId} visibilitySettings={visibilitySettings} />
+            </div>
+          </div>
 
-      {/* Item editing drawer */}
-      {editingItem && (
-        <ItemVisibilitySettings
-          open={!!editingItem}
-          onClose={() => setEditingItem(null)}
-          type={editingItem.type}
-          item={editingItem.item}
-          override={editingItem.override}
-          projectId={projectId}
-        />
+          {/* Item editing drawer */}
+          {editingItem && (
+            <ItemVisibilitySettings
+              open={!!editingItem}
+              onClose={() => setEditingItem(null)}
+              type={editingItem.type}
+              item={editingItem.item}
+              override={editingItem.override}
+              projectId={projectId}
+            />
+          )}
+        </div>
       )}
-    </div>
+    </>
   );
 }
