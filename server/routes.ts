@@ -12,6 +12,7 @@ import {
   projects 
 } from "@shared/schema";
 import { db } from "./db";
+import { eq } from "drizzle-orm";
 import multer from "multer";
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
@@ -113,15 +114,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Public route to get default project data
+  app.patch("/api/projects/:id/visibility", isAuthenticated, async (req, res) => {
+    try {
+      const { isPublic } = req.body;
+      const project = await storage.updateProject(req.params.id, { isPublic });
+      res.json(project);
+    } catch (error) {
+      console.error("Error updating project visibility:", error);
+      res.status(400).json({ message: "Failed to update project visibility" });
+    }
+  });
+
+  // Public routes to get default project data (only public items)
   app.get("/api/projects/default/phases", async (req, res) => {
     try {
-      const allProjects = await db.select().from(projects).limit(1);
+      const allProjects = await db.select().from(projects).where(eq(projects.isPublic, true)).limit(1);
       if (allProjects.length === 0) {
         return res.json([]);
       }
-      const phases = await storage.getPhasesByProjectId(allProjects[0].id);
-      res.json(phases);
+      const allPhases = await storage.getPhasesByProjectId(allProjects[0].id);
+      const publicPhases = allPhases.filter(phase => phase.isPublic);
+      res.json(publicPhases);
     } catch (error) {
       console.error("Error fetching phases:", error);
       res.status(500).json({ message: "Failed to fetch phases" });
@@ -130,13 +143,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/projects/default/ideas", async (req, res) => {
     try {
-      const allProjects = await db.select().from(projects).limit(1);
+      const allProjects = await db.select().from(projects).where(eq(projects.isPublic, true)).limit(1);
       if (allProjects.length === 0) {
         return res.json([]);
       }
-      const ideas = await storage.getIdeasByProjectId(allProjects[0].id);
+      const allIdeas = await storage.getIdeasByProjectId(allProjects[0].id);
+      const publicIdeas = allIdeas.filter(idea => idea.isPublic);
       const ideasWithVotes = await Promise.all(
-        ideas.map(async (idea) => {
+        publicIdeas.map(async (idea) => {
           const votes = await storage.getVotesByIdeaId(idea.id);
           const totalVotes = votes.reduce((sum, vote) => sum + vote.value, 0);
           return { ...idea, votes: totalVotes };
@@ -188,6 +202,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting phase:", error);
       res.status(400).json({ message: "Failed to delete phase" });
+    }
+  });
+
+  app.patch("/api/phases/:id/visibility", isAuthenticated, async (req, res) => {
+    try {
+      const { isPublic } = req.body;
+      const phase = await storage.updatePhase(req.params.id, { isPublic });
+      res.json(phase);
+    } catch (error) {
+      console.error("Error updating phase visibility:", error);
+      res.status(400).json({ message: "Failed to update phase visibility" });
     }
   });
 
@@ -279,6 +304,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting idea:", error);
       res.status(400).json({ message: "Failed to delete idea" });
+    }
+  });
+
+  app.patch("/api/ideas/:id/visibility", isAuthenticated, async (req, res) => {
+    try {
+      const { isPublic } = req.body;
+      const idea = await storage.updateIdea(req.params.id, { isPublic });
+      res.json(idea);
+    } catch (error) {
+      console.error("Error updating idea visibility:", error);
+      res.status(400).json({ message: "Failed to update idea visibility" });
     }
   });
 

@@ -45,6 +45,7 @@ export const projects = pgTable("projects", {
   description: text("description"),
   ownerId: varchar("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   floorplanUrl: text("floorplan_url"),
+  isPublic: boolean("is_public").notNull().default(false),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -69,6 +70,7 @@ export const phases = pgTable("phases", {
   estimatedCost: decimal("estimated_cost", { precision: 12, scale: 2 }).notNull().default("0"),
   actualCost: decimal("actual_cost", { precision: 12, scale: 2 }).notNull().default("0"),
   order: integer("order").notNull().default(0),
+  isPublic: boolean("is_public").notNull().default(false),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -94,6 +96,7 @@ export const ideas = pgTable("ideas", {
   estimatedCost: decimal("estimated_cost", { precision: 12, scale: 2 }).default("0"),
   actualCost: decimal("actual_cost", { precision: 12, scale: 2 }).default("0"),
   rooms: text("rooms").array(),
+  isPublic: boolean("is_public").notNull().default(false),
   createdById: varchar("created_by_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
