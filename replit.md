@@ -29,11 +29,28 @@ Preferred communication style: Simple, everyday language.
   - Privacy-first approach: all items default to private until explicitly made public
 - **User Control**: Owners can independently control visibility for each phase and idea, allowing selective showcase content
 
+### October 4, 2025 - Interactive Timeline Scrubber
+- **Feature**: Horizontal timeline scrubber for time-traveling through the project schedule
+- **Schema Changes**: Added date fields to enable chronological visualization:
+  - `startDate` and `endDate` fields added to phases table
+  - `plannedDate` field added to ideas table
+- **Timeline Visualization**:
+  - Horizontal slider control that defaults to today's date (clamped within project range)
+  - Phases rendered as horizontal bars spanning their start/end dates
+  - Ideas displayed as small dot markers positioned at their planned dates within phase bars
+  - Dynamic phase coloring based on relationship to selected date (completed=green, active=blue, upcoming=gray)
+- **Budget Display**: Shows cumulative budget up to the selected date and total project budget
+- **User Experience**: Scrub through time to see project evolution from start to end
+- **Technical Implementation**: 
+  - Synchronization logic ensures slider and date stay in sync when phase data loads
+  - Guards against zero-length date ranges to prevent layout issues
+  - Minimum 2% phase width for visibility
+  - Idea markers clamped within 0-100% of phase width
+
 ### October 4, 2025 - Redesigned Public Landing Page
 - **Layout**: Complete redesign of public showcase page with new information hierarchy
 - **Interactive Floorplan**: Top section displays floorplan with clickable room buttons for filtering ideas by location
-- **Timeline Slider**: Horizontal timeline slider replacing grid view, showing phases with progress indicators
-- **Idea Sections**: Three main sections (Before, Current, Planned) displaying only ideas filtered by status
+- **Idea Sections**: Three main sections (Before, Current, Planned) displaying only ideas filtered by status with toggle controls
 - **Room Filtering**: Ideas can be filtered by selecting rooms from the interactive floorplan
 - **User Experience**: Visual-first approach with floorplan → timeline → idea galleries flow
 
@@ -90,8 +107,8 @@ Preferred communication style: Simple, everyday language.
 - `users` - User profiles from OAuth
 - `sessions` - Express session storage
 - `projects` - Top-level renovation projects
-- `phases` - Project phases with progress tracking
-- `ideas` - Renovation ideas with images
+- `phases` - Project phases with progress tracking (includes startDate, endDate for timeline)
+- `ideas` - Renovation ideas with images (includes plannedDate for timeline markers)
 - `votes` - User votes on ideas
 - `floorplan_rooms` - Room annotations on floorplans
 - `cost_items` - Budget tracking per phase
