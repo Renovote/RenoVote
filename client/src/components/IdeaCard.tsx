@@ -256,11 +256,20 @@ export function IdeaCard({
     <>
       <Card className="overflow-hidden hover-elevate transition-all break-inside-avoid mb-4" data-testid={`card-idea-${id}`}>
         <div className="relative aspect-[4/3] overflow-hidden">
-          <img
-            src={imageUrl}
-            alt={title}
-            className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
-          />
+          {imageUrl ? (
+            <img
+              src={imageUrl}
+              alt={title}
+              className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
+            />
+          ) : (
+            <div className="w-full h-full bg-gradient-to-br from-primary/20 via-accent/20 to-primary/10 flex items-center justify-center">
+              <div className="text-center space-y-2">
+                <Upload className="h-12 w-12 mx-auto text-muted-foreground/50" />
+                <p className="text-sm text-muted-foreground/70">No image</p>
+              </div>
+            </div>
+          )}
           <div className="absolute top-3 left-3 flex gap-2">
             <Button
               variant="secondary"

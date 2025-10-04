@@ -31,6 +31,7 @@ Preferred communication style: Simple, everyday language.
 - Custom hooks for shared logic (authentication, mobile detection)
 - Form handling with React Hook Form and Zod validation
 - Toast notifications for user feedback
+- Default placeholder images for ideas without uploaded photos (gradient backgrounds using theme colors)
 
 ### Backend Architecture
 
