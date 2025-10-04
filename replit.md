@@ -22,11 +22,20 @@ Preferred communication style: Simple, everyday language.
 - **Public Showcase**: Updated public landing routes to filter only public items:
   - `/api/projects/default/phases` - Returns only public phases
   - `/api/projects/default/ideas` - Returns only public ideas
+  - `/api/projects/default/floorplan-rooms` - Returns floorplan rooms for public showcase
 - **UI Components**: 
   - Added visibility badges to IdeaCard and PhaseCard (Globe icon = public, Lock icon = private)
   - Added visibility toggle switches in edit dialogs with descriptive help text
   - Privacy-first approach: all items default to private until explicitly made public
 - **User Control**: Owners can independently control visibility for each phase and idea, allowing selective showcase content
+
+### October 4, 2025 - Redesigned Public Landing Page
+- **Layout**: Complete redesign of public showcase page with new information hierarchy
+- **Interactive Floorplan**: Top section displays floorplan with clickable room buttons for filtering ideas by location
+- **Timeline Slider**: Horizontal timeline slider replacing grid view, showing phases with progress indicators
+- **Idea Sections**: Three main sections (Before, Current, Planned) displaying only ideas filtered by status
+- **Room Filtering**: Ideas can be filtered by selecting rooms from the interactive floorplan
+- **User Experience**: Visual-first approach with floorplan → timeline → idea galleries flow
 
 ## System Architecture
 

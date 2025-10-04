@@ -157,11 +157,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/projects/default/floorplan-rooms", async (req, res) => {
     try {
-      const allProjects = await db.select().from(projects).limit(1);
+      // This application is designed as a single-project showcase (Ice House Renovation)
+      // Get rooms from the first (and typically only) project for the public landing page
+      const allProjects = await db.select().from(projects);
       if (allProjects.length === 0) {
         return res.json([]);
       }
-      const rooms = await storage.getFloorplanRoomsByProjectId(allProjects[0].id);
+      
+      const projectId = allProjects[0].id;
+      const rooms = await storage.getFloorplanRoomsByProjectId(projectId);
       res.json(rooms);
     } catch (error) {
       console.error("Error fetching public floorplan rooms:", error);
