@@ -23,7 +23,7 @@ import { PreviewModeContext } from "@/contexts/PreviewModeContext";
 import LandingPage from "./LandingPage";
 import { ItemVisibilitySettings } from "@/components/ItemVisibilitySettings";
 import type { PhaseVisibilityOverride, IdeaVisibilityOverride } from "@shared/schema";
-import { Home, LayoutDashboard, Lightbulb, DollarSign, Map, Settings, LogOut, X, Filter, Upload } from "lucide-react";
+import { Home, LayoutDashboard, Lightbulb, DollarSign, Map, Settings, LogOut, X, Filter, Upload, Eye } from "lucide-react";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
@@ -456,11 +456,26 @@ export default function ProjectDashboard() {
               <div className="flex h-full gap-4">
                 {/* Left: Preview */}
                 <div className="flex-1 flex flex-col overflow-hidden">
-                  <div className="mb-4">
-                    <h1 className="text-2xl font-bold">Public Showcase Preview</h1>
-                    <p className="text-sm text-muted-foreground">
-                      Live preview of your public page • Click gear icons on items to customize visibility
-                    </p>
+                  <div className="mb-4 flex items-start justify-between">
+                    <div>
+                      <h1 className="text-2xl font-bold">Public Showcase Preview</h1>
+                      <p className="text-sm text-muted-foreground">
+                        Live preview of your public page • Click gear icons on items to customize visibility
+                      </p>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        // Open the actual public page in a new tab
+                        window.open('/public', '_blank');
+                      }}
+                      data-testid="button-view-public-site"
+                      className="gap-2"
+                    >
+                      <Eye className="h-4 w-4" />
+                      View Public Site
+                    </Button>
                   </div>
                   <div className="flex-1 overflow-auto border rounded-lg bg-background">
                     <PreviewModeContext.Provider

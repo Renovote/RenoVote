@@ -20,6 +20,9 @@ function Router() {
           <ProjectDashboard />
         )}
       </Route>
+      <Route path="/public">
+        <LandingPage />
+      </Route>
       <Route path="/dashboard">
         <ProjectDashboard />
       </Route>
