@@ -104,23 +104,22 @@ export default function LandingPage() {
       </section>
 
       {/* Interactive Floorplan */}
-      {floorplanRooms && floorplanRooms.length > 0 && (
-        <section className="max-w-7xl mx-auto px-6 py-12">
-          <div className="mb-8">
-            <h2 className="text-3xl font-bold mb-2">Explore by Room</h2>
-            <p className="text-muted-foreground">Click on rooms to filter ideas by location</p>
-          </div>
+      <section className="max-w-7xl mx-auto px-6 py-12">
+        <div className="mb-8">
+          <h2 className="text-3xl font-bold mb-2">Explore by Room</h2>
+          <p className="text-muted-foreground">Click on rooms to filter ideas by location</p>
+        </div>
 
-          <Card className="overflow-hidden">
-            <CardContent className="p-6">
-              <div className="relative w-full" style={{ paddingBottom: "56.25%" }}>
-                <div className="absolute inset-0 bg-gradient-to-br from-muted/40 to-muted/20 border-2 border-muted-foreground/20 rounded-lg flex items-center justify-center">
-                  {floorplanRooms.length === 0 && (
-                    <div className="text-muted-foreground text-sm">
-                      Floorplan rooms will appear here
-                    </div>
-                  )}
-                  {floorplanRooms.map((room) => {
+        <Card className="overflow-hidden">
+          <CardContent className="p-6">
+            <div className="relative w-full" style={{ paddingBottom: "56.25%" }}>
+              <div className="absolute inset-0 bg-gradient-to-br from-muted/40 to-muted/20 border-2 border-muted-foreground/20 rounded-lg flex items-center justify-center">
+                {(!floorplanRooms || floorplanRooms.length === 0) && (
+                  <div className="text-muted-foreground text-sm">
+                    Floorplan rooms will appear here
+                  </div>
+                )}
+                {floorplanRooms && floorplanRooms.map((room) => {
                     const isSelected = selectedRooms.includes(room.name);
                     const x = parseFloat(room.x);
                     const y = parseFloat(room.y);
@@ -172,7 +171,6 @@ export default function LandingPage() {
             </CardContent>
           </Card>
         </section>
-      )}
 
       {/* Project Timeline Slider */}
       {sortedPhases && sortedPhases.length > 0 && (
