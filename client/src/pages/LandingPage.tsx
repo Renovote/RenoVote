@@ -13,7 +13,6 @@ type IdeaSection = "before" | "current" | "planned";
 
 export default function LandingPage() {
   const [selectedRooms, setSelectedRooms] = useState<string[]>([]);
-  const [timelineValue, setTimelineValue] = useState([100]);
   const [activeSection, setActiveSection] = useState<IdeaSection>("current");
 
   const { data: phases } = useQuery<Phase[]>({
@@ -49,32 +48,19 @@ export default function LandingPage() {
     });
   }, [phases]);
 
-  // Get current phase marker position based on slider value
-  const currentPhaseIndex = Math.floor((timelineValue[0] / 100) * Math.max(0, sortedPhases.length - 1));
-
-  // Filter ideas by selected rooms and timeline phase
+  // Filter ideas by selected rooms
   const filteredIdeas = useMemo(() => {
     if (!ideas) return [];
-    let filtered = ideas;
     
     // Filter by selected rooms
     if (selectedRooms.length > 0) {
-      filtered = filtered.filter(idea => 
+      return ideas.filter(idea => 
         idea.rooms && idea.rooms.some(room => selectedRooms.includes(room))
       );
     }
     
-    // Filter by selected phase from timeline (if not at 100%)
-    if (timelineValue[0] < 100 && sortedPhases.length > 0) {
-      const selectedPhase = sortedPhases[currentPhaseIndex];
-      
-      if (selectedPhase) {
-        filtered = filtered.filter(idea => idea.phaseId === selectedPhase.id);
-      }
-    }
-    
-    return filtered;
-  }, [ideas, selectedRooms, timelineValue, sortedPhases, currentPhaseIndex]);
+    return ideas;
+  }, [ideas, selectedRooms]);
 
   // Organize ideas by status
   const beforeIdeas = filteredIdeas.filter(idea => idea.status === "completed");
@@ -172,82 +158,121 @@ export default function LandingPage() {
           </Card>
         </section>
 
-      {/* Project Timeline Slider */}
+      {/* Project Timeline */}
       {sortedPhases && sortedPhases.length > 0 && (
         <section className="max-w-7xl mx-auto px-6 py-12">
           <div className="mb-8">
             <h2 className="text-3xl font-bold mb-2">Project Timeline</h2>
-            <p className="text-muted-foreground">Explore the renovation phases over time</p>
+            <p className="text-muted-foreground">Visual timeline of renovation phases and milestones</p>
           </div>
 
           <Card>
             <CardContent className="p-8">
-              <div className="space-y-6">
-                <Slider
-                  value={timelineValue}
-                  onValueChange={setTimelineValue}
-                  max={100}
-                  step={1}
-                  className="w-full"
-                  data-testid="slider-timeline"
-                />
-                
-                <div className="flex justify-between items-start">
-                  {sortedPhases.map((phase, index) => (
-                    <div
-                      key={phase.id}
-                      className={`flex flex-col items-center text-center transition-opacity ${
-                        index === currentPhaseIndex ? 'opacity-100' : 'opacity-40'
-                      }`}
-                      style={{ width: `${100 / sortedPhases.length}%` }}
-                    >
-                      <div className={`w-3 h-3 rounded-full mb-2 ${
-                        index === currentPhaseIndex ? 'bg-primary' : 'bg-muted-foreground'
-                      }`} />
-                      <p className="text-xs font-medium mb-1">{phase.name}</p>
-                      <Badge
-                        variant={phase.status === "completed" ? "default" : "secondary"}
-                        className={
-                          phase.status === "completed" 
-                            ? "bg-chart-3 text-white" 
-                            : phase.status === "in-progress"
-                            ? "bg-primary text-primary-foreground"
-                            : ""
-                        }
-                      >
-                        {phase.status === "completed" ? "Done" : phase.status === "in-progress" ? "Active" : "Planned"}
-                      </Badge>
-                      <p className="text-xs text-muted-foreground mt-1">{phase.progress}%</p>
-                    </div>
-                  ))}
-                </div>
+              <div className="space-y-8">
+                {/* Timeline visualization */}
+                <div className="relative">
+                  {/* Horizontal timeline line */}
+                  <div className="absolute left-0 right-0 top-6 h-1 bg-muted" />
+                  
+                  {/* Phase bars */}
+                  <div className="relative space-y-12">
+                    {sortedPhases.map((phase, index) => {
+                      const phaseIdeas = ideas?.filter(idea => idea.phaseId === phase.id) || [];
+                      const cumulativeBudget = sortedPhases
+                        .slice(0, index + 1)
+                        .reduce((sum, p) => sum + Number(p.estimatedCost), 0);
+                      
+                      return (
+                        <div key={phase.id} className="relative">
+                          {/* Phase bar */}
+                          <div className="flex items-start gap-4">
+                            {/* Start marker */}
+                            <div className="flex-shrink-0 w-3 h-3 rounded-full bg-primary ring-4 ring-background z-10" />
+                            
+                            {/* Phase content */}
+                            <div className="flex-1 -mt-1">
+                              <div className={`p-4 rounded-lg border-2 ${
+                                phase.status === "completed"
+                                  ? "bg-chart-3/10 border-chart-3"
+                                  : phase.status === "in-progress"
+                                  ? "bg-primary/10 border-primary"
+                                  : "bg-muted/30 border-muted-foreground/30"
+                              }`}>
+                                <div className="flex items-start justify-between gap-4 mb-2">
+                                  <div>
+                                    <h3 className="font-semibold text-lg">{phase.name}</h3>
+                                    {phase.description && (
+                                      <p className="text-sm text-muted-foreground mt-1">
+                                        {phase.description}
+                                      </p>
+                                    )}
+                                  </div>
+                                  <Badge
+                                    variant={phase.status === "completed" ? "default" : "secondary"}
+                                    className={
+                                      phase.status === "completed" 
+                                        ? "bg-chart-3 text-white" 
+                                        : phase.status === "in-progress"
+                                        ? "bg-primary text-primary-foreground"
+                                        : ""
+                                    }
+                                  >
+                                    {phase.status === "completed" ? "Done" : phase.status === "in-progress" ? "Active" : "Planned"}
+                                  </Badge>
+                                </div>
+                                
+                                <div className="flex flex-wrap gap-4 text-sm mt-3">
+                                  <div>
+                                    <span className="text-muted-foreground">Phase Budget:</span>{" "}
+                                    <span className="font-semibold">
+                                      ${Number(phase.estimatedCost).toLocaleString()}
+                                    </span>
+                                  </div>
+                                  <div>
+                                    <span className="text-muted-foreground">Cumulative:</span>{" "}
+                                    <span className="font-semibold">
+                                      ${cumulativeBudget.toLocaleString()}
+                                    </span>
+                                  </div>
+                                  <div>
+                                    <span className="text-muted-foreground">Progress:</span>{" "}
+                                    <span className="font-semibold">{phase.progress}%</span>
+                                  </div>
+                                  <div>
+                                    <span className="text-muted-foreground">Ideas:</span>{" "}
+                                    <span className="font-semibold">{phaseIdeas.length}</span>
+                                  </div>
+                                </div>
 
-                {sortedPhases[currentPhaseIndex] && (
-                  <Card className="bg-muted/30">
-                    <CardHeader>
-                      <CardTitle className="text-lg">{sortedPhases[currentPhaseIndex].name}</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      {sortedPhases[currentPhaseIndex].description && (
-                        <p className="text-sm text-muted-foreground mb-3">
-                          {sortedPhases[currentPhaseIndex].description}
-                        </p>
-                      )}
-                      <div className="flex gap-6 text-sm">
-                        <div>
-                          <span className="text-muted-foreground">Budget:</span>{" "}
-                          <span className="font-semibold">
-                            ${Number(sortedPhases[currentPhaseIndex].estimatedCost).toLocaleString()}
-                          </span>
+                                {/* Idea markers */}
+                                {phaseIdeas.length > 0 && (
+                                  <div className="mt-4 flex flex-wrap gap-2">
+                                    {phaseIdeas.map((idea) => (
+                                      <div
+                                        key={idea.id}
+                                        className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-background border text-xs"
+                                        data-testid={`timeline-idea-${idea.id}`}
+                                      >
+                                        <div className={`w-2 h-2 rounded-full ${
+                                          idea.status === "completed"
+                                            ? "bg-chart-3"
+                                            : idea.status === "in-progress"
+                                            ? "bg-primary"
+                                            : "bg-muted-foreground"
+                                        }`} />
+                                        <span>{idea.title}</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </div>
                         </div>
-                        <div>
-                          <span className="text-muted-foreground">Progress:</span>{" "}
-                          <span className="font-semibold">{sortedPhases[currentPhaseIndex].progress}%</span>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                )}
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             </CardContent>
           </Card>
