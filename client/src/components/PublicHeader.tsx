@@ -2,12 +2,14 @@ import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "./ThemeToggle";
 import { Home, LogIn } from "lucide-react";
 import { useLocation } from "wouter";
+import { usePreviewMode } from "@/contexts/PreviewModeContext";
 
 export function PublicHeader() {
   const [, setLocation] = useLocation();
+  const { inPreviewMode } = usePreviewMode();
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 backdrop-blur-xl bg-background/80 border-b border-border">
+    <header className={`${inPreviewMode ? 'sticky' : 'fixed'} top-0 left-0 right-0 z-50 backdrop-blur-xl bg-background/80 border-b border-border`}>
       <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
         <div className="flex items-center gap-2 cursor-pointer" onClick={() => setLocation("/")}>
           <Home className="h-6 w-6 text-primary" />
