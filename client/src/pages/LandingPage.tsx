@@ -34,13 +34,13 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
     queryKey: inPreviewMode && projectId 
       ? ["/api/projects", projectId, "phases"]
       : ["/api/projects/default/phases"],
-    queryFn: inPreviewMode && projectId
-      ? async () => {
-          const res = await fetch(`/api/projects/${projectId}/phases`);
-          if (!res.ok) throw new Error("Failed to fetch phases");
-          return res.json();
-        }
-      : undefined,
+    ...(inPreviewMode && projectId ? {
+      queryFn: async () => {
+        const res = await fetch(`/api/projects/${projectId}/phases`);
+        if (!res.ok) throw new Error("Failed to fetch phases");
+        return res.json();
+      }
+    } : {}),
     retry: false,
   });
 
@@ -48,13 +48,13 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
     queryKey: inPreviewMode && projectId
       ? ["/api/projects", projectId, "ideas"]
       : ["/api/projects/default/ideas"],
-    queryFn: inPreviewMode && projectId
-      ? async () => {
-          const res = await fetch(`/api/projects/${projectId}/ideas`);
-          if (!res.ok) throw new Error("Failed to fetch ideas");
-          return res.json();
-        }
-      : undefined,
+    ...(inPreviewMode && projectId ? {
+      queryFn: async () => {
+        const res = await fetch(`/api/projects/${projectId}/ideas`);
+        if (!res.ok) throw new Error("Failed to fetch ideas");
+        return res.json();
+      }
+    } : {}),
     retry: false,
   });
 
@@ -62,13 +62,13 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
     queryKey: inPreviewMode && projectId
       ? ["/api/projects", projectId, "floorplan-rooms"]
       : ["/api/projects/default/floorplan-rooms"],
-    queryFn: inPreviewMode && projectId
-      ? async () => {
-          const res = await fetch(`/api/projects/${projectId}/floorplan-rooms`);
-          if (!res.ok) throw new Error("Failed to fetch floorplan rooms");
-          return res.json();
-        }
-      : undefined,
+    ...(inPreviewMode && projectId ? {
+      queryFn: async () => {
+        const res = await fetch(`/api/projects/${projectId}/floorplan-rooms`);
+        if (!res.ok) throw new Error("Failed to fetch floorplan rooms");
+        return res.json();
+      }
+    } : {}),
     retry: false,
   });
 
