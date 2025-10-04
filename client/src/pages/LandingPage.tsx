@@ -100,6 +100,27 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
     enabled: !!projectId && inPreviewMode,
   });
 
+  // Filter to only public items in preview mode (to match what public page shows)
+  const publicPhases = useMemo(() => {
+    if (!phases) return [];
+    if (inPreviewMode) {
+      // In preview mode, only show public items to match what public page will show
+      return phases.filter(p => p.isPublic);
+    }
+    // In actual public mode, backend already filtered to public only
+    return phases;
+  }, [phases, inPreviewMode]);
+
+  const publicIdeas = useMemo(() => {
+    if (!ideas) return [];
+    if (inPreviewMode) {
+      // In preview mode, only show public items to match what public page will show
+      return ideas.filter(i => i.isPublic);
+    }
+    // In actual public mode, backend already filtered to public only
+    return ideas;
+  }, [ideas, inPreviewMode]);
+
   // Helper function to get effective visibility settings for an item
   const getEffectiveVisibility = (
     itemId: string,
@@ -132,15 +153,15 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
 
   // Sort timeline phases by start date
   const sortedPhases = useMemo(() => {
-    if (!phases) return [];
-    return [...phases]
+    if (!publicPhases) return [];
+    return [...publicPhases]
       .filter(p => p.startDate && p.endDate) // Only show phases with dates
       .sort((a, b) => {
         const dateA = a.startDate ? new Date(a.startDate).getTime() : 0;
         const dateB = b.startDate ? new Date(b.startDate).getTime() : 0;
         return dateA - dateB;
       });
-  }, [phases]);
+  }, [publicPhases]);
 
   // Calculate timeline range
   const timelineRange = useMemo(() => {
@@ -208,17 +229,17 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
 
   // Filter ideas by selected rooms
   const filteredIdeas = useMemo(() => {
-    if (!ideas) return [];
+    if (!publicIdeas) return [];
     
     // Filter by selected rooms
     if (selectedRooms.length > 0) {
-      return ideas.filter(idea => 
+      return publicIdeas.filter(idea => 
         idea.rooms && idea.rooms.some(room => selectedRooms.includes(room))
       );
     }
     
-    return ideas;
-  }, [ideas, selectedRooms]);
+    return publicIdeas;
+  }, [publicIdeas, selectedRooms]);
 
   // Organize ideas by status
   const beforeIdeas = filteredIdeas.filter(idea => idea.status === "completed");
@@ -381,7 +402,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
                     const isAfterSelected = phaseStart > timelineDate;
                     const isActive = !isBeforeSelected && !isAfterSelected;
                     
-                    const phaseIdeas = ideas?.filter(idea => idea.phaseId === phase.id) || [];
+                    const phaseIdeas = publicIdeas?.filter(idea => idea.phaseId === phase.id) || [];
                     
                     return (
                       <div
