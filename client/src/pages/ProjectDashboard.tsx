@@ -474,7 +474,7 @@ export default function ProjectDashboard() {
                         },
                       }}
                     >
-                      <LandingPage />
+                      <LandingPage projectId={currentProject?.id} />
                     </PreviewModeContext.Provider>
                   </div>
                 </div>

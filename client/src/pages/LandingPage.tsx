@@ -6,28 +6,41 @@ import { Slider } from "@/components/ui/slider";
 import { IdeaCard } from "@/components/IdeaCard";
 import { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { Phase, Idea, FloorplanRoom } from "@shared/schema";
+import type { Phase, Idea, FloorplanRoom, PhaseVisibilityOverride } from "@shared/schema";
 import heroImage from "@assets/generated_images/Hero_renovation_showcase_image_df482ec3.png";
+import { usePreviewMode } from "@/contexts/PreviewModeContext";
+import { Settings } from "lucide-react";
 
 type IdeaSection = "before" | "current" | "planned";
 
-export default function LandingPage() {
+interface LandingPageProps {
+  projectId?: string;
+}
+
+export default function LandingPage({ projectId }: LandingPageProps = {}) {
   const [selectedRooms, setSelectedRooms] = useState<string[]>([]);
   const [activeSection, setActiveSection] = useState<IdeaSection>("current");
   const [timelineDate, setTimelineDate] = useState<Date>(new Date());
+  const { inPreviewMode, onEditPhase, onEditIdea } = usePreviewMode();
 
   const { data: phases } = useQuery<Phase[]>({
-    queryKey: ["/api/projects", "default", "phases"],
+    queryKey: inPreviewMode && projectId 
+      ? ["/api/projects", projectId, "phases"]
+      : ["/api/projects", "default", "phases"],
     retry: false,
   });
 
   const { data: ideas } = useQuery<(Idea & { votes: number })[]>({
-    queryKey: ["/api/projects", "default", "ideas"],
+    queryKey: inPreviewMode && projectId
+      ? ["/api/projects", projectId, "ideas"]
+      : ["/api/projects", "default", "ideas"],
     retry: false,
   });
 
   const { data: floorplanRooms } = useQuery<FloorplanRoom[]>({
-    queryKey: ["/api/projects", "default", "floorplan-rooms"],
+    queryKey: inPreviewMode && projectId
+      ? ["/api/projects", projectId, "floorplan-rooms"]
+      : ["/api/projects", "default", "floorplan-rooms"],
     retry: false,
   });
 
@@ -295,7 +308,7 @@ export default function LandingPage() {
                     return (
                       <div
                         key={phase.id}
-                        className="absolute"
+                        className="absolute group/phase"
                         style={{
                           left: `${startPercent}%`,
                           width: `${widthPercent}%`,
@@ -317,6 +330,20 @@ export default function LandingPage() {
                               {phase.name}
                             </span>
                           </div>
+                          
+                          {/* Gear icon for preview mode */}
+                          {inPreviewMode && onEditPhase && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onEditPhase(phase, null);
+                              }}
+                              className="absolute right-1 top-1 p-1 rounded bg-background/80 hover:bg-background border border-border hover-elevate opacity-0 group-hover/phase:opacity-100 transition-opacity"
+                              data-testid={`button-edit-visibility-${phase.id}`}
+                            >
+                              <Settings className="h-3 w-3" />
+                            </button>
+                          )}
                           
                           {/* Idea markers */}
                           {phaseIdeas.map((idea) => {
