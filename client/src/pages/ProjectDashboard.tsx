@@ -19,7 +19,10 @@ import { FloorplanViewer } from "@/components/FloorplanViewer";
 import { CostBreakdown } from "@/components/CostBreakdown";
 import { AddIdeaDialog } from "@/components/AddIdeaDialog";
 import { AddPhaseDialog } from "@/components/AddPhaseDialog";
-import { PublishPreviewOverlay } from "@/components/PublishPreviewOverlay";
+import { PreviewModeContext } from "@/contexts/PreviewModeContext";
+import LandingPage from "./LandingPage";
+import { ItemVisibilitySettings } from "@/components/ItemVisibilitySettings";
+import type { PhaseVisibilityOverride, IdeaVisibilityOverride } from "@shared/schema";
 import { Home, LayoutDashboard, Lightbulb, DollarSign, Map, Settings, LogOut, X, Filter, Upload } from "lucide-react";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -52,6 +55,11 @@ export default function ProjectDashboard() {
   const [activeView, setActiveView] = useState("overview");
   const [selectedRoom, setSelectedRoom] = useState<string | null>(null);
   const [selectedPhase, setSelectedPhase] = useState<string | null>(null);
+  const [editingItem, setEditingItem] = useState<{
+    type: "phase" | "idea";
+    item: Phase | Idea;
+    override: PhaseVisibilityOverride | IdeaVisibilityOverride | null;
+  } | null>(null);
   const { user } = useAuth();
 
   const { data: projects, isLoading: loadingProjects } = useQuery<Project[]>({
@@ -445,67 +453,153 @@ export default function ProjectDashboard() {
             )}
 
             {activeView === "publish" && (
-              <div className="space-y-6 max-w-screen-2xl mx-auto">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h1 className="text-3xl font-bold">Publish Management</h1>
-                    <p className="text-muted-foreground">Control what gets published to the public showcase</p>
+              <div className="flex h-full gap-4">
+                {/* Left: Preview */}
+                <div className="flex-1 flex flex-col overflow-hidden">
+                  <div className="mb-4">
+                    <h1 className="text-2xl font-bold">Public Showcase Preview</h1>
+                    <p className="text-sm text-muted-foreground">
+                      Live preview of your public page • Click gear icons on items to customize visibility
+                    </p>
                   </div>
-                  <PublishPreviewOverlay 
-                    projectId={currentProject?.id}
-                    phases={phases}
-                    ideas={ideas}
-                  />
+                  <div className="flex-1 overflow-auto border rounded-lg bg-background">
+                    <PreviewModeContext.Provider
+                      value={{
+                        inPreviewMode: true,
+                        onEditPhase: (phase, override) => {
+                          setEditingItem({ type: "phase", item: phase, override: override || null });
+                        },
+                        onEditIdea: (idea, override) => {
+                          setEditingItem({ type: "idea", item: idea, override: override || null });
+                        },
+                      }}
+                    >
+                      <LandingPage />
+                    </PreviewModeContext.Provider>
+                  </div>
                 </div>
 
-                <div className="bg-card rounded-lg p-12 border text-center">
-                  <div className="max-w-md mx-auto space-y-4">
-                    <Upload className="h-16 w-16 mx-auto text-muted-foreground opacity-50" />
-                    <div>
-                      <h2 className="text-xl font-semibold mb-2">Preview Your Public Showcase</h2>
-                      <p className="text-muted-foreground">
-                        See exactly how your content will appear on the public page, toggle visibility settings with live preview, and publish items when you're ready.
-                      </p>
-                    </div>
-                    <div className="pt-4">
-                      <PublishPreviewOverlay 
-                        projectId={currentProject?.id}
-                        phases={phases}
-                        ideas={ideas}
-                      />
-                    </div>
-                    
-                    {phases && ideas && (
-                      <div className="pt-4 flex justify-center gap-6 text-sm text-muted-foreground">
-                        <div>
-                          <span className="font-medium">{phases.filter(p => p.isPublic).length}</span> of <span className="font-medium">{phases.length}</span> phases public
+                {/* Right: Settings */}
+                <div className="w-80 flex flex-col overflow-hidden">
+                  <div className="mb-4">
+                    <h2 className="text-xl font-semibold">Visibility Settings</h2>
+                    <p className="text-sm text-muted-foreground">
+                      Control what appears on the public showcase
+                    </p>
+                  </div>
+                  <div className="flex-1 overflow-auto space-y-6">
+                    {/* Global Defaults Section */}
+                    <div className="bg-card border rounded-lg p-4 space-y-4">
+                      <div>
+                        <h3 className="font-semibold mb-1">Defaults for New Items</h3>
+                        <p className="text-xs text-muted-foreground">
+                          These settings apply when you create new phases or ideas
+                        </p>
+                      </div>
+
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <Label htmlFor="default-public" className="flex-1">
+                            <div className="text-sm">New items start public</div>
+                          </Label>
+                          <Switch
+                            id="default-public"
+                            checked={visibilitySettings?.defaultNewItemsPublic ?? false}
+                            onCheckedChange={(checked) => {
+                              updateVisibilitySettings.mutate({ defaultNewItemsPublic: checked });
+                            }}
+                            data-testid="switch-default-public"
+                          />
                         </div>
-                        <div>
-                          <span className="font-medium">{ideas.filter(i => i.isPublic).length}</span> of <span className="font-medium">{ideas.length}</span> ideas public
+
+                        <div className="flex items-center justify-between">
+                          <Label htmlFor="default-show-prices" className="flex-1">
+                            <div className="text-sm">Show prices by default</div>
+                          </Label>
+                          <Switch
+                            id="default-show-prices"
+                            checked={visibilitySettings?.showPricesPublic ?? true}
+                            onCheckedChange={(checked) => {
+                              updateVisibilitySettings.mutate({ showPricesPublic: checked });
+                            }}
+                            data-testid="switch-show-prices"
+                          />
+                        </div>
+
+                        <div className="flex items-center justify-between">
+                          <Label htmlFor="default-show-progress" className="flex-1">
+                            <div className="text-sm">Show progress by default</div>
+                          </Label>
+                          <Switch
+                            id="default-show-progress"
+                            checked={visibilitySettings?.showProgressPublic ?? true}
+                            onCheckedChange={(checked) => {
+                              updateVisibilitySettings.mutate({ showProgressPublic: checked });
+                            }}
+                            data-testid="switch-show-progress"
+                          />
+                        </div>
+
+                        <div className="flex items-center justify-between">
+                          <Label htmlFor="default-show-dates" className="flex-1">
+                            <div className="text-sm">Show dates by default</div>
+                          </Label>
+                          <Switch
+                            id="default-show-dates"
+                            checked={visibilitySettings?.showDatesPublic ?? true}
+                            onCheckedChange={(checked) => {
+                              updateVisibilitySettings.mutate({ showDatesPublic: checked });
+                            }}
+                            data-testid="switch-show-dates"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Stats Section */}
+                    {phases && ideas && (
+                      <div className="bg-card border rounded-lg p-4 space-y-2">
+                        <h3 className="font-semibold mb-2">Published Content</h3>
+                        <div className="space-y-1 text-sm">
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Public Phases:</span>
+                            <span className="font-medium">
+                              {phases.filter(p => p.isPublic).length} of {phases.length}
+                            </span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Public Ideas:</span>
+                            <span className="font-medium">
+                              {ideas.filter(i => i.isPublic).length} of {ideas.length}
+                            </span>
+                          </div>
                         </div>
                       </div>
                     )}
 
-                    <div className="pt-2">
-                      <div className="flex items-center justify-between p-3 border rounded-md bg-muted/30">
-                        <div className="space-y-0.5 text-left">
-                          <Label htmlFor="default-public-inline">Default New Items to Public</Label>
-                          <p className="text-xs text-muted-foreground">
-                            New phases and ideas will be public by default
-                          </p>
-                        </div>
-                        <Switch
-                          id="default-public-inline"
-                          checked={visibilitySettings?.defaultNewItemsPublic ?? false}
-                          onCheckedChange={(checked) => {
-                            updateVisibilitySettings.mutate({ defaultNewItemsPublic: checked });
-                          }}
-                          data-testid="switch-default-public"
-                        />
-                      </div>
+                    {/* Instructions */}
+                    <div className="bg-muted/50 border rounded-lg p-4 space-y-2">
+                      <h3 className="font-semibold text-sm">How to customize</h3>
+                      <ul className="text-xs text-muted-foreground space-y-1">
+                        <li>• Click gear icons on items in the preview to override their visibility</li>
+                        <li>• Per-item overrides take precedence over these defaults</li>
+                        <li>• Changes update instantly in the preview</li>
+                      </ul>
                     </div>
                   </div>
                 </div>
+
+                {/* Item editing drawer */}
+                {editingItem && (
+                  <ItemVisibilitySettings
+                    open={!!editingItem}
+                    onClose={() => setEditingItem(null)}
+                    type={editingItem.type}
+                    item={editingItem.item}
+                    override={editingItem.override}
+                    projectId={currentProject?.id}
+                  />
+                )}
               </div>
             )}
           </main>
