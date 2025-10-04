@@ -14,6 +14,7 @@ type IdeaSection = "before" | "current" | "planned";
 export default function LandingPage() {
   const [selectedRooms, setSelectedRooms] = useState<string[]>([]);
   const [activeSection, setActiveSection] = useState<IdeaSection>("current");
+  const [timelineDate, setTimelineDate] = useState<Date>(new Date());
 
   const { data: phases } = useQuery<Phase[]>({
     queryKey: ["/api/projects", "default", "phases"],
@@ -38,15 +39,67 @@ export default function LandingPage() {
     );
   };
 
-  // Sort timeline phases by progress
+  // Sort timeline phases by start date
   const sortedPhases = useMemo(() => {
     if (!phases) return [];
-    return [...phases].sort((a, b) => {
-      if (a.status === "completed" && b.status !== "completed") return -1;
-      if (a.status !== "completed" && b.status === "completed") return 1;
-      return a.progress - b.progress;
-    });
+    return [...phases]
+      .filter(p => p.startDate && p.endDate) // Only show phases with dates
+      .sort((a, b) => {
+        const dateA = a.startDate ? new Date(a.startDate).getTime() : 0;
+        const dateB = b.startDate ? new Date(b.startDate).getTime() : 0;
+        return dateA - dateB;
+      });
   }, [phases]);
+
+  // Calculate timeline range
+  const timelineRange = useMemo(() => {
+    if (sortedPhases.length === 0) return { start: new Date(), end: new Date() };
+    
+    const dates = sortedPhases.flatMap(p => [
+      p.startDate ? new Date(p.startDate) : null,
+      p.endDate ? new Date(p.endDate) : null
+    ]).filter(d => d !== null) as Date[];
+    
+    if (dates.length === 0) return { start: new Date(), end: new Date() };
+    
+    return {
+      start: new Date(Math.min(...dates.map(d => d.getTime()))),
+      end: new Date(Math.max(...dates.map(d => d.getTime())))
+    };
+  }, [sortedPhases]);
+
+  // Convert slider value to date
+  const sliderToDate = (value: number) => {
+    const range = timelineRange.end.getTime() - timelineRange.start.getTime();
+    return new Date(timelineRange.start.getTime() + (range * value / 100));
+  };
+
+  // Convert date to slider value
+  const dateToSlider = (date: Date) => {
+    const range = timelineRange.end.getTime() - timelineRange.start.getTime();
+    if (range === 0) return 50;
+    const position = date.getTime() - timelineRange.start.getTime();
+    return Math.max(0, Math.min(100, (position / range) * 100));
+  };
+
+  // Initialize slider to today's position
+  const [sliderValue, setSliderValue] = useState(() => {
+    const today = new Date();
+    return dateToSlider(today);
+  });
+
+  // Update timeline date when slider changes
+  const handleSliderChange = (value: number[]) => {
+    setSliderValue(value[0]);
+    setTimelineDate(sliderToDate(value[0]));
+  };
+
+  // Calculate cumulative budget up to selected date
+  const cumulativeBudget = useMemo(() => {
+    return sortedPhases
+      .filter(p => p.endDate && new Date(p.endDate) <= timelineDate)
+      .reduce((sum, p) => sum + Number(p.estimatedCost), 0);
+  }, [sortedPhases, timelineDate]);
 
   // Filter ideas by selected rooms
   const filteredIdeas = useMemo(() => {
@@ -158,119 +211,141 @@ export default function LandingPage() {
           </Card>
         </section>
 
-      {/* Project Timeline */}
+      {/* Project Timeline Scrubber */}
       {sortedPhases && sortedPhases.length > 0 && (
         <section className="max-w-7xl mx-auto px-6 py-12">
           <div className="mb-8">
             <h2 className="text-3xl font-bold mb-2">Project Timeline</h2>
-            <p className="text-muted-foreground">Visual timeline of renovation phases and milestones</p>
+            <p className="text-muted-foreground">
+              Scrub through time to see the project evolve from {timelineRange.start.toLocaleDateString()} to {timelineRange.end.toLocaleDateString()}
+            </p>
           </div>
 
           <Card>
             <CardContent className="p-8">
-              <div className="space-y-8">
-                {/* Timeline visualization */}
-                <div className="relative">
-                  {/* Horizontal timeline line */}
-                  <div className="absolute left-0 right-0 top-6 h-1 bg-muted" />
+              <div className="space-y-6">
+                {/* Timeline scrubber control */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">
+                      {timelineRange.start.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+                    </span>
+                    <div className="text-center">
+                      <div className="font-semibold text-lg">
+                        {timelineDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {timelineDate.toDateString() === new Date().toDateString() ? "Today" : "Selected Date"}
+                      </div>
+                    </div>
+                    <span className="text-muted-foreground">
+                      {timelineRange.end.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+                    </span>
+                  </div>
                   
-                  {/* Phase bars */}
-                  <div className="relative space-y-12">
-                    {sortedPhases.map((phase, index) => {
-                      const phaseIdeas = ideas?.filter(idea => idea.phaseId === phase.id) || [];
-                      const cumulativeBudget = sortedPhases
-                        .slice(0, index + 1)
-                        .reduce((sum, p) => sum + Number(p.estimatedCost), 0);
-                      
-                      return (
-                        <div key={phase.id} className="relative">
-                          {/* Phase bar */}
-                          <div className="flex items-start gap-4">
-                            {/* Start marker */}
-                            <div className="flex-shrink-0 w-3 h-3 rounded-full bg-primary ring-4 ring-background z-10" />
-                            
-                            {/* Phase content */}
-                            <div className="flex-1 -mt-1">
-                              <div className={`p-4 rounded-lg border-2 ${
-                                phase.status === "completed"
-                                  ? "bg-chart-3/10 border-chart-3"
-                                  : phase.status === "in-progress"
-                                  ? "bg-primary/10 border-primary"
-                                  : "bg-muted/30 border-muted-foreground/30"
-                              }`}>
-                                <div className="flex items-start justify-between gap-4 mb-2">
-                                  <div>
-                                    <h3 className="font-semibold text-lg">{phase.name}</h3>
-                                    {phase.description && (
-                                      <p className="text-sm text-muted-foreground mt-1">
-                                        {phase.description}
-                                      </p>
-                                    )}
-                                  </div>
-                                  <Badge
-                                    variant={phase.status === "completed" ? "default" : "secondary"}
-                                    className={
-                                      phase.status === "completed" 
-                                        ? "bg-chart-3 text-white" 
-                                        : phase.status === "in-progress"
-                                        ? "bg-primary text-primary-foreground"
-                                        : ""
-                                    }
-                                  >
-                                    {phase.status === "completed" ? "Done" : phase.status === "in-progress" ? "Active" : "Planned"}
-                                  </Badge>
-                                </div>
-                                
-                                <div className="flex flex-wrap gap-4 text-sm mt-3">
-                                  <div>
-                                    <span className="text-muted-foreground">Phase Budget:</span>{" "}
-                                    <span className="font-semibold">
-                                      ${Number(phase.estimatedCost).toLocaleString()}
-                                    </span>
-                                  </div>
-                                  <div>
-                                    <span className="text-muted-foreground">Cumulative:</span>{" "}
-                                    <span className="font-semibold">
-                                      ${cumulativeBudget.toLocaleString()}
-                                    </span>
-                                  </div>
-                                  <div>
-                                    <span className="text-muted-foreground">Progress:</span>{" "}
-                                    <span className="font-semibold">{phase.progress}%</span>
-                                  </div>
-                                  <div>
-                                    <span className="text-muted-foreground">Ideas:</span>{" "}
-                                    <span className="font-semibold">{phaseIdeas.length}</span>
-                                  </div>
-                                </div>
+                  <Slider
+                    value={[sliderValue]}
+                    onValueChange={handleSliderChange}
+                    max={100}
+                    step={0.1}
+                    className="w-full"
+                    data-testid="slider-timeline"
+                  />
+                </div>
 
-                                {/* Idea markers */}
-                                {phaseIdeas.length > 0 && (
-                                  <div className="mt-4 flex flex-wrap gap-2">
-                                    {phaseIdeas.map((idea) => (
-                                      <div
-                                        key={idea.id}
-                                        className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-background border text-xs"
-                                        data-testid={`timeline-idea-${idea.id}`}
-                                      >
-                                        <div className={`w-2 h-2 rounded-full ${
-                                          idea.status === "completed"
-                                            ? "bg-chart-3"
-                                            : idea.status === "in-progress"
-                                            ? "bg-primary"
-                                            : "bg-muted-foreground"
-                                        }`} />
-                                        <span>{idea.title}</span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
+                {/* Horizontal phase bars */}
+                <div className="relative min-h-[300px] border rounded-lg p-6 bg-muted/30">
+                  <div className="absolute left-6 right-6 top-1/2 h-0.5 bg-muted-foreground/20" />
+                  
+                  {sortedPhases.map((phase, index) => {
+                    if (!phase.startDate || !phase.endDate) return null;
+                    
+                    const phaseStart = new Date(phase.startDate);
+                    const phaseEnd = new Date(phase.endDate);
+                    const totalRange = timelineRange.end.getTime() - timelineRange.start.getTime();
+                    
+                    // Calculate position and width as percentage
+                    const startPercent = ((phaseStart.getTime() - timelineRange.start.getTime()) / totalRange) * 100;
+                    const widthPercent = ((phaseEnd.getTime() - phaseStart.getTime()) / totalRange) * 100;
+                    
+                    // Determine if this phase is active, completed, or upcoming relative to selected date
+                    const isBeforeSelected = phaseEnd < timelineDate;
+                    const isAfterSelected = phaseStart > timelineDate;
+                    const isActive = !isBeforeSelected && !isAfterSelected;
+                    
+                    const phaseIdeas = ideas?.filter(idea => idea.phaseId === phase.id) || [];
+                    
+                    return (
+                      <div
+                        key={phase.id}
+                        className="absolute"
+                        style={{
+                          left: `${startPercent}%`,
+                          width: `${widthPercent}%`,
+                          top: `${40 + (index * 60)}px`
+                        }}
+                      >
+                        {/* Phase bar */}
+                        <div
+                          className={`relative h-12 rounded-lg border-2 transition-all ${
+                            isBeforeSelected
+                              ? "bg-chart-3/30 border-chart-3"
+                              : isActive
+                              ? "bg-primary/30 border-primary"
+                              : "bg-muted/50 border-muted-foreground/30"
+                          }`}
+                        >
+                          <div className="absolute inset-0 flex items-center justify-center">
+                            <span className="text-xs font-semibold truncate px-2">
+                              {phase.name}
+                            </span>
                           </div>
+                          
+                          {/* Idea markers */}
+                          {phaseIdeas.map((idea) => {
+                            if (!idea.plannedDate) return null;
+                            const ideaDate = new Date(idea.plannedDate);
+                            const ideaPercent = ((ideaDate.getTime() - phaseStart.getTime()) / (phaseEnd.getTime() - phaseStart.getTime())) * 100;
+                            
+                            return (
+                              <div
+                                key={idea.id}
+                                className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2"
+                                style={{ left: `${ideaPercent}%` }}
+                                title={idea.title}
+                              >
+                                <div className={`w-3 h-3 rounded-full border-2 border-background ${
+                                  idea.status === "completed"
+                                    ? "bg-chart-3"
+                                    : idea.status === "in-progress"
+                                    ? "bg-primary"
+                                    : "bg-muted-foreground"
+                                }`} />
+                              </div>
+                            );
+                          })}
                         </div>
-                      );
-                    })}
+                        
+                        {/* Phase label below bar */}
+                        <div className="mt-1 text-xs text-center text-muted-foreground">
+                          ${Number(phase.estimatedCost).toLocaleString()}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Budget summary */}
+                <div className="flex items-center justify-between p-4 bg-muted/30 rounded-lg">
+                  <div>
+                    <div className="text-sm text-muted-foreground">Cumulative Budget (up to selected date)</div>
+                    <div className="text-2xl font-bold">${cumulativeBudget.toLocaleString()}</div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-sm text-muted-foreground">Total Project Budget</div>
+                    <div className="text-xl font-semibold">
+                      ${sortedPhases.reduce((sum, p) => sum + Number(p.estimatedCost), 0).toLocaleString()}
+                    </div>
                   </div>
                 </div>
               </div>
