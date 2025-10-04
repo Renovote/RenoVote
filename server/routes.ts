@@ -1,15 +1,320 @@
-import type { Express } from "express";
+import type { Express, Request } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { setupAuth, isAuthenticated } from "./replitAuth";
+import { 
+  insertProjectSchema, 
+  insertPhaseSchema, 
+  insertIdeaSchema,
+  insertVoteSchema,
+  insertFloorplanRoomSchema,
+  insertCostItemSchema 
+} from "@shared/schema";
+import multer from "multer";
+import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+
+const s3Client = new S3Client({
+  region: "auto",
+  endpoint: process.env.R2_ENDPOINT,
+  credentials: {
+    accessKeyId: process.env.R2_ACCESS_KEY_ID!,
+    secretAccessKey: process.env.R2_SECRET_ACCESS_KEY!,
+  },
+});
+
+const upload = multer({ storage: multer.memoryStorage() });
+
+interface AuthRequest extends Request {
+  user?: any;
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  await setupAuth(app);
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  // Auth routes
+  app.get('/api/auth/user', isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const user = await storage.getUser(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // Project routes
+  app.get("/api/projects", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const projects = await storage.getProjectsByOwnerId(userId);
+      res.json(projects);
+    } catch (error) {
+      console.error("Error fetching projects:", error);
+      res.status(500).json({ message: "Failed to fetch projects" });
+    }
+  });
+
+  app.get("/api/projects/:id", async (req, res) => {
+    try {
+      const project = await storage.getProject(req.params.id);
+      if (!project) {
+        return res.status(404).json({ message: "Project not found" });
+      }
+      res.json(project);
+    } catch (error) {
+      console.error("Error fetching project:", error);
+      res.status(500).json({ message: "Failed to fetch project" });
+    }
+  });
+
+  app.post("/api/projects", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const data = insertProjectSchema.parse({ ...req.body, ownerId: userId });
+      const project = await storage.createProject(data);
+      res.json(project);
+    } catch (error) {
+      console.error("Error creating project:", error);
+      res.status(400).json({ message: "Failed to create project" });
+    }
+  });
+
+  app.patch("/api/projects/:id", isAuthenticated, async (req, res) => {
+    try {
+      const project = await storage.updateProject(req.params.id, req.body);
+      res.json(project);
+    } catch (error) {
+      console.error("Error updating project:", error);
+      res.status(400).json({ message: "Failed to update project" });
+    }
+  });
+
+  app.delete("/api/projects/:id", isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteProject(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting project:", error);
+      res.status(400).json({ message: "Failed to delete project" });
+    }
+  });
+
+  // Phase routes
+  app.get("/api/projects/:projectId/phases", async (req, res) => {
+    try {
+      const phases = await storage.getPhasesByProjectId(req.params.projectId);
+      res.json(phases);
+    } catch (error) {
+      console.error("Error fetching phases:", error);
+      res.status(500).json({ message: "Failed to fetch phases" });
+    }
+  });
+
+  app.post("/api/phases", isAuthenticated, async (req, res) => {
+    try {
+      const data = insertPhaseSchema.parse(req.body);
+      const phase = await storage.createPhase(data);
+      res.json(phase);
+    } catch (error) {
+      console.error("Error creating phase:", error);
+      res.status(400).json({ message: "Failed to create phase" });
+    }
+  });
+
+  app.patch("/api/phases/:id", isAuthenticated, async (req, res) => {
+    try {
+      const phase = await storage.updatePhase(req.params.id, req.body);
+      res.json(phase);
+    } catch (error) {
+      console.error("Error updating phase:", error);
+      res.status(400).json({ message: "Failed to update phase" });
+    }
+  });
+
+  app.delete("/api/phases/:id", isAuthenticated, async (req, res) => {
+    try {
+      await storage.deletePhase(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting phase:", error);
+      res.status(400).json({ message: "Failed to delete phase" });
+    }
+  });
+
+  // Idea routes
+  app.get("/api/projects/:projectId/ideas", async (req, res) => {
+    try {
+      const ideas = await storage.getIdeasByProjectId(req.params.projectId);
+      const ideasWithVotes = await Promise.all(
+        ideas.map(async (idea) => {
+          const votes = await storage.getVotesByIdeaId(idea.id);
+          const totalVotes = votes.reduce((sum, vote) => sum + vote.value, 0);
+          return { ...idea, votes: totalVotes };
+        })
+      );
+      res.json(ideasWithVotes);
+    } catch (error) {
+      console.error("Error fetching ideas:", error);
+      res.status(500).json({ message: "Failed to fetch ideas" });
+    }
+  });
+
+  app.post("/api/ideas", isAuthenticated, upload.single("image"), async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      let imageUrl = req.body.imageUrl;
+
+      if (req.file) {
+        const filename = `ideas/${Date.now()}-${req.file.originalname}`;
+        await s3Client.send(
+          new PutObjectCommand({
+            Bucket: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!,
+            Key: `${process.env.PRIVATE_OBJECT_DIR}/${filename}`,
+            Body: req.file.buffer,
+            ContentType: req.file.mimetype,
+          })
+        );
+        imageUrl = `/${process.env.PRIVATE_OBJECT_DIR}/${filename}`;
+      }
+
+      const data = insertIdeaSchema.parse({
+        ...req.body,
+        rooms: req.body.rooms ? JSON.parse(req.body.rooms) : [],
+        imageUrl,
+        createdById: userId,
+      });
+      const idea = await storage.createIdea(data);
+      res.json(idea);
+    } catch (error) {
+      console.error("Error creating idea:", error);
+      res.status(400).json({ message: "Failed to create idea" });
+    }
+  });
+
+  app.patch("/api/ideas/:id", isAuthenticated, async (req, res) => {
+    try {
+      const idea = await storage.updateIdea(req.params.id, req.body);
+      res.json(idea);
+    } catch (error) {
+      console.error("Error updating idea:", error);
+      res.status(400).json({ message: "Failed to update idea" });
+    }
+  });
+
+  app.delete("/api/ideas/:id", isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteIdea(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting idea:", error);
+      res.status(400).json({ message: "Failed to delete idea" });
+    }
+  });
+
+  // Vote routes
+  app.post("/api/votes", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const data = insertVoteSchema.parse({ ...req.body, userId });
+      const vote = await storage.upsertVote(data);
+      res.json(vote);
+    } catch (error) {
+      console.error("Error creating vote:", error);
+      res.status(400).json({ message: "Failed to create vote" });
+    }
+  });
+
+  app.delete("/api/votes/:ideaId", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      await storage.deleteVote(req.params.ideaId, userId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting vote:", error);
+      res.status(400).json({ message: "Failed to delete vote" });
+    }
+  });
+
+  // Floorplan room routes
+  app.get("/api/projects/:projectId/floorplan-rooms", async (req, res) => {
+    try {
+      const rooms = await storage.getFloorplanRoomsByProjectId(req.params.projectId);
+      res.json(rooms);
+    } catch (error) {
+      console.error("Error fetching floorplan rooms:", error);
+      res.status(500).json({ message: "Failed to fetch floorplan rooms" });
+    }
+  });
+
+  app.post("/api/floorplan-rooms", isAuthenticated, async (req, res) => {
+    try {
+      const data = insertFloorplanRoomSchema.parse(req.body);
+      const room = await storage.createFloorplanRoom(data);
+      res.json(room);
+    } catch (error) {
+      console.error("Error creating floorplan room:", error);
+      res.status(400).json({ message: "Failed to create floorplan room" });
+    }
+  });
+
+  // Cost item routes
+  app.get("/api/phases/:phaseId/cost-items", async (req, res) => {
+    try {
+      const items = await storage.getCostItemsByPhaseId(req.params.phaseId);
+      res.json(items);
+    } catch (error) {
+      console.error("Error fetching cost items:", error);
+      res.status(500).json({ message: "Failed to fetch cost items" });
+    }
+  });
+
+  app.post("/api/cost-items", isAuthenticated, async (req, res) => {
+    try {
+      const data = insertCostItemSchema.parse(req.body);
+      const item = await storage.createCostItem(data);
+      res.json(item);
+    } catch (error) {
+      console.error("Error creating cost item:", error);
+      res.status(400).json({ message: "Failed to create cost item" });
+    }
+  });
+
+  app.patch("/api/cost-items/:id", isAuthenticated, async (req, res) => {
+    try {
+      const item = await storage.updateCostItem(req.params.id, req.body);
+      res.json(item);
+    } catch (error) {
+      console.error("Error updating cost item:", error);
+      res.status(400).json({ message: "Failed to update cost item" });
+    }
+  });
+
+  // Upload floorplan image
+  app.post("/api/upload/floorplan", isAuthenticated, upload.single("floorplan"), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      const filename = `floorplans/${Date.now()}-${req.file.originalname}`;
+      await s3Client.send(
+        new PutObjectCommand({
+          Bucket: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!,
+          Key: `${process.env.PUBLIC_OBJECT_SEARCH_PATHS}/${filename}`,
+          Body: req.file.buffer,
+          ContentType: req.file.mimetype,
+        })
+      );
+
+      const url = `/${process.env.PUBLIC_OBJECT_SEARCH_PATHS}/${filename}`;
+      res.json({ url });
+    } catch (error) {
+      console.error("Error uploading floorplan:", error);
+      res.status(500).json({ message: "Failed to upload floorplan" });
+    }
+  });
 
   const httpServer = createServer(app);
-
   return httpServer;
 }

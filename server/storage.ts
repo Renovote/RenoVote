@@ -1,38 +1,254 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import {
+  users,
+  projects,
+  phases,
+  ideas,
+  votes,
+  floorplanRooms,
+  costItems,
+  type User,
+  type UpsertUser,
+  type Project,
+  type InsertProject,
+  type Phase,
+  type InsertPhase,
+  type Idea,
+  type InsertIdea,
+  type Vote,
+  type InsertVote,
+  type FloorplanRoom,
+  type InsertFloorplanRoom,
+  type CostItem,
+  type InsertCostItem,
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, and, desc, sql } from "drizzle-orm";
 
 export interface IStorage {
+  // User operations (required for Replit Auth)
   getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  upsertUser(user: UpsertUser): Promise<User>;
+
+  // Project operations
+  getProject(id: string): Promise<Project | undefined>;
+  getProjectsByOwnerId(ownerId: string): Promise<Project[]>;
+  createProject(project: InsertProject): Promise<Project>;
+  updateProject(id: string, project: Partial<InsertProject>): Promise<Project>;
+  deleteProject(id: string): Promise<void>;
+
+  // Phase operations
+  getPhase(id: string): Promise<Phase | undefined>;
+  getPhasesByProjectId(projectId: string): Promise<Phase[]>;
+  createPhase(phase: InsertPhase): Promise<Phase>;
+  updatePhase(id: string, phase: Partial<InsertPhase>): Promise<Phase>;
+  deletePhase(id: string): Promise<void>;
+
+  // Idea operations
+  getIdea(id: string): Promise<Idea | undefined>;
+  getIdeasByProjectId(projectId: string): Promise<Idea[]>;
+  createIdea(idea: InsertIdea): Promise<Idea>;
+  updateIdea(id: string, idea: Partial<InsertIdea>): Promise<Idea>;
+  deleteIdea(id: string): Promise<void>;
+
+  // Vote operations
+  getVote(ideaId: string, userId: string): Promise<Vote | undefined>;
+  getVotesByIdeaId(ideaId: string): Promise<Vote[]>;
+  upsertVote(vote: InsertVote): Promise<Vote>;
+  deleteVote(ideaId: string, userId: string): Promise<void>;
+
+  // Floorplan room operations
+  getFloorplanRoomsByProjectId(projectId: string): Promise<FloorplanRoom[]>;
+  createFloorplanRoom(room: InsertFloorplanRoom): Promise<FloorplanRoom>;
+  updateFloorplanRoom(id: string, room: Partial<InsertFloorplanRoom>): Promise<FloorplanRoom>;
+  deleteFloorplanRoom(id: string): Promise<void>;
+
+  // Cost item operations
+  getCostItemsByPhaseId(phaseId: string): Promise<CostItem[]>;
+  createCostItem(item: InsertCostItem): Promise<CostItem>;
+  updateCostItem(id: string, item: Partial<InsertCostItem>): Promise<CostItem>;
+  deleteCostItem(id: string): Promise<void>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
-  }
-
+export class DatabaseStorage implements IStorage {
+  // User operations
   async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
-  }
-
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
-  }
-
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
+    const [user] = await db.select().from(users).where(eq(users.id, id));
     return user;
   }
+
+  async upsertUser(userData: UpsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(userData)
+      .onConflictDoUpdate({
+        target: users.id,
+        set: {
+          ...userData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return user;
+  }
+
+  // Project operations
+  async getProject(id: string): Promise<Project | undefined> {
+    const [project] = await db.select().from(projects).where(eq(projects.id, id));
+    return project;
+  }
+
+  async getProjectsByOwnerId(ownerId: string): Promise<Project[]> {
+    return db.select().from(projects).where(eq(projects.ownerId, ownerId));
+  }
+
+  async createProject(projectData: InsertProject): Promise<Project> {
+    const [project] = await db.insert(projects).values(projectData).returning();
+    return project;
+  }
+
+  async updateProject(id: string, projectData: Partial<InsertProject>): Promise<Project> {
+    const [project] = await db
+      .update(projects)
+      .set({ ...projectData, updatedAt: new Date() })
+      .where(eq(projects.id, id))
+      .returning();
+    return project;
+  }
+
+  async deleteProject(id: string): Promise<void> {
+    await db.delete(projects).where(eq(projects.id, id));
+  }
+
+  // Phase operations
+  async getPhase(id: string): Promise<Phase | undefined> {
+    const [phase] = await db.select().from(phases).where(eq(phases.id, id));
+    return phase;
+  }
+
+  async getPhasesByProjectId(projectId: string): Promise<Phase[]> {
+    return db.select().from(phases).where(eq(phases.projectId, projectId)).orderBy(phases.order);
+  }
+
+  async createPhase(phaseData: InsertPhase): Promise<Phase> {
+    const [phase] = await db.insert(phases).values(phaseData).returning();
+    return phase;
+  }
+
+  async updatePhase(id: string, phaseData: Partial<InsertPhase>): Promise<Phase> {
+    const [phase] = await db
+      .update(phases)
+      .set({ ...phaseData, updatedAt: new Date() })
+      .where(eq(phases.id, id))
+      .returning();
+    return phase;
+  }
+
+  async deletePhase(id: string): Promise<void> {
+    await db.delete(phases).where(eq(phases.id, id));
+  }
+
+  // Idea operations
+  async getIdea(id: string): Promise<Idea | undefined> {
+    const [idea] = await db.select().from(ideas).where(eq(ideas.id, id));
+    return idea;
+  }
+
+  async getIdeasByProjectId(projectId: string): Promise<Idea[]> {
+    return db.select().from(ideas).where(eq(ideas.projectId, projectId)).orderBy(desc(ideas.createdAt));
+  }
+
+  async createIdea(ideaData: InsertIdea): Promise<Idea> {
+    const [idea] = await db.insert(ideas).values(ideaData).returning();
+    return idea;
+  }
+
+  async updateIdea(id: string, ideaData: Partial<InsertIdea>): Promise<Idea> {
+    const [idea] = await db
+      .update(ideas)
+      .set({ ...ideaData, updatedAt: new Date() })
+      .where(eq(ideas.id, id))
+      .returning();
+    return idea;
+  }
+
+  async deleteIdea(id: string): Promise<void> {
+    await db.delete(ideas).where(eq(ideas.id, id));
+  }
+
+  // Vote operations
+  async getVote(ideaId: string, userId: string): Promise<Vote | undefined> {
+    const [vote] = await db
+      .select()
+      .from(votes)
+      .where(and(eq(votes.ideaId, ideaId), eq(votes.userId, userId)));
+    return vote;
+  }
+
+  async getVotesByIdeaId(ideaId: string): Promise<Vote[]> {
+    return db.select().from(votes).where(eq(votes.ideaId, ideaId));
+  }
+
+  async upsertVote(voteData: InsertVote): Promise<Vote> {
+    const [vote] = await db
+      .insert(votes)
+      .values(voteData)
+      .onConflictDoUpdate({
+        target: [votes.ideaId, votes.userId],
+        set: { value: voteData.value },
+      })
+      .returning();
+    return vote;
+  }
+
+  async deleteVote(ideaId: string, userId: string): Promise<void> {
+    await db.delete(votes).where(and(eq(votes.ideaId, ideaId), eq(votes.userId, userId)));
+  }
+
+  // Floorplan room operations
+  async getFloorplanRoomsByProjectId(projectId: string): Promise<FloorplanRoom[]> {
+    return db.select().from(floorplanRooms).where(eq(floorplanRooms.projectId, projectId));
+  }
+
+  async createFloorplanRoom(roomData: InsertFloorplanRoom): Promise<FloorplanRoom> {
+    const [room] = await db.insert(floorplanRooms).values(roomData).returning();
+    return room;
+  }
+
+  async updateFloorplanRoom(id: string, roomData: Partial<InsertFloorplanRoom>): Promise<FloorplanRoom> {
+    const [room] = await db
+      .update(floorplanRooms)
+      .set(roomData)
+      .where(eq(floorplanRooms.id, id))
+      .returning();
+    return room;
+  }
+
+  async deleteFloorplanRoom(id: string): Promise<void> {
+    await db.delete(floorplanRooms).where(eq(floorplanRooms.id, id));
+  }
+
+  // Cost item operations
+  async getCostItemsByPhaseId(phaseId: string): Promise<CostItem[]> {
+    return db.select().from(costItems).where(eq(costItems.phaseId, phaseId));
+  }
+
+  async createCostItem(itemData: InsertCostItem): Promise<CostItem> {
+    const [item] = await db.insert(costItems).values(itemData).returning();
+    return item;
+  }
+
+  async updateCostItem(id: string, itemData: Partial<InsertCostItem>): Promise<CostItem> {
+    const [item] = await db
+      .update(costItems)
+      .set({ ...itemData, updatedAt: new Date() })
+      .where(eq(costItems.id, id))
+      .returning();
+    return item;
+  }
+
+  async deleteCostItem(id: string): Promise<void> {
+    await db.delete(costItems).where(eq(costItems.id, id));
+  }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
