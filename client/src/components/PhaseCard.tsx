@@ -2,7 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusBadge, type Status } from "./StatusBadge";
 import { ProgressBar } from "./ProgressBar";
-import { MoreVertical, DollarSign, Trash2 } from "lucide-react";
+import { MoreVertical, DollarSign, Trash2, Edit } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,6 +19,17 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -49,6 +60,12 @@ export function PhaseCard({
 }: PhaseCardProps) {
   const isOverBudget = actualCost > estimatedCost;
   const [showDeleteAlert, setShowDeleteAlert] = useState(false);
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [formData, setFormData] = useState({
+    name: title,
+    description: description || "",
+    estimatedCost: estimatedCost.toString(),
+  });
   const { toast } = useToast();
 
   const deletePhaseMutation = useMutation({
@@ -71,9 +88,44 @@ export function PhaseCard({
     },
   });
 
+  const updatePhaseMutation = useMutation({
+    mutationFn: async (data: { name: string; description: string; estimatedCost: string }) => {
+      return await apiRequest("PATCH", `/api/phases/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "phases"] });
+      toast({
+        title: "Phase updated",
+        description: "The phase has been updated successfully.",
+      });
+      setShowEditDialog(false);
+    },
+    onError: () => {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to update phase. Please try again.",
+      });
+    },
+  });
+
   const handleDelete = () => {
     deletePhaseMutation.mutate();
     setShowDeleteAlert(false);
+  };
+
+  const handleEdit = () => {
+    setFormData({
+      name: title,
+      description: description || "",
+      estimatedCost: estimatedCost.toString(),
+    });
+    setShowEditDialog(true);
+  };
+
+  const handleUpdate = (e: React.FormEvent) => {
+    e.preventDefault();
+    updatePhaseMutation.mutate(formData);
   };
 
   return (
@@ -105,6 +157,16 @@ export function PhaseCard({
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
+                  <DropdownMenuItem 
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleEdit();
+                    }}
+                    data-testid="button-edit-phase"
+                  >
+                    <Edit className="h-4 w-4 mr-2" />
+                    Edit Phase
+                  </DropdownMenuItem>
                   <DropdownMenuItem 
                     onClick={(e) => {
                       e.stopPropagation();
@@ -154,6 +216,68 @@ export function PhaseCard({
         </div>
       </CardContent>
     </Card>
+
+    <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+      <DialogContent className="sm:max-w-[525px]">
+        <form onSubmit={handleUpdate}>
+          <DialogHeader>
+            <DialogTitle>Edit Phase</DialogTitle>
+            <DialogDescription>
+              Update the phase details for your project.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-phase-name">Phase Name</Label>
+              <Input
+                id="edit-phase-name"
+                placeholder="e.g., Electrical & Plumbing"
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                required
+                data-testid="input-edit-phase-name"
+              />
+            </div>
+            
+            <div className="space-y-2">
+              <Label htmlFor="edit-phase-description">Description</Label>
+              <Textarea
+                id="edit-phase-description"
+                placeholder="Describe what this phase includes..."
+                value={formData.description}
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                rows={3}
+                data-testid="input-edit-phase-description"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="edit-phase-budget">Estimated Cost</Label>
+              <Input
+                id="edit-phase-budget"
+                type="number"
+                placeholder="50000"
+                value={formData.estimatedCost}
+                onChange={(e) => setFormData({ ...formData, estimatedCost: e.target.value })}
+                data-testid="input-edit-phase-budget"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setShowEditDialog(false)}>
+              Cancel
+            </Button>
+            <Button 
+              type="submit" 
+              disabled={updatePhaseMutation.isPending}
+              data-testid="button-submit-edit-phase"
+            >
+              {updatePhaseMutation.isPending ? "Updating..." : "Update Phase"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
 
     <AlertDialog open={showDeleteAlert} onOpenChange={setShowDeleteAlert}>
       <AlertDialogContent>

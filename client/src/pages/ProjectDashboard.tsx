@@ -23,10 +23,18 @@ import { Home, LayoutDashboard, Lightbulb, DollarSign, Map, Settings, LogOut, X,
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
-import type { Project, Phase, Idea } from "@shared/schema";
+import type { Project, Phase, Idea, FloorplanRoom } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const menuItems = [
   { title: "Overview", icon: LayoutDashboard, id: "overview" },
@@ -55,6 +63,11 @@ export default function ProjectDashboard() {
 
   const { data: ideas, isLoading: loadingIdeas } = useQuery<(Idea & { votes: number })[]>({
     queryKey: ["/api/projects", currentProject?.id, "ideas"],
+    enabled: !!currentProject,
+  });
+
+  const { data: floorplanRooms } = useQuery<FloorplanRoom[]>({
+    queryKey: ["/api/projects", currentProject?.id, "floorplan-rooms"],
     enabled: !!currentProject,
   });
 
@@ -239,27 +252,50 @@ export default function ProjectDashboard() {
                   <AddIdeaDialog projectId={currentProject?.id} />
                 </div>
 
-                {(selectedRoom || selectedPhase) && (
-                  <div className="flex items-center gap-2 p-4 bg-muted rounded-lg">
-                    <Filter className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm font-medium">Active Filters:</span>
-                    {selectedPhase && (
-                      <Badge variant="default" className="gap-1">
-                        Phase: {phases?.find(p => p.id === selectedPhase)?.name}
-                        <X className="h-3 w-3 cursor-pointer" onClick={() => setSelectedPhase(null)} />
-                      </Badge>
-                    )}
-                    {selectedRoom && (
-                      <Badge variant="default" className="gap-1">
-                        Room: {selectedRoom}
-                        <X className="h-3 w-3 cursor-pointer" onClick={() => setSelectedRoom(null)} />
-                      </Badge>
-                    )}
+                <div className="flex items-center gap-3 p-4 bg-muted rounded-lg flex-wrap">
+                  <Filter className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm font-medium">Filters:</span>
+                  
+                  <div className="flex items-center gap-2">
+                    <Label htmlFor="phase-filter" className="text-sm text-muted-foreground">Phase:</Label>
+                    <Select value={selectedPhase || "_all"} onValueChange={(value) => setSelectedPhase(value === "_all" ? null : value)}>
+                      <SelectTrigger id="phase-filter" className="w-[180px]" data-testid="select-filter-phase">
+                        <SelectValue placeholder="All Phases" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="_all">All Phases</SelectItem>
+                        {phases?.map((phase) => (
+                          <SelectItem key={phase.id} value={phase.id}>
+                            {phase.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Label htmlFor="room-filter" className="text-sm text-muted-foreground">Room:</Label>
+                    <Select value={selectedRoom || "_all"} onValueChange={(value) => setSelectedRoom(value === "_all" ? null : value)}>
+                      <SelectTrigger id="room-filter" className="w-[180px]" data-testid="select-filter-room">
+                        <SelectValue placeholder="All Rooms" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="_all">All Rooms</SelectItem>
+                        {floorplanRooms?.map((room) => (
+                          <SelectItem key={room.id} value={room.name}>
+                            {room.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {(selectedRoom || selectedPhase) && (
                     <Button variant="ghost" size="sm" onClick={clearFilters} data-testid="button-clear-filters">
                       Clear All
                     </Button>
-                  </div>
-                )}
+                  )}
+                </div>
 
                 {loadingIdeas ? (
                   <div className="columns-1 md:columns-2 lg:columns-3 xl:columns-4 gap-4">

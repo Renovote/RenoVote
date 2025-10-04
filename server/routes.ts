@@ -241,9 +241,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/ideas/:id", isAuthenticated, async (req, res) => {
+  app.patch("/api/ideas/:id", isAuthenticated, upload.single("image"), async (req, res) => {
     try {
-      const idea = await storage.updateIdea(req.params.id, req.body);
+      const updateData: any = { ...req.body };
+      
+      // Handle image upload if present
+      if (req.file) {
+        const filename = `ideas/${Date.now()}-${req.file.originalname}`;
+        await s3Client.send(
+          new PutObjectCommand({
+            Bucket: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!,
+            Key: `${process.env.PRIVATE_OBJECT_DIR}/${filename}`,
+            Body: req.file.buffer,
+            ContentType: req.file.mimetype,
+          })
+        );
+        updateData.imageUrl = `/${process.env.PRIVATE_OBJECT_DIR}/${filename}`;
+      }
+      
+      // Parse rooms if it's a string
+      if (updateData.rooms && typeof updateData.rooms === 'string') {
+        updateData.rooms = JSON.parse(updateData.rooms);
+      }
+      
+      const idea = await storage.updateIdea(req.params.id, updateData);
       res.json(idea);
     } catch (error) {
       console.error("Error updating idea:", error);

@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { VoteButton } from "./VoteButton";
 import { StatusBadge, type Status } from "./StatusBadge";
-import { DollarSign, MapPin, Trash2 } from "lucide-react";
+import { DollarSign, MapPin, Trash2, Edit, X, Upload, Plus } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,10 +14,29 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useState, useRef } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import type { Phase, FloorplanRoom } from "@shared/schema";
 
 interface IdeaCardProps {
   id: string;
@@ -45,7 +64,42 @@ export function IdeaCard({
   onRoomClick
 }: IdeaCardProps) {
   const [showDeleteAlert, setShowDeleteAlert] = useState(false);
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [addRoomDialogOpen, setAddRoomDialogOpen] = useState(false);
+  const [formData, setFormData] = useState({
+    title: title,
+    description: description,
+    estimatedCost: estimatedCost?.toString() || "",
+    selectedRooms: rooms,
+  });
+  const [newRoomName, setNewRoomName] = useState("");
+  const [image, setImage] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+
+  const { data: phases, isLoading: isPhasesLoading } = useQuery<Phase[]>({
+    queryKey: ["/api/projects", projectId, "phases"],
+    queryFn: async () => {
+      const response = await fetch(`/api/projects/${projectId}/phases`, {
+        credentials: "include",
+      });
+      if (!response.ok) throw new Error("Failed to fetch phases");
+      return response.json();
+    },
+    enabled: !!projectId && showEditDialog,
+  });
+
+  const { data: floorplanRooms, isLoading: isRoomsLoading } = useQuery<FloorplanRoom[]>({
+    queryKey: ["/api/projects", projectId, "floorplan-rooms"],
+    queryFn: async () => {
+      const response = await fetch(`/api/projects/${projectId}/floorplan-rooms`, {
+        credentials: "include",
+      });
+      if (!response.ok) throw new Error("Failed to fetch rooms");
+      return response.json();
+    },
+    enabled: !!projectId && showEditDialog,
+  });
 
   const deleteIdeaMutation = useMutation({
     mutationFn: async () => {
@@ -67,9 +121,135 @@ export function IdeaCard({
     },
   });
 
+  const updateIdeaMutation = useMutation({
+    mutationFn: async (data: FormData) => {
+      const response = await fetch(`/api/ideas/${id}`, {
+        method: "PATCH",
+        credentials: "include",
+        body: data,
+      });
+      if (!response.ok) throw new Error("Failed to update idea");
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "ideas"] });
+      toast({
+        title: "Idea updated",
+        description: "The idea has been updated successfully.",
+      });
+      setShowEditDialog(false);
+      setImage(null);
+    },
+    onError: () => {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to update idea. Please try again.",
+      });
+    },
+  });
+
+  const addRoomMutation = useMutation({
+    mutationFn: async (name: string) => {
+      const response = await fetch("/api/floorplan-rooms", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId,
+          name,
+          x: "50",
+          y: "50",
+        }),
+      });
+      if (!response.ok) throw new Error("Failed to add room");
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "floorplan-rooms"] });
+      toast({
+        title: "Room added",
+        description: "The room has been added to your project.",
+      });
+      setFormData(prev => ({ 
+        ...prev, 
+        selectedRooms: [...prev.selectedRooms, data.name] 
+      }));
+      setNewRoomName("");
+      setAddRoomDialogOpen(false);
+    },
+    onError: () => {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to add room. Please try again.",
+      });
+    },
+  });
+
   const handleDelete = () => {
     deleteIdeaMutation.mutate();
     setShowDeleteAlert(false);
+  };
+
+  const handleEdit = () => {
+    setFormData({
+      title: title,
+      description: description,
+      estimatedCost: estimatedCost?.toString() || "",
+      selectedRooms: rooms,
+    });
+    setImage(null);
+    setShowEditDialog(true);
+  };
+
+  const handleUpdate = (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    const data = new FormData();
+    data.append("title", formData.title);
+    data.append("description", formData.description);
+    data.append("estimatedCost", formData.estimatedCost || "0");
+    data.append("rooms", JSON.stringify(formData.selectedRooms));
+    
+    if (image) {
+      data.append("image", image);
+    }
+
+    updateIdeaMutation.mutate(data);
+  };
+
+  const handleImageClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setImage(file);
+    }
+  };
+
+  const handleAddRoom = (roomName: string) => {
+    if (!formData.selectedRooms.includes(roomName)) {
+      setFormData(prev => ({
+        ...prev,
+        selectedRooms: [...prev.selectedRooms, roomName]
+      }));
+    }
+  };
+
+  const handleRemoveRoom = (roomName: string) => {
+    setFormData(prev => ({
+      ...prev,
+      selectedRooms: prev.selectedRooms.filter(r => r !== roomName)
+    }));
+  };
+
+  const handleCreateNewRoom = () => {
+    if (newRoomName.trim()) {
+      addRoomMutation.mutate(newRoomName.trim());
+    }
   };
 
   return (
@@ -81,7 +261,16 @@ export function IdeaCard({
             alt={title}
             className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
           />
-          <div className="absolute top-3 left-3">
+          <div className="absolute top-3 left-3 flex gap-2">
+            <Button
+              variant="secondary"
+              size="icon"
+              className="h-8 w-8 opacity-90 hover:opacity-100"
+              onClick={handleEdit}
+              data-testid={`button-edit-idea-${id}`}
+            >
+              <Edit className="h-4 w-4" />
+            </Button>
             <Button
               variant="destructive"
               size="icon"
@@ -138,6 +327,180 @@ export function IdeaCard({
         <VoteButton ideaId={id} initialVotes={votes} />
       </CardFooter>
     </Card>
+
+    <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+      <DialogContent className="sm:max-w-[525px]">
+        <form onSubmit={handleUpdate}>
+          <DialogHeader>
+            <DialogTitle>Edit Idea</DialogTitle>
+            <DialogDescription>
+              Update your renovation idea details.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-title">Title</Label>
+              <Input
+                id="edit-title"
+                placeholder="e.g., Modern Kitchen Remodel"
+                value={formData.title}
+                onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                required
+                data-testid="input-edit-idea-title"
+              />
+            </div>
+            
+            <div className="space-y-2">
+              <Label htmlFor="edit-description">Description</Label>
+              <Textarea
+                id="edit-description"
+                placeholder="Describe your renovation idea..."
+                value={formData.description}
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                rows={3}
+                data-testid="input-edit-idea-description"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Image</Label>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleImageChange}
+              />
+              <div 
+                className="border-2 border-dashed border-border rounded-lg p-6 text-center hover-elevate cursor-pointer transition-all"
+                onClick={handleImageClick}
+              >
+                <Upload className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
+                <p className="text-sm text-muted-foreground">
+                  {image ? image.name : "Click to upload new image (optional)"}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="edit-cost">Estimated Cost</Label>
+              <Input
+                id="edit-cost"
+                type="number"
+                placeholder="25000"
+                value={formData.estimatedCost}
+                onChange={(e) => setFormData({ ...formData, estimatedCost: e.target.value })}
+                data-testid="input-edit-idea-cost"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label>Rooms</Label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setAddRoomDialogOpen(true)}
+                  data-testid="button-add-room-edit-inline"
+                >
+                  <Plus className="h-3 w-3 mr-1" />
+                  Add Room
+                </Button>
+              </div>
+              
+              {floorplanRooms && floorplanRooms.length > 0 && (
+                <Select
+                  value=""
+                  onValueChange={handleAddRoom}
+                >
+                  <SelectTrigger data-testid="select-edit-idea-room">
+                    <SelectValue placeholder="Select rooms" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {floorplanRooms.map((room) => (
+                      <SelectItem key={room.id} value={room.name}>
+                        {room.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+
+              {formData.selectedRooms.length > 0 && (
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {formData.selectedRooms.map((room) => (
+                    <Badge key={room} variant="secondary" className="gap-1">
+                      {room}
+                      <X 
+                        className="h-3 w-3 cursor-pointer" 
+                        onClick={() => handleRemoveRoom(room)}
+                      />
+                    </Badge>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setShowEditDialog(false)}>
+              Cancel
+            </Button>
+            <Button 
+              type="submit" 
+              disabled={updateIdeaMutation.isPending}
+              data-testid="button-submit-edit-idea"
+            >
+              {updateIdeaMutation.isPending ? "Updating..." : "Update Idea"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog open={addRoomDialogOpen} onOpenChange={setAddRoomDialogOpen}>
+      <DialogContent className="sm:max-w-[400px]">
+        <DialogHeader>
+          <DialogTitle>Add New Room</DialogTitle>
+          <DialogDescription>
+            Create a new room to organize your ideas.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 py-4">
+          <div className="space-y-2">
+            <Label htmlFor="new-room-name">Room Name</Label>
+            <Input
+              id="new-room-name"
+              placeholder="e.g., Kitchen"
+              value={newRoomName}
+              onChange={(e) => setNewRoomName(e.target.value)}
+              onKeyPress={(e) => e.key === "Enter" && handleCreateNewRoom()}
+              data-testid="input-edit-new-room-name"
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button 
+            type="button" 
+            variant="outline" 
+            onClick={() => {
+              setAddRoomDialogOpen(false);
+              setNewRoomName("");
+            }}
+          >
+            Cancel
+          </Button>
+          <Button 
+            type="button"
+            onClick={handleCreateNewRoom}
+            disabled={!newRoomName.trim() || addRoomMutation.isPending}
+            data-testid="button-submit-edit-new-room"
+          >
+            {addRoomMutation.isPending ? "Adding..." : "Add Room"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
 
     <AlertDialog open={showDeleteAlert} onOpenChange={setShowDeleteAlert}>
       <AlertDialogContent>
