@@ -1,28 +1,49 @@
 import { Button } from "@/components/ui/button";
 import { ThumbsUp, ThumbsDown } from "lucide-react";
 import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useAuth } from "@/hooks/useAuth";
 
 interface VoteButtonProps {
+  ideaId: string;
   initialVotes?: number;
-  onVote?: (direction: "up" | "down") => void;
 }
 
-export function VoteButton({ initialVotes = 0, onVote }: VoteButtonProps) {
+export function VoteButton({ ideaId, initialVotes = 0 }: VoteButtonProps) {
   const [votes, setVotes] = useState(initialVotes);
   const [userVote, setUserVote] = useState<"up" | "down" | null>(null);
+  const { user } = useAuth();
+
+  const voteMutation = useMutation({
+    mutationFn: async (value: number) => {
+      if (value === 0) {
+        return await apiRequest(`/api/votes/${ideaId}`, "DELETE");
+      }
+      return await apiRequest("/api/votes", "POST", {
+        ideaId,
+        value,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
+    },
+  });
 
   const handleVote = (direction: "up" | "down") => {
+    if (!user) return;
+
     if (userVote === direction) {
       setVotes(votes + (direction === "up" ? -1 : 1));
       setUserVote(null);
+      voteMutation.mutate(0);
     } else {
       const change = direction === "up" ? 1 : -1;
       const adjustment = userVote ? change * 2 : change;
       setVotes(votes + adjustment);
       setUserVote(direction);
+      voteMutation.mutate(change);
     }
-    onVote?.(direction);
-    console.log(`Vote ${direction} triggered`);
   };
 
   return (
@@ -33,6 +54,7 @@ export function VoteButton({ initialVotes = 0, onVote }: VoteButtonProps) {
         className={`h-8 w-8 ${userVote === "up" ? "bg-accent text-accent-foreground" : ""}`}
         onClick={() => handleVote("up")}
         data-testid="button-vote-up"
+        disabled={!user}
       >
         <ThumbsUp className="h-4 w-4" />
       </Button>
@@ -47,6 +69,7 @@ export function VoteButton({ initialVotes = 0, onVote }: VoteButtonProps) {
         className={`h-8 w-8 ${userVote === "down" ? "bg-destructive text-destructive-foreground" : ""}`}
         onClick={() => handleVote("down")}
         data-testid="button-vote-down"
+        disabled={!user}
       >
         <ThumbsDown className="h-4 w-4" />
       </Button>

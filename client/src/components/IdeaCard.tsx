@@ -70,7 +70,7 @@ export function IdeaCard({
       </CardContent>
       
       <CardFooter className="pt-0">
-        <VoteButton initialVotes={votes} />
+        <VoteButton ideaId={id} initialVotes={votes} />
       </CardFooter>
     </Card>
   );

@@ -8,8 +8,10 @@ import {
   insertIdeaSchema,
   insertVoteSchema,
   insertFloorplanRoomSchema,
-  insertCostItemSchema 
+  insertCostItemSchema,
+  projects 
 } from "@shared/schema";
+import { db } from "./db";
 import multer from "multer";
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
@@ -36,6 +38,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user!.claims.sub;
       const user = await storage.getUser(userId);
+      
+      // Create default project if user has no projects
+      const projects = await storage.getProjectsByOwnerId(userId);
+      if (projects.length === 0) {
+        await storage.createProject({
+          name: "Ice House Renovation",
+          description: "Transform a historic ice house into a modern home",
+          ownerId: userId,
+        });
+      }
+      
       res.json(user);
     } catch (error) {
       console.error("Error fetching user:", error);
@@ -97,6 +110,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting project:", error);
       res.status(400).json({ message: "Failed to delete project" });
+    }
+  });
+
+  // Public route to get default project data
+  app.get("/api/projects/default/phases", async (req, res) => {
+    try {
+      const allProjects = await db.select().from(projects).limit(1);
+      if (allProjects.length === 0) {
+        return res.json([]);
+      }
+      const phases = await storage.getPhasesByProjectId(allProjects[0].id);
+      res.json(phases);
+    } catch (error) {
+      console.error("Error fetching phases:", error);
+      res.status(500).json({ message: "Failed to fetch phases" });
+    }
+  });
+
+  app.get("/api/projects/default/ideas", async (req, res) => {
+    try {
+      const allProjects = await db.select().from(projects).limit(1);
+      if (allProjects.length === 0) {
+        return res.json([]);
+      }
+      const ideas = await storage.getIdeasByProjectId(allProjects[0].id);
+      const ideasWithVotes = await Promise.all(
+        ideas.map(async (idea) => {
+          const votes = await storage.getVotesByIdeaId(idea.id);
+          const totalVotes = votes.reduce((sum, vote) => sum + vote.value, 0);
+          return { ...idea, votes: totalVotes };
+        })
+      );
+      res.json(ideasWithVotes);
+    } catch (error) {
+      console.error("Error fetching ideas:", error);
+      res.status(500).json({ message: "Failed to fetch ideas" });
     }
   });
 

@@ -19,26 +19,63 @@ import { FloorplanViewer } from "@/components/FloorplanViewer";
 import { CostBreakdown } from "@/components/CostBreakdown";
 import { AddIdeaDialog } from "@/components/AddIdeaDialog";
 import { AddPhaseDialog } from "@/components/AddPhaseDialog";
-import { Home, LayoutDashboard, Lightbulb, DollarSign, Map, Settings } from "lucide-react";
+import { Home, LayoutDashboard, Lightbulb, DollarSign, Map, Settings, LogOut } from "lucide-react";
 import { useState } from "react";
-import kitchenImage from '@assets/generated_images/Kitchen_renovation_idea_0f07d8bf.png';
-import bathroomImage from '@assets/generated_images/Bathroom_renovation_idea_79a7ffd6.png';
-import livingRoomImage from '@assets/generated_images/Living_room_renovation_idea_fd1c5eb6.png';
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/useAuth";
+import type { Project, Phase, Idea } from "@shared/schema";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const menuItems = [
   { title: "Overview", icon: LayoutDashboard, id: "overview" },
   { title: "Ideas", icon: Lightbulb, id: "ideas" },
   { title: "Floorplan", icon: Map, id: "floorplan" },
   { title: "Budget", icon: DollarSign, id: "budget" },
-  { title: "Settings", icon: Settings, id: "settings" },
 ];
 
 export default function ProjectDashboard() {
   const [activeView, setActiveView] = useState("overview");
+  const { user } = useAuth();
+
+  const { data: projects, isLoading: loadingProjects } = useQuery<Project[]>({
+    queryKey: ["/api/projects"],
+    enabled: !!user,
+  });
+
+  const currentProject = projects?.[0];
+
+  const { data: phases, isLoading: loadingPhases } = useQuery<Phase[]>({
+    queryKey: ["/api/projects", currentProject?.id, "phases"],
+    enabled: !!currentProject,
+  });
+
+  const { data: ideas, isLoading: loadingIdeas } = useQuery<(Idea & { votes: number })[]>({
+    queryKey: ["/api/projects", currentProject?.id, "ideas"],
+    enabled: !!currentProject,
+  });
 
   const style = {
     "--sidebar-width": "16rem",
   };
+
+  const completedPhases = phases?.filter((p) => p.status === "completed").length || 0;
+  const totalPhases = phases?.length || 0;
+  const activeIdeas = ideas?.filter((i) => i.status !== "completed").length || 0;
+  
+  const totalEstimated = phases?.reduce((sum, p) => sum + Number(p.estimatedCost), 0) || 0;
+  const totalActual = phases?.reduce((sum, p) => sum + Number(p.actualCost), 0) || 0;
+  const totalProgress = phases?.length 
+    ? Math.round(phases.reduce((sum, p) => sum + p.progress, 0) / phases.length)
+    : 0;
+
+  if (loadingProjects || !user) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center">
+        <Skeleton className="h-32 w-32 rounded-lg" />
+      </div>
+    );
+  }
 
   return (
     <SidebarProvider style={style as React.CSSProperties}>
@@ -48,7 +85,7 @@ export default function ProjectDashboard() {
             <div className="flex items-center gap-2">
               <Home className="h-5 w-5 text-primary" />
               <div>
-                <h2 className="font-semibold">Ice House</h2>
+                <h2 className="font-semibold">{currentProject?.name || "Ice House"}</h2>
                 <p className="text-xs text-muted-foreground">Renovation Project</p>
               </div>
             </div>
@@ -74,6 +111,17 @@ export default function ProjectDashboard() {
               </SidebarGroupContent>
             </SidebarGroup>
           </SidebarContent>
+          <div className="p-4 border-t mt-auto">
+            <Button 
+              variant="ghost" 
+              className="w-full justify-start" 
+              onClick={() => window.location.href = "/api/logout"}
+              data-testid="button-logout"
+            >
+              <LogOut className="h-4 w-4 mr-2" />
+              Logout
+            </Button>
+          </div>
         </Sidebar>
 
         <div className="flex flex-col flex-1 overflow-hidden">
@@ -91,44 +139,66 @@ export default function ProjectDashboard() {
                     <p className="text-muted-foreground">Track your renovation progress</p>
                   </div>
                   <div className="flex gap-2">
-                    <AddPhaseDialog />
-                    <AddIdeaDialog />
+                    <AddPhaseDialog projectId={currentProject?.id} />
+                    <AddIdeaDialog projectId={currentProject?.id} />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                  <StatsCard title="Total Budget" value="$125K" icon={DollarSign} />
-                  <StatsCard title="Completed" value="3/8" icon={Home} description="Phases" />
-                  <StatsCard title="Active Ideas" value="24" icon={Lightbulb} />
-                  <StatsCard title="Progress" value="38%" icon={LayoutDashboard} />
+                  <StatsCard 
+                    title="Total Budget" 
+                    value={`$${Math.round(totalEstimated / 1000)}K`} 
+                    icon={DollarSign} 
+                  />
+                  <StatsCard 
+                    title="Completed" 
+                    value={`${completedPhases}/${totalPhases}`} 
+                    icon={Home} 
+                    description="Phases" 
+                  />
+                  <StatsCard 
+                    title="Active Ideas" 
+                    value={String(activeIdeas)} 
+                    icon={Lightbulb} 
+                  />
+                  <StatsCard 
+                    title="Progress" 
+                    value={`${totalProgress}%`} 
+                    icon={LayoutDashboard} 
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   <div className="space-y-4">
                     <h2 className="text-xl font-semibold">Active Phases</h2>
-                    <PhaseCard
-                      title="Demo & Demolition"
-                      status="completed"
-                      progress={100}
-                      estimatedCost={15000}
-                      actualCost={14500}
-                    />
-                    <PhaseCard
-                      title="Electrical & Plumbing"
-                      status="in-progress"
-                      progress={65}
-                      estimatedCost={28000}
-                      actualCost={18500}
-                    />
+                    {loadingPhases ? (
+                      <Skeleton className="h-32 w-full rounded-lg" />
+                    ) : phases && phases.length > 0 ? (
+                      phases.slice(0, 3).map((phase) => (
+                        <PhaseCard
+                          key={phase.id}
+                          id={phase.id}
+                          title={phase.name}
+                          status={phase.status === "completed" ? "completed" : "in-progress"}
+                          progress={phase.progress}
+                          estimatedCost={Number(phase.estimatedCost)}
+                          actualCost={Number(phase.actualCost)}
+                        />
+                      ))
+                    ) : (
+                      <p className="text-muted-foreground">No phases yet. Create one to get started!</p>
+                    )}
                   </div>
 
-                  <CostBreakdown
-                    items={[
-                      { category: "Materials", estimated: 45000, actual: 42500 },
-                      { category: "Labor", estimated: 35000, actual: 38000 },
-                      { category: "Permits", estimated: 8000, actual: 7500 },
-                    ]}
-                  />
+                  {phases && phases.length > 0 && (
+                    <CostBreakdown
+                      items={phases.map((phase) => ({
+                        category: phase.name,
+                        estimated: Number(phase.estimatedCost),
+                        actual: Number(phase.actualCost),
+                      }))}
+                    />
+                  )}
                 </div>
               </div>
             )}
@@ -140,41 +210,40 @@ export default function ProjectDashboard() {
                     <h1 className="text-3xl font-bold">Renovation Ideas</h1>
                     <p className="text-muted-foreground">Browse and vote on design concepts</p>
                   </div>
-                  <AddIdeaDialog />
+                  <AddIdeaDialog projectId={currentProject?.id} />
                 </div>
 
-                <div className="columns-1 md:columns-2 lg:columns-3 xl:columns-4 gap-4">
-                  <IdeaCard
-                    id="1"
-                    title="Modern Kitchen Remodel"
-                    description="Complete kitchen renovation with marble countertops and brass fixtures."
-                    imageUrl={kitchenImage}
-                    status="approved"
-                    votes={24}
-                    estimatedCost={35000}
-                    rooms={["Kitchen"]}
-                  />
-                  <IdeaCard
-                    id="2"
-                    title="Luxury Spa Bathroom"
-                    description="Transform into a spa-like retreat with freestanding tub."
-                    imageUrl={bathroomImage}
-                    status="in-progress"
-                    votes={18}
-                    estimatedCost={22000}
-                    rooms={["Master Bath"]}
-                  />
-                  <IdeaCard
-                    id="3"
-                    title="Built-in Shelving"
-                    description="Custom shelving and fireplace surround."
-                    imageUrl={livingRoomImage}
-                    status="pending"
-                    votes={12}
-                    estimatedCost={8500}
-                    rooms={["Living Room"]}
-                  />
-                </div>
+                {loadingIdeas ? (
+                  <div className="columns-1 md:columns-2 lg:columns-3 xl:columns-4 gap-4">
+                    <Skeleton className="h-64 w-full rounded-lg mb-4" />
+                    <Skeleton className="h-64 w-full rounded-lg mb-4" />
+                    <Skeleton className="h-64 w-full rounded-lg mb-4" />
+                  </div>
+                ) : ideas && ideas.length > 0 ? (
+                  <div className="columns-1 md:columns-2 lg:columns-3 xl:columns-4 gap-4">
+                    {ideas.map((idea) => {
+                      const status = idea.status === "completed" ? "completed" 
+                        : idea.status === "approved" ? "approved" 
+                        : idea.status === "rejected" ? "rejected"
+                        : "pending";
+                      return (
+                        <IdeaCard
+                          key={idea.id}
+                          id={idea.id}
+                          title={idea.title}
+                          description={idea.description || ""}
+                          imageUrl={idea.imageUrl || ""}
+                          status={status}
+                          votes={idea.votes}
+                          estimatedCost={Number(idea.estimatedCost || 0)}
+                          rooms={idea.rooms || []}
+                        />
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground">No ideas yet. Add one to get started!</p>
+                )}
               </div>
             )}
 
@@ -184,7 +253,7 @@ export default function ProjectDashboard() {
                   <h1 className="text-3xl font-bold">Floorplan</h1>
                   <p className="text-muted-foreground">Interactive floor layout with room markers</p>
                 </div>
-                <FloorplanViewer />
+                <FloorplanViewer projectId={currentProject?.id} />
               </div>
             )}
 
@@ -196,21 +265,33 @@ export default function ProjectDashboard() {
                 </div>
                 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  <CostBreakdown
-                    title="Phase 1: Demo"
-                    items={[
-                      { category: "Labor", estimated: 8000, actual: 7500 },
-                      { category: "Equipment", estimated: 5000, actual: 5200 },
-                      { category: "Disposal", estimated: 2000, actual: 1800 },
-                    ]}
-                  />
-                  <CostBreakdown
-                    title="Phase 2: Electrical"
-                    items={[
-                      { category: "Materials", estimated: 12000, actual: 8500 },
-                      { category: "Labor", estimated: 16000, actual: 10000 },
-                    ]}
-                  />
+                  {loadingPhases ? (
+                    <>
+                      <Skeleton className="h-64 w-full rounded-lg" />
+                      <Skeleton className="h-64 w-full rounded-lg" />
+                    </>
+                  ) : phases && phases.length > 0 ? (
+                    phases.slice(0, 4).map((phase) => (
+                      <CostBreakdown
+                        key={phase.id}
+                        title={phase.name}
+                        items={[
+                          { 
+                            category: "Estimated", 
+                            estimated: Number(phase.estimatedCost), 
+                            actual: Number(phase.estimatedCost) 
+                          },
+                          { 
+                            category: "Actual", 
+                            estimated: Number(phase.actualCost), 
+                            actual: Number(phase.actualCost) 
+                          },
+                        ]}
+                      />
+                    ))
+                  ) : (
+                    <p className="text-muted-foreground">No budget data yet.</p>
+                  )}
                 </div>
               </div>
             )}

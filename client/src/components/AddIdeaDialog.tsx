@@ -12,9 +12,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Plus, Upload } from "lucide-react";
-import { useState } from "react";
+import { useState, useRef } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
-export function AddIdeaDialog() {
+interface AddIdeaDialogProps {
+  projectId?: string;
+}
+
+export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
   const [open, setOpen] = useState(false);
   const [formData, setFormData] = useState({
     title: "",
@@ -22,12 +29,77 @@ export function AddIdeaDialog() {
     estimatedCost: "",
     rooms: "",
   });
+  const [image, setImage] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const { toast } = useToast();
+
+  const createIdeaMutation = useMutation({
+    mutationFn: async (data: FormData) => {
+      const response = await fetch("/api/ideas", {
+        method: "POST",
+        credentials: "include",
+        body: data,
+      });
+      if (!response.ok) throw new Error("Failed to create idea");
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "ideas"] });
+      toast({
+        title: "Idea created",
+        description: "Your new idea has been added to the project.",
+      });
+      setOpen(false);
+      setFormData({ title: "", description: "", estimatedCost: "", rooms: "" });
+      setImage(null);
+    },
+    onError: () => {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to create idea. Please try again.",
+      });
+    },
+  });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log("Idea submitted:", formData);
-    setOpen(false);
-    setFormData({ title: "", description: "", estimatedCost: "", rooms: "" });
+    
+    if (!projectId) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "No project selected.",
+      });
+      return;
+    }
+
+    const data = new FormData();
+    data.append("projectId", projectId);
+    data.append("title", formData.title);
+    data.append("description", formData.description);
+    data.append("estimatedCost", formData.estimatedCost || "0");
+    data.append("status", "pending");
+    
+    const roomsArray = formData.rooms.split(",").map(r => r.trim()).filter(r => r);
+    data.append("rooms", JSON.stringify(roomsArray));
+    
+    if (image) {
+      data.append("image", image);
+    }
+
+    createIdeaMutation.mutate(data);
+  };
+
+  const handleImageClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setImage(file);
+    }
   };
 
   return (
@@ -54,6 +126,7 @@ export function AddIdeaDialog() {
                 placeholder="e.g., Modern Kitchen Remodel"
                 value={formData.title}
                 onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                required
                 data-testid="input-idea-title"
               />
             </div>
@@ -71,11 +144,21 @@ export function AddIdeaDialog() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="image">Image</Label>
-              <div className="border-2 border-dashed border-border rounded-lg p-6 text-center hover-elevate cursor-pointer transition-all">
+              <Label>Image</Label>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleImageChange}
+              />
+              <div 
+                className="border-2 border-dashed border-border rounded-lg p-6 text-center hover-elevate cursor-pointer transition-all"
+                onClick={handleImageClick}
+              >
                 <Upload className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
                 <p className="text-sm text-muted-foreground">
-                  Click to upload or drag and drop
+                  {image ? image.name : "Click to upload or drag and drop"}
                 </p>
               </div>
             </div>
@@ -109,8 +192,12 @@ export function AddIdeaDialog() {
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" data-testid="button-submit-idea">
-              Add Idea
+            <Button 
+              type="submit" 
+              disabled={createIdeaMutation.isPending}
+              data-testid="button-submit-idea"
+            >
+              {createIdeaMutation.isPending ? "Adding..." : "Add Idea"}
             </Button>
           </DialogFooter>
         </form>

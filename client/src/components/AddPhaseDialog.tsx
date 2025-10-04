@@ -13,20 +13,70 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Plus } from "lucide-react";
 import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import type { InsertPhase } from "@shared/schema";
 
-export function AddPhaseDialog() {
+interface AddPhaseDialogProps {
+  projectId?: string;
+}
+
+export function AddPhaseDialog({ projectId }: AddPhaseDialogProps) {
   const [open, setOpen] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
     description: "",
-    budget: "",
+    estimatedCost: "",
+  });
+  const { toast } = useToast();
+
+  const createPhaseMutation = useMutation({
+    mutationFn: async (data: InsertPhase) => {
+      return await apiRequest(`/api/phases`, "POST", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "phases"] });
+      toast({
+        title: "Phase created",
+        description: "Your new phase has been added to the project.",
+      });
+      setOpen(false);
+      setFormData({ name: "", description: "", estimatedCost: "" });
+    },
+    onError: () => {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to create phase. Please try again.",
+      });
+    },
   });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log("Phase submitted:", formData);
-    setOpen(false);
-    setFormData({ name: "", description: "", budget: "" });
+    
+    if (!projectId) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "No project selected.",
+      });
+      return;
+    }
+
+    const maxOrder = 0;
+    
+    createPhaseMutation.mutate({
+      projectId,
+      name: formData.name,
+      description: formData.description,
+      estimatedCost: formData.estimatedCost || "0",
+      actualCost: "0",
+      status: "pending",
+      progress: 0,
+      order: maxOrder + 1,
+    });
   };
 
   return (
@@ -53,6 +103,7 @@ export function AddPhaseDialog() {
                 placeholder="e.g., Electrical & Plumbing"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                required
                 data-testid="input-phase-name"
               />
             </div>
@@ -70,13 +121,13 @@ export function AddPhaseDialog() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="phase-budget">Budget</Label>
+              <Label htmlFor="phase-budget">Estimated Cost</Label>
               <Input
                 id="phase-budget"
                 type="number"
                 placeholder="50000"
-                value={formData.budget}
-                onChange={(e) => setFormData({ ...formData, budget: e.target.value })}
+                value={formData.estimatedCost}
+                onChange={(e) => setFormData({ ...formData, estimatedCost: e.target.value })}
                 data-testid="input-phase-budget"
               />
             </div>
@@ -85,8 +136,12 @@ export function AddPhaseDialog() {
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" data-testid="button-submit-phase">
-              Create Phase
+            <Button 
+              type="submit" 
+              disabled={createPhaseMutation.isPending}
+              data-testid="button-submit-phase"
+            >
+              {createPhaseMutation.isPending ? "Creating..." : "Create Phase"}
             </Button>
           </DialogFooter>
         </form>

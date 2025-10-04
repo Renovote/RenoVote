@@ -5,6 +5,7 @@ import { ProgressBar } from "./ProgressBar";
 import { MoreVertical, DollarSign } from "lucide-react";
 
 interface PhaseCardProps {
+  id?: string;
   title: string;
   status: Status;
   progress: number;
@@ -14,6 +15,7 @@ interface PhaseCardProps {
 }
 
 export function PhaseCard({ 
+  id,
   title, 
   status, 
   progress, 
@@ -24,7 +26,7 @@ export function PhaseCard({
   const isOverBudget = actualCost > estimatedCost;
 
   return (
-    <Card className="hover-elevate transition-all" data-testid={`card-phase-${title.toLowerCase().replace(/\s+/g, '-')}`}>
+    <Card className="hover-elevate transition-all" data-testid={`card-phase-${id || title.toLowerCase().replace(/\s+/g, '-')}`}>
       <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 pb-4">
         <div className="flex-1 space-y-1">
           <CardTitle className="text-xl">{title}</CardTitle>

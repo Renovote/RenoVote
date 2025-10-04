@@ -1,0 +1,111 @@
+# RenovateHub - Home Renovation Project Management Platform
+
+## Overview
+
+RenovateHub is a home renovation project management platform that combines visual showcase capabilities with powerful project management tools. The application allows homeowners to manage renovation projects through idea boards, phase tracking, cost management, and collaborative decision-making. It features both a public-facing showcase view and an authenticated dashboard for project owners.
+
+The platform is built as a full-stack web application with a React frontend and Express backend, using PostgreSQL for data persistence and S3-compatible storage for media assets.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+
+**Framework**: React with TypeScript, using Vite as the build tool and development server.
+
+**UI Component Library**: Shadcn/ui components built on top of Radix UI primitives, providing accessible and customizable components with a design system inspired by Notion (organization), Pinterest (visual discovery), Linear (clean aesthetics), and Airbnb (property showcase).
+
+**Styling**: Tailwind CSS with custom design tokens supporting light/dark modes. The design emphasizes a "visual-first, data-smart" approach with progressive disclosure of features.
+
+**State Management**: TanStack Query (React Query) for server state management, with optimistic updates and automatic cache invalidation.
+
+**Routing**: Wouter for lightweight client-side routing with two main routes:
+- `/` - Landing page (public showcase or authenticated dashboard)
+- `/dashboard` - Authenticated project dashboard
+
+**Key Design Patterns**:
+- Component composition with reusable UI primitives
+- Custom hooks for shared logic (authentication, mobile detection)
+- Form handling with React Hook Form and Zod validation
+- Toast notifications for user feedback
+
+### Backend Architecture
+
+**Framework**: Express.js with TypeScript running on Node.js
+
+**API Design**: RESTful API with the following key endpoints:
+- `/api/auth/*` - Authentication (Replit OAuth)
+- `/api/projects/*` - Project CRUD operations
+- `/api/phases/*` - Phase management
+- `/api/ideas/*` - Idea management with voting
+- `/api/votes/*` - Voting system
+- `/api/upload/*` - File uploads to S3
+- `/api/floorplan-rooms/*` - Floorplan room annotations
+- `/api/cost-items/*` - Cost tracking
+
+**Authentication**: Replit OAuth using OpenID Connect with Passport.js strategy. Session management uses express-session with PostgreSQL session store (connect-pg-simple).
+
+**Data Access Layer**: Storage abstraction layer (IStorage interface) providing clean separation between business logic and database operations. Implements repository pattern for all entity types.
+
+**File Upload**: Multer for multipart form handling, with uploads sent to S3-compatible storage (Cloudflare R2).
+
+### Database Architecture
+
+**Database**: PostgreSQL via Neon serverless driver with WebSocket support
+
+**ORM**: Drizzle ORM for type-safe database queries and schema management
+
+**Schema Design**:
+- `users` - User profiles from OAuth
+- `sessions` - Express session storage
+- `projects` - Top-level renovation projects
+- `phases` - Project phases with progress tracking
+- `ideas` - Renovation ideas with images
+- `votes` - User votes on ideas
+- `floorplan_rooms` - Room annotations on floorplans
+- `cost_items` - Budget tracking per phase
+
+**Key Relationships**:
+- One-to-many: User → Projects, Project → Phases, Project → Ideas, Phase → CostItems
+- Many-to-one: Vote → User, Vote → Idea
+- All foreign keys use cascade deletion for data integrity
+
+**Migration Strategy**: Drizzle Kit for schema migrations with `drizzle-kit push` for development
+
+### External Dependencies
+
+**Authentication & Identity**:
+- Replit OAuth (OpenID Connect) - Primary authentication provider
+- Session storage in PostgreSQL
+
+**File Storage**:
+- AWS SDK S3 Client - Interface for object storage
+- Cloudflare R2 - S3-compatible object storage for images and floorplans
+- Environment variables: `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`
+
+**Database**:
+- Neon Serverless PostgreSQL - Primary database
+- Environment variable: `DATABASE_URL`
+
+**UI Components & Styling**:
+- Radix UI - Accessible component primitives
+- Tailwind CSS - Utility-first CSS framework
+- Lucide React - Icon library
+- Google Fonts (DM Sans, Geist Mono, Fira Code, Architects Daughter)
+
+**Development Tools**:
+- Replit-specific plugins: Cartographer, Dev Banner, Runtime Error Modal (development only)
+- TypeScript for type safety across the stack
+- ESBuild for server bundling in production
+
+**Key Dependencies**:
+- `@tanstack/react-query` - Server state management
+- `wouter` - Lightweight routing
+- `drizzle-orm` - Type-safe ORM
+- `multer` - File upload handling
+- `passport` - Authentication middleware
+- `zod` - Schema validation
+- `date-fns` - Date manipulation
