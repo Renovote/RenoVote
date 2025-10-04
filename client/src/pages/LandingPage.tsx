@@ -26,21 +26,42 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
   const { data: phases } = useQuery<Phase[]>({
     queryKey: inPreviewMode && projectId 
       ? ["/api/projects", projectId, "phases"]
-      : ["/api/projects", "default", "phases"],
+      : ["/api/projects/default/phases"],
+    queryFn: inPreviewMode && projectId
+      ? async () => {
+          const res = await fetch(`/api/projects/${projectId}/phases`);
+          if (!res.ok) throw new Error("Failed to fetch phases");
+          return res.json();
+        }
+      : undefined,
     retry: false,
   });
 
   const { data: ideas } = useQuery<(Idea & { votes: number })[]>({
     queryKey: inPreviewMode && projectId
       ? ["/api/projects", projectId, "ideas"]
-      : ["/api/projects", "default", "ideas"],
+      : ["/api/projects/default/ideas"],
+    queryFn: inPreviewMode && projectId
+      ? async () => {
+          const res = await fetch(`/api/projects/${projectId}/ideas`);
+          if (!res.ok) throw new Error("Failed to fetch ideas");
+          return res.json();
+        }
+      : undefined,
     retry: false,
   });
 
   const { data: floorplanRooms } = useQuery<FloorplanRoom[]>({
     queryKey: inPreviewMode && projectId
       ? ["/api/projects", projectId, "floorplan-rooms"]
-      : ["/api/projects", "default", "floorplan-rooms"],
+      : ["/api/projects/default/floorplan-rooms"],
+    queryFn: inPreviewMode && projectId
+      ? async () => {
+          const res = await fetch(`/api/projects/${projectId}/floorplan-rooms`);
+          if (!res.ok) throw new Error("Failed to fetch floorplan rooms");
+          return res.json();
+        }
+      : undefined,
     retry: false,
   });
 
