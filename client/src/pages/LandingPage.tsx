@@ -6,7 +6,14 @@ import { Slider } from "@/components/ui/slider";
 import { IdeaCard } from "@/components/IdeaCard";
 import { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { Phase, Idea, FloorplanRoom, PhaseVisibilityOverride } from "@shared/schema";
+import type { 
+  Phase, 
+  Idea, 
+  FloorplanRoom, 
+  PhaseVisibilityOverride,
+  IdeaVisibilityOverride,
+  ProjectVisibilitySettings
+} from "@shared/schema";
 import heroImage from "@assets/generated_images/Hero_renovation_showcase_image_df482ec3.png";
 import { usePreviewMode } from "@/contexts/PreviewModeContext";
 import { Settings } from "lucide-react";
@@ -64,6 +71,55 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
       : undefined,
     retry: false,
   });
+
+  // Fetch global visibility settings in preview mode
+  const { data: globalSettings } = useQuery<ProjectVisibilitySettings>({
+    queryKey: ["/api/projects", projectId, "visibility-settings"],
+    enabled: !!projectId && inPreviewMode,
+  });
+
+  // Fetch all phase visibility overrides in preview mode
+  const { data: phaseOverrides } = useQuery<PhaseVisibilityOverride[]>({
+    queryKey: ["/api/projects", projectId, "phase-visibility-overrides"],
+    queryFn: async () => {
+      const res = await fetch(`/api/projects/${projectId}/phase-visibility-overrides`);
+      if (!res.ok) throw new Error("Failed to fetch phase overrides");
+      return res.json();
+    },
+    enabled: !!projectId && inPreviewMode,
+  });
+
+  // Fetch all idea visibility overrides in preview mode
+  const { data: ideaOverrides } = useQuery<IdeaVisibilityOverride[]>({
+    queryKey: ["/api/projects", projectId, "idea-visibility-overrides"],
+    queryFn: async () => {
+      const res = await fetch(`/api/projects/${projectId}/idea-visibility-overrides`);
+      if (!res.ok) throw new Error("Failed to fetch idea overrides");
+      return res.json();
+    },
+    enabled: !!projectId && inPreviewMode,
+  });
+
+  // Helper function to get effective visibility settings for an item
+  const getEffectiveVisibility = (
+    itemId: string,
+    type: 'phase' | 'idea'
+  ): { showPrice: boolean; showProgress?: boolean; showDates: boolean } => {
+    if (!inPreviewMode || !globalSettings) {
+      // In public mode, always show everything
+      return { showPrice: true, showProgress: true, showDates: true };
+    }
+
+    const override = type === 'phase'
+      ? phaseOverrides?.find(o => o.phaseId === itemId)
+      : ideaOverrides?.find(o => o.ideaId === itemId);
+
+    return {
+      showPrice: override?.showPrice ?? globalSettings.showPricesPublic,
+      showProgress: type === 'phase' ? (override as PhaseVisibilityOverride)?.showProgress ?? globalSettings.showProgressPublic : undefined,
+      showDates: override?.showDates ?? globalSettings.showDatesPublic,
+    };
+  };
 
   const toggleRoom = (roomName: string) => {
     setSelectedRooms(prev =>

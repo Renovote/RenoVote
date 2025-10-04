@@ -237,6 +237,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Batch routes to get all overrides for a project
+  app.get("/api/projects/:projectId/phase-visibility-overrides", isAuthenticated, async (req, res) => {
+    try {
+      const overrides = await db.select().from(phaseVisibilityOverrides).innerJoin(phases, eq(phaseVisibilityOverrides.phaseId, phases.id)).where(eq(phases.projectId, req.params.projectId));
+      res.json(overrides.map(o => o.phase_visibility_overrides));
+    } catch (error) {
+      console.error("Error fetching phase visibility overrides:", error);
+      res.status(500).json({ message: "Failed to fetch phase visibility overrides" });
+    }
+  });
+
+  app.get("/api/projects/:projectId/idea-visibility-overrides", isAuthenticated, async (req, res) => {
+    try {
+      const overrides = await db.select().from(ideaVisibilityOverrides).innerJoin(ideas, eq(ideaVisibilityOverrides.ideaId, ideas.id)).where(eq(ideas.projectId, req.params.projectId));
+      res.json(overrides.map(o => o.idea_visibility_overrides));
+    } catch (error) {
+      console.error("Error fetching idea visibility overrides:", error);
+      res.status(500).json({ message: "Failed to fetch idea visibility overrides" });
+    }
+  });
+
   // Public routes to get default project data (only public items)
   app.get("/api/projects/default/phases", async (req, res) => {
     try {
