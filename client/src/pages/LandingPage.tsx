@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { IdeaCard } from "@/components/IdeaCard";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Phase, Idea, FloorplanRoom } from "@shared/schema";
 import heroImage from "@assets/generated_images/Hero_renovation_showcase_image_df482ec3.png";
@@ -83,10 +83,24 @@ export default function LandingPage() {
   };
 
   // Initialize slider to today's position
-  const [sliderValue, setSliderValue] = useState(() => {
+  const [sliderValue, setSliderValue] = useState(50);
+
+  // Sync slider and date when timeline range changes
+  useEffect(() => {
+    if (sortedPhases.length === 0) return;
+    
     const today = new Date();
-    return dateToSlider(today);
-  });
+    const { start, end } = timelineRange;
+    
+    // Clamp today to the available range
+    const clampedDate = new Date(
+      Math.max(start.getTime(), Math.min(today.getTime(), end.getTime()))
+    );
+    
+    const newSliderValue = dateToSlider(clampedDate);
+    setSliderValue(newSliderValue);
+    setTimelineDate(clampedDate);
+  }, [sortedPhases.length, timelineRange.start.getTime(), timelineRange.end.getTime()]);
 
   // Update timeline date when slider changes
   const handleSliderChange = (value: number[]) => {
@@ -264,9 +278,12 @@ export default function LandingPage() {
                     const phaseEnd = new Date(phase.endDate);
                     const totalRange = timelineRange.end.getTime() - timelineRange.start.getTime();
                     
+                    // Guard against zero-length timeline
+                    if (totalRange === 0) return null;
+                    
                     // Calculate position and width as percentage
                     const startPercent = ((phaseStart.getTime() - timelineRange.start.getTime()) / totalRange) * 100;
-                    const widthPercent = ((phaseEnd.getTime() - phaseStart.getTime()) / totalRange) * 100;
+                    const widthPercent = Math.max(2, ((phaseEnd.getTime() - phaseStart.getTime()) / totalRange) * 100); // Min 2% width for visibility
                     
                     // Determine if this phase is active, completed, or upcoming relative to selected date
                     const isBeforeSelected = phaseEnd < timelineDate;
@@ -305,7 +322,15 @@ export default function LandingPage() {
                           {phaseIdeas.map((idea) => {
                             if (!idea.plannedDate) return null;
                             const ideaDate = new Date(idea.plannedDate);
-                            const ideaPercent = ((ideaDate.getTime() - phaseStart.getTime()) / (phaseEnd.getTime() - phaseStart.getTime())) * 100;
+                            const phaseSpan = phaseEnd.getTime() - phaseStart.getTime();
+                            
+                            // Guard against zero-length phase
+                            if (phaseSpan === 0) return null;
+                            
+                            // Calculate and clamp idea position within phase
+                            const ideaPercent = Math.max(0, Math.min(100, 
+                              ((ideaDate.getTime() - phaseStart.getTime()) / phaseSpan) * 100
+                            ));
                             
                             return (
                               <div
