@@ -53,6 +53,8 @@ interface IdeaCardProps {
   rooms?: string[];
   isPublic?: boolean;
   onRoomClick?: (room: string) => void;
+  showPrice?: boolean;
+  showDates?: boolean;
 }
 
 export function IdeaCard({ 
@@ -66,7 +68,9 @@ export function IdeaCard({
   estimatedCost,
   rooms = [],
   isPublic = false,
-  onRoomClick
+  onRoomClick,
+  showPrice = true,
+  showDates = true,
 }: IdeaCardProps) {
   const [showDeleteAlert, setShowDeleteAlert] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
@@ -371,7 +375,7 @@ export function IdeaCard({
           </div>
         )}
         
-        {estimatedCost !== undefined && estimatedCost > 0 && (
+        {showPrice && estimatedCost !== undefined && estimatedCost > 0 && (
           <div className="flex items-center gap-2 text-sm">
             <DollarSign className="h-4 w-4 text-muted-foreground" />
             <span className="font-mono font-semibold" data-testid={`text-cost-${id}`}>
