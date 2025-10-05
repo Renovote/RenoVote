@@ -33,6 +33,7 @@ import {
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and } from "drizzle-orm";
+import { z } from "zod";
 import multer from "multer";
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
@@ -173,6 +174,122 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error setting default address:", error);
       res.status(500).json({ message: "Failed to set default address" });
+    }
+  });
+
+  // Address membership routes
+  app.get("/api/addresses/:addressId/memberships", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const { addressId } = req.params;
+      
+      const address = await storage.getAddress(addressId);
+      if (!address) {
+        return res.status(404).json({ message: "Address not found" });
+      }
+      
+      // Only address owner can view memberships
+      if (address.userId !== userId) {
+        return res.status(403).json({ message: "Unauthorized to view memberships" });
+      }
+      
+      const memberships = await storage.getAddressMemberships(addressId);
+      res.json(memberships);
+    } catch (error) {
+      console.error("Error fetching address memberships:", error);
+      res.status(500).json({ message: "Failed to fetch address memberships" });
+    }
+  });
+
+  app.post("/api/addresses/:addressId/memberships", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const { addressId } = req.params;
+      
+      // Validate request body
+      const schema = z.object({
+        userId: z.string().min(1),
+        role: z.enum(['owner', 'manager', 'collaborator', 'viewer']).default('viewer'),
+      });
+      const validatedData = schema.parse(req.body);
+      
+      const address = await storage.getAddress(addressId);
+      if (!address) {
+        return res.status(404).json({ message: "Address not found" });
+      }
+      
+      // Only address owner can add members
+      if (address.userId !== userId) {
+        return res.status(403).json({ message: "Unauthorized to add members" });
+      }
+      
+      const membership = await storage.createAddressMembership({
+        addressId,
+        userId: validatedData.userId,
+        role: validatedData.role,
+      });
+      res.json(membership);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid request data", errors: error.errors });
+      }
+      console.error("Error creating address membership:", error);
+      res.status(400).json({ message: "Failed to create address membership" });
+    }
+  });
+
+  app.patch("/api/addresses/:addressId/memberships/:memberId/role", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const { addressId, memberId } = req.params;
+      
+      // Validate request body
+      const schema = z.object({
+        role: z.enum(['owner', 'manager', 'collaborator', 'viewer']),
+      });
+      const validatedData = schema.parse(req.body);
+      
+      const address = await storage.getAddress(addressId);
+      if (!address) {
+        return res.status(404).json({ message: "Address not found" });
+      }
+      
+      // Only address owner can change roles
+      if (address.userId !== userId) {
+        return res.status(403).json({ message: "Unauthorized to change member roles" });
+      }
+      
+      const membership = await storage.updateAddressMembershipRole(addressId, memberId, validatedData.role);
+      res.json(membership);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid request data", errors: error.errors });
+      }
+      console.error("Error updating address membership role:", error);
+      res.status(400).json({ message: "Failed to update address membership role" });
+    }
+  });
+
+  app.delete("/api/addresses/:addressId/memberships/:memberId", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const { addressId, memberId } = req.params;
+      
+      const address = await storage.getAddress(addressId);
+      if (!address) {
+        return res.status(404).json({ message: "Address not found" });
+      }
+      
+      // Only address owner can remove members
+      if (address.userId !== userId) {
+        return res.status(403).json({ message: "Unauthorized to remove members" });
+      }
+      
+      await storage.deleteAddressMembership(addressId, memberId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting address membership:", error);
+      res.status(500).json({ message: "Failed to delete address membership" });
     }
   });
 
