@@ -108,18 +108,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/addresses/:id", isAuthenticated, async (req, res) => {
+  app.patch("/api/addresses/:id", isAuthenticated, async (req: AuthRequest, res) => {
     try {
-      const address = await storage.updateAddress(req.params.id, req.body);
-      res.json(address);
+      const userId = req.user!.claims.sub;
+      const address = await storage.getAddress(req.params.id);
+      
+      if (!address) {
+        return res.status(404).json({ message: "Address not found" });
+      }
+      
+      if (address.userId !== userId) {
+        return res.status(403).json({ message: "Unauthorized to update this address" });
+      }
+      
+      const updateData = insertAddressSchema.partial().omit({ userId: true }).parse(req.body);
+      const updatedAddress = await storage.updateAddress(req.params.id, updateData);
+      res.json(updatedAddress);
     } catch (error) {
       console.error("Error updating address:", error);
       res.status(400).json({ message: "Failed to update address" });
     }
   });
 
-  app.delete("/api/addresses/:id", isAuthenticated, async (req, res) => {
+  app.delete("/api/addresses/:id", isAuthenticated, async (req: AuthRequest, res) => {
     try {
+      const userId = req.user!.claims.sub;
+      const address = await storage.getAddress(req.params.id);
+      
+      if (!address) {
+        return res.status(404).json({ message: "Address not found" });
+      }
+      
+      if (address.userId !== userId) {
+        return res.status(403).json({ message: "Unauthorized to delete this address" });
+      }
+      
       await storage.deleteAddress(req.params.id);
       res.json({ success: true });
     } catch (error) {
@@ -131,6 +154,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/addresses/:id/set-default", isAuthenticated, async (req: AuthRequest, res) => {
     try {
       const userId = req.user!.claims.sub;
+      const address = await storage.getAddress(req.params.id);
+      
+      if (!address) {
+        return res.status(404).json({ message: "Address not found" });
+      }
+      
+      if (address.userId !== userId) {
+        return res.status(403).json({ message: "Unauthorized to modify this address" });
+      }
+      
       await storage.setDefaultAddress(userId, req.params.id);
       res.json({ success: true });
     } catch (error) {
