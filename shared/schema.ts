@@ -165,7 +165,7 @@ export const tasks = pgTable("tasks", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
   phaseId: varchar("phase_id").notNull().references(() => phases.id, { onDelete: "cascade" }),
-  title: varchar("title", { length: 255 }).notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
   description: text("description"),
   status: varchar("status", { length: 50 }).notNull().default("pending"),
   progress: integer("progress").notNull().default(0),
@@ -246,11 +246,11 @@ export const insertTaskCostSchema = createInsertSchema(taskCosts).omit({
 export type InsertTaskCost = z.infer<typeof insertTaskCostSchema>;
 export type TaskCost = typeof taskCosts.$inferSelect;
 
-// Ideas (now reference tasks, removed dates and actualCost)
+// Ideas (linked to tasks for execution)
 export const ideas = pgTable("ideas", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
-  taskId: varchar("task_id").references(() => tasks.id, { onDelete: "set null" }),
+  taskId: varchar("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
   title: varchar("title", { length: 255 }).notNull(),
   description: text("description"),
   imageUrl: text("image_url"),
