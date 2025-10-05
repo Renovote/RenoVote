@@ -111,6 +111,8 @@ export interface IStorage {
   // Project operations
   getProject(id: string): Promise<Project | undefined>;
   getProjectsByOwnerId(ownerId: string): Promise<Project[]>;
+  getProjectsByAddressId(addressId: string): Promise<Project[]>;
+  getAllUserProjects(userId: string): Promise<Project[]>;
   createProject(project: InsertProject): Promise<Project>;
   updateProject(id: string, project: Partial<InsertProject>): Promise<Project>;
   deleteProject(id: string): Promise<void>;
@@ -470,6 +472,38 @@ export class DatabaseStorage implements IStorage {
 
   async getProjectsByOwnerId(ownerId: string): Promise<Project[]> {
     return db.select().from(projects).where(eq(projects.ownerId, ownerId));
+  }
+
+  async getProjectsByAddressId(addressId: string): Promise<Project[]> {
+    return db.select().from(projects).where(eq(projects.addressId, addressId));
+  }
+
+  async getAllUserProjects(userId: string): Promise<Project[]> {
+    // Get all addresses the user has access to (owned or member)
+    const ownedAddresses = await db
+      .select({ id: addresses.id })
+      .from(addresses)
+      .where(eq(addresses.userId, userId));
+    
+    const memberAddresses = await db
+      .select({ id: addressMemberships.addressId })
+      .from(addressMemberships)
+      .where(eq(addressMemberships.userId, userId));
+    
+    const allAddressIds = [
+      ...ownedAddresses.map(a => a.id),
+      ...memberAddresses.map(a => a.id)
+    ];
+    
+    if (allAddressIds.length === 0) {
+      return [];
+    }
+    
+    // Get all projects for these addresses
+    return db
+      .select()
+      .from(projects)
+      .where(sql`${projects.addressId} = ANY(ARRAY[${sql.join(allAddressIds.map(id => sql`${id}`), sql`, `)}])`);
   }
 
   async createProject(projectData: InsertProject): Promise<Project> {

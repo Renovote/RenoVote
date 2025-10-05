@@ -4,6 +4,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/useAuth";
+import { AddressProvider } from "@/contexts/AddressContext";
 import HomePage from "@/pages/HomePage";
 import LandingPage from "@/pages/LandingPage";
 import ProjectDashboard from "@/pages/ProjectDashboard";
@@ -129,36 +130,38 @@ function Router() {
   };
 
   return (
-    <SidebarProvider style={sidebarStyle as React.CSSProperties}>
-      <div className="flex h-screen w-full">
-        <AppSidebar />
-        <div className="flex flex-col flex-1">
-          <header className="flex items-center justify-between p-2 border-b gap-4">
-            <SidebarTrigger data-testid="button-sidebar-toggle" />
-            <div className="flex-1 flex justify-center">
-              <AddressSwitcher />
-            </div>
-            <ThemeToggle />
-          </header>
-          <main className="flex-1 overflow-auto">
-            <Switch>
-              <Route path="/" component={ProjectDashboard} />
-              <Route path="/dashboard" component={ProjectDashboard} />
-              <Route path="/floorplan" component={FloorplanPage} />
-              <Route path="/phases" component={PhasesPage} />
-              <Route path="/tasks" component={TasksPage} />
-              <Route path="/ideas" component={IdeasPage} />
-              <Route path="/vendors" component={VendorsPage} />
-              <Route path="/budget" component={BudgetPage} />
-              <Route path="/user-management" component={UserManagementPage} />
-              <Route path="/profile" component={ProfilePage} />
-              <Route path="/public">{() => <LandingPage />}</Route>
-              <Route component={NotFound} />
-            </Switch>
-          </main>
+    <AddressProvider>
+      <SidebarProvider style={sidebarStyle as React.CSSProperties}>
+        <div className="flex h-screen w-full">
+          <AppSidebar />
+          <div className="flex flex-col flex-1">
+            <header className="flex items-center justify-between p-2 border-b gap-4">
+              <SidebarTrigger data-testid="button-sidebar-toggle" />
+              <div className="flex-1 flex justify-center">
+                <AddressSwitcher />
+              </div>
+              <ThemeToggle />
+            </header>
+            <main className="flex-1 overflow-auto">
+              <Switch>
+                <Route path="/" component={ProjectDashboard} />
+                <Route path="/dashboard" component={ProjectDashboard} />
+                <Route path="/floorplan" component={FloorplanPage} />
+                <Route path="/phases" component={PhasesPage} />
+                <Route path="/tasks" component={TasksPage} />
+                <Route path="/ideas" component={IdeasPage} />
+                <Route path="/vendors" component={VendorsPage} />
+                <Route path="/budget" component={BudgetPage} />
+                <Route path="/user-management" component={UserManagementPage} />
+                <Route path="/profile" component={ProfilePage} />
+                <Route path="/public">{() => <LandingPage />}</Route>
+                <Route component={NotFound} />
+              </Switch>
+            </main>
+          </div>
         </div>
-      </div>
-    </SidebarProvider>
+      </SidebarProvider>
+    </AddressProvider>
   );
 }
 

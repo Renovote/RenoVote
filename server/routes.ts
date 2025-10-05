@@ -29,7 +29,8 @@ import {
   phaseVisibilityOverrides,
   ideaVisibilityOverrides,
   taskVisibilityOverrides,
-  publishedVersions
+  publishedVersions,
+  type Project
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and } from "drizzle-orm";
@@ -61,10 +62,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.user!.claims.sub;
       const user = await storage.getUser(userId);
       
-      // Create default project if user has no projects
-      const projects = await storage.getProjectsByOwnerId(userId);
-      if (projects.length === 0) {
+      // Create default address if user has no addresses
+      const addresses = await storage.getAddressesByUserId(userId);
+      if (addresses.length === 0) {
+        const newAddress = await storage.createAddress({
+          userId,
+          name: "Default Address",
+          street: "123 Main St",
+          city: "City",
+          state: "State",
+          zipCode: "00000",
+          country: "United States",
+          isDefault: true,
+          isPublic: false,
+        });
+        
+        // Create default project for this address
         await storage.createProject({
+          addressId: newAddress.id,
           name: "Ice House Renovation",
           description: "Transform a historic ice house into a modern home",
           ownerId: userId,
@@ -560,20 +575,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/projects", isAuthenticated, async (req: AuthRequest, res) => {
     try {
       const userId = req.user!.claims.sub;
-      let projects = await storage.getProjectsByOwnerId(userId);
+      const addressId = req.query.addressId as string | undefined;
       
-      // Check if there's a preferred project ID in session (from login redirect)
-      const preferredProjectId = (req.session as any)?.preferredProjectId;
-      if (preferredProjectId) {
+      let projects: Project[];
+      
+      if (addressId) {
+        // Get projects for specific address
+        projects = await storage.getProjectsByAddressId(addressId);
+      } else {
+        // Get all projects user has access to across all addresses
+        projects = await storage.getAllUserProjects(userId);
+      }
+      
+      // Check if there's a preferred address ID in session (from login redirect)
+      const preferredAddressId = (req.session as any)?.preferredAddressId;
+      if (preferredAddressId && !addressId) {
         // Clear it after using it once
-        delete (req.session as any).preferredProjectId;
+        delete (req.session as any).preferredAddressId;
         
-        // Reorder projects to put the preferred one first
-        const preferredIndex = projects.findIndex(p => p.id === preferredProjectId);
-        if (preferredIndex > 0) {
-          const preferredProject = projects[preferredIndex];
-          projects = [preferredProject, ...projects.filter(p => p.id !== preferredProjectId)];
-        }
+        // Reorder projects to put the preferred address's projects first
+        const preferredProjects = projects.filter(p => p.addressId === preferredAddressId);
+        const otherProjects = projects.filter(p => p.addressId !== preferredAddressId);
+        projects = [...preferredProjects, ...otherProjects];
       }
       
       res.json(projects);

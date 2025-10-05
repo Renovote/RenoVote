@@ -6,15 +6,17 @@ import { AddPhaseDialog } from "@/components/AddPhaseDialog";
 import { Home, LayoutDashboard, Lightbulb, DollarSign } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
+import { useAddress } from "@/contexts/AddressContext";
 import type { Project, Phase, Idea } from "@shared/schema";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function ProjectDashboard() {
   const { user } = useAuth();
+  const { currentAddressId } = useAddress();
 
   const { data: projects, isLoading: loadingProjects } = useQuery<Project[]>({
-    queryKey: ["/api/projects"],
-    enabled: !!user,
+    queryKey: [`/api/projects?addressId=${currentAddressId}`],
+    enabled: !!user && !!currentAddressId,
   });
 
   const currentProject = projects?.[0];

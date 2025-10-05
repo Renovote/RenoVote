@@ -1,5 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
-import type { Address } from "@shared/schema";
 import {
   Select,
   SelectContent,
@@ -10,51 +8,35 @@ import {
 import { MapPin } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { useState, useEffect } from "react";
+import { useAddress } from "@/contexts/AddressContext";
 
 export function AddressSwitcher() {
   const { toast } = useToast();
-  const [selectedAddressId, setSelectedAddressId] = useState<string>("");
-
-  const { data: addresses, isLoading } = useQuery<Address[]>({
-    queryKey: ["/api/addresses"],
-  });
-
-  useEffect(() => {
-    if (addresses && addresses.length > 0) {
-      const defaultAddress = addresses.find(addr => addr.isDefault);
-      if (defaultAddress) {
-        setSelectedAddressId(defaultAddress.id);
-      } else if (!selectedAddressId) {
-        setSelectedAddressId(addresses[0].id);
-      }
-    }
-  }, [addresses]);
+  const { currentAddressId, setCurrentAddressId, currentAddress, addresses, isLoading } = useAddress();
 
   const handleAddressChange = async (addressId: string) => {
-    setSelectedAddressId(addressId);
+    setCurrentAddressId(addressId);
     try {
       await apiRequest("POST", `/api/addresses/${addressId}/set-default`);
       queryClient.invalidateQueries({ queryKey: ["/api/addresses"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
     } catch (error) {
       toast({ title: "Failed to switch address", variant: "destructive" });
     }
   };
 
-  if (isLoading || !addresses || addresses.length === 0) {
+  if (isLoading || !addresses || addresses.length === 0 || !currentAddressId) {
     return null;
   }
 
-  const selectedAddress = addresses.find(addr => addr.id === selectedAddressId);
-
   return (
-    <Select value={selectedAddressId} onValueChange={handleAddressChange}>
+    <Select value={currentAddressId} onValueChange={handleAddressChange}>
       <SelectTrigger className="w-[240px]" data-testid="select-address-switcher">
         <div className="flex items-center gap-2">
           <MapPin className="h-4 w-4" />
           <SelectValue>
-            {selectedAddress ? (
-              <span className="truncate">{selectedAddress.name}</span>
+            {currentAddress ? (
+              <span className="truncate">{currentAddress.name}</span>
             ) : (
               "Select address"
             )}
