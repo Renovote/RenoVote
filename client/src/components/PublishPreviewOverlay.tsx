@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { X, Eye } from "lucide-react";
+import { X, Eye, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { PreviewModeContext } from "@/contexts/PreviewModeContext";
@@ -8,6 +8,8 @@ import LandingPage from "@/pages/LandingPage";
 import type { Phase, Idea, PhaseVisibilityOverride, IdeaVisibilityOverride, ProjectVisibilitySettings } from "@shared/schema";
 import { ItemVisibilitySettings } from "./ItemVisibilitySettings";
 import { SettingsPanel } from "./SettingsPanel";
+import { PublishDialog } from "./PublishDialog";
+import { VersionHistory } from "./VersionHistory";
 
 interface PublishPreviewOverlayProps {
   projectId?: string;
@@ -17,6 +19,7 @@ interface PublishPreviewOverlayProps {
 
 export function PublishPreviewOverlay({ projectId, phases, ideas }: PublishPreviewOverlayProps) {
   const [open, setOpen] = useState(false);
+  const [publishDialogOpen, setPublishDialogOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<{
     type: "phase" | "idea";
     item: Phase | Idea;
@@ -92,8 +95,20 @@ export function PublishPreviewOverlay({ projectId, phases, ideas }: PublishPrevi
               </PreviewModeContext.Provider>
             </div>
 
-            {/* Right: Settings */}
-            <div className="w-80 overflow-auto p-4">
+            {/* Right: Settings and Publishing */}
+            <div className="w-96 overflow-auto p-4 space-y-4">
+              <Button
+                onClick={() => setPublishDialogOpen(true)}
+                variant="default"
+                className="w-full gap-2"
+                data-testid="button-publish"
+              >
+                <Upload className="h-4 w-4" />
+                Publish Changes
+              </Button>
+
+              <VersionHistory projectId={projectId!} />
+              
               <SettingsPanel projectId={projectId} visibilitySettings={visibilitySettings} />
             </div>
           </div>
@@ -109,6 +124,13 @@ export function PublishPreviewOverlay({ projectId, phases, ideas }: PublishPrevi
               projectId={projectId}
             />
           )}
+
+          {/* Publish dialog */}
+          <PublishDialog
+            projectId={projectId!}
+            open={publishDialogOpen}
+            onOpenChange={setPublishDialogOpen}
+          />
         </div>
       )}
     </>
