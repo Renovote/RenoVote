@@ -9,6 +9,7 @@ import HomePage from "@/pages/HomePage";
 import LandingPage from "@/pages/LandingPage";
 import ProjectDashboard from "@/pages/ProjectDashboard";
 import ProjectsPage from "@/pages/ProjectsPage";
+import PublicPreviewPage from "@/pages/PublicPreviewPage";
 import PhasesPage from "@/pages/PhasesPage";
 import TasksPage from "@/pages/TasksPage";
 import VendorsPage from "@/pages/VendorsPage";
@@ -33,11 +34,12 @@ import {
 } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AddressSwitcher } from "@/components/AddressSwitcher";
-import { LayoutDashboard, Layers, CheckSquare, Users, LogOut, UserCircle, Settings, Map, Lightbulb, DollarSign, Folder } from "lucide-react";
+import { LayoutDashboard, Layers, CheckSquare, Users, LogOut, UserCircle, Settings, Map, Lightbulb, DollarSign, Folder, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const menuItems = [
   { title: "Overview", icon: LayoutDashboard, path: "/dashboard" },
+  { title: "Public Preview", icon: Eye, path: "/public-preview" },
   { title: "Floorplan", icon: Map, path: "/floorplan" },
   { title: "Projects", icon: Folder, path: "/projects" },
   { title: "Phases", icon: Layers, path: "/phases" },
@@ -153,6 +155,7 @@ function Router() {
               <Switch>
                 <Route path="/" component={ProjectDashboard} />
                 <Route path="/dashboard" component={ProjectDashboard} />
+                <Route path="/public-preview" component={PublicPreviewPage} />
                 <Route path="/floorplan" component={FloorplanPage} />
                 <Route path="/projects" component={ProjectsPage} />
                 <Route path="/phases" component={PhasesPage} />

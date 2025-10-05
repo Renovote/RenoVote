@@ -283,7 +283,11 @@ export default function ProjectsPage() {
       ) : (
         <div className="text-center py-12 text-muted-foreground">
           <h2 className="text-xl font-semibold mb-2">No Projects Yet</h2>
-          <p>Create your first renovation project to get started!</p>
+          <p className="mb-4">Create your first renovation project to get started!</p>
+          <Button onClick={() => setDialogOpen(true)} data-testid="button-create-first-project">
+            <Plus className="h-4 w-4 mr-2" />
+            Create Your First Project
+          </Button>
         </div>
       )}
     </div>
