@@ -1,0 +1,348 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/useAuth";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Plus, Upload, DollarSign, Calendar, Image as ImageIcon } from "lucide-react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { format } from "date-fns";
+import type { Project, Phase, Task, TaskCost } from "@shared/schema";
+
+export default function TasksPage() {
+  const [addTaskDialogOpen, setAddTaskDialogOpen] = useState(false);
+  const [addCostDialogOpen, setAddCostDialogOpen] = useState(false);
+  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
+  const [taskName, setTaskName] = useState("");
+  const [taskDescription, setTaskDescription] = useState("");
+  const [taskPhaseId, setTaskPhaseId] = useState("");
+  const [taskStatus, setTaskStatus] = useState("pending");
+  const [taskStartDate, setTaskStartDate] = useState("");
+  const [taskEndDate, setTaskEndDate] = useState("");
+  const [costDescription, setCostDescription] = useState("");
+  const [costAmount, setCostAmount] = useState("");
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const { user } = useAuth();
+  const { toast } = useToast();
+
+  const { data: projects } = useQuery<Project[]>({
+    queryKey: ["/api/projects"],
+    enabled: !!user,
+  });
+
+  const currentProject = projects?.[0];
+
+  const { data: phases } = useQuery<Phase[]>({
+    queryKey: ["/api/projects", currentProject?.id, "phases"],
+    enabled: !!currentProject,
+  });
+
+  const { data: tasks, isLoading: loadingTasks } = useQuery<Task[]>({
+    queryKey: ["/api/projects", currentProject?.id, "tasks"],
+    enabled: !!currentProject,
+  });
+
+  const createTaskMutation = useMutation({
+    mutationFn: async (data: { title: string; description: string; phaseId: string; projectId: string; status: string; startDate?: string; endDate?: string }) => {
+      const response = await apiRequest("POST", "/api/tasks", data);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "tasks"] });
+      setAddTaskDialogOpen(false);
+      setTaskName("");
+      setTaskDescription("");
+      setTaskPhaseId("");
+      setTaskStatus("pending");
+      setTaskStartDate("");
+      setTaskEndDate("");
+      toast({ title: "Task created successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to create task", variant: "destructive" });
+    },
+  });
+
+  const createCostMutation = useMutation({
+    mutationFn: async (formData: FormData) => {
+      const response = await fetch(`/api/tasks/${selectedTask?.id}/costs`, {
+        method: "POST",
+        body: formData,
+      });
+      if (!response.ok) throw new Error("Failed to add cost");
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks", selectedTask?.id, "costs"] });
+      setAddCostDialogOpen(false);
+      setCostDescription("");
+      setCostAmount("");
+      setReceiptFile(null);
+      toast({ title: "Cost added successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to add cost", variant: "destructive" });
+    },
+  });
+
+  const handleCreateTask = () => {
+    if (!currentProject || !taskName || !taskPhaseId) return;
+    
+    const data: any = {
+      title: taskName,
+      description: taskDescription,
+      phaseId: taskPhaseId,
+      projectId: currentProject.id,
+      status: taskStatus,
+    };
+
+    if (taskStartDate) data.startDate = new Date(taskStartDate).toISOString();
+    if (taskEndDate) data.endDate = new Date(taskEndDate).toISOString();
+
+    createTaskMutation.mutate(data);
+  };
+
+  const handleAddCost = () => {
+    if (!selectedTask || !costDescription || !costAmount) return;
+
+    const formData = new FormData();
+    formData.append("description", costDescription);
+    formData.append("amount", costAmount);
+    if (receiptFile) {
+      formData.append("receipt", receiptFile);
+    }
+
+    createCostMutation.mutate(formData);
+  };
+
+  if (loadingTasks) {
+    return (
+      <div className="p-6 space-y-4">
+        <Skeleton className="h-8 w-32" />
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-64" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6">
+      <div className="flex items-center justify-between mb-6">
+        <h1 className="text-3xl font-bold" data-testid="text-page-title">Tasks</h1>
+        <Button onClick={() => setAddTaskDialogOpen(true)} data-testid="button-add-task">
+          <Plus className="h-4 w-4 mr-2" />
+          Add Task
+        </Button>
+      </div>
+
+      {tasks && tasks.length > 0 ? (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {tasks.map((task) => (
+            <TaskCard key={task.id} task={task} onAddCost={(t) => { setSelectedTask(t); setAddCostDialogOpen(true); }} />
+          ))}
+        </div>
+      ) : (
+        <div className="text-center py-12 text-muted-foreground">
+          <p data-testid="text-empty-state">No tasks yet. Add your first task to get started.</p>
+        </div>
+      )}
+
+      <Dialog open={addTaskDialogOpen} onOpenChange={setAddTaskDialogOpen}>
+        <DialogContent data-testid="dialog-add-task">
+          <DialogHeader>
+            <DialogTitle>Add New Task</DialogTitle>
+            <DialogDescription>Create a new task for your renovation project</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="task-name">Task Name</Label>
+              <Input
+                id="task-name"
+                value={taskName}
+                onChange={(e) => setTaskName(e.target.value)}
+                placeholder="Enter task name"
+                data-testid="input-task-name"
+              />
+            </div>
+            <div>
+              <Label htmlFor="task-description">Description</Label>
+              <Textarea
+                id="task-description"
+                value={taskDescription}
+                onChange={(e) => setTaskDescription(e.target.value)}
+                placeholder="Enter task description"
+                data-testid="input-task-description"
+              />
+            </div>
+            <div>
+              <Label htmlFor="task-phase">Phase</Label>
+              <Select value={taskPhaseId} onValueChange={setTaskPhaseId}>
+                <SelectTrigger data-testid="select-task-phase">
+                  <SelectValue placeholder="Select a phase" />
+                </SelectTrigger>
+                <SelectContent>
+                  {phases?.map((phase) => (
+                    <SelectItem key={phase.id} value={phase.id}>
+                      {phase.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="task-status">Status</Label>
+              <Select value={taskStatus} onValueChange={setTaskStatus}>
+                <SelectTrigger data-testid="select-task-status">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="pending">Pending</SelectItem>
+                  <SelectItem value="in_progress">In Progress</SelectItem>
+                  <SelectItem value="completed">Completed</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="task-start-date">Start Date</Label>
+                <Input
+                  id="task-start-date"
+                  type="date"
+                  value={taskStartDate}
+                  onChange={(e) => setTaskStartDate(e.target.value)}
+                  data-testid="input-task-start-date"
+                />
+              </div>
+              <div>
+                <Label htmlFor="task-end-date">End Date</Label>
+                <Input
+                  id="task-end-date"
+                  type="date"
+                  value={taskEndDate}
+                  onChange={(e) => setTaskEndDate(e.target.value)}
+                  data-testid="input-task-end-date"
+                />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAddTaskDialogOpen(false)} data-testid="button-cancel-task">
+              Cancel
+            </Button>
+            <Button onClick={handleCreateTask} disabled={!taskName || !taskPhaseId} data-testid="button-save-task">
+              Create Task
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={addCostDialogOpen} onOpenChange={setAddCostDialogOpen}>
+        <DialogContent data-testid="dialog-add-cost">
+          <DialogHeader>
+            <DialogTitle>Add Cost & Receipt</DialogTitle>
+            <DialogDescription>Record a cost for {selectedTask?.title}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="cost-description">Description</Label>
+              <Input
+                id="cost-description"
+                value={costDescription}
+                onChange={(e) => setCostDescription(e.target.value)}
+                placeholder="Enter cost description"
+                data-testid="input-cost-description"
+              />
+            </div>
+            <div>
+              <Label htmlFor="cost-amount">Amount ($)</Label>
+              <Input
+                id="cost-amount"
+                type="number"
+                step="0.01"
+                value={costAmount}
+                onChange={(e) => setCostAmount(e.target.value)}
+                placeholder="0.00"
+                data-testid="input-cost-amount"
+              />
+            </div>
+            <div>
+              <Label htmlFor="receipt-file">Receipt (optional)</Label>
+              <Input
+                id="receipt-file"
+                type="file"
+                accept="image/*,.pdf"
+                onChange={(e) => setReceiptFile(e.target.files?.[0] || null)}
+                data-testid="input-receipt-file"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAddCostDialogOpen(false)} data-testid="button-cancel-cost">
+              Cancel
+            </Button>
+            <Button onClick={handleAddCost} disabled={!costDescription || !costAmount} data-testid="button-save-cost">
+              Add Cost
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function TaskCard({ task, onAddCost }: { task: Task; onAddCost: (task: Task) => void }) {
+  const { data: costs } = useQuery<TaskCost[]>({
+    queryKey: ["/api/tasks", task.id, "costs"],
+  });
+
+  const totalCost = costs?.reduce((sum, cost) => sum + Number(cost.amount), 0) || 0;
+
+  return (
+    <Card data-testid={`card-task-${task.id}`}>
+      <CardHeader>
+        <div className="flex items-start justify-between">
+          <CardTitle className="text-lg" data-testid={`text-task-name-${task.id}`}>{task.title}</CardTitle>
+          <Badge variant={task.status === "completed" ? "default" : "secondary"} data-testid={`badge-task-status-${task.id}`}>
+            {task.status}
+          </Badge>
+        </div>
+        {task.description && (
+          <CardDescription data-testid={`text-task-description-${task.id}`}>{task.description}</CardDescription>
+        )}
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {(task.startDate || task.endDate) && (
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Calendar className="h-4 w-4" />
+            <span>
+              {task.startDate && format(new Date(task.startDate), "MMM d")}
+              {task.startDate && task.endDate && " - "}
+              {task.endDate && format(new Date(task.endDate), "MMM d, yyyy")}
+            </span>
+          </div>
+        )}
+        <div className="flex items-center gap-2">
+          <DollarSign className="h-4 w-4 text-muted-foreground" />
+          <span className="font-semibold" data-testid={`text-task-total-${task.id}`}>${totalCost.toFixed(2)}</span>
+          <span className="text-sm text-muted-foreground">({costs?.length || 0} costs)</span>
+        </div>
+      </CardContent>
+      <CardFooter>
+        <Button size="sm" variant="outline" onClick={() => onAddCost(task)} data-testid={`button-add-cost-${task.id}`}>
+          <Upload className="h-4 w-4 mr-2" />
+          Add Cost & Receipt
+        </Button>
+      </CardFooter>
+    </Card>
+  );
+}
