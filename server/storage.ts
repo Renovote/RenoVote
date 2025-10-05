@@ -1,5 +1,6 @@
 import {
   users,
+  addresses,
   projects,
   phases,
   ideas,
@@ -19,6 +20,8 @@ import {
   taskVisibilityOverrides,
   type User,
   type UpsertUser,
+  type Address,
+  type InsertAddress,
   type Project,
   type InsertProject,
   type Phase,
@@ -61,6 +64,15 @@ export interface IStorage {
   // User operations (required for Replit Auth)
   getUser(id: string): Promise<User | undefined>;
   upsertUser(user: UpsertUser): Promise<User>;
+  updateUser(id: string, user: Partial<UpsertUser>): Promise<User>;
+
+  // Address operations
+  getAddress(id: string): Promise<Address | undefined>;
+  getAddressesByUserId(userId: string): Promise<Address[]>;
+  createAddress(address: InsertAddress): Promise<Address>;
+  updateAddress(id: string, address: Partial<InsertAddress>): Promise<Address>;
+  deleteAddress(id: string): Promise<void>;
+  setDefaultAddress(userId: string, addressId: string): Promise<void>;
 
   // Project operations
   getProject(id: string): Promise<Project | undefined>;
@@ -185,6 +197,70 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return user;
+  }
+
+  async updateUser(id: string, userData: Partial<UpsertUser>): Promise<User> {
+    const [user] = await db
+      .update(users)
+      .set({ ...userData, updatedAt: new Date() })
+      .where(eq(users.id, id))
+      .returning();
+    return user;
+  }
+
+  // Address operations
+  async getAddress(id: string): Promise<Address | undefined> {
+    const [address] = await db.select().from(addresses).where(eq(addresses.id, id));
+    return address;
+  }
+
+  async getAddressesByUserId(userId: string): Promise<Address[]> {
+    return db.select().from(addresses).where(eq(addresses.userId, userId)).orderBy(desc(addresses.isDefault), desc(addresses.createdAt));
+  }
+
+  async createAddress(addressData: InsertAddress): Promise<Address> {
+    if (addressData.isDefault) {
+      await db
+        .update(addresses)
+        .set({ isDefault: false })
+        .where(eq(addresses.userId, addressData.userId));
+    }
+    const [address] = await db.insert(addresses).values(addressData).returning();
+    return address;
+  }
+
+  async updateAddress(id: string, addressData: Partial<InsertAddress>): Promise<Address> {
+    if (addressData.isDefault) {
+      const address = await this.getAddress(id);
+      if (address) {
+        await db
+          .update(addresses)
+          .set({ isDefault: false })
+          .where(eq(addresses.userId, address.userId));
+      }
+    }
+    const [updatedAddress] = await db
+      .update(addresses)
+      .set({ ...addressData, updatedAt: new Date() })
+      .where(eq(addresses.id, id))
+      .returning();
+    return updatedAddress;
+  }
+
+  async deleteAddress(id: string): Promise<void> {
+    await db.delete(addresses).where(eq(addresses.id, id));
+  }
+
+  async setDefaultAddress(userId: string, addressId: string): Promise<void> {
+    await db
+      .update(addresses)
+      .set({ isDefault: false })
+      .where(eq(addresses.userId, userId));
+    
+    await db
+      .update(addresses)
+      .set({ isDefault: true })
+      .where(eq(addresses.id, addressId));
   }
 
   // Project operations
