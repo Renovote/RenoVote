@@ -102,6 +102,13 @@ export async function setupAuth(app: Express) {
   passport.deserializeUser((user: Express.User, cb) => cb(null, user));
 
   app.get("/api/login", (req, res, next) => {
+    // Store projectId in session if provided
+    if (req.query.projectId && typeof req.query.projectId === 'string') {
+      if (req.session) {
+        (req.session as any).returnToProjectId = req.query.projectId;
+      }
+    }
+    
     passport.authenticate(`replitauth:${req.hostname}`, {
       prompt: "login consent",
       scope: ["openid", "email", "profile", "offline_access"],
@@ -113,9 +120,28 @@ export async function setupAuth(app: Express) {
   });
 
   app.get("/api/callback", (req, res, next) => {
-    passport.authenticate(`replitauth:${req.hostname}`, {
-      successReturnToOrRedirect: "/",
-      failureRedirect: "/api/login",
+    passport.authenticate(`replitauth:${req.hostname}`, (err: any, user: any) => {
+      if (err || !user) {
+        return res.redirect("/api/login");
+      }
+      
+      req.logIn(user, (loginErr) => {
+        if (loginErr) {
+          return res.redirect("/api/login");
+        }
+        
+        // Check if there's a projectId stored in session
+        const projectId = (req.session as any)?.returnToProjectId;
+        if (projectId) {
+          // Move it to preferredProjectId so /api/projects can reorder the list
+          (req.session as any).preferredProjectId = projectId;
+          // Clear the returnToProjectId
+          delete (req.session as any).returnToProjectId;
+        }
+        
+        // Always redirect to dashboard home
+        return res.redirect("/dashboard");
+      });
     })(req, res, next);
   });
 

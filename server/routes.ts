@@ -560,7 +560,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/projects", isAuthenticated, async (req: AuthRequest, res) => {
     try {
       const userId = req.user!.claims.sub;
-      const projects = await storage.getProjectsByOwnerId(userId);
+      let projects = await storage.getProjectsByOwnerId(userId);
+      
+      // Check if there's a preferred project ID in session (from login redirect)
+      const preferredProjectId = (req.session as any)?.preferredProjectId;
+      if (preferredProjectId) {
+        // Clear it after using it once
+        delete (req.session as any).preferredProjectId;
+        
+        // Reorder projects to put the preferred one first
+        const preferredIndex = projects.findIndex(p => p.id === preferredProjectId);
+        if (preferredIndex > 0) {
+          const preferredProject = projects[preferredIndex];
+          projects = [preferredProject, ...projects.filter(p => p.id !== preferredProjectId)];
+        }
+      }
+      
       res.json(projects);
     } catch (error) {
       console.error("Error fetching projects:", error);
