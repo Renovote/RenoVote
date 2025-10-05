@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { 
+  insertAddressSchema,
   insertProjectSchema, 
   insertPhaseSchema, 
   insertIdeaSchema,
@@ -69,6 +70,72 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching user:", error);
       res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  app.patch('/api/auth/user', isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const user = await storage.updateUser(userId, req.body);
+      res.json(user);
+    } catch (error) {
+      console.error("Error updating user:", error);
+      res.status(500).json({ message: "Failed to update user" });
+    }
+  });
+
+  // Address routes
+  app.get("/api/addresses", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const addresses = await storage.getAddressesByUserId(userId);
+      res.json(addresses);
+    } catch (error) {
+      console.error("Error fetching addresses:", error);
+      res.status(500).json({ message: "Failed to fetch addresses" });
+    }
+  });
+
+  app.post("/api/addresses", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const data = insertAddressSchema.parse({ ...req.body, userId });
+      const address = await storage.createAddress(data);
+      res.json(address);
+    } catch (error) {
+      console.error("Error creating address:", error);
+      res.status(400).json({ message: "Failed to create address" });
+    }
+  });
+
+  app.patch("/api/addresses/:id", isAuthenticated, async (req, res) => {
+    try {
+      const address = await storage.updateAddress(req.params.id, req.body);
+      res.json(address);
+    } catch (error) {
+      console.error("Error updating address:", error);
+      res.status(400).json({ message: "Failed to update address" });
+    }
+  });
+
+  app.delete("/api/addresses/:id", isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteAddress(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting address:", error);
+      res.status(500).json({ message: "Failed to delete address" });
+    }
+  });
+
+  app.post("/api/addresses/:id/set-default", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      await storage.setDefaultAddress(userId, req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error setting default address:", error);
+      res.status(500).json({ message: "Failed to set default address" });
     }
   });
 
