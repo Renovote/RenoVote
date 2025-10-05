@@ -18,6 +18,8 @@ import {
   taskCosts,
   vendors,
   taskVisibilityOverrides,
+  projectMembers,
+  projectInvitations,
   type User,
   type UpsertUser,
   type Address,
@@ -56,6 +58,10 @@ import {
   type InsertVendor,
   type TaskVisibilityOverride,
   type InsertTaskVisibilityOverride,
+  type ProjectMember,
+  type InsertProjectMember,
+  type ProjectInvitation,
+  type InsertProjectInvitation,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql } from "drizzle-orm";
@@ -73,6 +79,23 @@ export interface IStorage {
   updateAddress(id: string, address: Partial<InsertAddress>): Promise<Address>;
   deleteAddress(id: string): Promise<void>;
   setDefaultAddress(userId: string, addressId: string): Promise<void>;
+
+  // Project member operations
+  getProjectMember(projectId: string, userId: string): Promise<ProjectMember | undefined>;
+  getProjectMembers(projectId: string): Promise<ProjectMember[]>;
+  getProjectsByMemberId(userId: string): Promise<Project[]>;
+  createProjectMember(member: InsertProjectMember): Promise<ProjectMember>;
+  updateProjectMemberRole(projectId: string, userId: string, role: 'owner' | 'manager' | 'collaborator' | 'viewer'): Promise<ProjectMember>;
+  deleteProjectMember(projectId: string, userId: string): Promise<void>;
+
+  // Project invitation operations
+  getProjectInvitation(id: string): Promise<ProjectInvitation | undefined>;
+  getProjectInvitationByToken(token: string): Promise<ProjectInvitation | undefined>;
+  getProjectInvitations(projectId: string): Promise<ProjectInvitation[]>;
+  getPendingInvitationsByEmail(email: string): Promise<ProjectInvitation[]>;
+  createProjectInvitation(invitation: InsertProjectInvitation): Promise<ProjectInvitation>;
+  updateProjectInvitation(id: string, invitation: Partial<InsertProjectInvitation>): Promise<ProjectInvitation>;
+  deleteProjectInvitation(id: string): Promise<void>;
 
   // Project operations
   getProject(id: string): Promise<Project | undefined>;
@@ -261,6 +284,110 @@ export class DatabaseStorage implements IStorage {
       .update(addresses)
       .set({ isDefault: true })
       .where(eq(addresses.id, addressId));
+  }
+
+  // Project member operations
+  async getProjectMember(projectId: string, userId: string): Promise<ProjectMember | undefined> {
+    const [member] = await db
+      .select()
+      .from(projectMembers)
+      .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)));
+    return member;
+  }
+
+  async getProjectMembers(projectId: string): Promise<ProjectMember[]> {
+    return db.select().from(projectMembers).where(eq(projectMembers.projectId, projectId));
+  }
+
+  async getProjectsByMemberId(userId: string): Promise<Project[]> {
+    const members = await db
+      .select()
+      .from(projectMembers)
+      .where(eq(projectMembers.userId, userId));
+    
+    const projectIds = members.map(m => m.projectId);
+    if (projectIds.length === 0) return [];
+    
+    return db.select().from(projects).where(sql`${projects.id} = ANY(${projectIds})`);
+  }
+
+  async createProjectMember(memberData: InsertProjectMember): Promise<ProjectMember> {
+    const [member] = await db.insert(projectMembers).values(memberData).returning();
+    return member;
+  }
+
+  async updateProjectMemberRole(
+    projectId: string,
+    userId: string,
+    role: 'owner' | 'manager' | 'collaborator' | 'viewer'
+  ): Promise<ProjectMember> {
+    const [member] = await db
+      .update(projectMembers)
+      .set({ role, updatedAt: new Date() })
+      .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)))
+      .returning();
+    return member;
+  }
+
+  async deleteProjectMember(projectId: string, userId: string): Promise<void> {
+    await db.delete(projectMembers)
+      .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)));
+  }
+
+  // Project invitation operations
+  async getProjectInvitation(id: string): Promise<ProjectInvitation | undefined> {
+    const [invitation] = await db
+      .select()
+      .from(projectInvitations)
+      .where(eq(projectInvitations.id, id));
+    return invitation;
+  }
+
+  async getProjectInvitationByToken(token: string): Promise<ProjectInvitation | undefined> {
+    const [invitation] = await db
+      .select()
+      .from(projectInvitations)
+      .where(eq(projectInvitations.token, token));
+    return invitation;
+  }
+
+  async getProjectInvitations(projectId: string): Promise<ProjectInvitation[]> {
+    return db
+      .select()
+      .from(projectInvitations)
+      .where(eq(projectInvitations.projectId, projectId))
+      .orderBy(desc(projectInvitations.createdAt));
+  }
+
+  async getPendingInvitationsByEmail(email: string): Promise<ProjectInvitation[]> {
+    return db
+      .select()
+      .from(projectInvitations)
+      .where(and(
+        eq(projectInvitations.email, email),
+        eq(projectInvitations.status, 'pending')
+      ));
+  }
+
+  async createProjectInvitation(invitationData: InsertProjectInvitation): Promise<ProjectInvitation> {
+    const [invitation] = await db.insert(projectInvitations).values(invitationData).returning();
+    return invitation;
+  }
+
+  async updateProjectInvitation(
+    id: string,
+    invitationData: Partial<InsertProjectInvitation>
+  ): Promise<ProjectInvitation> {
+    const [invitation] = await db
+      .update(projectInvitations)
+      .set({ ...invitationData, updatedAt: new Date() })
+      .where(eq(projectInvitations.id, id))
+      .returning();
+    return invitation;
+  }
+
+  async deleteProjectInvitation(id: string): Promise<void> {
+    await db.delete(projectInvitations).where(eq(projectInvitations.id, id));
   }
 
   // Project operations
