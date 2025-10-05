@@ -481,7 +481,7 @@ export default function ProjectDashboard() {
                           data-testid="button-visibility-settings"
                         >
                           <Settings className="h-4 w-4" />
-                          Visibility Settings
+                          Settings
                         </Button>
                       </DialogTrigger>
                       <DialogContent className="sm:max-w-[500px]">
@@ -593,19 +593,6 @@ export default function ProjectDashboard() {
                         </div>
                       </DialogContent>
                     </Dialog>
-
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        window.open('/public', '_blank');
-                      }}
-                      data-testid="button-view-public-site"
-                      className="gap-2"
-                    >
-                      <Eye className="h-4 w-4" />
-                      View Public Site
-                    </Button>
                   </div>
                 </div>
 
