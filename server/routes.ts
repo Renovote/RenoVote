@@ -783,7 +783,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/phases/:id", isAuthenticated, async (req, res) => {
     try {
-      const data = insertPhaseSchema.partial().parse(req.body);
+      const updateData: any = { ...req.body };
+      
+      // Convert date strings to Date objects
+      if (updateData.startDate && typeof updateData.startDate === 'string') {
+        updateData.startDate = updateData.startDate ? new Date(updateData.startDate) : null;
+      }
+      if (updateData.endDate && typeof updateData.endDate === 'string') {
+        updateData.endDate = updateData.endDate ? new Date(updateData.endDate) : null;
+      }
+      
+      const data = insertPhaseSchema.partial().parse(updateData);
       const phase = await storage.updatePhase(req.params.id, data);
       res.json(phase);
     } catch (error) {
@@ -902,6 +912,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       if (imageUrl) {
         updateData.imageUrl = imageUrl;
+      }
+      
+      // Convert date strings to Date objects
+      if (updateData.startDate && typeof updateData.startDate === 'string') {
+        updateData.startDate = updateData.startDate ? new Date(updateData.startDate) : null;
+      }
+      if (updateData.endDate && typeof updateData.endDate === 'string') {
+        updateData.endDate = updateData.endDate ? new Date(updateData.endDate) : null;
       }
       
       const data = insertIdeaSchema.partial().parse(updateData);
