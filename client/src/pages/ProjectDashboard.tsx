@@ -22,6 +22,8 @@ import { AddPhaseDialog } from "@/components/AddPhaseDialog";
 import { PreviewModeContext } from "@/contexts/PreviewModeContext";
 import LandingPage from "./LandingPage";
 import { ItemVisibilitySettings } from "@/components/ItemVisibilitySettings";
+import { PublishDialog } from "@/components/PublishDialog";
+import { VersionHistory } from "@/components/VersionHistory";
 import type { PhaseVisibilityOverride, IdeaVisibilityOverride } from "@shared/schema";
 import { Home, LayoutDashboard, Lightbulb, DollarSign, Map, Settings, LogOut, X, Filter, Upload, Eye } from "lucide-react";
 import { useState } from "react";
@@ -69,6 +71,7 @@ export default function ProjectDashboard() {
     override: PhaseVisibilityOverride | IdeaVisibilityOverride | null;
   } | null>(null);
   const [visibilityDialogOpen, setVisibilityDialogOpen] = useState(false);
+  const [publishDialogOpen, setPublishDialogOpen] = useState(false);
   const { user } = useAuth();
 
   const { data: projects, isLoading: loadingProjects } = useQuery<Project[]>({
@@ -472,6 +475,16 @@ export default function ProjectDashboard() {
                     </p>
                   </div>
                   <div className="flex gap-2">
+                    <Button
+                      onClick={() => setPublishDialogOpen(true)}
+                      variant="default"
+                      size="sm"
+                      className="gap-2"
+                      data-testid="button-publish-changes"
+                    >
+                      <Upload className="h-4 w-4" />
+                      Publish Changes
+                    </Button>
                     <Dialog open={visibilityDialogOpen} onOpenChange={setVisibilityDialogOpen}>
                       <DialogTrigger asChild>
                         <Button
@@ -596,21 +609,29 @@ export default function ProjectDashboard() {
                   </div>
                 </div>
 
-                {/* Preview */}
-                <div className="flex-1 overflow-auto border rounded-lg bg-background">
-                  <PreviewModeContext.Provider
-                    value={{
-                      inPreviewMode: true,
-                      onEditPhase: (phase, override) => {
-                        setEditingItem({ type: "phase", item: phase, override: override || null });
-                      },
-                      onEditIdea: (idea, override) => {
-                        setEditingItem({ type: "idea", item: idea, override: override || null });
-                      },
-                    }}
-                  >
-                    <LandingPage projectId={currentProject?.id} />
-                  </PreviewModeContext.Provider>
+                {/* Content area */}
+                <div className="flex flex-1 gap-4 overflow-hidden">
+                  {/* Preview */}
+                  <div className="flex-1 overflow-auto border rounded-lg bg-background">
+                    <PreviewModeContext.Provider
+                      value={{
+                        inPreviewMode: true,
+                        onEditPhase: (phase, override) => {
+                          setEditingItem({ type: "phase", item: phase, override: override || null });
+                        },
+                        onEditIdea: (idea, override) => {
+                          setEditingItem({ type: "idea", item: idea, override: override || null });
+                        },
+                      }}
+                    >
+                      <LandingPage projectId={currentProject?.id} />
+                    </PreviewModeContext.Provider>
+                  </div>
+
+                  {/* Version History Sidebar */}
+                  <div className="w-80 overflow-auto">
+                    {currentProject && <VersionHistory projectId={currentProject.id} />}
+                  </div>
                 </div>
 
                 {/* Item editing drawer */}
@@ -622,6 +643,15 @@ export default function ProjectDashboard() {
                     item={editingItem.item}
                     override={editingItem.override}
                     projectId={currentProject?.id}
+                  />
+                )}
+
+                {/* Publish Dialog */}
+                {currentProject && (
+                  <PublishDialog
+                    projectId={currentProject.id}
+                    open={publishDialogOpen}
+                    onOpenChange={setPublishDialogOpen}
                   />
                 )}
               </div>
