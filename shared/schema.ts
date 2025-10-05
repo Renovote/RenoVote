@@ -93,6 +93,7 @@ export type AddressMembership = typeof addressMemberships.$inferSelect;
 // Projects
 export const projects = pgTable("projects", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  addressId: varchar("address_id").notNull().references(() => addresses.id, { onDelete: "cascade" }),
   name: varchar("name", { length: 255 }).notNull(),
   description: text("description"),
   ownerId: varchar("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
