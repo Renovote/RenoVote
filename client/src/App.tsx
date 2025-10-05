@@ -4,6 +4,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/useAuth";
+import HomePage from "@/pages/HomePage";
 import LandingPage from "@/pages/LandingPage";
 import ProjectDashboard from "@/pages/ProjectDashboard";
 import PhasesPage from "@/pages/PhasesPage";
@@ -92,9 +93,12 @@ function Router() {
   if (isLoading || !isAuthenticated) {
     return (
       <Switch>
-        <Route path="/">{() => <LandingPage />}</Route>
+        <Route path="/" component={HomePage} />
+        <Route path="/showcase/:projectId">
+          {(params) => <LandingPage projectId={params.projectId} />}
+        </Route>
         <Route path="/public">{() => <LandingPage />}</Route>
-        <Route>{() => <LandingPage />}</Route>
+        <Route component={HomePage} />
       </Switch>
     );
   }
