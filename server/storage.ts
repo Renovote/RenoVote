@@ -11,6 +11,12 @@ import {
   ideaVisibilityOverrides,
   publishedVersions,
   draftSnapshots,
+  tasks,
+  taskRooms,
+  taskPhotos,
+  taskCosts,
+  vendors,
+  taskVisibilityOverrides,
   type User,
   type UpsertUser,
   type Project,
@@ -35,6 +41,18 @@ import {
   type InsertPublishedVersion,
   type DraftSnapshot,
   type InsertDraftSnapshot,
+  type Task,
+  type InsertTask,
+  type TaskRoom,
+  type InsertTaskRoom,
+  type TaskPhoto,
+  type InsertTaskPhoto,
+  type TaskCost,
+  type InsertTaskCost,
+  type Vendor,
+  type InsertVendor,
+  type TaskVisibilityOverride,
+  type InsertTaskVisibilityOverride,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql } from "drizzle-orm";
@@ -58,9 +76,42 @@ export interface IStorage {
   updatePhase(id: string, phase: Partial<InsertPhase>): Promise<Phase>;
   deletePhase(id: string): Promise<void>;
 
+  // Task operations
+  getTask(id: string): Promise<Task | undefined>;
+  getTasksByProjectId(projectId: string): Promise<Task[]>;
+  getTasksByPhaseId(phaseId: string): Promise<Task[]>;
+  createTask(task: InsertTask): Promise<Task>;
+  updateTask(id: string, task: Partial<InsertTask>): Promise<Task>;
+  deleteTask(id: string): Promise<void>;
+
+  // Task room operations
+  getTaskRooms(taskId: string): Promise<TaskRoom[]>;
+  createTaskRoom(taskRoom: InsertTaskRoom): Promise<TaskRoom>;
+  deleteTaskRoom(id: string): Promise<void>;
+  deleteTaskRoomsByTaskId(taskId: string): Promise<void>;
+
+  // Task photo operations
+  getTaskPhotos(taskId: string): Promise<TaskPhoto[]>;
+  createTaskPhoto(photo: InsertTaskPhoto): Promise<TaskPhoto>;
+  updateTaskPhoto(id: string, photo: Partial<InsertTaskPhoto>): Promise<TaskPhoto>;
+  deleteTaskPhoto(id: string): Promise<void>;
+
+  // Task cost operations
+  getTaskCosts(taskId: string): Promise<TaskCost[]>;
+  createTaskCost(cost: InsertTaskCost): Promise<TaskCost>;
+  updateTaskCost(id: string, cost: Partial<InsertTaskCost>): Promise<TaskCost>;
+  deleteTaskCost(id: string): Promise<void>;
+
+  // Vendor operations (stubbed)
+  getVendorsByProjectId(projectId: string): Promise<Vendor[]>;
+  createVendor(vendor: InsertVendor): Promise<Vendor>;
+  updateVendor(id: string, vendor: Partial<InsertVendor>): Promise<Vendor>;
+  deleteVendor(id: string): Promise<void>;
+
   // Idea operations
   getIdea(id: string): Promise<Idea | undefined>;
   getIdeasByProjectId(projectId: string): Promise<Idea[]>;
+  getIdeasByTaskId(taskId: string): Promise<Idea[]>;
   getIdeasByPhaseId(phaseId: string): Promise<Idea[]>;
   createIdea(idea: InsertIdea): Promise<Idea>;
   updateIdea(id: string, idea: Partial<InsertIdea>): Promise<Idea>;
@@ -92,6 +143,11 @@ export interface IStorage {
   getPhaseVisibilityOverride(phaseId: string): Promise<PhaseVisibilityOverride | undefined>;
   upsertPhaseVisibilityOverride(override: InsertPhaseVisibilityOverride): Promise<PhaseVisibilityOverride>;
   deletePhaseVisibilityOverride(phaseId: string): Promise<void>;
+
+  // Task visibility override operations
+  getTaskVisibilityOverride(taskId: string): Promise<TaskVisibilityOverride | undefined>;
+  upsertTaskVisibilityOverride(override: InsertTaskVisibilityOverride): Promise<TaskVisibilityOverride>;
+  deleteTaskVisibilityOverride(taskId: string): Promise<void>;
 
   // Idea visibility override operations
   getIdeaVisibilityOverride(ideaId: string): Promise<IdeaVisibilityOverride | undefined>;
@@ -187,6 +243,125 @@ export class DatabaseStorage implements IStorage {
     await db.delete(phases).where(eq(phases.id, id));
   }
 
+  // Task operations
+  async getTask(id: string): Promise<Task | undefined> {
+    const [task] = await db.select().from(tasks).where(eq(tasks.id, id));
+    return task;
+  }
+
+  async getTasksByProjectId(projectId: string): Promise<Task[]> {
+    return db.select().from(tasks).where(eq(tasks.projectId, projectId)).orderBy(desc(tasks.createdAt));
+  }
+
+  async getTasksByPhaseId(phaseId: string): Promise<Task[]> {
+    return db.select().from(tasks).where(eq(tasks.phaseId, phaseId)).orderBy(desc(tasks.createdAt));
+  }
+
+  async createTask(taskData: InsertTask): Promise<Task> {
+    const [task] = await db.insert(tasks).values(taskData).returning();
+    return task;
+  }
+
+  async updateTask(id: string, taskData: Partial<InsertTask>): Promise<Task> {
+    const [task] = await db
+      .update(tasks)
+      .set({ ...taskData, updatedAt: new Date() })
+      .where(eq(tasks.id, id))
+      .returning();
+    return task;
+  }
+
+  async deleteTask(id: string): Promise<void> {
+    await db.delete(tasks).where(eq(tasks.id, id));
+  }
+
+  // Task room operations
+  async getTaskRooms(taskId: string): Promise<TaskRoom[]> {
+    return db.select().from(taskRooms).where(eq(taskRooms.taskId, taskId));
+  }
+
+  async createTaskRoom(taskRoomData: InsertTaskRoom): Promise<TaskRoom> {
+    const [taskRoom] = await db.insert(taskRooms).values(taskRoomData).returning();
+    return taskRoom;
+  }
+
+  async deleteTaskRoom(id: string): Promise<void> {
+    await db.delete(taskRooms).where(eq(taskRooms.id, id));
+  }
+
+  async deleteTaskRoomsByTaskId(taskId: string): Promise<void> {
+    await db.delete(taskRooms).where(eq(taskRooms.taskId, taskId));
+  }
+
+  // Task photo operations
+  async getTaskPhotos(taskId: string): Promise<TaskPhoto[]> {
+    return db.select().from(taskPhotos).where(eq(taskPhotos.taskId, taskId)).orderBy(taskPhotos.order);
+  }
+
+  async createTaskPhoto(photoData: InsertTaskPhoto): Promise<TaskPhoto> {
+    const [photo] = await db.insert(taskPhotos).values(photoData).returning();
+    return photo;
+  }
+
+  async updateTaskPhoto(id: string, photoData: Partial<InsertTaskPhoto>): Promise<TaskPhoto> {
+    const [photo] = await db
+      .update(taskPhotos)
+      .set(photoData)
+      .where(eq(taskPhotos.id, id))
+      .returning();
+    return photo;
+  }
+
+  async deleteTaskPhoto(id: string): Promise<void> {
+    await db.delete(taskPhotos).where(eq(taskPhotos.id, id));
+  }
+
+  // Task cost operations
+  async getTaskCosts(taskId: string): Promise<TaskCost[]> {
+    return db.select().from(taskCosts).where(eq(taskCosts.taskId, taskId)).orderBy(desc(taskCosts.createdAt));
+  }
+
+  async createTaskCost(costData: InsertTaskCost): Promise<TaskCost> {
+    const [cost] = await db.insert(taskCosts).values(costData).returning();
+    return cost;
+  }
+
+  async updateTaskCost(id: string, costData: Partial<InsertTaskCost>): Promise<TaskCost> {
+    const [cost] = await db
+      .update(taskCosts)
+      .set({ ...costData, updatedAt: new Date() })
+      .where(eq(taskCosts.id, id))
+      .returning();
+    return cost;
+  }
+
+  async deleteTaskCost(id: string): Promise<void> {
+    await db.delete(taskCosts).where(eq(taskCosts.id, id));
+  }
+
+  // Vendor operations (stubbed)
+  async getVendorsByProjectId(projectId: string): Promise<Vendor[]> {
+    return db.select().from(vendors).where(eq(vendors.projectId, projectId));
+  }
+
+  async createVendor(vendorData: InsertVendor): Promise<Vendor> {
+    const [vendor] = await db.insert(vendors).values(vendorData).returning();
+    return vendor;
+  }
+
+  async updateVendor(id: string, vendorData: Partial<InsertVendor>): Promise<Vendor> {
+    const [vendor] = await db
+      .update(vendors)
+      .set({ ...vendorData, updatedAt: new Date() })
+      .where(eq(vendors.id, id))
+      .returning();
+    return vendor;
+  }
+
+  async deleteVendor(id: string): Promise<void> {
+    await db.delete(vendors).where(eq(vendors.id, id));
+  }
+
   // Idea operations
   async getIdea(id: string): Promise<Idea | undefined> {
     const [idea] = await db.select().from(ideas).where(eq(ideas.id, id));
@@ -197,8 +372,18 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(ideas).where(eq(ideas.projectId, projectId)).orderBy(desc(ideas.createdAt));
   }
 
+  async getIdeasByTaskId(taskId: string): Promise<Idea[]> {
+    return db.select().from(ideas).where(eq(ideas.taskId, taskId)).orderBy(desc(ideas.createdAt));
+  }
+
   async getIdeasByPhaseId(phaseId: string): Promise<Idea[]> {
-    return db.select().from(ideas).where(eq(ideas.phaseId, phaseId)).orderBy(desc(ideas.createdAt));
+    const result = await db
+      .select({ idea: ideas })
+      .from(ideas)
+      .leftJoin(tasks, eq(ideas.taskId, tasks.id))
+      .where(eq(tasks.phaseId, phaseId))
+      .orderBy(desc(ideas.createdAt));
+    return result.map(r => r.idea);
   }
 
   async createIdea(ideaData: InsertIdea): Promise<Idea> {
@@ -344,6 +529,31 @@ export class DatabaseStorage implements IStorage {
 
   async deletePhaseVisibilityOverride(phaseId: string): Promise<void> {
     await db.delete(phaseVisibilityOverrides).where(eq(phaseVisibilityOverrides.phaseId, phaseId));
+  }
+
+  // Task visibility override operations
+  async getTaskVisibilityOverride(taskId: string): Promise<TaskVisibilityOverride | undefined> {
+    const [override] = await db.select().from(taskVisibilityOverrides).where(eq(taskVisibilityOverrides.taskId, taskId));
+    return override;
+  }
+
+  async upsertTaskVisibilityOverride(overrideData: InsertTaskVisibilityOverride): Promise<TaskVisibilityOverride> {
+    const [override] = await db
+      .insert(taskVisibilityOverrides)
+      .values(overrideData)
+      .onConflictDoUpdate({
+        target: taskVisibilityOverrides.taskId,
+        set: {
+          ...overrideData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return override;
+  }
+
+  async deleteTaskVisibilityOverride(taskId: string): Promise<void> {
+    await db.delete(taskVisibilityOverrides).where(eq(taskVisibilityOverrides.taskId, taskId));
   }
 
   // Idea visibility override operations
