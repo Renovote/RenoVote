@@ -9,6 +9,8 @@ import {
   projectVisibilitySettings,
   phaseVisibilityOverrides,
   ideaVisibilityOverrides,
+  publishedVersions,
+  draftSnapshots,
   type User,
   type UpsertUser,
   type Project,
@@ -29,6 +31,10 @@ import {
   type InsertPhaseVisibilityOverride,
   type IdeaVisibilityOverride,
   type InsertIdeaVisibilityOverride,
+  type PublishedVersion,
+  type InsertPublishedVersion,
+  type DraftSnapshot,
+  type InsertDraftSnapshot,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql } from "drizzle-orm";
@@ -90,6 +96,16 @@ export interface IStorage {
   getIdeaVisibilityOverride(ideaId: string): Promise<IdeaVisibilityOverride | undefined>;
   upsertIdeaVisibilityOverride(override: InsertIdeaVisibilityOverride): Promise<IdeaVisibilityOverride>;
   deleteIdeaVisibilityOverride(ideaId: string): Promise<void>;
+
+  // Published version operations
+  getPublishedVersions(projectId: string): Promise<PublishedVersion[]>;
+  getLatestPublishedVersion(projectId: string): Promise<PublishedVersion | undefined>;
+  createPublishedVersion(version: InsertPublishedVersion): Promise<PublishedVersion>;
+  
+  // Draft snapshot operations
+  getDraftSnapshots(projectId: string): Promise<DraftSnapshot[]>;
+  createDraftSnapshot(snapshot: InsertDraftSnapshot): Promise<DraftSnapshot>;
+  deleteDraftSnapshot(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -351,6 +367,54 @@ export class DatabaseStorage implements IStorage {
 
   async deleteIdeaVisibilityOverride(ideaId: string): Promise<void> {
     await db.delete(ideaVisibilityOverrides).where(eq(ideaVisibilityOverrides.ideaId, ideaId));
+  }
+
+  // Published version operations
+  async getPublishedVersions(projectId: string): Promise<PublishedVersion[]> {
+    return db
+      .select()
+      .from(publishedVersions)
+      .where(eq(publishedVersions.projectId, projectId))
+      .orderBy(desc(publishedVersions.versionNumber));
+  }
+
+  async getLatestPublishedVersion(projectId: string): Promise<PublishedVersion | undefined> {
+    const [version] = await db
+      .select()
+      .from(publishedVersions)
+      .where(eq(publishedVersions.projectId, projectId))
+      .orderBy(desc(publishedVersions.versionNumber))
+      .limit(1);
+    return version;
+  }
+
+  async createPublishedVersion(versionData: InsertPublishedVersion): Promise<PublishedVersion> {
+    const [version] = await db
+      .insert(publishedVersions)
+      .values(versionData)
+      .returning();
+    return version;
+  }
+
+  // Draft snapshot operations
+  async getDraftSnapshots(projectId: string): Promise<DraftSnapshot[]> {
+    return db
+      .select()
+      .from(draftSnapshots)
+      .where(eq(draftSnapshots.projectId, projectId))
+      .orderBy(desc(draftSnapshots.createdAt));
+  }
+
+  async createDraftSnapshot(snapshotData: InsertDraftSnapshot): Promise<DraftSnapshot> {
+    const [snapshot] = await db
+      .insert(draftSnapshots)
+      .values(snapshotData)
+      .returning();
+    return snapshot;
+  }
+
+  async deleteDraftSnapshot(id: string): Promise<void> {
+    await db.delete(draftSnapshots).where(eq(draftSnapshots.id, id));
   }
 }
 

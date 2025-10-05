@@ -230,3 +230,41 @@ export const insertIdeaVisibilityOverrideSchema = createInsertSchema(ideaVisibil
 
 export type InsertIdeaVisibilityOverride = z.infer<typeof insertIdeaVisibilityOverrideSchema>;
 export type IdeaVisibilityOverride = typeof ideaVisibilityOverrides.$inferSelect;
+
+// Published Versions (snapshots of published state)
+export const publishedVersions = pgTable("published_versions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+  versionNumber: integer("version_number").notNull(),
+  description: text("description"),
+  publishedBy: varchar("published_by").notNull().references(() => users.id, { onDelete: "cascade" }),
+  snapshot: jsonb("snapshot").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertPublishedVersionSchema = createInsertSchema(publishedVersions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertPublishedVersion = z.infer<typeof insertPublishedVersionSchema>;
+export type PublishedVersion = typeof publishedVersions.$inferSelect;
+
+// Draft Snapshots (saved drafts that haven't been published)
+export const draftSnapshots = pgTable("draft_snapshots", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 255 }).notNull(),
+  description: text("description"),
+  savedBy: varchar("saved_by").notNull().references(() => users.id, { onDelete: "cascade" }),
+  snapshot: jsonb("snapshot").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertDraftSnapshotSchema = createInsertSchema(draftSnapshots).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertDraftSnapshot = z.infer<typeof insertDraftSnapshotSchema>;
+export type DraftSnapshot = typeof draftSnapshots.$inferSelect;
