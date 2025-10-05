@@ -602,6 +602,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Public routes to get default project data (only public items)
   app.get("/api/projects/default/phases", async (req, res) => {
     try {
+      // Prevent caching to ensure latest published content is always shown
+      res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.set('Pragma', 'no-cache');
+      res.set('Expires', '0');
+      
       const allProjects = await db.select().from(projects);
       if (allProjects.length === 0) {
         return res.json([]);
@@ -667,6 +672,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/projects/default/ideas", async (req, res) => {
     try {
+      // Prevent caching to ensure latest published content is always shown
+      res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.set('Pragma', 'no-cache');
+      res.set('Expires', '0');
+      
       const allProjects = await db.select().from(projects);
       if (allProjects.length === 0) {
         return res.json([]);
@@ -726,6 +736,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/projects/default/floorplan-rooms", async (req, res) => {
     try {
+      // Prevent caching to ensure latest published content is always shown
+      res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.set('Pragma', 'no-cache');
+      res.set('Expires', '0');
+      
       // This application is designed as a single-project showcase (Ice House Renovation)
       // Get rooms from the first (and typically only) project for the public landing page
       const allProjects = await db.select().from(projects);
