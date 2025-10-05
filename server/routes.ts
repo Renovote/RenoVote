@@ -783,7 +783,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/phases/:id", isAuthenticated, async (req, res) => {
     try {
-      const phase = await storage.updatePhase(req.params.id, req.body);
+      const data = insertPhaseSchema.partial().parse(req.body);
+      const phase = await storage.updatePhase(req.params.id, data);
       res.json(phase);
     } catch (error) {
       console.error("Error updating phase:", error);
