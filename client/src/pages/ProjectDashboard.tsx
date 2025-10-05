@@ -22,6 +22,9 @@ import { AddPhaseDialog } from "@/components/AddPhaseDialog";
 import { PreviewModeContext } from "@/contexts/PreviewModeContext";
 import LandingPage from "./LandingPage";
 import { ItemVisibilitySettings } from "@/components/ItemVisibilitySettings";
+import { PublishDialog } from "@/components/PublishDialog";
+import { VersionHistory } from "@/components/VersionHistory";
+import { CreateSnapshotDialog } from "@/components/CreateSnapshotDialog";
 import type { PhaseVisibilityOverride, IdeaVisibilityOverride } from "@shared/schema";
 import { Home, LayoutDashboard, Lightbulb, DollarSign, Map, Settings, LogOut, X, Filter, Upload, Eye } from "lucide-react";
 import { useState } from "react";
@@ -69,6 +72,8 @@ export default function ProjectDashboard() {
     override: PhaseVisibilityOverride | IdeaVisibilityOverride | null;
   } | null>(null);
   const [visibilityDialogOpen, setVisibilityDialogOpen] = useState(false);
+  const [publishDialogOpen, setPublishDialogOpen] = useState(false);
+  const [snapshotDialogOpen, setSnapshotDialogOpen] = useState(false);
   const { user } = useAuth();
 
   const { data: projects, isLoading: loadingProjects } = useQuery<Project[]>({
@@ -559,7 +564,7 @@ export default function ProjectDashboard() {
                   )}
                 </div>
 
-                {/* Placeholder for publish/snapshot/version history */}
+                {/* Publishing Section */}
                 <div className="bg-card border rounded-lg p-6 space-y-4">
                   <div>
                     <h3 className="text-lg font-semibold mb-1">Publishing</h3>
@@ -567,10 +572,45 @@ export default function ProjectDashboard() {
                       Publish changes, create snapshots, and manage version history
                     </p>
                   </div>
-                  <p className="text-sm text-muted-foreground">
-                    Publishing features coming soon...
-                  </p>
+
+                  <div className="flex gap-2">
+                    <Button
+                      onClick={() => setPublishDialogOpen(true)}
+                      data-testid="button-open-publish-dialog"
+                    >
+                      <Upload className="h-4 w-4 mr-2" />
+                      Publish Changes
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => setSnapshotDialogOpen(true)}
+                      data-testid="button-create-snapshot"
+                    >
+                      Create Snapshot
+                    </Button>
+                  </div>
+
+                  <div className="border-t pt-4 mt-4">
+                    <h4 className="font-medium mb-3 text-sm">Version History</h4>
+                    {currentProject && <VersionHistory projectId={currentProject.id} />}
+                  </div>
                 </div>
+
+                {/* Publish Dialog */}
+                {currentProject && (
+                  <>
+                    <PublishDialog
+                      open={publishDialogOpen}
+                      onClose={() => setPublishDialogOpen(false)}
+                      projectId={currentProject.id}
+                    />
+                    <CreateSnapshotDialog
+                      open={snapshotDialogOpen}
+                      onClose={() => setSnapshotDialogOpen(false)}
+                      projectId={currentProject.id}
+                    />
+                  </>
+                )}
               </div>
             )}
           </main>
