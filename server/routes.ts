@@ -863,6 +863,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/phases/:phaseId/ideas", isAuthenticated, async (req, res) => {
+    try {
+      const ideas = await storage.getIdeasByPhaseId(req.params.phaseId);
+      res.json(ideas);
+    } catch (error) {
+      console.error("Error fetching ideas by phase:", error);
+      res.status(500).json({ message: "Failed to fetch ideas" });
+    }
+  });
+
+  app.post("/api/phases/:phaseId/ideas/bulk-visibility", isAuthenticated, async (req, res) => {
+    try {
+      const { isPublic } = req.body;
+      const ideas = await storage.getIdeasByPhaseId(req.params.phaseId);
+      
+      const updatedIdeas = await Promise.all(
+        ideas.map(idea => storage.updateIdea(idea.id, { isPublic }))
+      );
+      
+      res.json(updatedIdeas);
+    } catch (error) {
+      console.error("Error bulk updating ideas visibility:", error);
+      res.status(400).json({ message: "Failed to update ideas visibility" });
+    }
+  });
+
   // Vote routes
   app.post("/api/votes", isAuthenticated, async (req: AuthRequest, res) => {
     try {
