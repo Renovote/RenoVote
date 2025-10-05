@@ -258,6 +258,233 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Published version routes
+  app.get("/api/projects/:projectId/published-versions", isAuthenticated, async (req, res) => {
+    try {
+      const versions = await storage.getPublishedVersions(req.params.projectId);
+      res.json(versions);
+    } catch (error) {
+      console.error("Error fetching published versions:", error);
+      res.status(500).json({ message: "Failed to fetch published versions" });
+    }
+  });
+
+  app.get("/api/projects/:projectId/published-versions/latest", isAuthenticated, async (req, res) => {
+    try {
+      const version = await storage.getLatestPublishedVersion(req.params.projectId);
+      res.json(version || null);
+    } catch (error) {
+      console.error("Error fetching latest published version:", error);
+      res.status(500).json({ message: "Failed to fetch latest published version" });
+    }
+  });
+
+  app.get("/api/projects/:projectId/changes-summary", isAuthenticated, async (req, res) => {
+    try {
+      const projectId = req.params.projectId;
+      
+      // Get current state
+      const currentPhases = await storage.getPhasesByProjectId(projectId);
+      const currentIdeas = await storage.getIdeasByProjectId(projectId);
+      const currentSettings = await storage.getVisibilitySettings(projectId);
+      
+      // Get latest published version
+      const latestVersion = await storage.getLatestPublishedVersion(projectId);
+      
+      if (!latestVersion) {
+        // First publish - everything is new
+        return res.json({
+          isFirstPublish: true,
+          newPhases: currentPhases.filter(p => p.isPublic),
+          newIdeas: currentIdeas.filter(i => i.isPublic),
+          totalChanges: currentPhases.filter(p => p.isPublic).length + currentIdeas.filter(i => i.isPublic).length,
+        });
+      }
+
+      const publishedSnapshot = latestVersion.snapshot as any;
+      
+      // Compare phases
+      const newPhases = currentPhases.filter(p => 
+        p.isPublic && !publishedSnapshot.phases?.some((pp: any) => pp.id === p.id && pp.isPublic)
+      );
+      const removedPhases = publishedSnapshot.phases?.filter((pp: any) => 
+        pp.isPublic && !currentPhases.some(p => p.id === pp.id && p.isPublic)
+      ) || [];
+      
+      // Compare ideas
+      const newIdeas = currentIdeas.filter(i => 
+        i.isPublic && !publishedSnapshot.ideas?.some((pi: any) => pi.id === i.id && pi.isPublic)
+      );
+      const removedIdeas = publishedSnapshot.ideas?.filter((pi: any) => 
+        pi.isPublic && !currentIdeas.some(i => i.id === pi.id && i.isPublic)
+      ) || [];
+
+      res.json({
+        isFirstPublish: false,
+        newPhases,
+        removedPhases,
+        newIdeas,
+        removedIdeas,
+        settingsChanged: JSON.stringify(currentSettings) !== JSON.stringify(publishedSnapshot.settings),
+        totalChanges: newPhases.length + removedPhases.length + newIdeas.length + removedIdeas.length,
+      });
+    } catch (error) {
+      console.error("Error getting changes summary:", error);
+      res.status(500).json({ message: "Failed to get changes summary" });
+    }
+  });
+
+  app.post("/api/projects/:projectId/publish", isAuthenticated, async (req, res) => {
+    try {
+      const projectId = req.params.projectId;
+      const { description } = req.body;
+      
+      // Get current state
+      const currentPhases = await storage.getPhasesByProjectId(projectId);
+      const currentIdeas = await storage.getIdeasByProjectId(projectId);
+      const settings = await storage.getVisibilitySettings(projectId);
+      const phaseOverrides = await db.select().from(phaseVisibilityOverrides)
+        .innerJoin(phases, eq(phaseVisibilityOverrides.phaseId, phases.id))
+        .where(eq(phases.projectId, projectId));
+      const ideaOverrides = await db.select().from(ideaVisibilityOverrides)
+        .innerJoin(ideas, eq(ideaVisibilityOverrides.ideaId, ideas.id))
+        .where(eq(ideas.projectId, projectId));
+
+      // Get next version number
+      const latestVersion = await storage.getLatestPublishedVersion(projectId);
+      const versionNumber = (latestVersion?.versionNumber || 0) + 1;
+
+      // Create snapshot
+      const snapshot = {
+        phases: currentPhases.filter(p => p.isPublic),
+        ideas: currentIdeas.filter(i => i.isPublic),
+        settings,
+        phaseOverrides: phaseOverrides.map(o => o.phase_visibility_overrides),
+        ideaOverrides: ideaOverrides.map(o => o.idea_visibility_overrides),
+      };
+
+      // Save published version
+      const version = await storage.createPublishedVersion({
+        projectId,
+        versionNumber,
+        description,
+        publishedBy: (req.user as any).claims.sub,
+        snapshot,
+      });
+
+      res.json(version);
+    } catch (error) {
+      console.error("Error publishing version:", error);
+      res.status(500).json({ message: "Failed to publish version" });
+    }
+  });
+
+  app.post("/api/projects/:projectId/rollback/:versionId", isAuthenticated, async (req, res) => {
+    try {
+      const { projectId, versionId } = req.params;
+      
+      // Get the version to rollback to
+      const versions = await storage.getPublishedVersions(projectId);
+      const targetVersion = versions.find(v => v.id === versionId);
+      
+      if (!targetVersion) {
+        return res.status(404).json({ message: "Version not found" });
+      }
+
+      const snapshot = targetVersion.snapshot as any;
+
+      // Rollback phases
+      const currentPhases = await storage.getPhasesByProjectId(projectId);
+      for (const phase of currentPhases) {
+        const snapshotPhase = snapshot.phases.find((p: any) => p.id === phase.id);
+        await storage.updatePhase(phase.id, {
+          isPublic: snapshotPhase?.isPublic || false,
+        });
+      }
+
+      // Rollback ideas
+      const currentIdeas = await storage.getIdeasByProjectId(projectId);
+      for (const idea of currentIdeas) {
+        const snapshotIdea = snapshot.ideas.find((i: any) => i.id === idea.id);
+        await storage.updateIdea(idea.id, {
+          isPublic: snapshotIdea?.isPublic || false,
+        });
+      }
+
+      // Rollback settings
+      if (snapshot.settings) {
+        await storage.upsertVisibilitySettings(snapshot.settings);
+      }
+
+      res.json({ success: true, version: targetVersion });
+    } catch (error) {
+      console.error("Error rolling back version:", error);
+      res.status(500).json({ message: "Failed to rollback version" });
+    }
+  });
+
+  // Draft snapshot routes
+  app.get("/api/projects/:projectId/draft-snapshots", isAuthenticated, async (req, res) => {
+    try {
+      const snapshots = await storage.getDraftSnapshots(req.params.projectId);
+      res.json(snapshots);
+    } catch (error) {
+      console.error("Error fetching draft snapshots:", error);
+      res.status(500).json({ message: "Failed to fetch draft snapshots" });
+    }
+  });
+
+  app.post("/api/projects/:projectId/draft-snapshots", isAuthenticated, async (req, res) => {
+    try {
+      const projectId = req.params.projectId;
+      const { name, description } = req.body;
+      
+      // Get current state
+      const currentPhases = await storage.getPhasesByProjectId(projectId);
+      const currentIdeas = await storage.getIdeasByProjectId(projectId);
+      const settings = await storage.getVisibilitySettings(projectId);
+      const phaseOverrides = await db.select().from(phaseVisibilityOverrides)
+        .innerJoin(phases, eq(phaseVisibilityOverrides.phaseId, phases.id))
+        .where(eq(phases.projectId, projectId));
+      const ideaOverrides = await db.select().from(ideaVisibilityOverrides)
+        .innerJoin(ideas, eq(ideaVisibilityOverrides.ideaId, ideas.id))
+        .where(eq(ideas.projectId, projectId));
+
+      // Create snapshot
+      const snapshot = {
+        phases: currentPhases.filter(p => p.isPublic),
+        ideas: currentIdeas.filter(i => i.isPublic),
+        settings,
+        phaseOverrides: phaseOverrides.map(o => o.phase_visibility_overrides),
+        ideaOverrides: ideaOverrides.map(o => o.idea_visibility_overrides),
+      };
+
+      // Save draft snapshot
+      const draft = await storage.createDraftSnapshot({
+        projectId,
+        name,
+        description,
+        savedBy: (req.user as any).claims.sub,
+        snapshot,
+      });
+
+      res.json(draft);
+    } catch (error) {
+      console.error("Error creating draft snapshot:", error);
+      res.status(500).json({ message: "Failed to create draft snapshot" });
+    }
+  });
+
+  app.delete("/api/projects/:projectId/draft-snapshots/:snapshotId", isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteDraftSnapshot(req.params.snapshotId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting draft snapshot:", error);
+      res.status(500).json({ message: "Failed to delete draft snapshot" });
+    }
+  });
+
   // Public routes to get default project data (only public items)
   app.get("/api/projects/default/phases", async (req, res) => {
     try {
