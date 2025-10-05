@@ -131,7 +131,6 @@ export async function setupAuth(app: Express) {
   });
 
   app.post("/api/auth/logout", (req, res) => {
-    const sessionId = req.sessionID;
     req.logout((err) => {
       if (err) {
         console.error("Logout error:", err);
@@ -142,12 +141,22 @@ export async function setupAuth(app: Express) {
         req.session.destroy((destroyErr) => {
           if (destroyErr) {
             console.error("Session destroy error:", destroyErr);
+            return res.status(500).json({ message: "Failed to destroy session" });
           }
-          res.clearCookie('connect.sid', { path: '/' });
+          
+          res.clearCookie('connect.sid', {
+            path: '/',
+            httpOnly: true,
+            secure: true,
+          });
           res.json({ message: "Logged out successfully" });
         });
       } else {
-        res.clearCookie('connect.sid', { path: '/' });
+        res.clearCookie('connect.sid', {
+          path: '/',
+          httpOnly: true,
+          secure: true,
+        });
         res.json({ message: "Logged out successfully" });
       }
     });
