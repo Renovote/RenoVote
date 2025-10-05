@@ -49,6 +49,8 @@ interface PhaseCardProps {
   estimatedCost: number;
   actualCost: number;
   description?: string;
+  startDate?: string | null;
+  endDate?: string | null;
   isPublic?: boolean;
   onClick?: () => void;
   showPrice?: boolean;
@@ -65,6 +67,8 @@ export function PhaseCard({
   estimatedCost, 
   actualCost,
   description,
+  startDate,
+  endDate,
   isPublic = false,
   onClick,
   showPrice = true,
@@ -79,6 +83,8 @@ export function PhaseCard({
     name: title,
     description: description || "",
     estimatedCost: estimatedCost.toString(),
+    startDate: startDate ? new Date(startDate).toISOString().split('T')[0] : "",
+    endDate: endDate ? new Date(endDate).toISOString().split('T')[0] : "",
     isPublic: isPublic,
   });
   const { toast } = useToast();
@@ -115,7 +121,7 @@ export function PhaseCard({
   });
 
   const updatePhaseMutation = useMutation({
-    mutationFn: async (data: { name: string; description: string; estimatedCost: string; isPublic: boolean }) => {
+    mutationFn: async (data: { name: string; description: string; estimatedCost: string; startDate?: string; endDate?: string; isPublic: boolean }) => {
       return await apiRequest("PATCH", `/api/phases/${id}`, data);
     },
     onSuccess: () => {
@@ -166,6 +172,8 @@ export function PhaseCard({
       name: title,
       description: description || "",
       estimatedCost: estimatedCost.toString(),
+      startDate: startDate ? new Date(startDate).toISOString().split('T')[0] : "",
+      endDate: endDate ? new Date(endDate).toISOString().split('T')[0] : "",
       isPublic: isPublic,
     });
     setShowEditDialog(true);
@@ -370,6 +378,30 @@ export function PhaseCard({
                 onChange={(e) => setFormData({ ...formData, estimatedCost: e.target.value })}
                 data-testid="input-edit-phase-budget"
               />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-phase-start-date">Start Date</Label>
+                <Input
+                  id="edit-phase-start-date"
+                  type="date"
+                  value={formData.startDate}
+                  onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
+                  data-testid="input-edit-phase-start-date"
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-phase-end-date">End Date</Label>
+                <Input
+                  id="edit-phase-end-date"
+                  type="date"
+                  value={formData.endDate}
+                  onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
+                  data-testid="input-edit-phase-end-date"
+                />
+              </div>
             </div>
 
             <div className="flex items-center justify-between space-x-2">

@@ -51,6 +51,7 @@ interface IdeaCardProps {
   status: Status;
   votes: number;
   estimatedCost?: number;
+  plannedDate?: string | null;
   rooms?: string[];
   isPublic?: boolean;
   onRoomClick?: (room: string) => void;
@@ -68,6 +69,7 @@ export function IdeaCard({
   status, 
   votes,
   estimatedCost,
+  plannedDate,
   rooms = [],
   isPublic = false,
   onRoomClick,
@@ -81,6 +83,7 @@ export function IdeaCard({
     title: title,
     description: description,
     estimatedCost: estimatedCost?.toString() || "",
+    plannedDate: plannedDate ? new Date(plannedDate).toISOString().split('T')[0] : "",
     selectedRooms: rooms,
     isPublic: isPublic,
   });
@@ -249,6 +252,7 @@ export function IdeaCard({
       title: title,
       description: description,
       estimatedCost: estimatedCost?.toString() || "",
+      plannedDate: plannedDate ? new Date(plannedDate).toISOString().split('T')[0] : "",
       selectedRooms: rooms,
       isPublic: isPublic,
     });
@@ -263,6 +267,7 @@ export function IdeaCard({
     data.append("title", formData.title);
     data.append("description", formData.description);
     data.append("estimatedCost", formData.estimatedCost || "0");
+    data.append("plannedDate", formData.plannedDate || "");
     data.append("rooms", JSON.stringify(formData.selectedRooms));
     data.append("isPublic", formData.isPublic.toString());
     
@@ -503,6 +508,17 @@ export function IdeaCard({
                 value={formData.estimatedCost}
                 onChange={(e) => setFormData({ ...formData, estimatedCost: e.target.value })}
                 data-testid="input-edit-idea-cost"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="edit-planned-date">Planned Date</Label>
+              <Input
+                id="edit-planned-date"
+                type="date"
+                value={formData.plannedDate}
+                onChange={(e) => setFormData({ ...formData, plannedDate: e.target.value })}
+                data-testid="input-edit-idea-planned-date"
               />
             </div>
 

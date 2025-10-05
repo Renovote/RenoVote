@@ -563,6 +563,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
                         status="completed"
                         votes={idea.votes}
                         estimatedCost={idea.estimatedCost ? Number(idea.estimatedCost) : undefined}
+                        plannedDate={idea.plannedDate ? new Date(idea.plannedDate).toISOString() : null}
                         rooms={idea.rooms || []}
                         onRoomClick={(room) => toggleRoom(room)}
                         showPrice={visibility.showPrice}
@@ -604,6 +605,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
                         status="in-progress"
                         votes={idea.votes}
                         estimatedCost={idea.estimatedCost ? Number(idea.estimatedCost) : undefined}
+                        plannedDate={idea.plannedDate ? new Date(idea.plannedDate).toISOString() : null}
                         rooms={idea.rooms || []}
                         onRoomClick={(room) => toggleRoom(room)}
                         showPrice={visibility.showPrice}
@@ -645,6 +647,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
                         status="pending"
                         votes={idea.votes}
                         estimatedCost={idea.estimatedCost ? Number(idea.estimatedCost) : undefined}
+                        plannedDate={idea.plannedDate ? new Date(idea.plannedDate).toISOString() : null}
                         rooms={idea.rooms || []}
                         onRoomClick={(room) => toggleRoom(room)}
                         showPrice={visibility.showPrice}
