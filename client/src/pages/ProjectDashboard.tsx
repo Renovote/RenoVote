@@ -451,24 +451,28 @@ export default function ProjectDashboard() {
                       <Skeleton className="h-64 w-full rounded-lg" />
                     </>
                   ) : phases && phases.length > 0 ? (
-                    phases.slice(0, 4).map((phase) => (
-                      <CostBreakdown
-                        key={phase.id}
-                        title={phase.name}
-                        items={[
-                          { 
-                            category: "Estimated", 
-                            estimated: Number(phase.estimatedCost), 
-                            actual: Number(phase.estimatedCost) 
-                          },
-                          { 
-                            category: "Actual", 
-                            estimated: Number(phase.actualCost), 
-                            actual: Number(phase.actualCost) 
-                          },
-                        ]}
-                      />
-                    ))
+                    phases.slice(0, 4).map((phase) => {
+                      const phaseIdeas = ideas?.filter(idea => idea.phaseId === phase.id) || [];
+                      const phaseActual = phaseIdeas.reduce((sum, idea) => sum + Number(idea.actualCost || 0), 0);
+                      return (
+                        <CostBreakdown
+                          key={phase.id}
+                          title={phase.name}
+                          items={[
+                            { 
+                              category: "Estimated", 
+                              estimated: Number(phase.estimatedCost), 
+                              actual: Number(phase.estimatedCost) 
+                            },
+                            { 
+                              category: "Actual", 
+                              estimated: phaseActual, 
+                              actual: phaseActual 
+                            },
+                          ]}
+                        />
+                      );
+                    })
                   ) : (
                     <p className="text-muted-foreground">No budget data yet.</p>
                   )}
