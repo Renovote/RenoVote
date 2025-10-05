@@ -236,9 +236,16 @@ export const publishedVersions = pgTable("published_versions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
   versionNumber: integer("version_number").notNull(),
-  description: text("description"),
+  isSnapshot: boolean("is_snapshot").notNull().default(false),
+  isLatestPublished: boolean("is_latest_published").notNull().default(false),
+  label: varchar("label", { length: 255 }),
+  phases: jsonb("phases").notNull(),
+  ideas: jsonb("ideas").notNull(),
+  visibilitySettings: jsonb("visibility_settings").notNull(),
+  phaseOverrides: jsonb("phase_overrides").notNull(),
+  ideaOverrides: jsonb("idea_overrides").notNull(),
   publishedBy: varchar("published_by").notNull().references(() => users.id, { onDelete: "cascade" }),
-  snapshot: jsonb("snapshot").notNull(),
+  description: text("description"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

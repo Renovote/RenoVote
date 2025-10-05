@@ -301,21 +301,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const publishedSnapshot = latestVersion.snapshot as any;
+      const publishedPhases = latestVersion.phases as any[];
+      const publishedIdeas = latestVersion.ideas as any[];
+      const publishedSettings = latestVersion.visibilitySettings;
       
       // Compare phases
       const newPhases = currentPhases.filter(p => 
-        p.isPublic && !publishedSnapshot.phases?.some((pp: any) => pp.id === p.id && pp.isPublic)
+        p.isPublic && !publishedPhases?.some((pp: any) => pp.id === p.id && pp.isPublic)
       );
-      const removedPhases = publishedSnapshot.phases?.filter((pp: any) => 
+      const removedPhases = publishedPhases?.filter((pp: any) => 
         pp.isPublic && !currentPhases.some(p => p.id === pp.id && p.isPublic)
       ) || [];
       
       // Compare ideas
       const newIdeas = currentIdeas.filter(i => 
-        i.isPublic && !publishedSnapshot.ideas?.some((pi: any) => pi.id === i.id && pi.isPublic)
+        i.isPublic && !publishedIdeas?.some((pi: any) => pi.id === i.id && pi.isPublic)
       );
-      const removedIdeas = publishedSnapshot.ideas?.filter((pi: any) => 
+      const removedIdeas = publishedIdeas?.filter((pi: any) => 
         pi.isPublic && !currentIdeas.some(i => i.id === pi.id && i.isPublic)
       ) || [];
 
@@ -325,7 +327,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         removedPhases,
         newIdeas,
         removedIdeas,
-        settingsChanged: JSON.stringify(currentSettings) !== JSON.stringify(publishedSnapshot.settings),
+        settingsChanged: JSON.stringify(currentSettings) !== JSON.stringify(publishedSettings),
         totalChanges: newPhases.length + removedPhases.length + newIdeas.length + removedIdeas.length,
       });
     } catch (error) {
@@ -354,22 +356,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const latestVersion = await storage.getLatestPublishedVersion(projectId);
       const versionNumber = (latestVersion?.versionNumber || 0) + 1;
 
-      // Create snapshot
-      const snapshot = {
-        phases: currentPhases.filter(p => p.isPublic),
-        ideas: currentIdeas.filter(i => i.isPublic),
-        settings,
-        phaseOverrides: phaseOverrides.map(o => o.phase_visibility_overrides),
-        ideaOverrides: ideaOverrides.map(o => o.idea_visibility_overrides),
-      };
-
       // Save published version
       const version = await storage.createPublishedVersion({
         projectId,
         versionNumber,
         description,
         publishedBy: (req.user as any).claims.sub,
-        snapshot,
+        isSnapshot: true,
+        isLatestPublished: true,
+        label: description || `Version ${versionNumber}`,
+        phases: currentPhases.filter(p => p.isPublic),
+        ideas: currentIdeas.filter(i => i.isPublic),
+        visibilitySettings: settings || {},
+        phaseOverrides: phaseOverrides.map(o => o.phase_visibility_overrides),
+        ideaOverrides: ideaOverrides.map(o => o.idea_visibility_overrides),
       });
 
       res.json(version);
@@ -391,29 +391,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Version not found" });
       }
 
-      const snapshot = targetVersion.snapshot as any;
+      const snapshotPhases = targetVersion.phases as any[];
+      const snapshotIdeas = targetVersion.ideas as any[];
+      const snapshotSettings = targetVersion.visibilitySettings as any;
 
       // Rollback phases
       const currentPhases = await storage.getPhasesByProjectId(projectId);
       for (const phase of currentPhases) {
-        const snapshotPhase = snapshot.phases.find((p: any) => p.id === phase.id);
+        const versionPhase = snapshotPhases.find((p: any) => p.id === phase.id);
         await storage.updatePhase(phase.id, {
-          isPublic: snapshotPhase?.isPublic || false,
+          isPublic: versionPhase?.isPublic || false,
         });
       }
 
       // Rollback ideas
       const currentIdeas = await storage.getIdeasByProjectId(projectId);
       for (const idea of currentIdeas) {
-        const snapshotIdea = snapshot.ideas.find((i: any) => i.id === idea.id);
+        const versionIdea = snapshotIdeas.find((i: any) => i.id === idea.id);
         await storage.updateIdea(idea.id, {
-          isPublic: snapshotIdea?.isPublic || false,
+          isPublic: versionIdea?.isPublic || false,
         });
       }
 
       // Rollback settings
-      if (snapshot.settings) {
-        await storage.upsertVisibilitySettings(snapshot.settings);
+      if (snapshotSettings) {
+        await storage.upsertVisibilitySettings(snapshotSettings);
       }
 
       res.json({ success: true, version: targetVersion });

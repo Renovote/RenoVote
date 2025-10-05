@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
-import { History, RotateCcw, Loader2, AlertCircle } from "lucide-react";
+import { History, RotateCcw, Loader2, AlertCircle, Camera } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -76,6 +76,28 @@ export function VersionHistory({ projectId, trigger }: VersionHistoryProps) {
     },
   });
 
+  const createSnapshot = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", `/api/projects/${projectId}/publish`, { 
+        description: "Manual snapshot" 
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "published-versions"] });
+      toast({ 
+        title: "Snapshot created successfully",
+        description: "Current state has been saved as a new version.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({ 
+        title: "Failed to create snapshot",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const hasVersions = versions && versions.length > 0;
 
   return (
@@ -84,13 +106,32 @@ export function VersionHistory({ projectId, trigger }: VersionHistoryProps) {
         {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
         <DialogContent className="sm:max-w-[500px]" data-testid="dialog-version-history">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <History className="h-5 w-5" />
-              Version History
-            </DialogTitle>
-            <DialogDescription>
-              View and restore previous published versions
-            </DialogDescription>
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <DialogTitle className="flex items-center gap-2">
+                  <History className="h-5 w-5" />
+                  Version History
+                </DialogTitle>
+                <DialogDescription>
+                  View and restore previous published versions
+                </DialogDescription>
+              </div>
+              <Button
+                onClick={() => createSnapshot.mutate()}
+                variant="outline"
+                size="sm"
+                className="gap-2"
+                disabled={createSnapshot.isPending}
+                data-testid="button-create-snapshot"
+              >
+                {createSnapshot.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Camera className="h-4 w-4" />
+                )}
+                Snapshot
+              </Button>
+            </div>
           </DialogHeader>
 
           <div className="space-y-4">
