@@ -7,7 +7,7 @@ import { ProgressBar } from "./ProgressBar";
 import { MoreVertical, DollarSign, Trash2, Edit, Globe, Lock, Settings } from "lucide-react";
 import { usePreviewMode } from "@/contexts/PreviewModeContext";
 import { useQuery } from "@tanstack/react-query";
-import type { Phase, PhaseVisibilityOverride } from "@shared/schema";
+import type { Phase, PhaseVisibilityOverride, Idea } from "@shared/schema";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -74,6 +74,7 @@ export function PhaseCard({
   const isOverBudget = actualCost > estimatedCost;
   const [showDeleteAlert, setShowDeleteAlert] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
+  const [showBulkPublicAlert, setShowBulkPublicAlert] = useState(false);
   const [formData, setFormData] = useState({
     name: title,
     description: description || "",
@@ -86,6 +87,11 @@ export function PhaseCard({
   const { data: visibilityOverride } = useQuery<PhaseVisibilityOverride | null>({
     queryKey: ["/api/phases", id, "visibility-override"],
     enabled: !!id && inPreviewMode,
+  });
+
+  const { data: phaseIdeas } = useQuery<Idea[]>({
+    queryKey: ["/api/phases", id, "ideas"],
+    enabled: !!id && showEditDialog,
   });
 
   const deletePhaseMutation = useMutation({
@@ -114,6 +120,7 @@ export function PhaseCard({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "phases"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "ideas"] });
       toast({
         title: "Phase updated",
         description: "The phase has been updated successfully.",
@@ -125,6 +132,26 @@ export function PhaseCard({
         variant: "destructive",
         title: "Error",
         description: "Failed to update phase. Please try again.",
+      });
+    },
+  });
+
+  const bulkUpdateIdeasMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", `/api/phases/${id}/ideas/bulk-visibility`, { isPublic: true });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "ideas"] });
+      toast({
+        title: "Ideas updated",
+        description: "All ideas in this phase have been made public.",
+      });
+    },
+    onError: () => {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to update ideas. Please try again.",
       });
     },
   });
@@ -146,7 +173,27 @@ export function PhaseCard({
 
   const handleUpdate = (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Check if we're marking the phase as public (and it wasn't public before)
+    const isMarkingPublic = !isPublic && formData.isPublic;
+    const hasIdeas = phaseIdeas && phaseIdeas.length > 0;
+    
+    if (isMarkingPublic && hasIdeas) {
+      // Show confirmation dialog for bulk updating ideas
+      setShowBulkPublicAlert(true);
+    } else {
+      updatePhaseMutation.mutate(formData);
+    }
+  };
+
+  const handleConfirmBulkPublic = (alsoMakeIdeasPublic: boolean) => {
     updatePhaseMutation.mutate(formData);
+    
+    if (alsoMakeIdeasPublic) {
+      bulkUpdateIdeasMutation.mutate();
+    }
+    
+    setShowBulkPublicAlert(false);
   };
 
   return (
@@ -372,6 +419,31 @@ export function PhaseCard({
             data-testid="button-confirm-delete"
           >
             Delete
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+
+    <AlertDialog open={showBulkPublicAlert} onOpenChange={setShowBulkPublicAlert}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Make Ideas Public?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This phase has {phaseIdeas?.length} idea{phaseIdeas?.length !== 1 ? 's' : ''} assigned to it. Would you like to make all of them public as well?
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel 
+            onClick={() => handleConfirmBulkPublic(false)}
+            data-testid="button-phase-only"
+          >
+            Phase Only
+          </AlertDialogCancel>
+          <AlertDialogAction 
+            onClick={() => handleConfirmBulkPublic(true)}
+            data-testid="button-phase-and-ideas"
+          >
+            Phase & Ideas
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
