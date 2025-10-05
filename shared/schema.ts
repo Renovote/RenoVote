@@ -88,19 +88,121 @@ export const insertPhaseSchema = createInsertSchema(phases).omit({
 export type InsertPhase = z.infer<typeof insertPhaseSchema>;
 export type Phase = typeof phases.$inferSelect;
 
-// Ideas
+// Vendors (stubbed for future contractor/vendor tracking)
+export const vendors = pgTable("vendors", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 255 }).notNull(),
+  contactInfo: text("contact_info"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertVendorSchema = createInsertSchema(vendors).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertVendor = z.infer<typeof insertVendorSchema>;
+export type Vendor = typeof vendors.$inferSelect;
+
+// Tasks
+export const tasks = pgTable("tasks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+  phaseId: varchar("phase_id").notNull().references(() => phases.id, { onDelete: "cascade" }),
+  title: varchar("title", { length: 255 }).notNull(),
+  description: text("description"),
+  status: varchar("status", { length: 50 }).notNull().default("pending"),
+  progress: integer("progress").notNull().default(0),
+  startDate: timestamp("start_date"),
+  endDate: timestamp("end_date"),
+  isPublic: boolean("is_public").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertTaskSchema = createInsertSchema(tasks).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  startDate: z.coerce.date().optional().nullable(),
+  endDate: z.coerce.date().optional().nullable(),
+});
+
+export type InsertTask = z.infer<typeof insertTaskSchema>;
+export type Task = typeof tasks.$inferSelect;
+
+// Task-Room assignment (many-to-many)
+export const taskRooms = pgTable("task_rooms", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  taskId: varchar("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+  roomId: varchar("room_id").notNull().references(() => floorplanRooms.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertTaskRoomSchema = createInsertSchema(taskRooms).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertTaskRoom = z.infer<typeof insertTaskRoomSchema>;
+export type TaskRoom = typeof taskRooms.$inferSelect;
+
+// Task Photos (progress/completion photos)
+export const taskPhotos = pgTable("task_photos", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  taskId: varchar("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+  photoUrl: text("photo_url").notNull(),
+  caption: text("caption"),
+  order: integer("order").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertTaskPhotoSchema = createInsertSchema(taskPhotos).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertTaskPhoto = z.infer<typeof insertTaskPhotoSchema>;
+export type TaskPhoto = typeof taskPhotos.$inferSelect;
+
+// Task Costs (actual costs with receipts)
+export const taskCosts = pgTable("task_costs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  taskId: varchar("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+  amount: decimal("amount", { precision: 12, scale: 2 }).notNull(),
+  description: text("description"),
+  receiptUrls: text("receipt_urls").array(),
+  vendorId: varchar("vendor_id").references(() => vendors.id, { onDelete: "set null" }),
+  paidDate: timestamp("paid_date"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertTaskCostSchema = createInsertSchema(taskCosts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  paidDate: z.coerce.date().optional().nullable(),
+});
+
+export type InsertTaskCost = z.infer<typeof insertTaskCostSchema>;
+export type TaskCost = typeof taskCosts.$inferSelect;
+
+// Ideas (now reference tasks, removed dates and actualCost)
 export const ideas = pgTable("ideas", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
-  phaseId: varchar("phase_id").references(() => phases.id, { onDelete: "set null" }),
+  taskId: varchar("task_id").references(() => tasks.id, { onDelete: "set null" }),
   title: varchar("title", { length: 255 }).notNull(),
   description: text("description"),
   imageUrl: text("image_url"),
   status: varchar("status", { length: 50 }).notNull().default("pending"),
-  actualCost: decimal("actual_cost", { precision: 12, scale: 2 }).default("0"),
-  rooms: text("rooms").array(),
-  startDate: timestamp("start_date"),
-  endDate: timestamp("end_date"),
+  estimatedCost: decimal("estimated_cost", { precision: 12, scale: 2 }).default("0"),
   isPublic: boolean("is_public").notNull().default(false),
   createdById: varchar("created_by_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at").defaultNow(),
@@ -111,9 +213,6 @@ export const insertIdeaSchema = createInsertSchema(ideas).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
-}).extend({
-  startDate: z.coerce.date().optional().nullable(),
-  endDate: z.coerce.date().optional().nullable(),
 });
 
 export type InsertIdea = z.infer<typeof insertIdeaSchema>;
@@ -217,12 +316,31 @@ export const insertPhaseVisibilityOverrideSchema = createInsertSchema(phaseVisib
 export type InsertPhaseVisibilityOverride = z.infer<typeof insertPhaseVisibilityOverrideSchema>;
 export type PhaseVisibilityOverride = typeof phaseVisibilityOverrides.$inferSelect;
 
+// Task Visibility Overrides (per-item exceptions to global settings)
+export const taskVisibilityOverrides = pgTable("task_visibility_overrides", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  taskId: varchar("task_id").notNull().unique().references(() => tasks.id, { onDelete: "cascade" }),
+  showPrice: boolean("show_price"),
+  showProgress: boolean("show_progress"),
+  showDates: boolean("show_dates"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertTaskVisibilityOverrideSchema = createInsertSchema(taskVisibilityOverrides).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertTaskVisibilityOverride = z.infer<typeof insertTaskVisibilityOverrideSchema>;
+export type TaskVisibilityOverride = typeof taskVisibilityOverrides.$inferSelect;
+
 // Idea Visibility Overrides (per-item exceptions to global settings)
 export const ideaVisibilityOverrides = pgTable("idea_visibility_overrides", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   ideaId: varchar("idea_id").notNull().unique().references(() => ideas.id, { onDelete: "cascade" }),
   showPrice: boolean("show_price"),
-  showDates: boolean("show_dates"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -245,9 +363,11 @@ export const publishedVersions = pgTable("published_versions", {
   isLatestPublished: boolean("is_latest_published").notNull().default(false),
   label: varchar("label", { length: 255 }),
   phases: jsonb("phases").notNull(),
+  tasks: jsonb("tasks").notNull(),
   ideas: jsonb("ideas").notNull(),
   visibilitySettings: jsonb("visibility_settings").notNull(),
   phaseOverrides: jsonb("phase_overrides").notNull(),
+  taskOverrides: jsonb("task_overrides").notNull(),
   ideaOverrides: jsonb("idea_overrides").notNull(),
   publishedBy: varchar("published_by").notNull().references(() => users.id, { onDelete: "cascade" }),
   description: text("description"),
