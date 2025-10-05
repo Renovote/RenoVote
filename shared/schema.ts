@@ -81,6 +81,9 @@ export const insertPhaseSchema = createInsertSchema(phases).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
+}).extend({
+  startDate: z.coerce.date().optional().nullable(),
+  endDate: z.coerce.date().optional().nullable(),
 });
 
 export type InsertPhase = z.infer<typeof insertPhaseSchema>;
@@ -110,6 +113,9 @@ export const insertIdeaSchema = createInsertSchema(ideas).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
+}).extend({
+  startDate: z.coerce.date().optional().nullable(),
+  endDate: z.coerce.date().optional().nullable(),
 });
 
 export type InsertIdea = z.infer<typeof insertIdeaSchema>;
