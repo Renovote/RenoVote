@@ -87,9 +87,9 @@ function Router() {
   if (isLoading || !isAuthenticated) {
     return (
       <Switch>
-        <Route path="/" component={LandingPage} />
-        <Route path="/public" component={LandingPage} />
-        <Route component={LandingPage} />
+        <Route path="/">{() => <LandingPage />}</Route>
+        <Route path="/public">{() => <LandingPage />}</Route>
+        <Route>{() => <LandingPage />}</Route>
       </Switch>
     );
   }
@@ -114,7 +114,7 @@ function Router() {
               <Route path="/phases" component={PhasesPage} />
               <Route path="/tasks" component={TasksPage} />
               <Route path="/vendors" component={VendorsPage} />
-              <Route path="/public" component={LandingPage} />
+              <Route path="/public">{() => <LandingPage />}</Route>
               <Route component={NotFound} />
             </Switch>
           </main>

@@ -1,16 +1,24 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { PhaseCard } from "@/components/PhaseCard";
-import { AddPhaseDialog } from "@/components/AddPhaseDialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Plus } from "lucide-react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import type { Project, Phase } from "@shared/schema";
 
 export default function PhasesPage() {
   const [addDialogOpen, setAddDialogOpen] = useState(false);
+  const [phaseName, setPhaseName] = useState("");
+  const [phaseDescription, setPhaseDescription] = useState("");
   const { user } = useAuth();
+  const { toast } = useToast();
 
   const { data: projects, isLoading: loadingProjects } = useQuery<Project[]>({
     queryKey: ["/api/projects"],
@@ -23,6 +31,33 @@ export default function PhasesPage() {
     queryKey: ["/api/projects", currentProject?.id, "phases"],
     enabled: !!currentProject,
   });
+
+  const createPhaseMutation = useMutation({
+    mutationFn: async (data: { name: string; description: string; projectId: string }) => {
+      const response = await apiRequest("POST", "/api/phases", data);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "phases"] });
+      setAddDialogOpen(false);
+      setPhaseName("");
+      setPhaseDescription("");
+      toast({ title: "Phase created successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to create phase", variant: "destructive" });
+    },
+  });
+
+  const handleCreatePhase = () => {
+    if (!currentProject || !phaseName) return;
+    
+    createPhaseMutation.mutate({
+      name: phaseName,
+      description: phaseDescription,
+      projectId: currentProject.id,
+    });
+  };
 
   if (loadingProjects || loadingPhases) {
     return (
@@ -50,7 +85,19 @@ export default function PhasesPage() {
       {phases && phases.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {phases.map((phase) => (
-            <PhaseCard key={phase.id} phase={phase} />
+            <PhaseCard
+              key={phase.id}
+              id={phase.id}
+              projectId={phase.projectId}
+              title={phase.name}
+              status={phase.status as any}
+              progress={phase.progress}
+              estimatedCost={Number(phase.estimatedCost) || 0}
+              description={phase.description || undefined}
+              startDate={phase.startDate ? new Date(phase.startDate).toISOString().split('T')[0] : null}
+              endDate={phase.endDate ? new Date(phase.endDate).toISOString().split('T')[0] : null}
+              isPublic={phase.isPublic}
+            />
           ))}
         </div>
       ) : (
@@ -59,11 +106,44 @@ export default function PhasesPage() {
         </div>
       )}
 
-      <AddPhaseDialog
-        open={addDialogOpen}
-        onOpenChange={setAddDialogOpen}
-        projectId={currentProject?.id || ""}
-      />
+      <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
+        <DialogContent data-testid="dialog-add-phase">
+          <DialogHeader>
+            <DialogTitle>Add New Phase</DialogTitle>
+            <DialogDescription>Create a new phase for your renovation project</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="phase-name">Phase Name</Label>
+              <Input
+                id="phase-name"
+                value={phaseName}
+                onChange={(e) => setPhaseName(e.target.value)}
+                placeholder="Enter phase name"
+                data-testid="input-phase-name"
+              />
+            </div>
+            <div>
+              <Label htmlFor="phase-description">Description</Label>
+              <Textarea
+                id="phase-description"
+                value={phaseDescription}
+                onChange={(e) => setPhaseDescription(e.target.value)}
+                placeholder="Enter phase description"
+                data-testid="input-phase-description"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAddDialogOpen(false)} data-testid="button-cancel-phase">
+              Cancel
+            </Button>
+            <Button onClick={handleCreatePhase} disabled={!phaseName} data-testid="button-save-phase">
+              Create Phase
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
