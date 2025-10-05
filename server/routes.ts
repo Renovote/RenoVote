@@ -1136,6 +1136,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/public-projects", async (req, res) => {
+    try {
+      // Prevent caching to ensure latest published content is always shown
+      res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.set('Pragma', 'no-cache');
+      res.set('Expires', '0');
+      
+      // Get all projects that have published versions
+      const publishedProjects = await db
+        .select({
+          id: projects.id,
+          name: projects.name,
+          description: projects.description,
+          ownerId: projects.ownerId,
+          ownerFirstName: users.firstName,
+          ownerLastName: users.lastName,
+          publishedAt: publishedVersions.createdAt,
+        })
+        .from(publishedVersions)
+        .innerJoin(projects, eq(publishedVersions.projectId, projects.id))
+        .innerJoin(users, eq(projects.ownerId, users.id))
+        .where(eq(publishedVersions.isLatestPublished, true));
+      
+      res.json(publishedProjects);
+    } catch (error) {
+      console.error("Error fetching public projects:", error);
+      res.status(500).json({ message: "Failed to fetch public projects" });
+    }
+  });
+
   // Phase routes
   app.get("/api/projects/:projectId/phases", async (req, res) => {
     try {
