@@ -2,8 +2,11 @@ import type { Express, Request } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
+import { randomBytes } from "crypto";
 import { 
   insertAddressSchema,
+  insertProjectMemberSchema,
+  insertProjectInvitationSchema,
   insertProjectSchema, 
   insertPhaseSchema, 
   insertIdeaSchema,
@@ -169,6 +172,265 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error setting default address:", error);
       res.status(500).json({ message: "Failed to set default address" });
+    }
+  });
+
+  // Project member routes
+  app.get("/api/projects/:projectId/members", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const { projectId } = req.params;
+      
+      // Check if user has access to this project
+      const member = await storage.getProjectMember(projectId, userId);
+      const project = await storage.getProject(projectId);
+      
+      if (!member && project?.ownerId !== userId) {
+        return res.status(403).json({ message: "Unauthorized to view members" });
+      }
+      
+      const members = await storage.getProjectMembers(projectId);
+      res.json(members);
+    } catch (error) {
+      console.error("Error fetching members:", error);
+      res.status(500).json({ message: "Failed to fetch members" });
+    }
+  });
+
+  app.patch("/api/projects/:projectId/members/:memberId/role", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const { projectId, memberId } = req.params;
+      const { role } = req.body;
+      
+      // Only project owner can change roles
+      const project = await storage.getProject(projectId);
+      if (project?.ownerId !== userId) {
+        return res.status(403).json({ message: "Only project owner can change member roles" });
+      }
+      
+      if (!['owner', 'manager', 'collaborator', 'viewer'].includes(role)) {
+        return res.status(400).json({ message: "Invalid role" });
+      }
+      
+      const updatedMember = await storage.updateProjectMemberRole(projectId, memberId, role);
+      res.json(updatedMember);
+    } catch (error) {
+      console.error("Error updating member role:", error);
+      res.status(500).json({ message: "Failed to update member role" });
+    }
+  });
+
+  app.delete("/api/projects/:projectId/members/:memberId", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const { projectId, memberId } = req.params;
+      
+      // Only project owner can remove members
+      const project = await storage.getProject(projectId);
+      if (project?.ownerId !== userId) {
+        return res.status(403).json({ message: "Only project owner can remove members" });
+      }
+      
+      // Don't allow removing the owner
+      if (memberId === project.ownerId) {
+        return res.status(400).json({ message: "Cannot remove project owner" });
+      }
+      
+      await storage.deleteProjectMember(projectId, memberId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing member:", error);
+      res.status(500).json({ message: "Failed to remove member" });
+    }
+  });
+
+  // Project invitation routes
+  app.get("/api/projects/:projectId/invitations", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const { projectId } = req.params;
+      
+      // Check if user has access to this project
+      const member = await storage.getProjectMember(projectId, userId);
+      const project = await storage.getProject(projectId);
+      
+      if (!member && project?.ownerId !== userId) {
+        return res.status(403).json({ message: "Unauthorized to view invitations" });
+      }
+      
+      const invitations = await storage.getProjectInvitations(projectId);
+      res.json(invitations);
+    } catch (error) {
+      console.error("Error fetching invitations:", error);
+      res.status(500).json({ message: "Failed to fetch invitations" });
+    }
+  });
+
+  app.post("/api/projects/:projectId/invitations", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const { projectId } = req.params;
+      const { email, role } = req.body;
+      
+      // Only project owner can invite members
+      const project = await storage.getProject(projectId);
+      if (project?.ownerId !== userId) {
+        return res.status(403).json({ message: "Only project owner can invite members" });
+      }
+      
+      // Generate unique token
+      const token = randomBytes(32).toString('hex');
+      
+      // Set expiration to 7 days from now
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 7);
+      
+      const data = insertProjectInvitationSchema.parse({
+        projectId,
+        email: email.toLowerCase(),
+        role: role || 'viewer',
+        token,
+        invitedBy: userId,
+        expiresAt,
+        status: 'pending'
+      });
+      
+      const invitation = await storage.createProjectInvitation(data);
+      res.json(invitation);
+    } catch (error) {
+      console.error("Error creating invitation:", error);
+      res.status(400).json({ message: "Failed to create invitation" });
+    }
+  });
+
+  app.post("/api/invitations/:token/accept", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const { token } = req.params;
+      const user = await storage.getUser(userId);
+      
+      if (!user?.email) {
+        return res.status(400).json({ message: "User email required" });
+      }
+      
+      const invitation = await storage.getProjectInvitationByToken(token);
+      
+      if (!invitation) {
+        return res.status(404).json({ message: "Invitation not found" });
+      }
+      
+      if (invitation.status !== 'pending') {
+        return res.status(400).json({ message: "Invitation already processed" });
+      }
+      
+      if (new Date() > new Date(invitation.expiresAt)) {
+        await storage.updateProjectInvitation(invitation.id, { status: 'expired' });
+        return res.status(400).json({ message: "Invitation expired" });
+      }
+      
+      if (invitation.email.toLowerCase() !== user.email.toLowerCase()) {
+        return res.status(403).json({ message: "Invitation not for this email address" });
+      }
+      
+      // Check if already a member
+      const existing = await storage.getProjectMember(invitation.projectId, userId);
+      if (existing) {
+        await storage.updateProjectInvitation(invitation.id, { status: 'accepted' });
+        return res.status(400).json({ message: "Already a project member" });
+      }
+      
+      // Add as project member
+      await storage.createProjectMember({
+        projectId: invitation.projectId,
+        userId,
+        role: invitation.role
+      });
+      
+      // Update invitation status
+      await storage.updateProjectInvitation(invitation.id, { status: 'accepted' });
+      
+      res.json({ success: true, projectId: invitation.projectId });
+    } catch (error) {
+      console.error("Error accepting invitation:", error);
+      res.status(500).json({ message: "Failed to accept invitation" });
+    }
+  });
+
+  app.post("/api/invitations/:token/decline", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const { token } = req.params;
+      const user = await storage.getUser(userId);
+      
+      const invitation = await storage.getProjectInvitationByToken(token);
+      
+      if (!invitation) {
+        return res.status(404).json({ message: "Invitation not found" });
+      }
+      
+      if (invitation.email.toLowerCase() !== user?.email?.toLowerCase()) {
+        return res.status(403).json({ message: "Invitation not for this email address" });
+      }
+      
+      await storage.updateProjectInvitation(invitation.id, { status: 'declined' });
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error declining invitation:", error);
+      res.status(500).json({ message: "Failed to decline invitation" });
+    }
+  });
+
+  app.delete("/api/projects/:projectId/invitations/:invitationId", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const { projectId, invitationId } = req.params;
+      
+      // Only project owner can cancel invitations
+      const project = await storage.getProject(projectId);
+      if (project?.ownerId !== userId) {
+        return res.status(403).json({ message: "Only project owner can cancel invitations" });
+      }
+      
+      await storage.deleteProjectInvitation(invitationId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error canceling invitation:", error);
+      res.status(500).json({ message: "Failed to cancel invitation" });
+    }
+  });
+
+  app.post("/api/projects/:projectId/invitations/:invitationId/resend", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const { projectId, invitationId } = req.params;
+      
+      // Only project owner can resend invitations
+      const project = await storage.getProject(projectId);
+      if (project?.ownerId !== userId) {
+        return res.status(403).json({ message: "Only project owner can resend invitations" });
+      }
+      
+      const invitation = await storage.getProjectInvitation(invitationId);
+      if (!invitation) {
+        return res.status(404).json({ message: "Invitation not found" });
+      }
+      
+      // Generate new token and extend expiration
+      const token = randomBytes(32).toString('hex');
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 7);
+      
+      const updated = await storage.updateProjectInvitation(invitationId, {
+        token,
+        expiresAt,
+        status: 'pending'
+      });
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Error resending invitation:", error);
+      res.status(500).json({ message: "Failed to resend invitation" });
     }
   });
 
