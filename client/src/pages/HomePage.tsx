@@ -1,0 +1,147 @@
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { LogIn, ExternalLink } from "lucide-react";
+import { Link } from "wouter";
+
+interface PublicProject {
+  id: string;
+  name: string;
+  description: string | null;
+  ownerId: string;
+  ownerFirstName: string | null;
+  ownerLastName: string | null;
+  publishedAt: string;
+}
+
+export default function HomePage() {
+  const { data: publicProjects, isLoading } = useQuery<PublicProject[]>({
+    queryKey: ["/api/public-projects"],
+  });
+
+  const handleLogin = () => {
+    window.location.href = "/api/auth/login";
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <header className="border-b sticky top-0 z-50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-bold text-foreground">RenovateHub</h1>
+          </div>
+          <Button 
+            onClick={handleLogin}
+            data-testid="button-login"
+            className="gap-2"
+          >
+            <LogIn className="w-4 h-4" />
+            Login
+          </Button>
+        </div>
+      </header>
+
+      {/* Hero Section */}
+      <section className="py-20 px-6 text-center bg-gradient-to-b from-muted/50 to-background">
+        <div className="max-w-4xl mx-auto">
+          <h2 className="text-4xl md:text-5xl font-bold mb-6 text-foreground">
+            Share Your Renovation Journey
+          </h2>
+          <p className="text-xl text-muted-foreground mb-8 max-w-2xl mx-auto">
+            Discover inspiring home renovation projects from our community. 
+            Follow along as homeowners transform their spaces into dream homes.
+          </p>
+        </div>
+      </section>
+
+      {/* Public Projects Grid */}
+      <section className="max-w-7xl mx-auto px-6 py-12">
+        <div className="mb-8">
+          <h3 className="text-3xl font-bold mb-2 text-foreground">Public Projects</h3>
+          <p className="text-muted-foreground">
+            Explore renovation projects shared by our community
+          </p>
+        </div>
+
+        {isLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[1, 2, 3].map((i) => (
+              <Card key={i} className="animate-pulse">
+                <CardHeader>
+                  <div className="h-6 bg-muted rounded w-3/4 mb-2" />
+                  <div className="h-4 bg-muted rounded w-1/2" />
+                </CardHeader>
+                <CardContent>
+                  <div className="h-20 bg-muted rounded" />
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        ) : publicProjects && publicProjects.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {publicProjects.map((project) => (
+              <Card key={project.id} className="hover-elevate transition-all" data-testid={`card-project-${project.id}`}>
+                <CardHeader>
+                  <CardTitle className="text-xl">{project.name}</CardTitle>
+                  <CardDescription>
+                    {project.ownerFirstName && project.ownerLastName
+                      ? `by ${project.ownerFirstName} ${project.ownerLastName}`
+                      : 'Anonymous Owner'}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-muted-foreground line-clamp-3">
+                    {project.description || 'Follow this exciting renovation journey'}
+                  </p>
+                </CardContent>
+                <CardFooter>
+                  <Link href={`/showcase/${project.id}`}>
+                    <Button 
+                      variant="outline" 
+                      className="w-full gap-2"
+                      data-testid={`button-view-${project.id}`}
+                    >
+                      View Project
+                      <ExternalLink className="w-4 h-4" />
+                    </Button>
+                  </Link>
+                </CardFooter>
+              </Card>
+            ))}
+          </div>
+        ) : (
+          <Card>
+            <CardContent className="py-12 text-center">
+              <p className="text-muted-foreground text-lg">
+                No public projects available yet. Check back soon!
+              </p>
+            </CardContent>
+          </Card>
+        )}
+      </section>
+
+      {/* Footer CTA */}
+      <section className="py-16 px-6 text-center bg-muted/50 mt-12">
+        <div className="max-w-2xl mx-auto">
+          <h3 className="text-2xl font-bold mb-4 text-foreground">
+            Have Your Own Renovation Project?
+          </h3>
+          <p className="text-muted-foreground mb-6">
+            Login to create and manage your renovation project, track progress, 
+            and share your journey with others.
+          </p>
+          <Button 
+            onClick={handleLogin}
+            size="lg"
+            data-testid="button-login-footer"
+            className="gap-2"
+          >
+            <LogIn className="w-4 h-4" />
+            Get Started
+          </Button>
+        </div>
+      </section>
+    </div>
+  );
+}
