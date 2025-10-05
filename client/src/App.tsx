@@ -111,6 +111,7 @@ function AppSidebar() {
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
+  const [location] = useLocation();
 
   if (isLoading || !isAuthenticated) {
     return (
@@ -129,6 +130,10 @@ function Router() {
     "--sidebar-width": "16rem",
   };
 
+  // Pages that don't need address context
+  const addressIndependentPages = ['/profile'];
+  const showAddressSwitcher = !addressIndependentPages.includes(location);
+
   return (
     <AddressProvider>
       <SidebarProvider style={sidebarStyle as React.CSSProperties}>
@@ -138,7 +143,7 @@ function Router() {
             <header className="flex items-center justify-between p-2 border-b gap-4">
               <SidebarTrigger data-testid="button-sidebar-toggle" />
               <div className="flex-1 flex justify-center">
-                <AddressSwitcher />
+                {showAddressSwitcher && <AddressSwitcher />}
               </div>
               <ThemeToggle />
             </header>
