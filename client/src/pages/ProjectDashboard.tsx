@@ -60,76 +60,88 @@ export default function ProjectDashboard() {
           <h1 className="text-3xl font-bold">Project Overview</h1>
           <p className="text-muted-foreground">Track your renovation progress</p>
         </div>
-        <div className="flex gap-2">
-          <AddPhaseDialog projectId={currentProject?.id} />
-          <AddIdeaDialog projectId={currentProject?.id} />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatsCard 
-          title="Total Budget" 
-          value={`$${Math.round(totalEstimated / 1000)}K`} 
-          icon={DollarSign} 
-        />
-        <StatsCard 
-          title="Completed" 
-          value={`${completedPhases}/${totalPhases}`} 
-          icon={Home} 
-          description="Phases" 
-        />
-        <StatsCard 
-          title="Active Ideas" 
-          value={String(activeIdeas)} 
-          icon={Lightbulb} 
-        />
-        <StatsCard 
-          title="Progress" 
-          value={`${totalProgress}%`} 
-          icon={LayoutDashboard} 
-        />
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="space-y-4">
-          <h2 className="text-xl font-semibold">Active Phases</h2>
-          {loadingPhases ? (
-            <Skeleton className="h-32 w-full rounded-lg" />
-          ) : phases && phases.length > 0 ? (
-            phases.slice(0, 3).map((phase) => (
-              <PhaseCard
-                key={phase.id}
-                id={phase.id}
-                projectId={currentProject?.id}
-                title={phase.name}
-                status={phase.status === "completed" ? "completed" : "in-progress"}
-                progress={phase.progress}
-                estimatedCost={Number(phase.estimatedCost)}
-                startDate={phase.startDate ? new Date(phase.startDate).toISOString() : null}
-                endDate={phase.endDate ? new Date(phase.endDate).toISOString() : null}
-                isPublic={phase.isPublic}
-                onClick={() => {}}
-              />
-            ))
-          ) : (
-            <p className="text-muted-foreground">No phases yet. Create one to get started!</p>
-          )}
-        </div>
-
-        {phases && phases.length > 0 && (
-          <CostBreakdown
-            items={phases.map((phase) => {
-              const phaseIdeas = ideas?.filter(idea => (idea as any).phaseId === phase.id) || [];
-              const phaseActual = phaseIdeas.reduce((sum, idea) => sum + Number((idea as any).actualCost || 0), 0);
-              return {
-                category: phase.name,
-                estimated: Number(phase.estimatedCost),
-                actual: phaseActual,
-              };
-            })}
-          />
+        {currentProject && (
+          <div className="flex gap-2">
+            <AddPhaseDialog projectId={currentProject.id} />
+            <AddIdeaDialog projectId={currentProject.id} />
+          </div>
         )}
       </div>
+
+      {!currentProject ? (
+        <div className="text-center py-12 text-muted-foreground">
+          <h2 className="text-xl font-semibold mb-2">No Project Found</h2>
+          <p>Please create a project for this address to get started.</p>
+          <p className="text-sm mt-2">You can create a project from your profile settings.</p>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <StatsCard 
+              title="Total Budget" 
+              value={`$${Math.round(totalEstimated / 1000)}K`} 
+              icon={DollarSign} 
+            />
+            <StatsCard 
+              title="Completed" 
+              value={`${completedPhases}/${totalPhases}`} 
+              icon={Home} 
+              description="Phases" 
+            />
+            <StatsCard 
+              title="Active Ideas" 
+              value={String(activeIdeas)} 
+              icon={Lightbulb} 
+            />
+            <StatsCard 
+              title="Progress" 
+              value={`${totalProgress}%`} 
+              icon={LayoutDashboard} 
+            />
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="space-y-4">
+              <h2 className="text-xl font-semibold">Active Phases</h2>
+              {loadingPhases ? (
+                <Skeleton className="h-32 w-full rounded-lg" />
+              ) : phases && phases.length > 0 ? (
+                phases.slice(0, 3).map((phase) => (
+                  <PhaseCard
+                    key={phase.id}
+                    id={phase.id}
+                    projectId={currentProject.id}
+                    title={phase.name}
+                    status={phase.status === "completed" ? "completed" : "in-progress"}
+                    progress={phase.progress}
+                    estimatedCost={Number(phase.estimatedCost)}
+                    startDate={phase.startDate ? new Date(phase.startDate).toISOString() : null}
+                    endDate={phase.endDate ? new Date(phase.endDate).toISOString() : null}
+                    isPublic={phase.isPublic}
+                    onClick={() => {}}
+                  />
+                ))
+              ) : (
+                <p className="text-muted-foreground">No phases yet. Create one to get started!</p>
+              )}
+            </div>
+
+            {phases && phases.length > 0 && (
+              <CostBreakdown
+                items={phases.map((phase) => {
+                  const phaseIdeas = ideas?.filter(idea => (idea as any).phaseId === phase.id) || [];
+                  const phaseActual = phaseIdeas.reduce((sum, idea) => sum + Number((idea as any).actualCost || 0), 0);
+                  return {
+                    category: phase.name,
+                    estimated: Number(phase.estimatedCost),
+                    actual: phaseActual,
+                  };
+                })}
+              />
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }
