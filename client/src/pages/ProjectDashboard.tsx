@@ -401,7 +401,8 @@ export default function ProjectDashboard() {
                           status={status}
                           votes={idea.votes}
                           estimatedCost={Number(idea.estimatedCost || 0)}
-                          plannedDate={idea.plannedDate ? new Date(idea.plannedDate).toISOString() : null}
+                          startDate={idea.startDate ? new Date(idea.startDate).toISOString() : null}
+                          endDate={idea.endDate ? new Date(idea.endDate).toISOString() : null}
                           rooms={idea.rooms || []}
                           isPublic={idea.isPublic}
                           onRoomClick={handleRoomClick}
