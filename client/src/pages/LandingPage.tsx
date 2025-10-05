@@ -31,12 +31,15 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
   const { inPreviewMode, onEditPhase, onEditIdea } = usePreviewMode();
 
   const { data: phases } = useQuery<Phase[]>({
-    queryKey: inPreviewMode && projectId 
-      ? ["/api/projects", projectId, "phases"]
+    queryKey: projectId 
+      ? (inPreviewMode ? ["/api/projects", projectId, "phases"] : ["/api/showcase", projectId, "phases"])
       : ["/api/projects/default/phases"],
-    ...(inPreviewMode && projectId ? {
+    ...(projectId ? {
       queryFn: async () => {
-        const res = await fetch(`/api/projects/${projectId}/phases`);
+        const endpoint = inPreviewMode 
+          ? `/api/projects/${projectId}/phases`
+          : `/api/showcase/${projectId}/phases`;
+        const res = await fetch(endpoint);
         if (!res.ok) throw new Error("Failed to fetch phases");
         return res.json();
       }
@@ -45,12 +48,15 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
   });
 
   const { data: ideas } = useQuery<(Idea & { votes: number })[]>({
-    queryKey: inPreviewMode && projectId
-      ? ["/api/projects", projectId, "ideas"]
+    queryKey: projectId
+      ? (inPreviewMode ? ["/api/projects", projectId, "ideas"] : ["/api/showcase", projectId, "ideas"])
       : ["/api/projects/default/ideas"],
-    ...(inPreviewMode && projectId ? {
+    ...(projectId ? {
       queryFn: async () => {
-        const res = await fetch(`/api/projects/${projectId}/ideas`);
+        const endpoint = inPreviewMode
+          ? `/api/projects/${projectId}/ideas`
+          : `/api/showcase/${projectId}/ideas`;
+        const res = await fetch(endpoint);
         if (!res.ok) throw new Error("Failed to fetch ideas");
         return res.json();
       }
@@ -59,12 +65,15 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
   });
 
   const { data: floorplanRooms } = useQuery<FloorplanRoom[]>({
-    queryKey: inPreviewMode && projectId
-      ? ["/api/projects", projectId, "floorplan-rooms"]
+    queryKey: projectId
+      ? (inPreviewMode ? ["/api/projects", projectId, "floorplan-rooms"] : ["/api/showcase", projectId, "floorplan-rooms"])
       : ["/api/projects/default/floorplan-rooms"],
-    ...(inPreviewMode && projectId ? {
+    ...(projectId ? {
       queryFn: async () => {
-        const res = await fetch(`/api/projects/${projectId}/floorplan-rooms`);
+        const endpoint = inPreviewMode
+          ? `/api/projects/${projectId}/floorplan-rooms`
+          : `/api/showcase/${projectId}/floorplan-rooms`;
+        const res = await fetch(endpoint);
         if (!res.ok) throw new Error("Failed to fetch floorplan rooms");
         return res.json();
       }

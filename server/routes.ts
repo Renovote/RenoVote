@@ -32,7 +32,7 @@ import {
   publishedVersions
 } from "@shared/schema";
 import { db } from "./db";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import multer from "multer";
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
@@ -1164,6 +1164,153 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching public projects:", error);
       res.status(500).json({ message: "Failed to fetch public projects" });
+    }
+  });
+
+  app.get("/api/showcase/:projectId/phases", async (req, res) => {
+    try {
+      // Prevent caching to ensure latest published content is always shown
+      res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.set('Pragma', 'no-cache');
+      res.set('Expires', '0');
+      
+      const { projectId } = req.params;
+      
+      // Find the published version for this project
+      const [latestPublished] = await db
+        .select()
+        .from(publishedVersions)
+        .where(and(
+          eq(publishedVersions.projectId, projectId),
+          eq(publishedVersions.isLatestPublished, true)
+        ))
+        .limit(1);
+      
+      if (!latestPublished) {
+        return res.json([]);
+      }
+      
+      const snapshotPhases = (latestPublished.phases as any[]) || [];
+      const snapshotSettings = latestPublished.visibilitySettings as any;
+      const snapshotPhaseOverrides = (latestPublished.phaseOverrides as any[]) || [];
+      
+      // Filter only public phases from the snapshot
+      const publicPhases = snapshotPhases.filter((p: any) => p.isPublic);
+      
+      // Apply visibility settings to filter what fields public can see
+      const filteredPhases = publicPhases.map((phase: any) => {
+        const filtered: any = { ...phase };
+        const override = snapshotPhaseOverrides.find((o: any) => o.phaseId === phase.id);
+        
+        const showPrice = override && override.showPrice !== null 
+          ? override.showPrice 
+          : (snapshotSettings?.showPricesPublic ?? true);
+        if (!showPrice) {
+          filtered.estimatedCost = "0";
+          filtered.actualCost = "0";
+        }
+        
+        const showProgress = override && override.showProgress !== null 
+          ? override.showProgress 
+          : (snapshotSettings?.showProgressPublic ?? true);
+        if (!showProgress) {
+          filtered.progress = 0;
+        }
+        
+        const showDates = override && override.showDates !== null 
+          ? override.showDates 
+          : (snapshotSettings?.showDatesPublic ?? true);
+        if (!showDates) {
+          filtered.startDate = null;
+          filtered.endDate = null;
+        }
+        
+        return filtered;
+      });
+      
+      res.json(filteredPhases);
+    } catch (error) {
+      console.error("Error fetching showcase phases:", error);
+      res.status(500).json({ message: "Failed to fetch phases" });
+    }
+  });
+
+  app.get("/api/showcase/:projectId/ideas", async (req, res) => {
+    try {
+      // Prevent caching to ensure latest published content is always shown
+      res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.set('Pragma', 'no-cache');
+      res.set('Expires', '0');
+      
+      const { projectId } = req.params;
+      
+      // Find the published version for this project
+      const [latestPublished] = await db
+        .select()
+        .from(publishedVersions)
+        .where(and(
+          eq(publishedVersions.projectId, projectId),
+          eq(publishedVersions.isLatestPublished, true)
+        ))
+        .limit(1);
+      
+      if (!latestPublished) {
+        return res.json([]);
+      }
+      
+      const snapshotIdeas = (latestPublished.ideas as any[]) || [];
+      const snapshotSettings = latestPublished.visibilitySettings as any;
+      const snapshotIdeaOverrides = (latestPublished.ideaOverrides as any[]) || [];
+      
+      // Filter only public ideas from the snapshot
+      const publicIdeas = snapshotIdeas.filter((i: any) => i.isPublic);
+      
+      // Apply visibility settings to filter what fields public can see
+      const ideasWithVotes = await Promise.all(
+        publicIdeas.map(async (idea: any) => {
+          const votes = await storage.getVotesByIdeaId(idea.id);
+          const totalVotes = votes.reduce((sum, vote) => sum + vote.value, 0);
+          const ideaWithVotes: any = { ...idea, votes: totalVotes };
+          const override = snapshotIdeaOverrides.find((o: any) => o.ideaId === idea.id);
+          
+          const showPrice = override && override.showPrice !== null 
+            ? override.showPrice 
+            : (snapshotSettings?.showPricesPublic ?? true);
+          if (!showPrice) {
+            ideaWithVotes.estimatedCost = "0";
+            ideaWithVotes.actualCost = "0";
+          }
+          
+          const showDates = override && override.showDates !== null 
+            ? override.showDates 
+            : (snapshotSettings?.showDatesPublic ?? true);
+          if (!showDates) {
+            ideaWithVotes.plannedDate = null;
+          }
+          
+          return ideaWithVotes;
+        })
+      );
+      res.json(ideasWithVotes);
+    } catch (error) {
+      console.error("Error fetching showcase ideas:", error);
+      res.status(500).json({ message: "Failed to fetch ideas" });
+    }
+  });
+
+  app.get("/api/showcase/:projectId/floorplan-rooms", async (req, res) => {
+    try {
+      // Prevent caching to ensure latest published content is always shown
+      res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.set('Pragma', 'no-cache');
+      res.set('Expires', '0');
+      
+      const { projectId } = req.params;
+      const rooms = await storage.getFloorplanRoomsByProjectId(projectId);
+      res.json(rooms);
+    } catch (error) {
+      console.error("Error fetching showcase floorplan rooms:", error);
+      res.status(500).json({ message: "Failed to fetch floorplan rooms" });
     }
   });
 
