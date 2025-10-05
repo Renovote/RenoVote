@@ -129,6 +129,29 @@ export async function setupAuth(app: Express) {
       );
     });
   });
+
+  app.post("/api/auth/logout", (req, res) => {
+    const sessionId = req.sessionID;
+    req.logout((err) => {
+      if (err) {
+        console.error("Logout error:", err);
+        return res.status(500).json({ message: "Logout failed" });
+      }
+      
+      if (req.session) {
+        req.session.destroy((destroyErr) => {
+          if (destroyErr) {
+            console.error("Session destroy error:", destroyErr);
+          }
+          res.clearCookie('connect.sid', { path: '/' });
+          res.json({ message: "Logged out successfully" });
+        });
+      } else {
+        res.clearCookie('connect.sid', { path: '/' });
+        res.json({ message: "Logged out successfully" });
+      }
+    });
+  });
 }
 
 export const isAuthenticated: RequestHandler = async (req, res, next) => {
