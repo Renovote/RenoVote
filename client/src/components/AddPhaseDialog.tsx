@@ -30,6 +30,8 @@ export function AddPhaseDialog({ projectId }: AddPhaseDialogProps) {
     description: "",
     estimatedCost: "",
     isPublic: false,
+    startDate: "",
+    endDate: "",
   });
   const { toast } = useToast();
 
@@ -44,7 +46,7 @@ export function AddPhaseDialog({ projectId }: AddPhaseDialogProps) {
         description: "Your new phase has been added to the project.",
       });
       setOpen(false);
-      setFormData({ name: "", description: "", estimatedCost: "", isPublic: false });
+      setFormData({ name: "", description: "", estimatedCost: "", isPublic: false, startDate: "", endDate: "" });
     },
     onError: () => {
       toast({
@@ -79,6 +81,8 @@ export function AddPhaseDialog({ projectId }: AddPhaseDialogProps) {
       progress: 0,
       order: maxOrder + 1,
       isPublic: formData.isPublic,
+      startDate: formData.startDate ? new Date(formData.startDate) : undefined,
+      endDate: formData.endDate ? new Date(formData.endDate) : undefined,
     });
   };
 
@@ -133,6 +137,29 @@ export function AddPhaseDialog({ projectId }: AddPhaseDialogProps) {
                 onChange={(e) => setFormData({ ...formData, estimatedCost: e.target.value })}
                 data-testid="input-phase-budget"
               />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="startDate">Start Date</Label>
+                <Input
+                  id="startDate"
+                  type="date"
+                  value={formData.startDate}
+                  onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
+                  data-testid="input-phase-start-date"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="endDate">End Date</Label>
+                <Input
+                  id="endDate"
+                  type="date"
+                  value={formData.endDate}
+                  onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
+                  data-testid="input-phase-end-date"
+                />
+              </div>
             </div>
 
             <div className="flex items-center justify-between rounded-lg border p-4">
