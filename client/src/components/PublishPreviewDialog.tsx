@@ -255,10 +255,10 @@ export function PublishPreviewDialog({ projectId, phases, ideas }: PublishPrevie
                                 {idea.description && (
                                   <p className="text-xs text-muted-foreground line-clamp-2 mb-2">{idea.description}</p>
                                 )}
-                                {previewSettings.showPrices && idea.estimatedCost && (
+                                {previewSettings.showPrices && idea.actualCost && (
                                   <div className="flex items-center gap-1 text-xs">
                                     <DollarSign className="h-3 w-3" />
-                                    <span>${Number(idea.estimatedCost).toLocaleString()}</span>
+                                    <span>${Number(idea.actualCost).toLocaleString()}</span>
                                   </div>
                                 )}
                               </CardContent>

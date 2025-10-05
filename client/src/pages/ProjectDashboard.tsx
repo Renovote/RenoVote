@@ -180,7 +180,7 @@ export default function ProjectDashboard() {
   const activeIdeas = ideas?.filter((i) => i.status !== "completed").length || 0;
   
   const totalEstimated = phases?.reduce((sum, p) => sum + Number(p.estimatedCost), 0) || 0;
-  const totalActual = phases?.reduce((sum, p) => sum + Number(p.actualCost), 0) || 0;
+  const totalActual = ideas?.reduce((sum, i) => sum + Number(i.actualCost || 0), 0) || 0;
   const totalProgress = phases?.length 
     ? Math.round(phases.reduce((sum, p) => sum + p.progress, 0) / phases.length)
     : 0;
@@ -299,7 +299,6 @@ export default function ProjectDashboard() {
                           status={phase.status === "completed" ? "completed" : "in-progress"}
                           progress={phase.progress}
                           estimatedCost={Number(phase.estimatedCost)}
-                          actualCost={Number(phase.actualCost)}
                           startDate={phase.startDate ? new Date(phase.startDate).toISOString() : null}
                           endDate={phase.endDate ? new Date(phase.endDate).toISOString() : null}
                           isPublic={phase.isPublic}
@@ -313,11 +312,15 @@ export default function ProjectDashboard() {
 
                   {phases && phases.length > 0 && (
                     <CostBreakdown
-                      items={phases.map((phase) => ({
-                        category: phase.name,
-                        estimated: Number(phase.estimatedCost),
-                        actual: Number(phase.actualCost),
-                      }))}
+                      items={phases.map((phase) => {
+                        const phaseIdeas = ideas?.filter(idea => idea.phaseId === phase.id) || [];
+                        const phaseActual = phaseIdeas.reduce((sum, idea) => sum + Number(idea.actualCost || 0), 0);
+                        return {
+                          category: phase.name,
+                          estimated: Number(phase.estimatedCost),
+                          actual: phaseActual,
+                        };
+                      })}
                     />
                   )}
                 </div>
@@ -403,7 +406,7 @@ export default function ProjectDashboard() {
                           imageUrl={idea.imageUrl || ""}
                           status={status}
                           votes={idea.votes}
-                          estimatedCost={Number(idea.estimatedCost || 0)}
+                          actualCost={Number(idea.actualCost || 0)}
                           startDate={idea.startDate ? new Date(idea.startDate).toISOString() : null}
                           endDate={idea.endDate ? new Date(idea.endDate).toISOString() : null}
                           rooms={idea.rooms || []}

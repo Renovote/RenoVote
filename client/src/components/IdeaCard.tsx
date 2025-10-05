@@ -50,7 +50,7 @@ interface IdeaCardProps {
   imageUrl: string;
   status: Status;
   votes: number;
-  estimatedCost?: number;
+  actualCost?: number;
   startDate?: string | null;
   endDate?: string | null;
   rooms?: string[];
@@ -69,7 +69,7 @@ export function IdeaCard({
   imageUrl, 
   status, 
   votes,
-  estimatedCost,
+  actualCost,
   startDate,
   endDate,
   rooms = [],
@@ -84,7 +84,7 @@ export function IdeaCard({
   const [formData, setFormData] = useState({
     title: title,
     description: description,
-    estimatedCost: estimatedCost?.toString() || "",
+    actualCost: actualCost?.toString() || "",
     startDate: startDate ? new Date(startDate).toISOString().split('T')[0] : "",
     endDate: endDate ? new Date(endDate).toISOString().split('T')[0] : "",
     selectedRooms: rooms,
@@ -257,7 +257,7 @@ export function IdeaCard({
     setFormData({
       title: title,
       description: description,
-      estimatedCost: estimatedCost?.toString() || "",
+      actualCost: actualCost?.toString() || "",
       startDate: startDate ? new Date(startDate).toISOString().split('T')[0] : "",
       endDate: endDate ? new Date(endDate).toISOString().split('T')[0] : "",
       selectedRooms: rooms,
@@ -273,7 +273,7 @@ export function IdeaCard({
     const data = new FormData();
     data.append("title", formData.title);
     data.append("description", formData.description);
-    data.append("estimatedCost", formData.estimatedCost || "0");
+    data.append("actualCost", formData.actualCost || "0");
     data.append("startDate", formData.startDate || "");
     data.append("endDate", formData.endDate || "");
     data.append("rooms", JSON.stringify(formData.selectedRooms));
@@ -391,8 +391,7 @@ export function IdeaCard({
                     description,
                     imageUrl,
                     status,
-                    estimatedCost: estimatedCost?.toString() || null,
-                    actualCost: null,
+                    actualCost: actualCost?.toString() || null,
                     rooms: rooms,
                     startDate: null,
                     endDate: null,
@@ -439,11 +438,11 @@ export function IdeaCard({
           </div>
         )}
         
-        {showPrice && estimatedCost !== undefined && estimatedCost > 0 && (
+        {showPrice && actualCost !== undefined && actualCost > 0 && (
           <div className="flex items-center gap-2 text-sm">
             <DollarSign className="h-4 w-4 text-muted-foreground" />
             <span className="font-mono font-semibold" data-testid={`text-cost-${id}`}>
-              ${estimatedCost.toLocaleString()}
+              ${actualCost.toLocaleString()}
             </span>
           </div>
         )}
@@ -509,13 +508,13 @@ export function IdeaCard({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="edit-cost">Estimated Cost</Label>
+              <Label htmlFor="edit-cost">Actual Cost</Label>
               <Input
                 id="edit-cost"
                 type="number"
                 placeholder="25000"
-                value={formData.estimatedCost}
-                onChange={(e) => setFormData({ ...formData, estimatedCost: e.target.value })}
+                value={formData.actualCost}
+                onChange={(e) => setFormData({ ...formData, actualCost: e.target.value })}
                 data-testid="input-edit-idea-cost"
               />
             </div>

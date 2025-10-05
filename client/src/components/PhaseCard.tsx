@@ -47,7 +47,6 @@ interface PhaseCardProps {
   status: Status;
   progress: number;
   estimatedCost: number;
-  actualCost: number;
   description?: string;
   startDate?: string | null;
   endDate?: string | null;
@@ -65,7 +64,6 @@ export function PhaseCard({
   status, 
   progress, 
   estimatedCost, 
-  actualCost,
   description,
   startDate,
   endDate,
@@ -75,6 +73,12 @@ export function PhaseCard({
   showProgress = true,
   showDates = true,
 }: PhaseCardProps) {
+  const { data: phaseIdeas } = useQuery<Idea[]>({
+    queryKey: ["/api/phases", id, "ideas"],
+    enabled: !!id,
+  });
+  
+  const actualCost = phaseIdeas?.reduce((sum, idea) => sum + Number(idea.actualCost || 0), 0) || 0;
   const isOverBudget = actualCost > estimatedCost;
   const [showDeleteAlert, setShowDeleteAlert] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
@@ -95,10 +99,6 @@ export function PhaseCard({
     enabled: !!id && inPreviewMode,
   });
 
-  const { data: phaseIdeas } = useQuery<Idea[]>({
-    queryKey: ["/api/phases", id, "ideas"],
-    enabled: !!id && showEditDialog,
-  });
 
   const deletePhaseMutation = useMutation({
     mutationFn: async () => {
@@ -245,7 +245,6 @@ export function PhaseCard({
                     status,
                     progress,
                     estimatedCost: estimatedCost.toString(),
-                    actualCost: actualCost.toString(),
                     order: 0,
                     startDate: null,
                     endDate: null,
