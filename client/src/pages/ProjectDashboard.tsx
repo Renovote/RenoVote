@@ -56,7 +56,7 @@ const menuItems = [
   { title: "Ideas", icon: Lightbulb, id: "ideas" },
   { title: "Floorplan", icon: Map, id: "floorplan" },
   { title: "Budget", icon: DollarSign, id: "budget" },
-  { title: "Publish", icon: Upload, id: "publish" },
+  { title: "Settings", icon: Settings, id: "settings" },
 ];
 
 export default function ProjectDashboard() {
@@ -461,182 +461,116 @@ export default function ProjectDashboard() {
               </div>
             )}
 
-            {activeView === "publish" && (
-              <div className="flex h-full flex-col overflow-hidden">
-                {/* Header */}
-                <div className="mb-4 flex items-start justify-between">
+            {activeView === "settings" && (
+              <div className="flex h-full flex-col gap-6 p-6">
+                <div>
+                  <h1 className="text-2xl font-bold">Settings & Publishing</h1>
+                  <p className="text-sm text-muted-foreground">
+                    Manage visibility settings, publish changes, and track version history
+                  </p>
+                </div>
+
+                {/* Visibility Settings Section */}
+                <div className="bg-card border rounded-lg p-6 space-y-4">
                   <div>
-                    <h1 className="text-2xl font-bold">Public Showcase Preview</h1>
+                    <h3 className="text-lg font-semibold mb-1">Visibility Settings</h3>
                     <p className="text-sm text-muted-foreground">
-                      Live preview of your public page • Click gear icons on items to customize visibility
+                      These settings apply when you create new phases or ideas
                     </p>
                   </div>
-                  <div className="flex gap-2">
-                    <Dialog open={visibilityDialogOpen} onOpenChange={setVisibilityDialogOpen}>
-                      <DialogTrigger asChild>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="gap-2"
-                          data-testid="button-visibility-settings"
-                        >
-                          <Settings className="h-4 w-4" />
-                          Visibility Settings
-                        </Button>
-                      </DialogTrigger>
-                      <DialogContent className="sm:max-w-[500px]">
-                        <DialogHeader>
-                          <DialogTitle>Visibility Settings</DialogTitle>
-                          <DialogDescription>
-                            Control what appears on the public showcase
-                          </DialogDescription>
-                        </DialogHeader>
-                        <div className="space-y-6 py-4">
-                          {/* Global Defaults Section */}
-                          <div className="bg-card border rounded-lg p-4 space-y-4">
-                            <div>
-                              <h3 className="font-semibold mb-1">Defaults for New Items</h3>
-                              <p className="text-xs text-muted-foreground">
-                                These settings apply when you create new phases or ideas
-                              </p>
-                            </div>
 
-                              <div className="space-y-3">
-                                <div className="flex items-center justify-between">
-                                  <Label htmlFor="default-public" className="flex-1">
-                                    <div className="text-sm">New items start public</div>
-                                  </Label>
-                                  <Switch
-                                    id="default-public"
-                                    checked={visibilitySettings?.defaultNewItemsPublic ?? false}
-                                    onCheckedChange={(checked) => {
-                                      updateVisibilitySettings.mutate({ defaultNewItemsPublic: checked });
-                                    }}
-                                    data-testid="switch-default-public"
-                                  />
-                                </div>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="default-public" className="flex-1">
+                        <div className="text-sm">New items start public</div>
+                      </Label>
+                      <Switch
+                        id="default-public"
+                        checked={visibilitySettings?.defaultNewItemsPublic ?? false}
+                        onCheckedChange={(checked) => {
+                          updateVisibilitySettings.mutate({ defaultNewItemsPublic: checked });
+                        }}
+                        data-testid="switch-default-public"
+                      />
+                    </div>
 
-                                <div className="flex items-center justify-between">
-                                  <Label htmlFor="default-show-prices" className="flex-1">
-                                    <div className="text-sm">Show prices by default</div>
-                                  </Label>
-                                  <Switch
-                                    id="default-show-prices"
-                                    checked={visibilitySettings?.showPricesPublic ?? true}
-                                    onCheckedChange={(checked) => {
-                                      updateVisibilitySettings.mutate({ showPricesPublic: checked });
-                                    }}
-                                    data-testid="switch-show-prices"
-                                  />
-                                </div>
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="default-show-prices" className="flex-1">
+                        <div className="text-sm">Show prices by default</div>
+                      </Label>
+                      <Switch
+                        id="default-show-prices"
+                        checked={visibilitySettings?.showPricesPublic ?? true}
+                        onCheckedChange={(checked) => {
+                          updateVisibilitySettings.mutate({ showPricesPublic: checked });
+                        }}
+                        data-testid="switch-show-prices"
+                      />
+                    </div>
 
-                                <div className="flex items-center justify-between">
-                                  <Label htmlFor="default-show-progress" className="flex-1">
-                                    <div className="text-sm">Show progress by default</div>
-                                  </Label>
-                                  <Switch
-                                    id="default-show-progress"
-                                    checked={visibilitySettings?.showProgressPublic ?? true}
-                                    onCheckedChange={(checked) => {
-                                      updateVisibilitySettings.mutate({ showProgressPublic: checked });
-                                    }}
-                                    data-testid="switch-show-progress"
-                                  />
-                                </div>
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="default-show-progress" className="flex-1">
+                        <div className="text-sm">Show progress by default</div>
+                      </Label>
+                      <Switch
+                        id="default-show-progress"
+                        checked={visibilitySettings?.showProgressPublic ?? true}
+                        onCheckedChange={(checked) => {
+                          updateVisibilitySettings.mutate({ showProgressPublic: checked });
+                        }}
+                        data-testid="switch-show-progress"
+                      />
+                    </div>
 
-                                <div className="flex items-center justify-between">
-                                  <Label htmlFor="default-show-dates" className="flex-1">
-                                    <div className="text-sm">Show dates by default</div>
-                                  </Label>
-                                  <Switch
-                                    id="default-show-dates"
-                                    checked={visibilitySettings?.showDatesPublic ?? true}
-                                    onCheckedChange={(checked) => {
-                                      updateVisibilitySettings.mutate({ showDatesPublic: checked });
-                                    }}
-                                    data-testid="switch-show-dates"
-                                  />
-                                </div>
-                              </div>
-                            </div>
-
-                          {/* Stats Section */}
-                          {phases && ideas && (
-                            <div className="bg-card border rounded-lg p-4 space-y-2">
-                              <h3 className="font-semibold mb-2">Published Content</h3>
-                              <div className="space-y-1 text-sm">
-                                <div className="flex justify-between">
-                                  <span className="text-muted-foreground">Public Phases:</span>
-                                  <span className="font-medium">
-                                    {phases.filter(p => p.isPublic).length} of {phases.length}
-                                  </span>
-                                </div>
-                                <div className="flex justify-between">
-                                  <span className="text-muted-foreground">Public Ideas:</span>
-                                  <span className="font-medium">
-                                    {ideas.filter(i => i.isPublic).length} of {ideas.length}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-                          )}
-
-                          {/* Instructions */}
-                          <div className="bg-muted/50 border rounded-lg p-4 space-y-2">
-                            <h3 className="font-semibold text-sm">How to customize</h3>
-                            <ul className="text-xs text-muted-foreground space-y-1">
-                              <li>• Click gear icons on items in the preview to override their visibility</li>
-                              <li>• Per-item overrides take precedence over these defaults</li>
-                              <li>• Changes update instantly in the preview</li>
-                            </ul>
-                          </div>
-                        </div>
-                      </DialogContent>
-                    </Dialog>
-
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        window.open('/public', '_blank');
-                      }}
-                      data-testid="button-view-public-site"
-                      className="gap-2"
-                    >
-                      <Eye className="h-4 w-4" />
-                      View Public Site
-                    </Button>
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="default-show-dates" className="flex-1">
+                        <div className="text-sm">Show dates by default</div>
+                      </Label>
+                      <Switch
+                        id="default-show-dates"
+                        checked={visibilitySettings?.showDatesPublic ?? true}
+                        onCheckedChange={(checked) => {
+                          updateVisibilitySettings.mutate({ showDatesPublic: checked });
+                        }}
+                        data-testid="switch-show-dates"
+                      />
+                    </div>
                   </div>
+
+                  {/* Stats Section */}
+                  {phases && ideas && (
+                    <div className="border-t pt-4 mt-4">
+                      <h4 className="font-medium mb-3 text-sm">Draft Content</h4>
+                      <div className="grid grid-cols-2 gap-4 text-sm">
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Public Phases:</span>
+                          <span className="font-medium">
+                            {phases.filter(p => p.isPublic).length} of {phases.length}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Public Ideas:</span>
+                          <span className="font-medium">
+                            {ideas.filter(i => i.isPublic).length} of {ideas.length}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
-                {/* Preview */}
-                <div className="flex-1 overflow-auto border rounded-lg bg-background">
-                  <PreviewModeContext.Provider
-                    value={{
-                      inPreviewMode: true,
-                      onEditPhase: (phase, override) => {
-                        setEditingItem({ type: "phase", item: phase, override: override || null });
-                      },
-                      onEditIdea: (idea, override) => {
-                        setEditingItem({ type: "idea", item: idea, override: override || null });
-                      },
-                    }}
-                  >
-                    <LandingPage projectId={currentProject?.id} />
-                  </PreviewModeContext.Provider>
+                {/* Placeholder for publish/snapshot/version history */}
+                <div className="bg-card border rounded-lg p-6 space-y-4">
+                  <div>
+                    <h3 className="text-lg font-semibold mb-1">Publishing</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Publish changes, create snapshots, and manage version history
+                    </p>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    Publishing features coming soon...
+                  </p>
                 </div>
-
-                {/* Item editing drawer */}
-                {editingItem && (
-                  <ItemVisibilitySettings
-                    open={!!editingItem}
-                    onClose={() => setEditingItem(null)}
-                    type={editingItem.type}
-                    item={editingItem.item}
-                    override={editingItem.override}
-                    projectId={currentProject?.id}
-                  />
-                )}
               </div>
             )}
           </main>
