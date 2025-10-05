@@ -1,12 +1,19 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
 import { History, RotateCcw, Loader2, AlertCircle } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,10 +37,12 @@ interface Version {
 
 interface VersionHistoryProps {
   projectId: string;
+  trigger?: React.ReactNode;
 }
 
-export function VersionHistory({ projectId }: VersionHistoryProps) {
+export function VersionHistory({ projectId, trigger }: VersionHistoryProps) {
   const [rollbackVersionId, setRollbackVersionId] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
   const { toast } = useToast();
 
   const { data: versions, isLoading } = useQuery<Version[]>({
@@ -67,91 +76,81 @@ export function VersionHistory({ projectId }: VersionHistoryProps) {
     },
   });
 
-  if (isLoading) {
-    return (
-      <Card data-testid="card-version-history-loading">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <History className="h-5 w-5" />
-            Version History
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-center py-8">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
-
   const hasVersions = versions && versions.length > 0;
 
   return (
     <>
-      <Card data-testid="card-version-history">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <History className="h-5 w-5" />
-            Version History
-          </CardTitle>
-          <CardDescription>
-            View and restore previous published versions
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {!hasVersions ? (
-            <Alert data-testid="alert-no-versions">
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>
-                No published versions yet. Publish your first version to start tracking changes.
-              </AlertDescription>
-            </Alert>
-          ) : (
-            <div className="space-y-3">
-              {versions.map((version, index) => (
-                <div
-                  key={version.id}
-                  className="flex items-start justify-between gap-4 p-3 rounded-lg border hover-elevate"
-                  data-testid={`version-${version.id}`}
-                >
-                  <div className="flex-1 space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium" data-testid={`text-version-number-${version.id}`}>
-                        Version {version.versionNumber}
-                      </span>
-                      {index === 0 && (
-                        <Badge variant="default" data-testid="badge-current">
-                          Current
-                        </Badge>
+      <Dialog open={open} onOpenChange={setOpen}>
+        {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
+        <DialogContent className="sm:max-w-[500px]" data-testid="dialog-version-history">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <History className="h-5 w-5" />
+              Version History
+            </DialogTitle>
+            <DialogDescription>
+              View and restore previous published versions
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            {isLoading ? (
+              <div className="flex items-center justify-center py-8" data-testid="loading-versions">
+                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              </div>
+            ) : !hasVersions ? (
+              <Alert data-testid="alert-no-versions">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>
+                  No published versions yet. Publish your first version to start tracking changes.
+                </AlertDescription>
+              </Alert>
+            ) : (
+              <div className="space-y-3 max-h-[400px] overflow-y-auto">
+                {versions.map((version, index) => (
+                  <div
+                    key={version.id}
+                    className="flex items-start justify-between gap-4 p-3 rounded-lg border hover-elevate"
+                    data-testid={`version-${version.id}`}
+                  >
+                    <div className="flex-1 space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium" data-testid={`text-version-number-${version.id}`}>
+                          Version {version.versionNumber}
+                        </span>
+                        {index === 0 && (
+                          <Badge variant="default" data-testid="badge-current">
+                            Current
+                          </Badge>
+                        )}
+                      </div>
+                      {version.description && (
+                        <p className="text-sm text-muted-foreground" data-testid={`text-description-${version.id}`}>
+                          {version.description}
+                        </p>
                       )}
-                    </div>
-                    {version.description && (
-                      <p className="text-sm text-muted-foreground" data-testid={`text-description-${version.id}`}>
-                        {version.description}
+                      <p className="text-xs text-muted-foreground" data-testid={`text-timestamp-${version.id}`}>
+                        Published {formatDistanceToNow(new Date(version.publishedAt), { addSuffix: true })}
                       </p>
+                    </div>
+                    {index !== 0 && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setRollbackVersionId(version.id)}
+                        data-testid={`button-rollback-${version.id}`}
+                      >
+                        <RotateCcw className="h-4 w-4 mr-2" />
+                        Rollback
+                      </Button>
                     )}
-                    <p className="text-xs text-muted-foreground" data-testid={`text-timestamp-${version.id}`}>
-                      Published {formatDistanceToNow(new Date(version.publishedAt), { addSuffix: true })}
-                    </p>
                   </div>
-                  {index !== 0 && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setRollbackVersionId(version.id)}
-                      data-testid={`button-rollback-${version.id}`}
-                    >
-                      <RotateCcw className="h-4 w-4 mr-2" />
-                      Rollback
-                    </Button>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                ))}
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={!!rollbackVersionId} onOpenChange={(open) => !open && setRollbackVersionId(null)}>
         <AlertDialogContent data-testid="dialog-rollback-confirm">
