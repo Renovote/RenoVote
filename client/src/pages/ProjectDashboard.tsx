@@ -392,6 +392,7 @@ export default function ProjectDashboard() {
                           key={idea.id}
                           id={idea.id}
                           projectId={currentProject?.id}
+                          phaseId={idea.phaseId}
                           title={idea.title}
                           description={idea.description || ""}
                           imageUrl={idea.imageUrl || ""}

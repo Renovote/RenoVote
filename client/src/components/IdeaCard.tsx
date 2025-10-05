@@ -44,6 +44,7 @@ import type { Phase, FloorplanRoom } from "@shared/schema";
 interface IdeaCardProps {
   id: string;
   projectId?: string;
+  phaseId?: string | null;
   title: string;
   description: string;
   imageUrl: string;
@@ -60,6 +61,7 @@ interface IdeaCardProps {
 export function IdeaCard({ 
   id,
   projectId,
+  phaseId,
   title, 
   description, 
   imageUrl, 
@@ -117,6 +119,19 @@ export function IdeaCard({
     enabled: !!projectId && showEditDialog,
   });
 
+  const { data: parentPhase } = useQuery<Phase | null>({
+    queryKey: ["/api/phases", phaseId],
+    queryFn: async () => {
+      if (!phaseId) return null;
+      const response = await fetch(`/api/phases/${phaseId}`, {
+        credentials: "include",
+      });
+      if (!response.ok) throw new Error("Failed to fetch phase");
+      return response.json();
+    },
+    enabled: !!phaseId && showEditDialog,
+  });
+
   const deleteIdeaMutation = useMutation({
     mutationFn: async () => {
       return await apiRequest("DELETE", `/api/ideas/${id}`);
@@ -149,6 +164,7 @@ export function IdeaCard({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "ideas"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "phases"] });
       toast({
         title: "Idea updated",
         description: "The idea has been updated successfully.",
@@ -161,6 +177,26 @@ export function IdeaCard({
         variant: "destructive",
         title: "Error",
         description: "Failed to update idea. Please try again.",
+      });
+    },
+  });
+
+  const updatePhaseMutation = useMutation({
+    mutationFn: async (phaseId: string) => {
+      return await apiRequest("PATCH", `/api/phases/${phaseId}`, { isPublic: true });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "phases"] });
+      toast({
+        title: "Phase updated",
+        description: "The parent phase has been made public.",
+      });
+    },
+    onError: () => {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to update parent phase.",
       });
     },
   });
@@ -234,7 +270,17 @@ export function IdeaCard({
       data.append("image", image);
     }
 
+    // Check if we're marking the idea as public and if the parent phase is private
+    const isMarkingPublic = !isPublic && formData.isPublic;
+    const hasParentPhase = phaseId && parentPhase;
+    const phaseIsPrivate = parentPhase && !parentPhase.isPublic;
+
     updateIdeaMutation.mutate(data);
+
+    // If marking public and parent phase exists and is private, mark phase as public too
+    if (isMarkingPublic && hasParentPhase && phaseIsPrivate) {
+      updatePhaseMutation.mutate(phaseId);
+    }
   };
 
   const handleImageClick = () => {
