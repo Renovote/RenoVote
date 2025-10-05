@@ -294,11 +294,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (!latestVersion) {
         // First publish - everything is new
+        const publicPhases = currentPhases.filter(p => p.isPublic);
+        const publicIdeas = currentIdeas.filter(i => i.isPublic);
+        
         return res.json({
           isFirstPublish: true,
-          newPhases: currentPhases.filter(p => p.isPublic),
-          newIdeas: currentIdeas.filter(i => i.isPublic),
-          totalChanges: currentPhases.filter(p => p.isPublic).length + currentIdeas.filter(i => i.isPublic).length,
+          changes: [
+            ...publicPhases.map(p => ({
+              type: 'phase',
+              action: 'added',
+              id: p.id,
+              name: p.name,
+              item: p
+            })),
+            ...publicIdeas.map(i => ({
+              type: 'idea',
+              action: 'added',
+              id: i.id,
+              name: i.title,
+              item: i
+            }))
+          ],
+          totalChanges: publicPhases.length + publicIdeas.length,
         });
       }
 
@@ -322,8 +339,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
         pi.isPublic && !currentIdeas.some(i => i.id === pi.id && i.isPublic)
       ) || [];
 
+      // Build detailed changes array
+      const changes = [
+        ...newPhases.map(p => ({
+          type: 'phase' as const,
+          action: 'added' as const,
+          id: p.id,
+          name: p.name,
+          item: p
+        })),
+        ...removedPhases.map((p: any) => ({
+          type: 'phase' as const,
+          action: 'removed' as const,
+          id: p.id,
+          name: p.name,
+          item: p
+        })),
+        ...newIdeas.map(i => ({
+          type: 'idea' as const,
+          action: 'added' as const,
+          id: i.id,
+          name: i.title,
+          item: i
+        })),
+        ...removedIdeas.map((i: any) => ({
+          type: 'idea' as const,
+          action: 'removed' as const,
+          id: i.id,
+          name: i.title,
+          item: i
+        }))
+      ];
+
       res.json({
         isFirstPublish: false,
+        changes,
         newPhases,
         removedPhases,
         newIdeas,
