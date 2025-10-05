@@ -9,9 +9,15 @@ import {
   integer,
   boolean,
   decimal,
+  pgEnum,
+  unique,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+
+// Enums for project roles and invitation status
+export const projectRoleEnum = pgEnum('project_role', ['owner', 'manager', 'collaborator', 'viewer']);
+export const invitationStatusEnum = pgEnum('invitation_status', ['pending', 'accepted', 'declined', 'expired']);
 
 // Session storage table (required for Replit Auth)
 export const sessions = pgTable(
@@ -424,3 +430,47 @@ export const insertDraftSnapshotSchema = createInsertSchema(draftSnapshots).omit
 
 export type InsertDraftSnapshot = z.infer<typeof insertDraftSnapshotSchema>;
 export type DraftSnapshot = typeof draftSnapshots.$inferSelect;
+
+// Project Members (for role-based access control)
+export const projectMembers = pgTable("project_members", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  role: projectRoleEnum("role").notNull().default('viewer'),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  unique().on(table.projectId, table.userId),
+]);
+
+export const insertProjectMemberSchema = createInsertSchema(projectMembers).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertProjectMember = z.infer<typeof insertProjectMemberSchema>;
+export type ProjectMember = typeof projectMembers.$inferSelect;
+
+// Project Invitations
+export const projectInvitations = pgTable("project_invitations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+  email: varchar("email", { length: 255 }).notNull(),
+  role: projectRoleEnum("role").notNull().default('viewer'),
+  status: invitationStatusEnum("status").notNull().default('pending'),
+  token: varchar("token", { length: 255 }).notNull().unique(),
+  invitedBy: varchar("invited_by").notNull().references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertProjectInvitationSchema = createInsertSchema(projectInvitations).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertProjectInvitation = z.infer<typeof insertProjectInvitationSchema>;
+export type ProjectInvitation = typeof projectInvitations.$inferSelect;
