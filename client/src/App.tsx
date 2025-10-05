@@ -10,6 +10,7 @@ import PhasesPage from "@/pages/PhasesPage";
 import TasksPage from "@/pages/TasksPage";
 import VendorsPage from "@/pages/VendorsPage";
 import ProfilePage from "@/pages/ProfilePage";
+import UserManagementPage from "@/pages/UserManagementPage";
 import NotFound from "@/pages/not-found";
 import { 
   SidebarProvider, 
@@ -26,7 +27,7 @@ import {
 } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AddressSwitcher } from "@/components/AddressSwitcher";
-import { LayoutDashboard, Layers, CheckSquare, Users, LogOut, UserCircle } from "lucide-react";
+import { LayoutDashboard, Layers, CheckSquare, Users, LogOut, UserCircle, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const menuItems = [
@@ -34,6 +35,7 @@ const menuItems = [
   { title: "Phases", icon: Layers, path: "/phases" },
   { title: "Tasks", icon: CheckSquare, path: "/tasks" },
   { title: "Vendors", icon: Users, path: "/vendors" },
+  { title: "User Management", icon: Settings, path: "/user-management" },
   { title: "Profile", icon: UserCircle, path: "/profile" },
 ];
 
@@ -120,6 +122,7 @@ function Router() {
               <Route path="/phases" component={PhasesPage} />
               <Route path="/tasks" component={TasksPage} />
               <Route path="/vendors" component={VendorsPage} />
+              <Route path="/user-management" component={UserManagementPage} />
               <Route path="/profile" component={ProfilePage} />
               <Route path="/public">{() => <LandingPage />}</Route>
               <Route component={NotFound} />
