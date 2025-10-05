@@ -873,7 +873,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/ideas/:id", isAuthenticated, upload.single("image"), async (req, res) => {
     try {
-      const updateData: any = { ...req.body };
+      let imageUrl = req.body.imageUrl;
       
       // Handle image upload if present
       if (req.file) {
@@ -886,15 +886,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
             ContentType: req.file.mimetype,
           })
         );
-        updateData.imageUrl = `/${process.env.PRIVATE_OBJECT_DIR}/${filename}`;
+        imageUrl = `/${process.env.PRIVATE_OBJECT_DIR}/${filename}`;
       }
       
-      // Parse rooms if it's a string
-      if (updateData.rooms && typeof updateData.rooms === 'string') {
-        updateData.rooms = JSON.parse(updateData.rooms);
-      }
+      const data = insertIdeaSchema.partial().parse({
+        ...req.body,
+        rooms: req.body.rooms ? JSON.parse(req.body.rooms) : undefined,
+        imageUrl,
+      });
       
-      const idea = await storage.updateIdea(req.params.id, updateData);
+      const idea = await storage.updateIdea(req.params.id, data);
       res.json(idea);
     } catch (error) {
       console.error("Error updating idea:", error);
