@@ -25,7 +25,7 @@ import { ItemVisibilitySettings } from "@/components/ItemVisibilitySettings";
 import { PublishDialog } from "@/components/PublishDialog";
 import { VersionHistory } from "@/components/VersionHistory";
 import type { PhaseVisibilityOverride, IdeaVisibilityOverride } from "@shared/schema";
-import { Home, LayoutDashboard, Lightbulb, DollarSign, Map, Settings, LogOut, X, Filter, Upload, Eye, History, Camera } from "lucide-react";
+import { Home, LayoutDashboard, Lightbulb, DollarSign, Map, Settings, LogOut, X, Filter, Upload, Eye, History, Camera, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
