@@ -14,9 +14,9 @@ export default function ProjectDashboard() {
   const { user } = useAuth();
   const { currentAddressId } = useAddress();
 
-  const { data: projects, isLoading: loadingProjects } = useQuery<Project[]>({
-    queryKey: [`/api/projects?addressId=${currentAddressId}`],
-    enabled: !!user && !!currentAddressId,
+  const { data: projects, isLoading: loadingProjects} = useQuery<Project[]>({
+    queryKey: currentAddressId ? [`/api/projects?addressId=${currentAddressId}`] : ["/api/projects"],
+    enabled: !!user,
   });
 
   const currentProject = projects?.[0];

@@ -120,23 +120,37 @@ export async function setupAuth(app: Express) {
   });
 
   app.get("/api/callback", (req, res, next) => {
-    passport.authenticate(`replitauth:${req.hostname}`, (err: any, user: any) => {
+    passport.authenticate(`replitauth:${req.hostname}`, async (err: any, user: any) => {
       if (err || !user) {
         return res.redirect("/api/login");
       }
       
-      req.logIn(user, (loginErr) => {
+      req.logIn(user, async (loginErr) => {
         if (loginErr) {
           return res.redirect("/api/login");
         }
         
-        // Check if there's a projectId stored in session
+        // Check if there's a projectId stored in session (from public showcase login)
         const projectId = (req.session as any)?.returnToProjectId;
         if (projectId) {
-          // Move it to preferredProjectId so /api/projects can reorder the list
-          (req.session as any).preferredProjectId = projectId;
-          // Clear the returnToProjectId
+          // Clear the returnToProjectId first
           delete (req.session as any).returnToProjectId;
+          
+          try {
+            // Get the project to find its addressId
+            const { storage } = await import("./storage");
+            const project = await storage.getProject(projectId);
+            
+            // Only use the addressId if:
+            // 1. Project is public (anyone can see it)
+            // 2. User owns the project (logged in user is the owner)
+            const userId = user.claims.sub;
+            if (project && (project.isPublic || project.ownerId === userId)) {
+              (req.session as any).preferredAddressId = project.addressId;
+            }
+          } catch (error) {
+            console.error("Error fetching project for login redirect:", error);
+          }
         }
         
         // Always redirect to dashboard home
