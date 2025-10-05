@@ -78,15 +78,17 @@ export function VersionHistory({ projectId, trigger }: VersionHistoryProps) {
 
   const createSnapshot = useMutation({
     mutationFn: async () => {
-      return await apiRequest("POST", `/api/projects/${projectId}/publish`, { 
-        description: "Manual snapshot" 
+      const timestamp = new Date().toLocaleString();
+      return await apiRequest("POST", `/api/projects/${projectId}/draft-snapshots`, { 
+        name: `Snapshot ${timestamp}`,
+        description: "Manual snapshot"
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "published-versions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "draft-snapshots"] });
       toast({ 
         title: "Snapshot created successfully",
-        description: "Current state has been saved as a new version.",
+        description: "Current state has been saved as a draft snapshot.",
       });
     },
     onError: (error: Error) => {
