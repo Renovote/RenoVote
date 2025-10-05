@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
+import { useAddress } from "@/contexts/AddressContext";
 import { PhaseCard } from "@/components/PhaseCard";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -18,10 +19,15 @@ export default function PhasesPage() {
   const [phaseName, setPhaseName] = useState("");
   const [phaseDescription, setPhaseDescription] = useState("");
   const { user } = useAuth();
+  const { currentAddressId } = useAddress();
   const { toast } = useToast();
 
+  const projectsQueryKey = currentAddressId 
+    ? [`/api/projects?addressId=${currentAddressId}`] 
+    : ["/api/projects"];
+
   const { data: projects, isLoading: loadingProjects } = useQuery<Project[]>({
-    queryKey: ["/api/projects"],
+    queryKey: projectsQueryKey,
     enabled: !!user,
   });
 

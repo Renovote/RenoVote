@@ -3,6 +3,7 @@ import { AddIdeaDialog } from "@/components/AddIdeaDialog";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
+import { useAddress } from "@/contexts/AddressContext";
 import { useLocation } from "wouter";
 import type { Project, Phase, Idea, FloorplanRoom } from "@shared/schema";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ export default function IdeasPage() {
   const [selectedRoom, setSelectedRoom] = useState<string | null>(null);
   const [selectedPhase, setSelectedPhase] = useState<string | null>(null);
   const { user } = useAuth();
+  const { currentAddressId } = useAddress();
 
   useEffect(() => {
     const searchParams = new URLSearchParams(location.split('?')[1]);
@@ -31,8 +33,12 @@ export default function IdeasPage() {
     }
   }, [location]);
 
+  const projectsQueryKey = currentAddressId 
+    ? [`/api/projects?addressId=${currentAddressId}`] 
+    : ["/api/projects"];
+
   const { data: projects } = useQuery<Project[]>({
-    queryKey: ["/api/projects"],
+    queryKey: projectsQueryKey,
     enabled: !!user,
   });
 

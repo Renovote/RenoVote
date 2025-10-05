@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
+import { useAddress } from "@/contexts/AddressContext";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,10 +31,15 @@ export default function TasksPage() {
   const [costAmount, setCostAmount] = useState("");
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const { user } = useAuth();
+  const { currentAddressId } = useAddress();
   const { toast } = useToast();
 
+  const projectsQueryKey = currentAddressId 
+    ? [`/api/projects?addressId=${currentAddressId}`] 
+    : ["/api/projects"];
+
   const { data: projects } = useQuery<Project[]>({
-    queryKey: ["/api/projects"],
+    queryKey: projectsQueryKey,
     enabled: !!user,
   });
 

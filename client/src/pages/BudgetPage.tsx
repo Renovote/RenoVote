@@ -1,14 +1,20 @@
 import { CostBreakdown } from "@/components/CostBreakdown";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
+import { useAddress } from "@/contexts/AddressContext";
 import type { Project, Phase, Idea } from "@shared/schema";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function BudgetPage() {
   const { user } = useAuth();
+  const { currentAddressId } = useAddress();
+
+  const projectsQueryKey = currentAddressId 
+    ? [`/api/projects?addressId=${currentAddressId}`] 
+    : ["/api/projects"];
 
   const { data: projects } = useQuery<Project[]>({
-    queryKey: ["/api/projects"],
+    queryKey: projectsQueryKey,
     enabled: !!user,
   });
 

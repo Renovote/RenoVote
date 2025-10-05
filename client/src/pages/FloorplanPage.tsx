@@ -1,15 +1,21 @@
 import { FloorplanViewer } from "@/components/FloorplanViewer";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
+import { useAddress } from "@/contexts/AddressContext";
 import type { Project } from "@shared/schema";
 import { useLocation } from "wouter";
 
 export default function FloorplanPage() {
   const { user } = useAuth();
+  const { currentAddressId } = useAddress();
   const [, navigate] = useLocation();
 
+  const projectsQueryKey = currentAddressId 
+    ? [`/api/projects?addressId=${currentAddressId}`] 
+    : ["/api/projects"];
+
   const { data: projects } = useQuery<Project[]>({
-    queryKey: ["/api/projects"],
+    queryKey: projectsQueryKey,
     enabled: !!user,
   });
 
