@@ -37,7 +37,7 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
   const [formData, setFormData] = useState({
     title: "",
     description: "",
-    estimatedCost: "",
+    actualCost: "",
     phaseId: "",
     selectedRooms: [] as string[],
     isPublic: false,
@@ -94,7 +94,7 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
       setFormData({ 
         title: "", 
         description: "", 
-        estimatedCost: "", 
+        actualCost: "", 
         phaseId: "",
         selectedRooms: [],
         isPublic: false,
@@ -176,7 +176,7 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
     data.append("phaseId", formData.phaseId);
     data.append("title", formData.title);
     data.append("description", formData.description);
-    data.append("estimatedCost", formData.estimatedCost || "0");
+    data.append("actualCost", formData.actualCost || "0");
     data.append("status", "pending");
     data.append("rooms", JSON.stringify(formData.selectedRooms));
     data.append("isPublic", String(formData.isPublic));
@@ -316,13 +316,13 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="cost">Estimated Cost</Label>
+                <Label htmlFor="cost">Actual Cost</Label>
                 <Input
                   id="cost"
                   type="number"
                   placeholder="25000"
-                  value={formData.estimatedCost}
-                  onChange={(e) => setFormData({ ...formData, estimatedCost: e.target.value })}
+                  value={formData.actualCost}
+                  onChange={(e) => setFormData({ ...formData, actualCost: e.target.value })}
                   data-testid="input-idea-cost"
                 />
               </div>

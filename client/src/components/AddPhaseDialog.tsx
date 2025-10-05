@@ -77,7 +77,6 @@ export function AddPhaseDialog({ projectId }: AddPhaseDialogProps) {
       name: formData.name,
       description: formData.description,
       estimatedCost: formData.estimatedCost || "0",
-      actualCost: "0",
       status: "pending",
       progress: 0,
       order: maxOrder + 1,
