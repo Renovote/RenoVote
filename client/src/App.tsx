@@ -9,6 +9,7 @@ import ProjectDashboard from "@/pages/ProjectDashboard";
 import PhasesPage from "@/pages/PhasesPage";
 import TasksPage from "@/pages/TasksPage";
 import VendorsPage from "@/pages/VendorsPage";
+import ProfilePage from "@/pages/ProfilePage";
 import NotFound from "@/pages/not-found";
 import { 
   SidebarProvider, 
@@ -24,7 +25,8 @@ import {
   SidebarHeader 
 } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { LayoutDashboard, Layers, CheckSquare, Users, LogOut } from "lucide-react";
+import { AddressSwitcher } from "@/components/AddressSwitcher";
+import { LayoutDashboard, Layers, CheckSquare, Users, LogOut, UserCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const menuItems = [
@@ -32,6 +34,7 @@ const menuItems = [
   { title: "Phases", icon: Layers, path: "/phases" },
   { title: "Tasks", icon: CheckSquare, path: "/tasks" },
   { title: "Vendors", icon: Users, path: "/vendors" },
+  { title: "Profile", icon: UserCircle, path: "/profile" },
 ];
 
 function AppSidebar() {
@@ -103,8 +106,11 @@ function Router() {
       <div className="flex h-screen w-full">
         <AppSidebar />
         <div className="flex flex-col flex-1">
-          <header className="flex items-center justify-between p-2 border-b">
+          <header className="flex items-center justify-between p-2 border-b gap-4">
             <SidebarTrigger data-testid="button-sidebar-toggle" />
+            <div className="flex-1 flex justify-center">
+              <AddressSwitcher />
+            </div>
             <ThemeToggle />
           </header>
           <main className="flex-1 overflow-auto">
@@ -114,6 +120,7 @@ function Router() {
               <Route path="/phases" component={PhasesPage} />
               <Route path="/tasks" component={TasksPage} />
               <Route path="/vendors" component={VendorsPage} />
+              <Route path="/profile" component={ProfilePage} />
               <Route path="/public">{() => <LandingPage />}</Route>
               <Route component={NotFound} />
             </Switch>

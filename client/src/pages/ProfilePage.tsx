@@ -62,13 +62,17 @@ export default function ProfilePage() {
     },
   });
 
-  const addressForm = useForm<InsertAddress>({
-    resolver: zodResolver(insertAddressSchema.extend({
-      name: z.string().min(1, "Name is required"),
-      street: z.string().min(1, "Street is required"),
-      city: z.string().min(1, "City is required"),
-      country: z.string().min(1, "Country is required"),
-    })),
+  const addressFormSchema = insertAddressSchema.extend({
+    name: z.string().min(1, "Name is required"),
+    street: z.string().min(1, "Street is required"),
+    city: z.string().min(1, "City is required"),
+    state: z.string().optional().transform(val => val || ""),
+    zipCode: z.string().optional().transform(val => val || ""),
+    country: z.string().min(1, "Country is required"),
+  });
+
+  const addressForm = useForm<z.infer<typeof addressFormSchema>>({
+    resolver: zodResolver(addressFormSchema),
     defaultValues: {
       name: "",
       street: "",
