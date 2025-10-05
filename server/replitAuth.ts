@@ -108,6 +108,10 @@ export async function setupAuth(app: Express) {
     })(req, res, next);
   });
 
+  app.get("/api/auth/login", (req, res) => {
+    res.redirect("/api/login");
+  });
+
   app.get("/api/callback", (req, res, next) => {
     passport.authenticate(`replitauth:${req.hostname}`, {
       successReturnToOrRedirect: "/",

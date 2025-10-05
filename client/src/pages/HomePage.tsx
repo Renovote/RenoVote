@@ -20,7 +20,7 @@ export default function HomePage() {
   });
 
   const handleLogin = () => {
-    window.location.href = "/api/auth/login";
+    window.location.href = "/api/login";
   };
 
   return (

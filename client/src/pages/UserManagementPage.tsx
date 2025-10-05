@@ -46,6 +46,20 @@ export default function UserManagementPage() {
     enabled: !!selectedProjectId,
   });
 
+  // Add owner to members list if not already there
+  const allMembers = members || [];
+  const hasOwnerInMembers = allMembers.some(m => m.userId === selectedProject?.ownerId);
+  const displayMembers = selectedProject && !hasOwnerInMembers 
+    ? [{ 
+        id: `owner-${selectedProject.ownerId}`,
+        projectId: selectedProject.id, 
+        userId: selectedProject.ownerId, 
+        role: 'owner' as const,
+        invitedBy: selectedProject.ownerId,
+        joinedAt: new Date().toISOString()
+      }, ...allMembers]
+    : allMembers;
+
   // Fetch invitations
   const { data: invitations = [], isLoading: isLoadingInvitations } = useQuery<ProjectInvitation[]>({
     queryKey: ["/api/projects", selectedProjectId, "invitations"],
@@ -245,19 +259,19 @@ export default function UserManagementPage() {
               Current Members
             </CardTitle>
             <CardDescription>
-              {members.length} {members.length === 1 ? "member" : "members"}
+              {displayMembers.length} {displayMembers.length === 1 ? "member" : "members"}
             </CardDescription>
           </CardHeader>
           <CardContent>
             {isLoadingMembers ? (
               <div className="text-sm text-muted-foreground">Loading members...</div>
-            ) : members.length === 0 ? (
+            ) : displayMembers.length === 0 ? (
               <div className="text-sm text-muted-foreground" data-testid="text-no-members">
                 No members yet
               </div>
             ) : (
               <div className="space-y-3">
-                {members.map((member) => (
+                {displayMembers.map((member) => (
                   <div
                     key={member.id}
                     className="flex items-center justify-between p-3 rounded-md border"

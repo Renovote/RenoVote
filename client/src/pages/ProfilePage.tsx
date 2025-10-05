@@ -33,7 +33,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { MapPin, Plus, Pencil, Trash2, Star } from "lucide-react";
+import { MapPin, Plus, Pencil, Trash2, Star, Globe, Lock } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
 import { z } from "zod";
 
 const userUpdateSchema = z.object({
@@ -172,6 +174,7 @@ export default function ProfilePage() {
       zipCode: address.zipCode ?? "",
       country: address.country,
       isDefault: address.isDefault,
+      isPublic: address.isPublic,
       userId: address.userId,
     });
     setAddressDialogOpen(true);
@@ -195,6 +198,7 @@ export default function ProfilePage() {
       zipCode: "",
       country: "United States",
       isDefault: false,
+      isPublic: false,
       userId: user?.id || "",
     });
     setAddressDialogOpen(true);
@@ -386,6 +390,27 @@ export default function ProfilePage() {
                           )}
                         />
                       </div>
+                      <FormField
+                        control={addressForm.control}
+                        name="isPublic"
+                        render={({ field }) => (
+                          <FormItem className="flex items-center justify-between rounded-lg border p-4">
+                            <div className="space-y-0.5">
+                              <FormLabel className="text-base">Public Address</FormLabel>
+                              <p className="text-sm text-muted-foreground">
+                                Make this address visible on your public projects
+                              </p>
+                            </div>
+                            <FormControl>
+                              <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                data-testid="switch-address-public"
+                              />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
                       <div className="flex gap-2">
                         <Button type="submit" disabled={createAddressMutation.isPending || updateAddressMutation.isPending} data-testid="button-save-address">
                           {(createAddressMutation.isPending || updateAddressMutation.isPending) ? "Saving..." : "Save"}
@@ -417,11 +442,31 @@ export default function ProfilePage() {
                         <div className="flex items-start gap-3 flex-1">
                           <MapPin className="h-5 w-5 mt-0.5 text-muted-foreground" />
                           <div className="flex-1">
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
                               <h4 className="font-semibold" data-testid={`text-address-name-${address.id}`}>{address.name}</h4>
                               {address.isDefault && (
-                                <Star className="h-4 w-4 fill-primary text-primary" data-testid={`icon-default-${address.id}`} />
+                                <Badge variant="default" className="gap-1" data-testid={`badge-default-${address.id}`}>
+                                  <Star className="h-3 w-3" />
+                                  Default
+                                </Badge>
                               )}
+                              <Badge 
+                                variant={address.isPublic ? "default" : "secondary"}
+                                className="gap-1"
+                                data-testid={`badge-visibility-${address.id}`}
+                              >
+                                {address.isPublic ? (
+                                  <>
+                                    <Globe className="h-3 w-3" />
+                                    Public
+                                  </>
+                                ) : (
+                                  <>
+                                    <Lock className="h-3 w-3" />
+                                    Private
+                                  </>
+                                )}
+                              </Badge>
                             </div>
                             <p className="text-sm text-muted-foreground" data-testid={`text-address-street-${address.id}`}>{address.street}</p>
                             <p className="text-sm text-muted-foreground" data-testid={`text-address-location-${address.id}`}>
