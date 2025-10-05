@@ -55,6 +55,7 @@ export const addresses = pgTable("addresses", {
   zipCode: varchar("zip_code", { length: 20 }),
   country: varchar("country", { length: 100 }).notNull().default("United States"),
   isDefault: boolean("is_default").notNull().default(false),
+  isPublic: boolean("is_public").notNull().default(false),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
