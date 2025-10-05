@@ -94,8 +94,12 @@ export default function PhasesPage() {
 
       {!currentProject ? (
         <div className="text-center py-12 text-muted-foreground">
-          <p data-testid="text-no-project">Please create a project for this address first before adding phases.</p>
-          <p className="text-sm mt-2">Go to the Dashboard to create a new project.</p>
+          <h2 className="text-xl font-semibold mb-2">No Project Found</h2>
+          <p className="mb-4" data-testid="text-no-project">Create your first renovation project to get started!</p>
+          <Button onClick={() => window.location.href = '/projects'} data-testid="button-create-first-project">
+            <Plus className="h-4 w-4 mr-2" />
+            Create Your First Project
+          </Button>
         </div>
       ) : phases && phases.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

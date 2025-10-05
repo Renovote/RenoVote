@@ -4,6 +4,8 @@ import { useAddress } from "@/contexts/AddressContext";
 import type { Project, Phase, Idea } from "@shared/schema";
 import { PublishPreviewOverlay } from "@/components/PublishPreviewOverlay";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { Plus } from "lucide-react";
 
 export default function PublicPreviewPage() {
   const { user } = useAuth();
@@ -54,7 +56,11 @@ export default function PublicPreviewPage() {
       <div className="p-6 bg-background">
         <div className="text-center py-12 text-muted-foreground">
           <h2 className="text-xl font-semibold mb-2">No Project Found</h2>
-          <p>Please create a project for this address to preview the public showcase.</p>
+          <p className="mb-4">Create your first renovation project to get started!</p>
+          <Button onClick={() => window.location.href = '/projects'} data-testid="button-create-first-project">
+            <Plus className="h-4 w-4 mr-2" />
+            Create Your First Project
+          </Button>
         </div>
       </div>
     );

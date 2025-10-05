@@ -3,12 +3,13 @@ import { PhaseCard } from "@/components/PhaseCard";
 import { CostBreakdown } from "@/components/CostBreakdown";
 import { AddIdeaDialog } from "@/components/AddIdeaDialog";
 import { AddPhaseDialog } from "@/components/AddPhaseDialog";
-import { Home, LayoutDashboard, Lightbulb, DollarSign } from "lucide-react";
+import { Home, LayoutDashboard, Lightbulb, DollarSign, Plus } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { useAddress } from "@/contexts/AddressContext";
 import type { Project, Phase, Idea } from "@shared/schema";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
 
 export default function ProjectDashboard() {
   const { user } = useAuth();
@@ -71,8 +72,11 @@ export default function ProjectDashboard() {
       {!currentProject ? (
         <div className="text-center py-12 text-muted-foreground">
           <h2 className="text-xl font-semibold mb-2">No Project Found</h2>
-          <p>Please create a project for this address to get started.</p>
-          <p className="text-sm mt-2">You can create a project from your profile settings.</p>
+          <p className="mb-4">Create your first renovation project to get started!</p>
+          <Button onClick={() => window.location.href = '/projects'} data-testid="button-create-first-project">
+            <Plus className="h-4 w-4 mr-2" />
+            Create Your First Project
+          </Button>
         </div>
       ) : (
         <>

@@ -180,9 +180,15 @@ export default function UserManagementPage() {
       <div className="flex items-center justify-center h-full">
         <Card>
           <CardHeader>
-            <CardTitle>No Project Selected</CardTitle>
-            <CardDescription>Create a project to manage users</CardDescription>
+            <CardTitle>No Project Found</CardTitle>
+            <CardDescription className="mb-4">Create your first renovation project to get started!</CardDescription>
           </CardHeader>
+          <CardContent className="flex justify-center">
+            <Button onClick={() => window.location.href = '/projects'} data-testid="button-create-first-project">
+              <UserPlus className="h-4 w-4 mr-2" />
+              Create Your First Project
+            </Button>
+          </CardContent>
         </Card>
       </div>
     );
