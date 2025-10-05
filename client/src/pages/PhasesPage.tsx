@@ -82,13 +82,22 @@ export default function PhasesPage() {
     <div className="p-6">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-bold" data-testid="text-page-title">Phases</h1>
-        <Button onClick={() => setAddDialogOpen(true)} data-testid="button-add-phase">
+        <Button 
+          onClick={() => setAddDialogOpen(true)} 
+          disabled={!currentProject}
+          data-testid="button-add-phase"
+        >
           <Plus className="h-4 w-4 mr-2" />
           Add Phase
         </Button>
       </div>
 
-      {phases && phases.length > 0 ? (
+      {!currentProject ? (
+        <div className="text-center py-12 text-muted-foreground">
+          <p data-testid="text-no-project">Please create a project for this address first before adding phases.</p>
+          <p className="text-sm mt-2">Go to the Dashboard to create a new project.</p>
+        </div>
+      ) : phases && phases.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {phases.map((phase) => (
             <PhaseCard
