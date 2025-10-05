@@ -464,8 +464,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Rollback settings
       if (snapshotSettings) {
+        const { createdAt, updatedAt, id, ...settingsToRestore } = snapshotSettings;
         await storage.upsertVisibilitySettings({
-          ...snapshotSettings,
+          ...settingsToRestore,
           projectId,
         });
       }
