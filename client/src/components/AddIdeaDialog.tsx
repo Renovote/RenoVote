@@ -41,6 +41,8 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
     phaseId: "",
     selectedRooms: [] as string[],
     isPublic: false,
+    startDate: "",
+    endDate: "",
   });
   const [newRoomName, setNewRoomName] = useState("");
   const [image, setImage] = useState<File | null>(null);
@@ -94,7 +96,9 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
         estimatedCost: "", 
         phaseId: "",
         selectedRooms: [],
-        isPublic: false
+        isPublic: false,
+        startDate: "",
+        endDate: "",
       });
       setImage(null);
     },
@@ -175,6 +179,8 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
     data.append("status", "pending");
     data.append("rooms", JSON.stringify(formData.selectedRooms));
     data.append("isPublic", String(formData.isPublic));
+    data.append("startDate", formData.startDate || "");
+    data.append("endDate", formData.endDate || "");
     
     if (image) {
       data.append("image", image);
@@ -318,6 +324,29 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
                   onChange={(e) => setFormData({ ...formData, estimatedCost: e.target.value })}
                   data-testid="input-idea-cost"
                 />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="startDate">Start Date</Label>
+                  <Input
+                    id="startDate"
+                    type="date"
+                    value={formData.startDate}
+                    onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
+                    data-testid="input-idea-start-date"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="endDate">End Date</Label>
+                  <Input
+                    id="endDate"
+                    type="date"
+                    value={formData.endDate}
+                    onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
+                    data-testid="input-idea-end-date"
+                  />
+                </div>
               </div>
 
               <div className="flex items-center justify-between rounded-lg border p-4">
