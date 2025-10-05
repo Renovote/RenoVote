@@ -32,7 +32,7 @@ interface Version {
   versionNumber: number;
   description: string | null;
   publishedBy: string;
-  createdAt: string;
+  createdAt: string | null;
 }
 
 interface VersionHistoryProps {
@@ -170,9 +170,11 @@ export function VersionHistory({ projectId, trigger }: VersionHistoryProps) {
                           {version.description}
                         </p>
                       )}
-                      <p className="text-xs text-muted-foreground" data-testid={`text-timestamp-${version.id}`}>
-                        Published {formatDistanceToNow(new Date(version.createdAt), { addSuffix: true })}
-                      </p>
+                      {version.createdAt && (
+                        <p className="text-xs text-muted-foreground" data-testid={`text-timestamp-${version.id}`}>
+                          Published {formatDistanceToNow(new Date(version.createdAt), { addSuffix: true })}
+                        </p>
+                      )}
                     </div>
                     {index !== 0 && (
                       <Button
