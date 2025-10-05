@@ -607,15 +607,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.set('Pragma', 'no-cache');
       res.set('Expires', '0');
       
-      const allProjects = await db.select().from(projects);
-      if (allProjects.length === 0) {
-        return res.json([]);
-      }
-      
-      const projectId = allProjects[0].id;
-      
-      // Get latest published version
-      const latestPublished = await storage.getLatestPublishedVersion(projectId);
+      // Find the project with a published version
+      const [latestPublished] = await db
+        .select()
+        .from(publishedVersions)
+        .where(eq(publishedVersions.isLatestPublished, true))
+        .limit(1);
       
       if (!latestPublished) {
         // No published version yet, return empty array
@@ -677,15 +674,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.set('Pragma', 'no-cache');
       res.set('Expires', '0');
       
-      const allProjects = await db.select().from(projects);
-      if (allProjects.length === 0) {
-        return res.json([]);
-      }
-      
-      const projectId = allProjects[0].id;
-      
-      // Get latest published version
-      const latestPublished = await storage.getLatestPublishedVersion(projectId);
+      // Find the project with a published version
+      const [latestPublished] = await db
+        .select()
+        .from(publishedVersions)
+        .where(eq(publishedVersions.isLatestPublished, true))
+        .limit(1);
       
       if (!latestPublished) {
         // No published version yet, return empty array
