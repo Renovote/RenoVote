@@ -9,7 +9,6 @@ import {
   projectVisibilitySettings,
   phaseVisibilityOverrides,
   ideaVisibilityOverrides,
-  publishedVersions,
   type User,
   type UpsertUser,
   type Project,
@@ -30,8 +29,6 @@ import {
   type InsertPhaseVisibilityOverride,
   type IdeaVisibilityOverride,
   type InsertIdeaVisibilityOverride,
-  type PublishedVersion,
-  type InsertPublishedVersion,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql } from "drizzle-orm";
@@ -93,14 +90,6 @@ export interface IStorage {
   getIdeaVisibilityOverride(ideaId: string): Promise<IdeaVisibilityOverride | undefined>;
   upsertIdeaVisibilityOverride(override: InsertIdeaVisibilityOverride): Promise<IdeaVisibilityOverride>;
   deleteIdeaVisibilityOverride(ideaId: string): Promise<void>;
-
-  // Publishing operations
-  getLatestPublishedVersion(projectId: string): Promise<PublishedVersion | undefined>;
-  getAllVersions(projectId: string): Promise<PublishedVersion[]>;
-  getVersion(versionId: string): Promise<PublishedVersion | undefined>;
-  createVersion(versionData: InsertPublishedVersion): Promise<PublishedVersion>;
-  getAllPhaseVisibilityOverrides(projectId: string): Promise<PhaseVisibilityOverride[]>;
-  getAllIdeaVisibilityOverrides(projectId: string): Promise<IdeaVisibilityOverride[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -362,65 +351,6 @@ export class DatabaseStorage implements IStorage {
 
   async deleteIdeaVisibilityOverride(ideaId: string): Promise<void> {
     await db.delete(ideaVisibilityOverrides).where(eq(ideaVisibilityOverrides.ideaId, ideaId));
-  }
-
-  // Publishing operations
-  async getLatestPublishedVersion(projectId: string): Promise<PublishedVersion | undefined> {
-    const [version] = await db
-      .select()
-      .from(publishedVersions)
-      .where(and(eq(publishedVersions.projectId, projectId), eq(publishedVersions.isLatestPublished, true)));
-    return version;
-  }
-
-  async getAllVersions(projectId: string): Promise<PublishedVersion[]> {
-    return db
-      .select()
-      .from(publishedVersions)
-      .where(eq(publishedVersions.projectId, projectId))
-      .orderBy(desc(publishedVersions.createdAt));
-  }
-
-  async getVersion(versionId: string): Promise<PublishedVersion | undefined> {
-    const [version] = await db.select().from(publishedVersions).where(eq(publishedVersions.id, versionId));
-    return version;
-  }
-
-  async createVersion(versionData: InsertPublishedVersion): Promise<PublishedVersion> {
-    // If this is being set as the latest published, unmark all others
-    if (versionData.isLatestPublished) {
-      await db
-        .update(publishedVersions)
-        .set({ isLatestPublished: false })
-        .where(eq(publishedVersions.projectId, versionData.projectId));
-    }
-
-    const [version] = await db.insert(publishedVersions).values(versionData).returning();
-    return version;
-  }
-
-  async getAllPhaseVisibilityOverrides(projectId: string): Promise<PhaseVisibilityOverride[]> {
-    const projectPhases = await this.getPhasesByProjectId(projectId);
-    const phaseIds = projectPhases.map(p => p.id);
-    
-    if (phaseIds.length === 0) return [];
-    
-    return db
-      .select()
-      .from(phaseVisibilityOverrides)
-      .where(sql`${phaseVisibilityOverrides.phaseId} = ANY(${phaseIds})`);
-  }
-
-  async getAllIdeaVisibilityOverrides(projectId: string): Promise<IdeaVisibilityOverride[]> {
-    const projectIdeas = await this.getIdeasByProjectId(projectId);
-    const ideaIds = projectIdeas.map(i => i.id);
-    
-    if (ideaIds.length === 0) return [];
-    
-    return db
-      .select()
-      .from(ideaVisibilityOverrides)
-      .where(sql`${ideaVisibilityOverrides.ideaId} = ANY(${ideaIds})`);
   }
 }
 
