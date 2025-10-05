@@ -12,6 +12,9 @@ import TasksPage from "@/pages/TasksPage";
 import VendorsPage from "@/pages/VendorsPage";
 import ProfilePage from "@/pages/ProfilePage";
 import UserManagementPage from "@/pages/UserManagementPage";
+import IdeasPage from "@/pages/IdeasPage";
+import FloorplanPage from "@/pages/FloorplanPage";
+import BudgetPage from "@/pages/BudgetPage";
 import NotFound from "@/pages/not-found";
 import { 
   SidebarProvider, 
@@ -28,16 +31,18 @@ import {
 } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AddressSwitcher } from "@/components/AddressSwitcher";
-import { LayoutDashboard, Layers, CheckSquare, Users, LogOut, UserCircle, Settings } from "lucide-react";
+import { LayoutDashboard, Layers, CheckSquare, Users, LogOut, UserCircle, Settings, Map, Lightbulb, DollarSign } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const menuItems = [
   { title: "Overview", icon: LayoutDashboard, path: "/dashboard" },
+  { title: "Floorplan", icon: Map, path: "/floorplan" },
   { title: "Phases", icon: Layers, path: "/phases" },
   { title: "Tasks", icon: CheckSquare, path: "/tasks" },
+  { title: "Ideas", icon: Lightbulb, path: "/ideas" },
   { title: "Vendors", icon: Users, path: "/vendors" },
+  { title: "Budget", icon: DollarSign, path: "/budget" },
   { title: "User Management", icon: Settings, path: "/user-management" },
-  { title: "Profile", icon: UserCircle, path: "/profile" },
 ];
 
 function AppSidebar() {
@@ -58,8 +63,8 @@ function AppSidebar() {
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton
                     onClick={() => navigate(item.path)}
-                    isActive={location === item.path}
-                    data-testid={`button-nav-${item.title.toLowerCase()}`}
+                    isActive={location === item.path || (item.path === "/dashboard" && location === "/")}
+                    data-testid={`button-nav-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
                   >
                     <item.icon className="h-4 w-4" />
                     <span>{item.title}</span>
@@ -71,6 +76,18 @@ function AppSidebar() {
         </SidebarGroup>
         <SidebarGroup className="mt-auto">
           <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  onClick={() => navigate("/profile")}
+                  isActive={location === "/profile"}
+                  data-testid="button-nav-profile"
+                >
+                  <UserCircle className="h-4 w-4" />
+                  <span>Profile</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
             <Button
               variant="ghost"
               className="w-full justify-start"
@@ -123,9 +140,12 @@ function Router() {
             <Switch>
               <Route path="/" component={ProjectDashboard} />
               <Route path="/dashboard" component={ProjectDashboard} />
+              <Route path="/floorplan" component={FloorplanPage} />
               <Route path="/phases" component={PhasesPage} />
               <Route path="/tasks" component={TasksPage} />
+              <Route path="/ideas" component={IdeasPage} />
               <Route path="/vendors" component={VendorsPage} />
+              <Route path="/budget" component={BudgetPage} />
               <Route path="/user-management" component={UserManagementPage} />
               <Route path="/profile" component={ProfilePage} />
               <Route path="/public">{() => <LandingPage />}</Route>
