@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { queryClient } from "@/lib/queryClient";
 import type { User } from "@shared/schema";
 
 export function useAuth() {
@@ -9,6 +10,11 @@ export function useAuth() {
 
   const logout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
+    await Promise.all([
+      queryClient.removeQueries({ queryKey: ["/api/auth/user"] }),
+      queryClient.removeQueries({ queryKey: ["/api/projects"] }),
+      queryClient.removeQueries({ queryKey: ["/api/addresses"] }),
+    ]);
     window.location.href = "/";
   };
 
