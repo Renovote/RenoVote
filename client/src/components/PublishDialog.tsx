@@ -24,12 +24,13 @@ interface PublishDialogProps {
 }
 
 interface ChangesSummary {
-  hasChanges: boolean;
-  addedPhases: number;
-  removedPhases: number;
-  addedIdeas: number;
-  removedIdeas: number;
-  visibilityChanged: boolean;
+  isFirstPublish: boolean;
+  newPhases: any[];
+  removedPhases?: any[];
+  newIdeas: any[];
+  removedIdeas?: any[];
+  settingsChanged?: boolean;
+  totalChanges: number;
 }
 
 export function PublishDialog({ projectId, open, onOpenChange }: PublishDialogProps) {
@@ -37,20 +38,20 @@ export function PublishDialog({ projectId, open, onOpenChange }: PublishDialogPr
   const { toast } = useToast();
 
   const { data: changes, isLoading: loadingChanges } = useQuery<ChangesSummary>({
-    queryKey: ["/api/projects", projectId, "publish", "changes"],
+    queryKey: ["/api/projects", projectId, "changes-summary"],
     enabled: open,
   });
 
   const publishMutation = useMutation({
     mutationFn: async () => {
-      return await apiRequest(`/api/projects/${projectId}/publish`, {
-        method: "POST",
-        body: JSON.stringify({ description: description.trim() || undefined }),
-        headers: { "Content-Type": "application/json" },
-      });
+      return await apiRequest(
+        "POST",
+        `/api/projects/${projectId}/publish`,
+        { description: description.trim() || undefined }
+      );
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "versions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "published-versions"] });
       toast({
         title: "Published successfully",
         description: "Your changes are now live on the public showcase.",
@@ -71,7 +72,7 @@ export function PublishDialog({ projectId, open, onOpenChange }: PublishDialogPr
     publishMutation.mutate();
   };
 
-  const hasChanges = changes?.hasChanges ?? false;
+  const hasChanges = (changes?.totalChanges ?? 0) > 0;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -95,45 +96,45 @@ export function PublishDialog({ projectId, open, onOpenChange }: PublishDialogPr
                 No changes detected. Your public showcase is already up to date.
               </AlertDescription>
             </Alert>
-          ) : (
+          ) : changes ? (
             <div className="space-y-3">
               <div className="text-sm font-medium">Changes Summary:</div>
               <div className="space-y-2">
-                {(changes.addedPhases > 0 || changes.removedPhases > 0) && (
+                {(changes.newPhases.length > 0 || (changes.removedPhases && changes.removedPhases.length > 0)) && (
                   <div className="flex items-center gap-2" data-testid="text-phases-changes">
                     <span className="text-sm text-muted-foreground">Phases:</span>
-                    {changes.addedPhases > 0 && (
+                    {changes.newPhases.length > 0 && (
                       <Badge variant="default" className="gap-1" data-testid="badge-added-phases">
                         <Check className="h-3 w-3" />
-                        {changes.addedPhases} added
+                        {changes.newPhases.length} added
                       </Badge>
                     )}
-                    {changes.removedPhases > 0 && (
+                    {changes.removedPhases && changes.removedPhases.length > 0 && (
                       <Badge variant="secondary" className="gap-1" data-testid="badge-removed-phases">
                         <X className="h-3 w-3" />
-                        {changes.removedPhases} removed
+                        {changes.removedPhases.length} removed
                       </Badge>
                     )}
                   </div>
                 )}
-                {(changes.addedIdeas > 0 || changes.removedIdeas > 0) && (
+                {(changes.newIdeas.length > 0 || (changes.removedIdeas && changes.removedIdeas.length > 0)) && (
                   <div className="flex items-center gap-2" data-testid="text-ideas-changes">
                     <span className="text-sm text-muted-foreground">Ideas:</span>
-                    {changes.addedIdeas > 0 && (
+                    {changes.newIdeas.length > 0 && (
                       <Badge variant="default" className="gap-1" data-testid="badge-added-ideas">
                         <Check className="h-3 w-3" />
-                        {changes.addedIdeas} added
+                        {changes.newIdeas.length} added
                       </Badge>
                     )}
-                    {changes.removedIdeas > 0 && (
+                    {changes.removedIdeas && changes.removedIdeas.length > 0 && (
                       <Badge variant="secondary" className="gap-1" data-testid="badge-removed-ideas">
                         <X className="h-3 w-3" />
-                        {changes.removedIdeas} removed
+                        {changes.removedIdeas.length} removed
                       </Badge>
                     )}
                   </div>
                 )}
-                {changes.visibilityChanged && (
+                {changes.settingsChanged && (
                   <div className="flex items-center gap-2" data-testid="text-visibility-changed">
                     <span className="text-sm text-muted-foreground">Visibility settings updated</span>
                   </div>
@@ -152,7 +153,7 @@ export function PublishDialog({ projectId, open, onOpenChange }: PublishDialogPr
                 />
               </div>
             </div>
-          )}
+          ) : null}
         </div>
 
         <DialogFooter>

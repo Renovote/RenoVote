@@ -37,17 +37,18 @@ export function VersionHistory({ projectId }: VersionHistoryProps) {
   const { toast } = useToast();
 
   const { data: versions, isLoading } = useQuery<Version[]>({
-    queryKey: ["/api/projects", projectId, "versions"],
+    queryKey: ["/api/projects", projectId, "published-versions"],
   });
 
   const rollbackMutation = useMutation({
     mutationFn: async (versionId: string) => {
-      return await apiRequest(`/api/projects/${projectId}/versions/${versionId}/rollback`, {
-        method: "POST",
-      });
+      return await apiRequest(
+        "POST",
+        `/api/projects/${projectId}/rollback/${versionId}`
+      );
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "versions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "published-versions"] });
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "phases"] });
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "ideas"] });
       toast({
