@@ -552,53 +552,63 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Public routes to get default project data (only public items)
   app.get("/api/projects/default/phases", async (req, res) => {
     try {
-      // Only return phases marked as public
-      const publicPhases = await db.select().from(phases).where(eq(phases.isPublic, true));
-      
       const allProjects = await db.select().from(projects);
-      if (allProjects.length > 0) {
-        const visibilitySettings = await storage.getVisibilitySettings(allProjects[0].id);
-        
-        // Apply visibility settings to filter what fields public can see
-        const filteredPhases = await Promise.all(
-          publicPhases.map(async (phase) => {
-            const filtered: any = { ...phase };
-            const override = await storage.getPhaseVisibilityOverride(phase.id);
-            
-            // Apply price visibility (override takes precedence)
-            const showPrice = override && override.showPrice !== null 
-              ? override.showPrice 
-              : (visibilitySettings?.showPricesPublic ?? true);
-            if (!showPrice) {
-              filtered.estimatedCost = "0";
-              filtered.actualCost = "0";
-            }
-            
-            // Apply progress visibility (override takes precedence)
-            const showProgress = override && override.showProgress !== null 
-              ? override.showProgress 
-              : (visibilitySettings?.showProgressPublic ?? true);
-            if (!showProgress) {
-              filtered.progress = 0;
-            }
-            
-            // Apply dates visibility (override takes precedence)
-            const showDates = override && override.showDates !== null 
-              ? override.showDates 
-              : (visibilitySettings?.showDatesPublic ?? true);
-            if (!showDates) {
-              filtered.startDate = null;
-              filtered.endDate = null;
-            }
-            
-            return filtered;
-          })
-        );
-        
-        return res.json(filteredPhases);
+      if (allProjects.length === 0) {
+        return res.json([]);
       }
       
-      res.json(publicPhases);
+      const projectId = allProjects[0].id;
+      
+      // Get latest published version
+      const latestPublished = await storage.getLatestPublishedVersion(projectId);
+      
+      if (!latestPublished) {
+        // No published version yet, return empty array
+        return res.json([]);
+      }
+      
+      const snapshotPhases = (latestPublished.phases as any[]) || [];
+      const snapshotSettings = latestPublished.visibilitySettings as any;
+      const snapshotPhaseOverrides = (latestPublished.phaseOverrides as any[]) || [];
+      
+      // Filter only public phases from the snapshot
+      const publicPhases = snapshotPhases.filter((p: any) => p.isPublic);
+      
+      // Apply visibility settings to filter what fields public can see
+      const filteredPhases = publicPhases.map((phase: any) => {
+        const filtered: any = { ...phase };
+        const override = snapshotPhaseOverrides.find((o: any) => o.phaseId === phase.id);
+        
+        // Apply price visibility (override takes precedence)
+        const showPrice = override && override.showPrice !== null 
+          ? override.showPrice 
+          : (snapshotSettings?.showPricesPublic ?? true);
+        if (!showPrice) {
+          filtered.estimatedCost = "0";
+          filtered.actualCost = "0";
+        }
+        
+        // Apply progress visibility (override takes precedence)
+        const showProgress = override && override.showProgress !== null 
+          ? override.showProgress 
+          : (snapshotSettings?.showProgressPublic ?? true);
+        if (!showProgress) {
+          filtered.progress = 0;
+        }
+        
+        // Apply dates visibility (override takes precedence)
+        const showDates = override && override.showDates !== null 
+          ? override.showDates 
+          : (snapshotSettings?.showDatesPublic ?? true);
+        if (!showDates) {
+          filtered.startDate = null;
+          filtered.endDate = null;
+        }
+        
+        return filtered;
+      });
+      
+      res.json(filteredPhases);
     } catch (error) {
       console.error("Error fetching public phases:", error);
       res.status(500).json({ message: "Failed to fetch phases" });
@@ -607,27 +617,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/projects/default/ideas", async (req, res) => {
     try {
-      // Only return ideas marked as public
-      const publicIdeas = await db.select().from(ideas).where(eq(ideas.isPublic, true));
-      
       const allProjects = await db.select().from(projects);
-      let visibilitySettings = null;
-      if (allProjects.length > 0) {
-        visibilitySettings = await storage.getVisibilitySettings(allProjects[0].id);
+      if (allProjects.length === 0) {
+        return res.json([]);
       }
+      
+      const projectId = allProjects[0].id;
+      
+      // Get latest published version
+      const latestPublished = await storage.getLatestPublishedVersion(projectId);
+      
+      if (!latestPublished) {
+        // No published version yet, return empty array
+        return res.json([]);
+      }
+      
+      const snapshotIdeas = (latestPublished.ideas as any[]) || [];
+      const snapshotSettings = latestPublished.visibilitySettings as any;
+      const snapshotIdeaOverrides = (latestPublished.ideaOverrides as any[]) || [];
+      
+      // Filter only public ideas from the snapshot
+      const publicIdeas = snapshotIdeas.filter((i: any) => i.isPublic);
       
       // Apply visibility settings to filter what fields public can see
       const ideasWithVotes = await Promise.all(
-        publicIdeas.map(async (idea) => {
+        publicIdeas.map(async (idea: any) => {
           const votes = await storage.getVotesByIdeaId(idea.id);
           const totalVotes = votes.reduce((sum, vote) => sum + vote.value, 0);
           const ideaWithVotes: any = { ...idea, votes: totalVotes };
-          const override = await storage.getIdeaVisibilityOverride(idea.id);
+          const override = snapshotIdeaOverrides.find((o: any) => o.ideaId === idea.id);
           
           // Apply price visibility (override takes precedence)
           const showPrice = override && override.showPrice !== null 
             ? override.showPrice 
-            : (visibilitySettings?.showPricesPublic ?? true);
+            : (snapshotSettings?.showPricesPublic ?? true);
           if (!showPrice) {
             ideaWithVotes.estimatedCost = "0";
             ideaWithVotes.actualCost = "0";
@@ -636,7 +659,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Apply dates visibility (override takes precedence)
           const showDates = override && override.showDates !== null 
             ? override.showDates 
-            : (visibilitySettings?.showDatesPublic ?? true);
+            : (snapshotSettings?.showDatesPublic ?? true);
           if (!showDates) {
             ideaWithVotes.plannedDate = null;
           }
