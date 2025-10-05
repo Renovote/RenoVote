@@ -1178,7 +1178,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Find the published version for this project
       const [latestPublished] = await db
-        .select()
+        .select({
+          phases: publishedVersions.phases,
+          visibilitySettings: publishedVersions.visibilitySettings,
+          phaseOverrides: publishedVersions.phaseOverrides,
+        })
         .from(publishedVersions)
         .where(and(
           eq(publishedVersions.projectId, projectId),
@@ -1246,7 +1250,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Find the published version for this project
       const [latestPublished] = await db
-        .select()
+        .select({
+          ideas: publishedVersions.ideas,
+          visibilitySettings: publishedVersions.visibilitySettings,
+          ideaOverrides: publishedVersions.ideaOverrides,
+        })
         .from(publishedVersions)
         .where(and(
           eq(publishedVersions.projectId, projectId),
