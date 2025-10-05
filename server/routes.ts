@@ -228,7 +228,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Only project owner can remove members
       const project = await storage.getProject(projectId);
-      if (project?.ownerId !== userId) {
+      if (!project) {
+        return res.status(404).json({ message: "Project not found" });
+      }
+      
+      if (project.ownerId !== userId) {
         return res.status(403).json({ message: "Only project owner can remove members" });
       }
       
