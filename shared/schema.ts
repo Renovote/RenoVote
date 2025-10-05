@@ -69,6 +69,27 @@ export const insertAddressSchema = createInsertSchema(addresses).omit({
 export type InsertAddress = z.infer<typeof insertAddressSchema>;
 export type Address = typeof addresses.$inferSelect;
 
+// Address Memberships
+export const addressMemberships = pgTable("address_memberships", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  addressId: varchar("address_id").notNull().references(() => addresses.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  role: projectRoleEnum("role").notNull().default('viewer'),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  unique().on(table.addressId, table.userId),
+]);
+
+export const insertAddressMembershipSchema = createInsertSchema(addressMemberships).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertAddressMembership = z.infer<typeof insertAddressMembershipSchema>;
+export type AddressMembership = typeof addressMemberships.$inferSelect;
+
 // Projects
 export const projects = pgTable("projects", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
