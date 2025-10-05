@@ -74,7 +74,7 @@ export function PhaseCard({
   showDates = true,
 }: PhaseCardProps) {
   const { data: phaseIdeas } = useQuery<Idea[]>({
-    queryKey: ["/api/phases", id, "ideas"],
+    queryKey: [`/api/phases/${id}/ideas`],
     enabled: !!id,
   });
   
