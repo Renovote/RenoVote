@@ -59,6 +59,7 @@ export function PublishPreviewDialog({ projectId, phases, ideas }: PublishPrevie
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "visibility-settings"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "changes-summary"] });
       refetchSettings();
       toast({ title: "Settings saved successfully" });
     },
@@ -74,6 +75,7 @@ export function PublishPreviewDialog({ projectId, phases, ideas }: PublishPrevie
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "phases"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "changes-summary"] });
       toast({ title: "Phase published successfully" });
     },
   });
@@ -85,6 +87,7 @@ export function PublishPreviewDialog({ projectId, phases, ideas }: PublishPrevie
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "ideas"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "changes-summary"] });
       toast({ title: "Idea published successfully" });
     },
   });

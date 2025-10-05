@@ -144,6 +144,7 @@ export function IdeaCard({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "ideas"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "changes-summary"] });
       toast({
         title: "Idea deleted",
         description: "The idea has been removed from your project.",
@@ -171,6 +172,7 @@ export function IdeaCard({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "ideas"] });
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "phases"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "changes-summary"] });
       toast({
         title: "Idea updated",
         description: "The idea has been updated successfully.",
@@ -193,6 +195,7 @@ export function IdeaCard({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "phases"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "changes-summary"] });
       toast({
         title: "Phase updated",
         description: "The parent phase has been made public.",

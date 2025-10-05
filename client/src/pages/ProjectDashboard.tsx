@@ -111,6 +111,7 @@ export default function ProjectDashboard() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "visibility-settings"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "changes-summary"] });
       toast({ title: "Settings updated successfully" });
     },
     onError: () => {
@@ -125,6 +126,7 @@ export default function ProjectDashboard() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "phases"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "changes-summary"] });
       toast({ title: "Phase published successfully" });
     },
     onError: () => {
@@ -139,6 +141,7 @@ export default function ProjectDashboard() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "ideas"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "changes-summary"] });
       toast({ title: "Idea published successfully" });
     },
     onError: () => {

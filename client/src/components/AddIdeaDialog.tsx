@@ -85,6 +85,7 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "ideas"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "changes-summary"] });
       toast({
         title: "Idea created",
         description: "Your new idea has been added to the project.",

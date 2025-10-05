@@ -41,6 +41,7 @@ export function AddPhaseDialog({ projectId }: AddPhaseDialogProps) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "phases"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "changes-summary"] });
       toast({
         title: "Phase created",
         description: "Your new phase has been added to the project.",
