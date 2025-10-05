@@ -12,6 +12,42 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### October 5, 2025 - Project-Aware Login Redirect System
+- **Feature**: Context-aware authentication flow that preserves project context across login
+- **User Experience**: When users click "Login to Manage" from a public project showcase, they are automatically taken to the admin dashboard for that specific project after authentication
+- **Implementation Flow**:
+  1. PublicHeader accepts `projectId` prop and passes it as query parameter to `/api/login`
+  2. Login endpoint stores `projectId` in session as `returnToProjectId` before OAuth redirect
+  3. OAuth callback moves `returnToProjectId` to `preferredProjectId` and redirects to `/dashboard`
+  4. `/api/projects` endpoint checks for `preferredProjectId` and reorders projects list to place it first
+  5. Since all dashboard pages use `projects?.[0]` as current project, preferred project becomes active
+  6. Session variables are cleared after use to prevent stale data
+- **Security**: Session-based approach ensures project preference is server-validated and user-scoped
+- **API Changes**:
+  - `/api/login` accepts optional `projectId` query parameter
+  - `/api/projects` returns reordered list based on `preferredProjectId` session variable
+- **Testing**: End-to-end test confirms login redirect, project ordering, and dashboard activation
+
+### October 5, 2025 - Navigation Restructure with Sidebar
+- **Feature**: Removed secondary tab navigation and implemented clean sidebar-based navigation
+- **Pages Created**: Dedicated pages for each major feature:
+  - IdeasPage - Browse and manage renovation ideas
+  - FloorplanPage - Interactive floorplan with room filtering
+  - BudgetPage - Cost tracking and budget management
+  - PhasesPage - Phase timeline and progress tracking
+  - TasksPage - Task management per phase
+  - VendorsPage - Vendor management and contacts
+  - UserManagementPage - Team collaboration and permissions
+  - ProfilePage - User profile and settings
+- **Navigation Improvements**:
+  - Sidebar active state highlighting with query parameter support
+  - Profile moved to bottom of sidebar for better UX
+  - Query parameter handling for room filtering (floorplan → ideas navigation)
+- **Authentication Flow**:
+  - Fixed logout functionality with proper `POST /api/auth/logout` endpoint
+  - Session destruction and secure cookie clearing
+  - Proper error handling with 500 status on failure
+
 ### October 4, 2025 - Inline Preview with Two-Tier Visibility System
 - **Feature**: Live inline preview of public showcase with unified visibility management combining global defaults and per-item overrides
 - **Schema Changes**:
