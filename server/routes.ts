@@ -12,11 +12,18 @@ import {
   insertProjectVisibilitySettingsSchema,
   insertPhaseVisibilityOverrideSchema,
   insertIdeaVisibilityOverrideSchema,
+  insertTaskSchema,
+  insertTaskRoomSchema,
+  insertTaskPhotoSchema,
+  insertTaskCostSchema,
+  insertTaskVisibilityOverrideSchema,
   projects,
   phases,
   ideas,
+  tasks,
   phaseVisibilityOverrides,
   ideaVisibilityOverrides,
+  taskVisibilityOverrides,
   publishedVersions
 } from "@shared/schema";
 import { db } from "./db";
@@ -394,11 +401,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Get current state
       const currentPhases = await storage.getPhasesByProjectId(projectId);
+      const currentTasks = await storage.getTasksByProjectId(projectId);
       const currentIdeas = await storage.getIdeasByProjectId(projectId);
       const settings = await storage.getVisibilitySettings(projectId);
       const phaseOverrides = await db.select().from(phaseVisibilityOverrides)
         .innerJoin(phases, eq(phaseVisibilityOverrides.phaseId, phases.id))
         .where(eq(phases.projectId, projectId));
+      const taskOverrides = await db.select().from(taskVisibilityOverrides)
+        .innerJoin(tasks, eq(taskVisibilityOverrides.taskId, tasks.id))
+        .where(eq(tasks.projectId, projectId));
       const ideaOverrides = await db.select().from(ideaVisibilityOverrides)
         .innerJoin(ideas, eq(ideaVisibilityOverrides.ideaId, ideas.id))
         .where(eq(ideas.projectId, projectId));
@@ -422,9 +433,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         isLatestPublished: true,
         label: description || `Version ${versionNumber}`,
         phases: currentPhases,
+        tasks: currentTasks,
         ideas: currentIdeas,
         visibilitySettings: settings || {},
         phaseOverrides: phaseOverrides.map(o => o.phase_visibility_overrides),
+        taskOverrides: taskOverrides.map(o => o.task_visibility_overrides),
         ideaOverrides: ideaOverrides.map(o => o.idea_visibility_overrides),
       });
 
@@ -442,11 +455,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Get current state
       const currentPhases = await storage.getPhasesByProjectId(projectId);
+      const currentTasks = await storage.getTasksByProjectId(projectId);
       const currentIdeas = await storage.getIdeasByProjectId(projectId);
       const settings = await storage.getVisibilitySettings(projectId);
       const phaseOverrides = await db.select().from(phaseVisibilityOverrides)
         .innerJoin(phases, eq(phaseVisibilityOverrides.phaseId, phases.id))
         .where(eq(phases.projectId, projectId));
+      const taskOverrides = await db.select().from(taskVisibilityOverrides)
+        .innerJoin(tasks, eq(taskVisibilityOverrides.taskId, tasks.id))
+        .where(eq(tasks.projectId, projectId));
       const ideaOverrides = await db.select().from(ideaVisibilityOverrides)
         .innerJoin(ideas, eq(ideaVisibilityOverrides.ideaId, ideas.id))
         .where(eq(ideas.projectId, projectId));
@@ -465,9 +482,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         isLatestPublished: false,
         label: description || `Snapshot ${versionNumber}`,
         phases: currentPhases,
+        tasks: currentTasks,
         ideas: currentIdeas,
         visibilitySettings: settings || {},
         phaseOverrides: phaseOverrides.map(o => o.phase_visibility_overrides),
+        taskOverrides: taskOverrides.map(o => o.task_visibility_overrides),
         ideaOverrides: ideaOverrides.map(o => o.idea_visibility_overrides),
       });
 
@@ -820,6 +839,262 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error updating phase visibility:", error);
       res.status(400).json({ message: "Failed to update phase visibility" });
+    }
+  });
+
+  // Task routes
+  app.get("/api/projects/:projectId/tasks", async (req, res) => {
+    try {
+      const tasks = await storage.getTasksByProjectId(req.params.projectId);
+      res.json(tasks);
+    } catch (error) {
+      console.error("Error fetching tasks:", error);
+      res.status(500).json({ message: "Failed to fetch tasks" });
+    }
+  });
+
+  app.get("/api/phases/:phaseId/tasks", async (req, res) => {
+    try {
+      const tasks = await storage.getTasksByPhaseId(req.params.phaseId);
+      res.json(tasks);
+    } catch (error) {
+      console.error("Error fetching tasks:", error);
+      res.status(500).json({ message: "Failed to fetch tasks" });
+    }
+  });
+
+  app.get("/api/tasks/:id", async (req, res) => {
+    try {
+      const task = await storage.getTask(req.params.id);
+      if (!task) {
+        return res.status(404).json({ message: "Task not found" });
+      }
+      res.json(task);
+    } catch (error) {
+      console.error("Error fetching task:", error);
+      res.status(500).json({ message: "Failed to fetch task" });
+    }
+  });
+
+  app.post("/api/tasks", isAuthenticated, async (req, res) => {
+    try {
+      const data = insertTaskSchema.parse(req.body);
+      const task = await storage.createTask(data);
+      res.json(task);
+    } catch (error) {
+      console.error("Error creating task:", error);
+      res.status(400).json({ message: "Failed to create task" });
+    }
+  });
+
+  app.patch("/api/tasks/:id", isAuthenticated, async (req, res) => {
+    try {
+      const data = insertTaskSchema.partial().parse(req.body);
+      const task = await storage.updateTask(req.params.id, data);
+      res.json(task);
+    } catch (error) {
+      console.error("Error updating task:", error);
+      res.status(400).json({ message: "Failed to update task" });
+    }
+  });
+
+  app.delete("/api/tasks/:id", isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteTask(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting task:", error);
+      res.status(400).json({ message: "Failed to delete task" });
+    }
+  });
+
+  app.patch("/api/tasks/:id/visibility", isAuthenticated, async (req, res) => {
+    try {
+      const { isPublic } = req.body;
+      const task = await storage.updateTask(req.params.id, { isPublic });
+      res.json(task);
+    } catch (error) {
+      console.error("Error updating task visibility:", error);
+      res.status(400).json({ message: "Failed to update task visibility" });
+    }
+  });
+
+  // Task room routes
+  app.get("/api/tasks/:taskId/rooms", async (req, res) => {
+    try {
+      const taskRooms = await storage.getTaskRooms(req.params.taskId);
+      res.json(taskRooms);
+    } catch (error) {
+      console.error("Error fetching task rooms:", error);
+      res.status(500).json({ message: "Failed to fetch task rooms" });
+    }
+  });
+
+  app.post("/api/tasks/:taskId/rooms", isAuthenticated, async (req, res) => {
+    try {
+      const data = insertTaskRoomSchema.parse({
+        taskId: req.params.taskId,
+        roomId: req.body.roomId,
+      });
+      const taskRoom = await storage.createTaskRoom(data);
+      res.json(taskRoom);
+    } catch (error) {
+      console.error("Error adding task room:", error);
+      res.status(400).json({ message: "Failed to add task room" });
+    }
+  });
+
+  app.delete("/api/task-rooms/:id", isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteTaskRoom(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting task room:", error);
+      res.status(400).json({ message: "Failed to delete task room" });
+    }
+  });
+
+  // Task photo routes
+  app.get("/api/tasks/:taskId/photos", async (req, res) => {
+    try {
+      const photos = await storage.getTaskPhotos(req.params.taskId);
+      res.json(photos);
+    } catch (error) {
+      console.error("Error fetching task photos:", error);
+      res.status(500).json({ message: "Failed to fetch task photos" });
+    }
+  });
+
+  app.post("/api/tasks/:taskId/photos", isAuthenticated, upload.single("photo"), async (req, res) => {
+    try {
+      let photoUrl = req.body.photoUrl;
+      
+      if (req.file) {
+        const filename = `tasks/${Date.now()}-${req.file.originalname}`;
+        await s3Client.send(
+          new PutObjectCommand({
+            Bucket: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!,
+            Key: filename,
+            Body: req.file.buffer,
+            ContentType: req.file.mimetype,
+          })
+        );
+        photoUrl = `${process.env.R2_PUBLIC_URL}/${filename}`;
+      }
+
+      const data = insertTaskPhotoSchema.parse({
+        taskId: req.params.taskId,
+        photoUrl,
+        caption: req.body.caption,
+        order: parseInt(req.body.order || '0'),
+      });
+      const photo = await storage.createTaskPhoto(data);
+      res.json(photo);
+    } catch (error) {
+      console.error("Error adding task photo:", error);
+      res.status(400).json({ message: "Failed to add task photo" });
+    }
+  });
+
+  app.patch("/api/task-photos/:id", isAuthenticated, async (req, res) => {
+    try {
+      const data = insertTaskPhotoSchema.partial().parse(req.body);
+      const photo = await storage.updateTaskPhoto(req.params.id, data);
+      res.json(photo);
+    } catch (error) {
+      console.error("Error updating task photo:", error);
+      res.status(400).json({ message: "Failed to update task photo" });
+    }
+  });
+
+  app.delete("/api/task-photos/:id", isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteTaskPhoto(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting task photo:", error);
+      res.status(400).json({ message: "Failed to delete task photo" });
+    }
+  });
+
+  // Task cost routes
+  app.get("/api/tasks/:taskId/costs", async (req, res) => {
+    try {
+      const costs = await storage.getTaskCosts(req.params.taskId);
+      res.json(costs);
+    } catch (error) {
+      console.error("Error fetching task costs:", error);
+      res.status(500).json({ message: "Failed to fetch task costs" });
+    }
+  });
+
+  app.post("/api/tasks/:taskId/costs", isAuthenticated, upload.single("receipt"), async (req, res) => {
+    try {
+      let receiptUrl = req.body.receiptUrl;
+      
+      if (req.file) {
+        const filename = `receipts/${Date.now()}-${req.file.originalname}`;
+        await s3Client.send(
+          new PutObjectCommand({
+            Bucket: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!,
+            Key: filename,
+            Body: req.file.buffer,
+            ContentType: req.file.mimetype,
+          })
+        );
+        receiptUrl = `${process.env.R2_PUBLIC_URL}/${filename}`;
+      }
+
+      const data = insertTaskCostSchema.parse({
+        taskId: req.params.taskId,
+        description: req.body.description,
+        amount: req.body.amount,
+        receiptUrl,
+      });
+      const cost = await storage.createTaskCost(data);
+      res.json(cost);
+    } catch (error) {
+      console.error("Error adding task cost:", error);
+      res.status(400).json({ message: "Failed to add task cost" });
+    }
+  });
+
+  app.patch("/api/task-costs/:id", isAuthenticated, async (req, res) => {
+    try {
+      const data = insertTaskCostSchema.partial().parse(req.body);
+      const cost = await storage.updateTaskCost(req.params.id, data);
+      res.json(cost);
+    } catch (error) {
+      console.error("Error updating task cost:", error);
+      res.status(400).json({ message: "Failed to update task cost" });
+    }
+  });
+
+  app.delete("/api/task-costs/:id", isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteTaskCost(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting task cost:", error);
+      res.status(400).json({ message: "Failed to delete task cost" });
+    }
+  });
+
+  // Get ideas for a task
+  app.get("/api/tasks/:taskId/ideas", async (req, res) => {
+    try {
+      const ideas = await storage.getIdeasByTaskId(req.params.taskId);
+      const ideasWithVotes = await Promise.all(
+        ideas.map(async (idea) => {
+          const votes = await storage.getVotesByIdeaId(idea.id);
+          const totalVotes = votes.reduce((sum, vote) => sum + vote.value, 0);
+          return { ...idea, votes: totalVotes };
+        })
+      );
+      res.json(ideasWithVotes);
+    } catch (error) {
+      console.error("Error fetching task ideas:", error);
+      res.status(500).json({ message: "Failed to fetch task ideas" });
     }
   });
 
