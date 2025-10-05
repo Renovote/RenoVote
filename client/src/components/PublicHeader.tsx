@@ -4,9 +4,20 @@ import { Home, LogIn } from "lucide-react";
 import { useLocation } from "wouter";
 import { usePreviewMode } from "@/contexts/PreviewModeContext";
 
-export function PublicHeader() {
+interface PublicHeaderProps {
+  projectId?: string;
+}
+
+export function PublicHeader({ projectId }: PublicHeaderProps = {}) {
   const [, setLocation] = useLocation();
   const { inPreviewMode } = usePreviewMode();
+
+  const handleLogin = () => {
+    const loginUrl = projectId 
+      ? `/api/login?projectId=${projectId}`
+      : "/api/login";
+    window.location.href = loginUrl;
+  };
 
   return (
     <header className={`${inPreviewMode ? 'sticky' : 'fixed'} top-0 left-0 right-0 z-50 backdrop-blur-xl bg-background/80 border-b border-border`}>
@@ -24,7 +35,7 @@ export function PublicHeader() {
           <Button 
             variant="default" 
             size="sm" 
-            onClick={() => window.location.href = "/api/login"}
+            onClick={handleLogin}
             data-testid="button-login"
           >
             <LogIn className="h-4 w-4 mr-2" />

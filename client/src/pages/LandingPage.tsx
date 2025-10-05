@@ -257,7 +257,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
 
   return (
     <div className="min-h-screen bg-background">
-      <PublicHeader />
+      <PublicHeader projectId={projectId} />
       
       {/* Hero Section */}
       <section className="relative h-[60vh] flex items-center justify-center overflow-hidden mt-16">
