@@ -172,11 +172,15 @@ export function VersionHistory({ projectId, trigger }: VersionHistoryProps) {
                           {version.description}
                         </p>
                       )}
-                      {version.createdAt && (
-                        <p className="text-xs text-muted-foreground" data-testid={`text-timestamp-${version.id}`}>
-                          Published {formatDistanceToNow(new Date(version.createdAt), { addSuffix: true })}
-                        </p>
-                      )}
+                      {(() => {
+                        const date = version.createdAt ? new Date(version.createdAt) : null;
+                        const isValidDate = date && !isNaN(date.getTime());
+                        return isValidDate ? (
+                          <p className="text-xs text-muted-foreground" data-testid={`text-timestamp-${version.id}`}>
+                            Published {formatDistanceToNow(date, { addSuffix: true })}
+                          </p>
+                        ) : null;
+                      })()}
                     </div>
                     {!version.isLatestPublished && (
                       <Button

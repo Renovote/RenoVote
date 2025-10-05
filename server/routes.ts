@@ -889,12 +889,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         imageUrl = `/${process.env.PRIVATE_OBJECT_DIR}/${filename}`;
       }
       
-      const data = insertIdeaSchema.partial().parse({
-        ...req.body,
-        rooms: req.body.rooms ? JSON.parse(req.body.rooms) : undefined,
-        imageUrl,
-      });
+      // Parse multipart form data - convert string values to proper types
+      const updateData: any = { ...req.body };
+      if (updateData.rooms && typeof updateData.rooms === 'string') {
+        updateData.rooms = JSON.parse(updateData.rooms);
+      }
+      if (updateData.isPublic !== undefined) {
+        updateData.isPublic = updateData.isPublic === 'true' || updateData.isPublic === true;
+      }
+      if (updateData.estimatedCost !== undefined && updateData.estimatedCost !== '') {
+        updateData.estimatedCost = updateData.estimatedCost.toString();
+      }
+      if (imageUrl) {
+        updateData.imageUrl = imageUrl;
+      }
       
+      const data = insertIdeaSchema.partial().parse(updateData);
       const idea = await storage.updateIdea(req.params.id, data);
       res.json(idea);
     } catch (error) {
