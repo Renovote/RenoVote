@@ -8,6 +8,7 @@ import { AddressProvider } from "@/contexts/AddressContext";
 import HomePage from "@/pages/HomePage";
 import LandingPage from "@/pages/LandingPage";
 import ProjectDashboard from "@/pages/ProjectDashboard";
+import ProjectsPage from "@/pages/ProjectsPage";
 import PhasesPage from "@/pages/PhasesPage";
 import TasksPage from "@/pages/TasksPage";
 import VendorsPage from "@/pages/VendorsPage";
@@ -32,12 +33,13 @@ import {
 } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AddressSwitcher } from "@/components/AddressSwitcher";
-import { LayoutDashboard, Layers, CheckSquare, Users, LogOut, UserCircle, Settings, Map, Lightbulb, DollarSign } from "lucide-react";
+import { LayoutDashboard, Layers, CheckSquare, Users, LogOut, UserCircle, Settings, Map, Lightbulb, DollarSign, Folder } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const menuItems = [
   { title: "Overview", icon: LayoutDashboard, path: "/dashboard" },
   { title: "Floorplan", icon: Map, path: "/floorplan" },
+  { title: "Projects", icon: Folder, path: "/projects" },
   { title: "Phases", icon: Layers, path: "/phases" },
   { title: "Tasks", icon: CheckSquare, path: "/tasks" },
   { title: "Ideas", icon: Lightbulb, path: "/ideas" },
@@ -152,6 +154,7 @@ function Router() {
                 <Route path="/" component={ProjectDashboard} />
                 <Route path="/dashboard" component={ProjectDashboard} />
                 <Route path="/floorplan" component={FloorplanPage} />
+                <Route path="/projects" component={ProjectsPage} />
                 <Route path="/phases" component={PhasesPage} />
                 <Route path="/tasks" component={TasksPage} />
                 <Route path="/ideas" component={IdeasPage} />
