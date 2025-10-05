@@ -1,0 +1,160 @@
+import { IdeaCard } from "@/components/IdeaCard";
+import { AddIdeaDialog } from "@/components/AddIdeaDialog";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/useAuth";
+import type { Project, Phase, Idea, FloorplanRoom } from "@shared/schema";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Label } from "@/components/ui/label";
+import { Filter } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+export default function IdeasPage() {
+  const [selectedRoom, setSelectedRoom] = useState<string | null>(null);
+  const [selectedPhase, setSelectedPhase] = useState<string | null>(null);
+  const { user } = useAuth();
+
+  const { data: projects } = useQuery<Project[]>({
+    queryKey: ["/api/projects"],
+    enabled: !!user,
+  });
+
+  const currentProject = projects?.[0];
+
+  const { data: phases } = useQuery<Phase[]>({
+    queryKey: ["/api/projects", currentProject?.id, "phases"],
+    enabled: !!currentProject,
+  });
+
+  const { data: ideas, isLoading: loadingIdeas } = useQuery<(Idea & { votes: number })[]>({
+    queryKey: ["/api/projects", currentProject?.id, "ideas"],
+    enabled: !!currentProject,
+  });
+
+  const { data: floorplanRooms } = useQuery<FloorplanRoom[]>({
+    queryKey: ["/api/projects", currentProject?.id, "floorplan-rooms"],
+    enabled: !!currentProject,
+  });
+
+  const filteredIdeas = ideas?.filter((idea) => {
+    if (selectedRoom && !idea.rooms?.includes(selectedRoom)) return false;
+    if (selectedPhase && idea.phaseId !== selectedPhase) return false;
+    return true;
+  });
+
+  const handleRoomClick = (room: string) => {
+    setSelectedRoom(room === selectedRoom ? null : room);
+  };
+
+  const clearFilters = () => {
+    setSelectedRoom(null);
+    setSelectedPhase(null);
+  };
+
+  return (
+    <div className="p-6 bg-background space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold">Renovation Ideas</h1>
+          <p className="text-muted-foreground">Browse and vote on design concepts</p>
+        </div>
+        <AddIdeaDialog projectId={currentProject?.id} />
+      </div>
+
+      <div className="flex items-center gap-3 p-4 bg-muted rounded-lg flex-wrap">
+        <Filter className="h-4 w-4 text-muted-foreground" />
+        <span className="text-sm font-medium">Filters:</span>
+        
+        <div className="flex items-center gap-2">
+          <Label htmlFor="phase-filter" className="text-sm text-muted-foreground">Phase:</Label>
+          <Select value={selectedPhase || "_all"} onValueChange={(value) => setSelectedPhase(value === "_all" ? null : value)}>
+            <SelectTrigger id="phase-filter" className="w-[180px]" data-testid="select-filter-phase">
+              <SelectValue placeholder="All Phases" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="_all">All Phases</SelectItem>
+              {phases?.map((phase) => (
+                <SelectItem key={phase.id} value={phase.id}>
+                  {phase.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Label htmlFor="room-filter" className="text-sm text-muted-foreground">Room:</Label>
+          <Select value={selectedRoom || "_all"} onValueChange={(value) => setSelectedRoom(value === "_all" ? null : value)}>
+            <SelectTrigger id="room-filter" className="w-[180px]" data-testid="select-filter-room">
+              <SelectValue placeholder="All Rooms" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="_all">All Rooms</SelectItem>
+              {floorplanRooms?.map((room) => (
+                <SelectItem key={room.id} value={room.name}>
+                  {room.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {(selectedRoom || selectedPhase) && (
+          <Button variant="ghost" size="sm" onClick={clearFilters} data-testid="button-clear-filters">
+            Clear All
+          </Button>
+        )}
+      </div>
+
+      {loadingIdeas ? (
+        <div className="columns-1 md:columns-2 lg:columns-3 xl:columns-4 gap-4">
+          <Skeleton className="h-64 w-full rounded-lg mb-4" />
+          <Skeleton className="h-64 w-full rounded-lg mb-4" />
+          <Skeleton className="h-64 w-full rounded-lg mb-4" />
+        </div>
+      ) : filteredIdeas && filteredIdeas.length > 0 ? (
+        <div className="columns-1 md:columns-2 lg:columns-3 xl:columns-4 gap-4">
+          {filteredIdeas.map((idea) => {
+            const status = idea.status === "completed" ? "completed" 
+              : idea.status === "approved" ? "approved" 
+              : idea.status === "rejected" ? "rejected"
+              : "pending";
+            return (
+              <IdeaCard
+                key={idea.id}
+                id={idea.id}
+                projectId={currentProject?.id}
+                phaseId={idea.phaseId}
+                title={idea.title}
+                description={idea.description || ""}
+                imageUrl={idea.imageUrl || ""}
+                status={status}
+                votes={idea.votes}
+                actualCost={Number(idea.actualCost || 0)}
+                startDate={idea.startDate ? new Date(idea.startDate).toISOString() : null}
+                endDate={idea.endDate ? new Date(idea.endDate).toISOString() : null}
+                rooms={idea.rooms || []}
+                isPublic={idea.isPublic}
+                onRoomClick={handleRoomClick}
+              />
+            );
+          })}
+        </div>
+      ) : selectedRoom || selectedPhase ? (
+        <div className="text-center p-8">
+          <p className="text-muted-foreground">No ideas match the selected filters.</p>
+          <Button variant="outline" className="mt-4" onClick={clearFilters}>Clear Filters</Button>
+        </div>
+      ) : (
+        <p className="text-muted-foreground">No ideas yet. Add one to get started!</p>
+      )}
+    </div>
+  );
+}
