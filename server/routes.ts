@@ -362,7 +362,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .set({ isLatestPublished: false })
         .where(eq(publishedVersions.projectId, projectId));
 
-      // Save published version
+      // Save published version (capture ALL content, not just public)
       const version = await storage.createPublishedVersion({
         projectId,
         versionNumber,
@@ -371,8 +371,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         isSnapshot: true,
         isLatestPublished: true,
         label: description || `Version ${versionNumber}`,
-        phases: currentPhases.filter(p => p.isPublic),
-        ideas: currentIdeas.filter(i => i.isPublic),
+        phases: currentPhases,
+        ideas: currentIdeas,
         visibilitySettings: settings || {},
         phaseOverrides: phaseOverrides.map(o => o.phase_visibility_overrides),
         ideaOverrides: ideaOverrides.map(o => o.idea_visibility_overrides),
@@ -405,7 +405,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const latestVersion = await storage.getLatestPublishedVersion(projectId);
       const versionNumber = (latestVersion?.versionNumber || 0) + 1;
 
-      // Save snapshot (NOT published)
+      // Save snapshot (NOT published, capture ALL content)
       const version = await storage.createPublishedVersion({
         projectId,
         versionNumber,
@@ -414,8 +414,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         isSnapshot: true,
         isLatestPublished: false,
         label: description || `Snapshot ${versionNumber}`,
-        phases: currentPhases.filter(p => p.isPublic),
-        ideas: currentIdeas.filter(i => i.isPublic),
+        phases: currentPhases,
+        ideas: currentIdeas,
         visibilitySettings: settings || {},
         phaseOverrides: phaseOverrides.map(o => o.phase_visibility_overrides),
         ideaOverrides: ideaOverrides.map(o => o.idea_visibility_overrides),
