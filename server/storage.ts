@@ -1,6 +1,7 @@
 import {
   users,
   addresses,
+  addressMemberships,
   projects,
   phases,
   ideas,
@@ -24,6 +25,8 @@ import {
   type UpsertUser,
   type Address,
   type InsertAddress,
+  type AddressMembership,
+  type InsertAddressMembership,
   type Project,
   type InsertProject,
   type Phase,
@@ -79,6 +82,14 @@ export interface IStorage {
   updateAddress(id: string, address: Partial<InsertAddress>): Promise<Address>;
   deleteAddress(id: string): Promise<void>;
   setDefaultAddress(userId: string, addressId: string): Promise<void>;
+
+  // Address membership operations
+  getAddressMembership(addressId: string, userId: string): Promise<AddressMembership | undefined>;
+  getAddressMemberships(addressId: string): Promise<AddressMembership[]>;
+  getAddressesByMemberId(userId: string): Promise<Address[]>;
+  createAddressMembership(membership: InsertAddressMembership): Promise<AddressMembership>;
+  updateAddressMembershipRole(addressId: string, userId: string, role: 'owner' | 'manager' | 'collaborator' | 'viewer'): Promise<AddressMembership>;
+  deleteAddressMembership(addressId: string, userId: string): Promise<void>;
 
   // Project member operations
   getProjectMember(projectId: string, userId: string): Promise<ProjectMember | undefined>;
@@ -284,6 +295,67 @@ export class DatabaseStorage implements IStorage {
       .update(addresses)
       .set({ isDefault: true })
       .where(eq(addresses.id, addressId));
+  }
+
+  // Address membership operations
+  async getAddressMembership(addressId: string, userId: string): Promise<AddressMembership | undefined> {
+    const [membership] = await db
+      .select()
+      .from(addressMemberships)
+      .where(and(eq(addressMemberships.addressId, addressId), eq(addressMemberships.userId, userId)));
+    return membership;
+  }
+
+  async getAddressMemberships(addressId: string): Promise<AddressMembership[]> {
+    return await db
+      .select()
+      .from(addressMemberships)
+      .where(eq(addressMemberships.addressId, addressId));
+  }
+
+  async getAddressesByMemberId(userId: string): Promise<Address[]> {
+    const results = await db
+      .select({
+        id: addresses.id,
+        userId: addresses.userId,
+        name: addresses.name,
+        street: addresses.street,
+        city: addresses.city,
+        state: addresses.state,
+        zipCode: addresses.zipCode,
+        country: addresses.country,
+        isDefault: addresses.isDefault,
+        isPublic: addresses.isPublic,
+        createdAt: addresses.createdAt,
+        updatedAt: addresses.updatedAt,
+      })
+      .from(addressMemberships)
+      .innerJoin(addresses, eq(addressMemberships.addressId, addresses.id))
+      .where(eq(addressMemberships.userId, userId));
+    return results;
+  }
+
+  async createAddressMembership(membership: InsertAddressMembership): Promise<AddressMembership> {
+    const [created] = await db.insert(addressMemberships).values(membership).returning();
+    return created;
+  }
+
+  async updateAddressMembershipRole(addressId: string, userId: string, role: 'owner' | 'manager' | 'collaborator' | 'viewer'): Promise<AddressMembership> {
+    const [updated] = await db
+      .update(addressMemberships)
+      .set({ role, updatedAt: sql`NOW()` })
+      .where(and(eq(addressMemberships.addressId, addressId), eq(addressMemberships.userId, userId)))
+      .returning();
+    if (!updated) {
+      throw new Error(`Address membership not found for addressId: ${addressId}, userId: ${userId}`);
+    }
+    return updated;
+  }
+
+  async deleteAddressMembership(addressId: string, userId: string): Promise<void> {
+    await db
+      .delete(addressMemberships)
+      .where(and(eq(addressMemberships.addressId, addressId), eq(addressMemberships.userId, userId)));
   }
 
   // Project member operations
