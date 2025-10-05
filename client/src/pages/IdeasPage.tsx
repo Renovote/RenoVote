@@ -1,8 +1,9 @@
 import { IdeaCard } from "@/components/IdeaCard";
 import { AddIdeaDialog } from "@/components/AddIdeaDialog";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
+import { useLocation } from "wouter";
 import type { Project, Phase, Idea, FloorplanRoom } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -17,9 +18,18 @@ import {
 } from "@/components/ui/select";
 
 export default function IdeasPage() {
+  const [location] = useLocation();
   const [selectedRoom, setSelectedRoom] = useState<string | null>(null);
   const [selectedPhase, setSelectedPhase] = useState<string | null>(null);
   const { user } = useAuth();
+
+  useEffect(() => {
+    const searchParams = new URLSearchParams(location.split('?')[1]);
+    const roomParam = searchParams.get('room');
+    if (roomParam) {
+      setSelectedRoom(roomParam);
+    }
+  }, [location]);
 
   const { data: projects } = useQuery<Project[]>({
     queryKey: ["/api/projects"],
@@ -44,8 +54,8 @@ export default function IdeasPage() {
   });
 
   const filteredIdeas = ideas?.filter((idea) => {
-    if (selectedRoom && !idea.rooms?.includes(selectedRoom)) return false;
-    if (selectedPhase && idea.phaseId !== selectedPhase) return false;
+    if (selectedRoom && !(idea as any).rooms?.includes(selectedRoom)) return false;
+    if (selectedPhase && (idea as any).phaseId !== selectedPhase) return false;
     return true;
   });
 
@@ -131,16 +141,16 @@ export default function IdeasPage() {
                 key={idea.id}
                 id={idea.id}
                 projectId={currentProject?.id}
-                phaseId={idea.phaseId}
+                phaseId={(idea as any).phaseId}
                 title={idea.title}
                 description={idea.description || ""}
                 imageUrl={idea.imageUrl || ""}
                 status={status}
                 votes={idea.votes}
-                actualCost={Number(idea.actualCost || 0)}
-                startDate={idea.startDate ? new Date(idea.startDate).toISOString() : null}
-                endDate={idea.endDate ? new Date(idea.endDate).toISOString() : null}
-                rooms={idea.rooms || []}
+                actualCost={Number((idea as any).actualCost || 0)}
+                startDate={(idea as any).startDate ? new Date((idea as any).startDate).toISOString() : null}
+                endDate={(idea as any).endDate ? new Date((idea as any).endDate).toISOString() : null}
+                rooms={(idea as any).rooms || []}
                 isPublic={idea.isPublic}
                 onRoomClick={handleRoomClick}
               />

@@ -39,8 +39,8 @@ export default function BudgetPage() {
           </>
         ) : phases && phases.length > 0 ? (
           phases.slice(0, 4).map((phase) => {
-            const phaseIdeas = ideas?.filter(idea => idea.phaseId === phase.id) || [];
-            const phaseActual = phaseIdeas.reduce((sum, idea) => sum + Number(idea.actualCost || 0), 0);
+            const phaseIdeas = ideas?.filter(idea => (idea as any).phaseId === phase.id) || [];
+            const phaseActual = phaseIdeas.reduce((sum, idea) => sum + Number((idea as any).actualCost || 0), 0);
             return (
               <CostBreakdown
                 key={phase.id}
