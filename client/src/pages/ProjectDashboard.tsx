@@ -25,7 +25,7 @@ import { ItemVisibilitySettings } from "@/components/ItemVisibilitySettings";
 import { PublishDialog } from "@/components/PublishDialog";
 import { VersionHistory } from "@/components/VersionHistory";
 import type { PhaseVisibilityOverride, IdeaVisibilityOverride } from "@shared/schema";
-import { Home, LayoutDashboard, Lightbulb, DollarSign, Map, Settings, LogOut, X, Filter, Upload, Eye } from "lucide-react";
+import { Home, LayoutDashboard, Lightbulb, DollarSign, Map, Settings, LogOut, X, Filter, Upload, Eye, History, Camera } from "lucide-react";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
@@ -143,6 +143,28 @@ export default function ProjectDashboard() {
     },
     onError: () => {
       toast({ title: "Failed to publish idea", variant: "destructive" });
+    },
+  });
+
+  const createSnapshot = useMutation({
+    mutationFn: async () => {
+      if (!currentProject?.id) throw new Error("No project selected");
+      return await apiRequest("POST", `/api/projects/${currentProject.id}/publish`, { 
+        description: "Manual snapshot" 
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "published-versions"] });
+      toast({ 
+        title: "Snapshot created successfully",
+        description: "A new version has been saved."
+      });
+    },
+    onError: () => {
+      toast({ 
+        title: "Failed to create snapshot", 
+        variant: "destructive" 
+      });
     },
   });
 
@@ -485,6 +507,35 @@ export default function ProjectDashboard() {
                       <Upload className="h-4 w-4" />
                       Publish Changes
                     </Button>
+                    <Button
+                      onClick={() => createSnapshot.mutate()}
+                      variant="outline"
+                      size="sm"
+                      className="gap-2"
+                      disabled={createSnapshot.isPending}
+                      data-testid="button-create-snapshot"
+                    >
+                      {createSnapshot.isPending ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Camera className="h-4 w-4" />
+                      )}
+                      Snapshot
+                    </Button>
+                    {currentProject && (
+                      <VersionHistory 
+                        projectId={currentProject.id}
+                        trigger={
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            data-testid="button-version-history"
+                          >
+                            <History className="h-4 w-4" />
+                          </Button>
+                        }
+                      />
+                    )}
                     <Dialog open={visibilityDialogOpen} onOpenChange={setVisibilityDialogOpen}>
                       <DialogTrigger asChild>
                         <Button
@@ -610,7 +661,7 @@ export default function ProjectDashboard() {
                 </div>
 
                 {/* Content area */}
-                <div className="flex flex-1 gap-4 overflow-hidden">
+                <div className="flex flex-1 overflow-hidden">
                   {/* Preview */}
                   <div className="flex-1 overflow-auto border rounded-lg bg-background">
                     <PreviewModeContext.Provider
@@ -626,11 +677,6 @@ export default function ProjectDashboard() {
                     >
                       <LandingPage projectId={currentProject?.id} />
                     </PreviewModeContext.Provider>
-                  </div>
-
-                  {/* Version History Sidebar */}
-                  <div className="w-80 overflow-auto">
-                    {currentProject && <VersionHistory projectId={currentProject.id} />}
                   </div>
                 </div>
 
