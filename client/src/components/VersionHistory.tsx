@@ -33,6 +33,7 @@ interface Version {
   description: string | null;
   publishedBy: string;
   createdAt: string | null;
+  isLatestPublished: boolean;
 }
 
 interface VersionHistoryProps {
@@ -79,16 +80,15 @@ export function VersionHistory({ projectId, trigger }: VersionHistoryProps) {
   const createSnapshot = useMutation({
     mutationFn: async () => {
       const timestamp = new Date().toLocaleString();
-      return await apiRequest("POST", `/api/projects/${projectId}/draft-snapshots`, { 
-        name: `Snapshot ${timestamp}`,
-        description: "Manual snapshot"
+      return await apiRequest("POST", `/api/projects/${projectId}/snapshot`, { 
+        description: `Snapshot ${timestamp}`
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "draft-snapshots"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "published-versions"] });
       toast({ 
         title: "Snapshot created successfully",
-        description: "Current state has been saved as a draft snapshot.",
+        description: "Current state has been saved.",
       });
     },
     onError: (error: Error) => {
@@ -161,9 +161,9 @@ export function VersionHistory({ projectId, trigger }: VersionHistoryProps) {
                         <span className="font-medium" data-testid={`text-version-number-${version.id}`}>
                           Version {version.versionNumber}
                         </span>
-                        {index === 0 && (
-                          <Badge variant="default" data-testid="badge-current">
-                            Current
+                        {version.isLatestPublished && (
+                          <Badge variant="default" data-testid="badge-published">
+                            Published
                           </Badge>
                         )}
                       </div>
@@ -178,7 +178,7 @@ export function VersionHistory({ projectId, trigger }: VersionHistoryProps) {
                         </p>
                       )}
                     </div>
-                    {index !== 0 && (
+                    {!version.isLatestPublished && (
                       <Button
                         variant="outline"
                         size="sm"
@@ -186,7 +186,7 @@ export function VersionHistory({ projectId, trigger }: VersionHistoryProps) {
                         data-testid={`button-rollback-${version.id}`}
                       >
                         <RotateCcw className="h-4 w-4 mr-2" />
-                        Rollback
+                        Restore
                       </Button>
                     )}
                   </div>
@@ -200,9 +200,9 @@ export function VersionHistory({ projectId, trigger }: VersionHistoryProps) {
       <AlertDialog open={!!rollbackVersionId} onOpenChange={(open) => !open && setRollbackVersionId(null)}>
         <AlertDialogContent data-testid="dialog-rollback-confirm">
           <AlertDialogHeader>
-            <AlertDialogTitle>Confirm Rollback</AlertDialogTitle>
+            <AlertDialogTitle>Restore Version</AlertDialogTitle>
             <AlertDialogDescription>
-              This will restore your public showcase to this previous version. Your current draft changes will not be affected.
+              This will restore your public showcase to this version. Your current draft changes will not be affected.
               Are you sure you want to continue?
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -216,10 +216,10 @@ export function VersionHistory({ projectId, trigger }: VersionHistoryProps) {
               {rollbackMutation.isPending ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                  Rolling back...
+                  Restoring...
                 </>
               ) : (
-                "Rollback"
+                "Restore"
               )}
             </AlertDialogAction>
           </AlertDialogFooter>

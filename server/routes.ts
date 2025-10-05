@@ -16,7 +16,8 @@ import {
   phases,
   ideas,
   phaseVisibilityOverrides,
-  ideaVisibilityOverrides
+  ideaVisibilityOverrides,
+  publishedVersions
 } from "@shared/schema";
 import { db } from "./db";
 import { eq } from "drizzle-orm";
@@ -356,6 +357,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const latestVersion = await storage.getLatestPublishedVersion(projectId);
       const versionNumber = (latestVersion?.versionNumber || 0) + 1;
 
+      // Mark all other versions as not latest
+      await db.update(publishedVersions)
+        .set({ isLatestPublished: false })
+        .where(eq(publishedVersions.projectId, projectId));
+
       // Save published version
       const version = await storage.createPublishedVersion({
         projectId,
@@ -376,6 +382,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error publishing version:", error);
       res.status(500).json({ message: "Failed to publish version" });
+    }
+  });
+
+  app.post("/api/projects/:projectId/snapshot", isAuthenticated, async (req, res) => {
+    try {
+      const projectId = req.params.projectId;
+      const { description } = req.body;
+      
+      // Get current state
+      const currentPhases = await storage.getPhasesByProjectId(projectId);
+      const currentIdeas = await storage.getIdeasByProjectId(projectId);
+      const settings = await storage.getVisibilitySettings(projectId);
+      const phaseOverrides = await db.select().from(phaseVisibilityOverrides)
+        .innerJoin(phases, eq(phaseVisibilityOverrides.phaseId, phases.id))
+        .where(eq(phases.projectId, projectId));
+      const ideaOverrides = await db.select().from(ideaVisibilityOverrides)
+        .innerJoin(ideas, eq(ideaVisibilityOverrides.ideaId, ideas.id))
+        .where(eq(ideas.projectId, projectId));
+
+      // Get next version number
+      const latestVersion = await storage.getLatestPublishedVersion(projectId);
+      const versionNumber = (latestVersion?.versionNumber || 0) + 1;
+
+      // Save snapshot (NOT published)
+      const version = await storage.createPublishedVersion({
+        projectId,
+        versionNumber,
+        description,
+        publishedBy: (req.user as any).claims.sub,
+        isSnapshot: true,
+        isLatestPublished: false,
+        label: description || `Snapshot ${versionNumber}`,
+        phases: currentPhases.filter(p => p.isPublic),
+        ideas: currentIdeas.filter(i => i.isPublic),
+        visibilitySettings: settings || {},
+        phaseOverrides: phaseOverrides.map(o => o.phase_visibility_overrides),
+        ideaOverrides: ideaOverrides.map(o => o.idea_visibility_overrides),
+      });
+
+      res.json(version);
+    } catch (error) {
+      console.error("Error creating snapshot:", error);
+      res.status(500).json({ message: "Failed to create snapshot" });
     }
   });
 
@@ -420,6 +469,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
           projectId,
         });
       }
+
+      // Mark all versions as not latest, then mark target as latest
+      await db.update(publishedVersions)
+        .set({ isLatestPublished: false })
+        .where(eq(publishedVersions.projectId, projectId));
+      
+      await db.update(publishedVersions)
+        .set({ isLatestPublished: true })
+        .where(eq(publishedVersions.id, versionId));
 
       res.json({ success: true, version: targetVersion });
     } catch (error) {
