@@ -153,15 +153,6 @@ function PreviewHeaderControls() {
           </Button>
         }
       />
-      
-      <Button 
-        variant="ghost" 
-        size="icon"
-        onClick={() => setPublishDialogOpen(true)}
-        data-testid="button-publish-header"
-      >
-        <Upload className="h-4 w-4" />
-      </Button>
 
       <Sheet open={settingsOpen} onOpenChange={setSettingsOpen}>
         <SheetTrigger asChild>
@@ -178,6 +169,15 @@ function PreviewHeaderControls() {
           </div>
         </SheetContent>
       </Sheet>
+      
+      <Button 
+        variant="default"
+        onClick={() => setPublishDialogOpen(true)}
+        data-testid="button-publish-header"
+      >
+        <Upload className="h-4 w-4 mr-2" />
+        Publish
+      </Button>
 
       <PublishDialog
         projectId={currentProject.id}
