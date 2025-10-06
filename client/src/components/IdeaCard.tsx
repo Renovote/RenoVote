@@ -599,7 +599,7 @@ export function IdeaCard({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="edit-cost">Actual Cost</Label>
+              <Label htmlFor="edit-cost">Estimated Cost</Label>
               <Input
                 id="edit-cost"
                 type="number"

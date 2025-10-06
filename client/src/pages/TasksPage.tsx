@@ -572,7 +572,7 @@ function TaskIdeasDialog({ open, onOpenChange, task }: { open: boolean; onOpenCh
                             </Select>
                           </div>
                           <div>
-                            <Label htmlFor={`actual-cost-${idea.id}`}>Actual Cost ($)</Label>
+                            <Label htmlFor={`actual-cost-${idea.id}`}>Estimated Cost ($)</Label>
                             <Input
                               id={`actual-cost-${idea.id}`}
                               type="number"
