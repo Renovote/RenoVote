@@ -37,7 +37,6 @@ import { MapPin, Plus, Pencil, Trash2, Star, Globe, Lock } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { z } from "zod";
-import { AddressSwitcher } from "@/components/AddressSwitcher";
 
 const userUpdateSchema = z.object({
   firstName: z.string().min(1, "First name is required"),
@@ -294,7 +293,6 @@ export default function ProfilePage() {
                 <CardDescription>Manage your saved addresses</CardDescription>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
-                <AddressSwitcher />
                 <Dialog open={addressDialogOpen} onOpenChange={setAddressDialogOpen}>
                 <DialogTrigger asChild>
                   <Button onClick={handleAddNewAddress} data-testid="button-add-address">
@@ -480,16 +478,15 @@ export default function ProfilePage() {
                           </div>
                         </div>
                         <div className="flex gap-2">
-                          {!address.isDefault && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setDefaultAddressMutation.mutate(address.id)}
-                              data-testid={`button-set-default-${address.id}`}
-                            >
-                              Set Default
-                            </Button>
-                          )}
+                          <Button
+                            variant={address.isDefault ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => setDefaultAddressMutation.mutate(address.id)}
+                            disabled={address.isDefault}
+                            data-testid={`button-switch-${address.id}`}
+                          >
+                            {address.isDefault ? "Current" : "Switch"}
+                          </Button>
                           <Button
                             variant="outline"
                             size="icon"
