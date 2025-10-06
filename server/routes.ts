@@ -1823,6 +1823,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/projects/:projectId/verified-ideas", async (req, res) => {
+    try {
+      const ideas = await storage.getVerifiedIdeasByProjectId(req.params.projectId);
+      const ideasWithVotes = await Promise.all(
+        ideas.map(async (idea) => {
+          const votes = await storage.getVotesByIdeaId(idea.id);
+          const totalVotes = votes.reduce((sum, vote) => sum + vote.value, 0);
+          return { ...idea, votes: totalVotes };
+        })
+      );
+      res.json(ideasWithVotes);
+    } catch (error) {
+      console.error("Error fetching verified ideas:", error);
+      res.status(500).json({ message: "Failed to fetch verified ideas" });
+    }
+  });
+
   app.post("/api/ideas", isAuthenticated, upload.single("image"), async (req: AuthRequest, res) => {
     try {
       const userId = req.user!.claims.sub;
@@ -1889,8 +1906,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (updateData.isPublic !== undefined) {
         updateData.isPublic = updateData.isPublic === 'true' || updateData.isPublic === true;
       }
+      if (updateData.verified !== undefined) {
+        updateData.verified = updateData.verified === 'true' || updateData.verified === true;
+      }
       if (updateData.estimatedCost !== undefined && updateData.estimatedCost !== '') {
         updateData.estimatedCost = updateData.estimatedCost.toString();
+      }
+      if (updateData.actualCost !== undefined && updateData.actualCost !== '') {
+        updateData.actualCost = updateData.actualCost.toString();
       }
       if (imageUrl) {
         updateData.imageUrl = imageUrl;
