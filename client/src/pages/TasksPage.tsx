@@ -22,6 +22,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 export default function TasksPage() {
   const [addTaskDialogOpen, setAddTaskDialogOpen] = useState(false);
   const [addCostDialogOpen, setAddCostDialogOpen] = useState(false);
+  const [taskIdeasDialogOpen, setTaskIdeasDialogOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [taskName, setTaskName] = useState("");
   const [taskDescription, setTaskDescription] = useState("");
@@ -199,7 +200,12 @@ export default function TasksPage() {
       ) : tasks && tasks.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {tasks.map((task) => (
-            <TaskCard key={task.id} task={task} onAddCost={(t) => { setSelectedTask(t); setAddCostDialogOpen(true); }} />
+            <TaskCard 
+              key={task.id} 
+              task={task} 
+              onAddCost={(t) => { setSelectedTask(t); setAddCostDialogOpen(true); }}
+              onViewIdeas={(t) => { setSelectedTask(t); setTaskIdeasDialogOpen(true); }}
+            />
           ))}
         </div>
       ) : (
@@ -391,15 +397,172 @@ export default function TasksPage() {
               </DialogFooter>
             </DialogContent>
           </Dialog>
+
+          <TaskIdeasDialog
+            open={taskIdeasDialogOpen}
+            onOpenChange={setTaskIdeasDialogOpen}
+            task={selectedTask}
+          />
         </>
       )}
     </div>
   );
 }
 
-function TaskCard({ task, onAddCost }: { task: Task; onAddCost: (task: Task) => void }) {
+function TaskIdeasDialog({ open, onOpenChange, task }: { open: boolean; onOpenChange: (open: boolean) => void; task: Task | null }) {
+  const { toast } = useToast();
+  const [editingIdea, setEditingIdea] = useState<string | null>(null);
+  const [actualCost, setActualCost] = useState("");
+  const [ideaStatus, setIdeaStatus] = useState("");
+
+  const { data: ideas } = useQuery<Idea[]>({
+    queryKey: ["/api/tasks", task?.id, "ideas"],
+    enabled: !!task,
+  });
+
+  const updateIdeaMutation = useMutation({
+    mutationFn: async ({ ideaId, data }: { ideaId: string; data: { status?: string; actualCost?: string } }) => {
+      return apiRequest("PATCH", `/api/ideas/${ideaId}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks", task?.id, "ideas"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
+      setEditingIdea(null);
+      setActualCost("");
+      setIdeaStatus("");
+      toast({ title: "Idea updated successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to update idea", variant: "destructive" });
+    },
+  });
+
+  const startEditing = (idea: Idea) => {
+    setEditingIdea(idea.id);
+    setActualCost(idea.actualCost || "");
+    setIdeaStatus(idea.status);
+  };
+
+  const handleSave = (ideaId: string) => {
+    const data: any = {};
+    if (ideaStatus) data.status = ideaStatus;
+    if (actualCost) data.actualCost = actualCost;
+    updateIdeaMutation.mutate({ ideaId, data });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto" data-testid="dialog-task-ideas">
+        <DialogHeader>
+          <DialogTitle>Ideas for {task?.name}</DialogTitle>
+          <DialogDescription>View and manage ideas associated with this task</DialogDescription>
+        </DialogHeader>
+        {ideas && ideas.length > 0 ? (
+          <div className="space-y-4">
+            {ideas.map((idea) => (
+              <Card key={idea.id} data-testid={`card-idea-${idea.id}`}>
+                <CardHeader>
+                  <div className="flex items-start justify-between gap-2">
+                    <CardTitle className="text-base">{idea.title}</CardTitle>
+                    <Badge variant={idea.status === "completed" ? "default" : "secondary"}>
+                      {idea.status}
+                    </Badge>
+                  </div>
+                  {idea.description && (
+                    <CardDescription>{idea.description}</CardDescription>
+                  )}
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {idea.imageUrl && (
+                    <img src={idea.imageUrl} alt={idea.title} className="w-full h-40 object-cover rounded" />
+                  )}
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <span className="text-muted-foreground">Estimated: </span>
+                      <span className="font-medium">
+                        ${idea.estimatedCost ? Number(idea.estimatedCost).toFixed(2) : "0.00"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Actual: </span>
+                      <span className="font-medium">
+                        ${idea.actualCost ? Number(idea.actualCost).toFixed(2) : "—"}
+                      </span>
+                    </div>
+                  </div>
+                  
+                  {editingIdea === idea.id ? (
+                    <div className="space-y-3 pt-2 border-t">
+                      <div>
+                        <Label htmlFor={`status-${idea.id}`}>Status</Label>
+                        <Select value={ideaStatus} onValueChange={setIdeaStatus}>
+                          <SelectTrigger data-testid={`select-idea-status-${idea.id}`}>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="pending">Pending</SelectItem>
+                            <SelectItem value="in_progress">In Progress</SelectItem>
+                            <SelectItem value="completed">Completed</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
+                        <Label htmlFor={`actual-cost-${idea.id}`}>Actual Cost ($)</Label>
+                        <Input
+                          id={`actual-cost-${idea.id}`}
+                          type="number"
+                          step="0.01"
+                          value={actualCost}
+                          onChange={(e) => setActualCost(e.target.value)}
+                          placeholder="0.00"
+                          data-testid={`input-actual-cost-${idea.id}`}
+                        />
+                      </div>
+                      <div className="flex gap-2">
+                        <Button size="sm" onClick={() => handleSave(idea.id)} data-testid={`button-save-idea-${idea.id}`}>
+                          Save
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setEditingIdea(null)}
+                          data-testid={`button-cancel-edit-${idea.id}`}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => startEditing(idea)}
+                      data-testid={`button-edit-idea-${idea.id}`}
+                    >
+                      Update Progress
+                    </Button>
+                  )}
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-8 text-muted-foreground">
+            <p>No ideas associated with this task yet.</p>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function TaskCard({ task, onAddCost, onViewIdeas }: { task: Task; onAddCost: (task: Task) => void; onViewIdeas: (task: Task) => void }) {
   const { data: costs } = useQuery<TaskCost[]>({
     queryKey: ["/api/tasks", task.id, "costs"],
+  });
+
+  const { data: ideas } = useQuery<Idea[]>({
+    queryKey: ["/api/tasks", task.id, "ideas"],
   });
 
   const totalCost = costs?.reduce((sum, cost) => sum + Number(cost.amount), 0) || 0;
@@ -429,15 +592,23 @@ function TaskCard({ task, onAddCost }: { task: Task; onAddCost: (task: Task) => 
           </div>
         )}
         <div className="flex items-center gap-2">
+          <ImageIcon className="h-4 w-4 text-muted-foreground" />
+          <span className="font-semibold" data-testid={`text-task-ideas-${task.id}`}>{ideas?.length || 0} ideas</span>
+        </div>
+        <div className="flex items-center gap-2">
           <DollarSign className="h-4 w-4 text-muted-foreground" />
           <span className="font-semibold" data-testid={`text-task-total-${task.id}`}>${totalCost.toFixed(2)}</span>
           <span className="text-sm text-muted-foreground">({costs?.length || 0} costs)</span>
         </div>
       </CardContent>
-      <CardFooter>
+      <CardFooter className="flex gap-2">
+        <Button size="sm" variant="outline" onClick={() => onViewIdeas(task)} data-testid={`button-view-ideas-${task.id}`}>
+          <ImageIcon className="h-4 w-4 mr-2" />
+          View Ideas
+        </Button>
         <Button size="sm" variant="outline" onClick={() => onAddCost(task)} data-testid={`button-add-cost-${task.id}`}>
           <Upload className="h-4 w-4 mr-2" />
-          Add Cost & Receipt
+          Add Cost
         </Button>
       </CardFooter>
     </Card>
