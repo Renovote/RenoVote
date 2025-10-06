@@ -15,8 +15,9 @@ import { Plus, Upload, DollarSign, Calendar, Image as ImageIcon } from "lucide-r
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import type { Project, Phase, Task, TaskCost } from "@shared/schema";
+import type { Project, Phase, Task, TaskCost, Idea } from "@shared/schema";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export default function TasksPage() {
   const [addTaskDialogOpen, setAddTaskDialogOpen] = useState(false);
@@ -28,6 +29,7 @@ export default function TasksPage() {
   const [taskStatus, setTaskStatus] = useState("pending");
   const [taskStartDate, setTaskStartDate] = useState("");
   const [taskEndDate, setTaskEndDate] = useState("");
+  const [selectedIdeaIds, setSelectedIdeaIds] = useState<string[]>([]);
   const [costDescription, setCostDescription] = useState("");
   const [costAmount, setCostAmount] = useState("");
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
@@ -56,13 +58,30 @@ export default function TasksPage() {
     enabled: !!currentProject,
   });
 
+  const { data: verifiedIdeas } = useQuery<Idea[]>({
+    queryKey: ["/api/projects", currentProject?.id, "verified-ideas"],
+    enabled: !!currentProject,
+  });
+
   const createTaskMutation = useMutation({
-    mutationFn: async (data: { title: string; description: string; phaseId: string; projectId: string; status: string; startDate?: string; endDate?: string }) => {
+    mutationFn: async (data: { title: string; description: string; phaseId: string; projectId: string; status: string; startDate?: string; endDate?: string; ideaIds: string[] }) => {
       const response = await apiRequest("POST", "/api/tasks", data);
-      return response.json();
+      const task = await response.json();
+      
+      if (data.ideaIds && data.ideaIds.length > 0) {
+        await Promise.all(
+          data.ideaIds.map(ideaId =>
+            apiRequest("PATCH", `/api/ideas/${ideaId}`, { taskId: task.id })
+          )
+        );
+      }
+      
+      return task;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "ideas"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "verified-ideas"] });
       setAddTaskDialogOpen(false);
       setTaskName("");
       setTaskDescription("");
@@ -70,6 +89,7 @@ export default function TasksPage() {
       setTaskStatus("pending");
       setTaskStartDate("");
       setTaskEndDate("");
+      setSelectedIdeaIds([]);
       toast({ title: "Task created successfully" });
     },
     onError: () => {
@@ -108,12 +128,21 @@ export default function TasksPage() {
       phaseId: taskPhaseId,
       projectId: currentProject.id,
       status: taskStatus,
+      ideaIds: selectedIdeaIds,
     };
 
     if (taskStartDate) data.startDate = new Date(taskStartDate).toISOString();
     if (taskEndDate) data.endDate = new Date(taskEndDate).toISOString();
 
     createTaskMutation.mutate(data);
+  };
+  
+  const toggleIdeaSelection = (ideaId: string) => {
+    setSelectedIdeaIds(prev => 
+      prev.includes(ideaId)
+        ? prev.filter(id => id !== ideaId)
+        : [...prev, ideaId]
+    );
   };
 
   const handleAddCost = () => {
@@ -258,6 +287,48 @@ export default function TasksPage() {
                 />
               </div>
               </div>
+              
+              {verifiedIdeas && verifiedIdeas.length > 0 && (
+                <div>
+                  <Label>Add Verified Ideas</Label>
+                  <p className="text-sm text-muted-foreground mb-2">
+                    Select ideas to include in this task
+                  </p>
+                  <div className="space-y-2 max-h-48 overflow-y-auto border rounded-lg p-3">
+                    {verifiedIdeas.map((idea) => (
+                      <div
+                        key={idea.id}
+                        className="flex items-start space-x-2 p-2 rounded hover-elevate"
+                        data-testid={`idea-checkbox-${idea.id}`}
+                      >
+                        <Checkbox
+                          id={`idea-${idea.id}`}
+                          checked={selectedIdeaIds.includes(idea.id)}
+                          onCheckedChange={() => toggleIdeaSelection(idea.id)}
+                        />
+                        <div className="flex-1 space-y-1">
+                          <label
+                            htmlFor={`idea-${idea.id}`}
+                            className="text-sm font-medium leading-none cursor-pointer"
+                          >
+                            {idea.title}
+                          </label>
+                          {idea.description && (
+                            <p className="text-sm text-muted-foreground line-clamp-2">
+                              {idea.description}
+                            </p>
+                          )}
+                          {idea.estimatedCost && Number(idea.estimatedCost) > 0 && (
+                            <p className="text-xs text-muted-foreground">
+                              Est. Cost: ${Number(idea.estimatedCost).toFixed(2)}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
               </div>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setAddTaskDialogOpen(false)} data-testid="button-cancel-task">
