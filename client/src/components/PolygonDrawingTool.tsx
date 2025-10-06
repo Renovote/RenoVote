@@ -192,7 +192,7 @@ export function PolygonDrawingTool({ imageRef, onComplete, onCancel }: PolygonDr
           {/* Draw filled polygon if naming room */}
           {isNamingRoom && points.length >= 3 && (
             <polygon
-              points={points.map(p => `${p.x},${p.y}`).join(' ')}
+              points={points.map(p => `${p.x}%,${p.y}%`).join(' ')}
               fill={selectedColor}
               fillOpacity="0.3"
               stroke={selectedColor}
