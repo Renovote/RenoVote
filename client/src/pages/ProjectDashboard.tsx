@@ -10,6 +10,7 @@ import { useAddress } from "@/contexts/AddressContext";
 import type { Project, Phase, Idea } from "@shared/schema";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { CreateProjectDialog } from "@/components/CreateProjectDialog";
 
 export default function ProjectDashboard() {
   const { user } = useAuth();
@@ -73,10 +74,14 @@ export default function ProjectDashboard() {
         <div className="text-center py-12 text-muted-foreground">
           <h2 className="text-xl font-semibold mb-2">No Project Found</h2>
           <p className="mb-4">Create your first renovation project to get started!</p>
-          <Button onClick={() => window.location.href = '/projects'} data-testid="button-create-first-project">
-            <Plus className="h-4 w-4 mr-2" />
-            Create Your First Project
-          </Button>
+          <CreateProjectDialog 
+            trigger={
+              <Button data-testid="button-create-first-project">
+                <Plus className="h-4 w-4 mr-2" />
+                Create Your First Project
+              </Button>
+            }
+          />
         </div>
       ) : (
         <>

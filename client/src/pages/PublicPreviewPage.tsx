@@ -6,6 +6,7 @@ import { PublishPreviewOverlay } from "@/components/PublishPreviewOverlay";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
+import { CreateProjectDialog } from "@/components/CreateProjectDialog";
 
 export default function PublicPreviewPage() {
   const { user } = useAuth();
@@ -57,10 +58,14 @@ export default function PublicPreviewPage() {
         <div className="text-center py-12 text-muted-foreground">
           <h2 className="text-xl font-semibold mb-2">No Project Found</h2>
           <p className="mb-4">Create your first renovation project to get started!</p>
-          <Button onClick={() => window.location.href = '/projects'} data-testid="button-create-first-project">
-            <Plus className="h-4 w-4 mr-2" />
-            Create Your First Project
-          </Button>
+          <CreateProjectDialog 
+            trigger={
+              <Button data-testid="button-create-first-project">
+                <Plus className="h-4 w-4 mr-2" />
+                Create Your First Project
+              </Button>
+            }
+          />
         </div>
       </div>
     );

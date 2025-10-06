@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Users, Mail, Shield, Eye, FileEdit, Trash2, RefreshCw, X, UserPlus } from "lucide-react";
 import type { Project, ProjectMember, ProjectInvitation, User } from "@shared/schema";
+import { CreateProjectDialog } from "@/components/CreateProjectDialog";
 
 export default function UserManagementPage() {
   const { toast } = useToast();
@@ -184,10 +185,14 @@ export default function UserManagementPage() {
             <CardDescription className="mb-4">Create your first renovation project to get started!</CardDescription>
           </CardHeader>
           <CardContent className="flex justify-center">
-            <Button onClick={() => window.location.href = '/projects'} data-testid="button-create-first-project">
-              <UserPlus className="h-4 w-4 mr-2" />
-              Create Your First Project
-            </Button>
+            <CreateProjectDialog 
+              trigger={
+                <Button data-testid="button-create-first-project">
+                  <UserPlus className="h-4 w-4 mr-2" />
+                  Create Your First Project
+                </Button>
+              }
+            />
           </CardContent>
         </Card>
       </div>

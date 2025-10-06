@@ -16,6 +16,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import type { Project, Phase, Task, TaskCost } from "@shared/schema";
+import { CreateProjectDialog } from "@/components/CreateProjectDialog";
 
 export default function TasksPage() {
   const [addTaskDialogOpen, setAddTaskDialogOpen] = useState(false);
@@ -157,10 +158,14 @@ export default function TasksPage() {
         <div className="text-center py-12 text-muted-foreground">
           <h2 className="text-xl font-semibold mb-2">No Project Found</h2>
           <p className="mb-4" data-testid="text-no-project">Create your first renovation project to get started!</p>
-          <Button onClick={() => window.location.href = '/projects'} data-testid="button-create-first-project">
-            <Plus className="h-4 w-4 mr-2" />
-            Create Your First Project
-          </Button>
+          <CreateProjectDialog 
+            trigger={
+              <Button data-testid="button-create-first-project">
+                <Plus className="h-4 w-4 mr-2" />
+                Create Your First Project
+              </Button>
+            }
+          />
         </div>
       ) : tasks && tasks.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
