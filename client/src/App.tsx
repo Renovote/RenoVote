@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AddressSwitcher } from "@/components/AddressSwitcher";
+import { GlobalLoader } from "@/components/GlobalLoader";
 import { LayoutDashboard, Layers, CheckSquare, Users, LogOut, UserCircle, Settings, Map, Lightbulb, DollarSign, Folder, Eye, History, Upload, ClipboardList } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { VersionHistory } from "@/components/VersionHistory";
@@ -277,6 +278,7 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
+        <GlobalLoader />
         <Toaster />
         <Router />
       </TooltipProvider>
