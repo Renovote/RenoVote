@@ -37,7 +37,7 @@ import { MapPin, Plus, Pencil, Trash2, Star, Globe, Lock } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { z } from "zod";
-import { AddressSwitcher } from "@/components/AddressSwitcher";
+import { useAddress } from "@/contexts/AddressContext";
 
 const userUpdateSchema = z.object({
   firstName: z.string().min(1, "First name is required"),
@@ -47,6 +47,7 @@ const userUpdateSchema = z.object({
 export default function ProfilePage() {
   const { user } = useAuth();
   const { toast } = useToast();
+  const { currentAddressId } = useAddress();
   const [editingUser, setEditingUser] = useState(false);
   const [addressDialogOpen, setAddressDialogOpen] = useState(false);
   const [editingAddress, setEditingAddress] = useState<Address | null>(null);
@@ -293,9 +294,7 @@ export default function ProfilePage() {
                 <CardTitle>Addresses</CardTitle>
                 <CardDescription>Manage your saved addresses</CardDescription>
               </div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <AddressSwitcher />
-                <Dialog open={addressDialogOpen} onOpenChange={setAddressDialogOpen}>
+              <Dialog open={addressDialogOpen} onOpenChange={setAddressDialogOpen}>
                 <DialogTrigger asChild>
                   <Button onClick={handleAddNewAddress} data-testid="button-add-address">
                     <Plus className="h-4 w-4 mr-2" />
@@ -423,7 +422,6 @@ export default function ProfilePage() {
                   </Form>
                 </DialogContent>
               </Dialog>
-              </div>
             </div>
           </CardHeader>
           <CardContent>
@@ -488,6 +486,25 @@ export default function ProfilePage() {
                               data-testid={`button-set-default-${address.id}`}
                             >
                               Set Default
+                            </Button>
+                          )}
+                          {currentAddressId === address.id ? (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              disabled
+                              data-testid={`button-current-${address.id}`}
+                            >
+                              Current
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setDefaultAddressMutation.mutate(address.id)}
+                              data-testid={`button-switch-${address.id}`}
+                            >
+                              Switch
                             </Button>
                           )}
                           <Button
