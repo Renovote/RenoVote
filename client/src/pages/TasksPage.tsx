@@ -65,7 +65,7 @@ export default function TasksPage() {
   });
 
   const createTaskMutation = useMutation({
-    mutationFn: async (data: { title: string; description: string; phaseId: string; projectId: string; status: string; startDate?: string; endDate?: string; ideaIds: string[] }) => {
+    mutationFn: async (data: { name: string; description: string; phaseId: string; projectId: string; status: string; startDate?: string; endDate?: string; ideaIds: string[] }) => {
       const response = await apiRequest("POST", "/api/tasks", data);
       const task = await response.json();
       
@@ -124,7 +124,7 @@ export default function TasksPage() {
     if (!currentProject || !taskName || !taskPhaseId) return;
     
     const data: any = {
-      title: taskName,
+      name: taskName,
       description: taskDescription,
       phaseId: taskPhaseId,
       projectId: currentProject.id,
