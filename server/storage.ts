@@ -159,6 +159,7 @@ export interface IStorage {
   // Idea operations
   getIdea(id: string): Promise<Idea | undefined>;
   getIdeasByProjectId(projectId: string): Promise<Idea[]>;
+  getVerifiedIdeasByProjectId(projectId: string): Promise<Idea[]>;
   getIdeasByTaskId(taskId: string): Promise<Idea[]>;
   getIdeasByPhaseId(phaseId: string): Promise<Idea[]>;
   createIdea(idea: InsertIdea): Promise<Idea>;
@@ -679,6 +680,10 @@ export class DatabaseStorage implements IStorage {
 
   async getIdeasByProjectId(projectId: string): Promise<Idea[]> {
     return db.select().from(ideas).where(eq(ideas.projectId, projectId)).orderBy(desc(ideas.createdAt));
+  }
+
+  async getVerifiedIdeasByProjectId(projectId: string): Promise<Idea[]> {
+    return db.select().from(ideas).where(and(eq(ideas.projectId, projectId), eq(ideas.verified, true))).orderBy(desc(ideas.createdAt));
   }
 
   async getIdeasByTaskId(taskId: string): Promise<Idea[]> {
