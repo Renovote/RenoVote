@@ -165,6 +165,7 @@ export default function IdeasPage() {
                 id={idea.id}
                 projectId={currentProject?.id}
                 phaseId={(idea as any).phaseId}
+                taskId={(idea as any).taskId || null}
                 title={idea.title}
                 description={idea.description || ""}
                 imageUrl={idea.imageUrl || ""}

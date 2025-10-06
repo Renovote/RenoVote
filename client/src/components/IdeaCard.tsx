@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { VoteButton } from "./VoteButton";
 import { StatusBadge, type Status } from "./StatusBadge";
-import { DollarSign, MapPin, Trash2, Edit, X, Upload, Plus, Globe, Lock, Settings, CheckCircle } from "lucide-react";
+import { DollarSign, MapPin, Trash2, Edit, X, Upload, Plus, Globe, Lock, Settings, CheckCircle, Calendar } from "lucide-react";
 import { usePreviewMode } from "@/contexts/PreviewModeContext";
 import type { Idea, IdeaVisibilityOverride } from "@shared/schema";
 import {
@@ -39,12 +39,13 @@ import { useState, useRef } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { Phase, FloorplanRoom } from "@shared/schema";
+import type { Phase, FloorplanRoom, Task } from "@shared/schema";
 
 interface IdeaCardProps {
   id: string;
   projectId?: string;
   phaseId?: string | null;
+  taskId?: string | null;
   title: string;
   description: string;
   imageUrl: string;
@@ -65,6 +66,7 @@ export function IdeaCard({
   id,
   projectId,
   phaseId,
+  taskId,
   title, 
   description, 
   imageUrl, 
@@ -83,6 +85,8 @@ export function IdeaCard({
   const [showDeleteAlert, setShowDeleteAlert] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [addRoomDialogOpen, setAddRoomDialogOpen] = useState(false);
+  const [showTaskDialog, setShowTaskDialog] = useState(false);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(taskId || null);
   const [formData, setFormData] = useState({
     title: title,
     description: description,
@@ -139,6 +143,31 @@ export function IdeaCard({
       return response.json();
     },
     enabled: !!phaseId && showEditDialog,
+  });
+
+  const { data: currentTask } = useQuery<Task | null>({
+    queryKey: ["/api/tasks", taskId],
+    queryFn: async () => {
+      if (!taskId) return null;
+      const response = await fetch(`/api/tasks/${taskId}`, {
+        credentials: "include",
+      });
+      if (!response.ok) return null;
+      return response.json();
+    },
+    enabled: !!taskId,
+  });
+
+  const { data: availableTasks } = useQuery<Task[]>({
+    queryKey: ["/api/projects", projectId, "tasks"],
+    queryFn: async () => {
+      const response = await fetch(`/api/projects/${projectId}/tasks`, {
+        credentials: "include",
+      });
+      if (!response.ok) throw new Error("Failed to fetch tasks");
+      return response.json();
+    },
+    enabled: !!projectId && showTaskDialog,
   });
 
   const deleteIdeaMutation = useMutation({
@@ -250,6 +279,35 @@ export function IdeaCard({
       });
     },
   });
+
+  const updateTaskMutation = useMutation({
+    mutationFn: async (newTaskId: string | null) => {
+      return await apiRequest("PATCH", `/api/ideas/${id}`, { taskId: newTaskId });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "ideas"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks", selectedTaskId, "ideas"] });
+      if (taskId) {
+        queryClient.invalidateQueries({ queryKey: ["/api/tasks", taskId, "ideas"] });
+      }
+      toast({
+        title: "Task assignment updated",
+        description: "The task has been updated successfully.",
+      });
+      setShowTaskDialog(false);
+    },
+    onError: () => {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to update task assignment.",
+      });
+    },
+  });
+
+  const handleTaskUpdate = () => {
+    updateTaskMutation.mutate(selectedTaskId);
+  };
 
   const handleDelete = () => {
     deleteIdeaMutation.mutate();
@@ -454,6 +512,29 @@ export function IdeaCard({
             <span className="font-mono font-semibold" data-testid={`text-cost-${id}`}>
               ${actualCost.toLocaleString()}
             </span>
+          </div>
+        )}
+
+        {projectId && (
+          <div className="flex items-center justify-between pt-2 border-t">
+            <div className="flex items-center gap-2 text-sm">
+              <Calendar className="h-4 w-4 text-muted-foreground" />
+              {currentTask ? (
+                <span className="text-muted-foreground">
+                  Task: <span className="font-medium text-foreground">{currentTask.name}</span>
+                </span>
+              ) : (
+                <span className="text-muted-foreground">No task assigned</span>
+              )}
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setShowTaskDialog(true)}
+              data-testid={`button-manage-task-${id}`}
+            >
+              {currentTask ? 'Change' : 'Assign'} Task
+            </Button>
           </div>
         )}
       </CardContent>
@@ -685,6 +766,55 @@ export function IdeaCard({
             data-testid="button-submit-edit-new-room"
           >
             {addRoomMutation.isPending ? "Adding..." : "Add Room"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog open={showTaskDialog} onOpenChange={setShowTaskDialog}>
+      <DialogContent className="sm:max-w-[400px]">
+        <DialogHeader>
+          <DialogTitle>Manage Task Assignment</DialogTitle>
+          <DialogDescription>
+            Assign this idea to a task or remove the current assignment.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 py-4">
+          <div className="space-y-2">
+            <Label htmlFor="task-select">Select Task</Label>
+            <Select value={selectedTaskId || "_none"} onValueChange={(value) => setSelectedTaskId(value === "_none" ? null : value)}>
+              <SelectTrigger id="task-select" data-testid="select-idea-task">
+                <SelectValue placeholder="Select a task" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="_none">No Task</SelectItem>
+                {availableTasks?.map((task) => (
+                  <SelectItem key={task.id} value={task.id}>
+                    {task.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button 
+            type="button" 
+            variant="outline" 
+            onClick={() => {
+              setShowTaskDialog(false);
+              setSelectedTaskId(taskId || null);
+            }}
+          >
+            Cancel
+          </Button>
+          <Button 
+            type="button"
+            onClick={handleTaskUpdate}
+            disabled={updateTaskMutation.isPending || selectedTaskId === taskId}
+            data-testid="button-confirm-task-assignment"
+          >
+            {updateTaskMutation.isPending ? "Updating..." : "Update Task"}
           </Button>
         </DialogFooter>
       </DialogContent>
