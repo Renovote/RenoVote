@@ -33,10 +33,12 @@ PostgreSQL, accessed via Neon serverless driver, serves as the primary database.
 - **Address-Scoped Architecture**: Projects are scoped by `addressId`, allowing users to manage multiple properties. An `AddressContext` and `AddressSwitcher` component facilitate switching between addresses, dynamically filtering project data.
 - **Project-Aware Login Redirect**: Preserves project context across login, automatically directing users to the dashboard for a specific project they were viewing publicly.
 - **Sidebar Navigation**: Replaced tab navigation with a clean, sidebar-based system for dedicated pages like Ideas, Floorplan, Budget, Phases, and Tasks.
-- **Two-Tier Visibility System**: Provides granular control over public content. Global default visibility settings (for price, progress, dates) can be overridden for individual items (phases, ideas), allowing for selective public showcasing. This includes a split-screen dashboard view for live public preview.
+- **Two-Tier Visibility System**: Provides granular control over public content. Global default visibility settings (for price, progress, dates) can be overridden for individual items (phases, ideas), allowing for selective public showcasing.
 - **Public/Private Visibility**: `isPublic` flag on projects, phases, and ideas, defaulting to private, gives fine-grained control over what content is visible on the public showcase.
 - **Interactive Timeline Scrubber**: Visualizes project phases and ideas chronologically, allowing users to "time-travel" through the project's evolution, with dynamic coloring and budget display based on the selected date.
 - **Redesigned Public Landing Page**: Features an interactive floorplan for filtering ideas by room, and organized sections for "Before," "Current," and "Planned" ideas.
+- **Direct Public Preview**: The Public Preview page (`/preview`) now shows the public showcase directly without intermediate buttons. Floating controls in the top-right provide full-screen toggle and settings access. The settings panel includes version history for backup/restore functionality and visibility controls.
+- **In-Place Project Creation**: A reusable `CreateProjectDialog` component allows users to create projects from any page without navigation, improving workflow continuity across dashboard pages.
 
 ## External Dependencies
 
