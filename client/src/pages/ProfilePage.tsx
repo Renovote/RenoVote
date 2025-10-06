@@ -37,6 +37,7 @@ import { MapPin, Plus, Pencil, Trash2, Star, Globe, Lock } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { z } from "zod";
+import { AddressSwitcher } from "@/components/AddressSwitcher";
 
 const userUpdateSchema = z.object({
   firstName: z.string().min(1, "First name is required"),
@@ -287,12 +288,14 @@ export default function ProfilePage() {
 
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
+            <div className="flex items-center justify-between gap-4 flex-wrap">
+              <div className="flex-1">
                 <CardTitle>Addresses</CardTitle>
                 <CardDescription>Manage your saved addresses</CardDescription>
               </div>
-              <Dialog open={addressDialogOpen} onOpenChange={setAddressDialogOpen}>
+              <div className="flex items-center gap-2 flex-wrap">
+                <AddressSwitcher />
+                <Dialog open={addressDialogOpen} onOpenChange={setAddressDialogOpen}>
                 <DialogTrigger asChild>
                   <Button onClick={handleAddNewAddress} data-testid="button-add-address">
                     <Plus className="h-4 w-4 mr-2" />
@@ -420,6 +423,7 @@ export default function ProfilePage() {
                   </Form>
                 </DialogContent>
               </Dialog>
+              </div>
             </div>
           </CardHeader>
           <CardContent>
