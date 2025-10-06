@@ -34,6 +34,7 @@ export default function TasksPage() {
   const [costDescription, setCostDescription] = useState("");
   const [costAmount, setCostAmount] = useState("");
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [vendorId, setVendorId] = useState("");
   const { user } = useAuth();
   const { currentAddressId } = useAddress();
   const { toast } = useToast();
@@ -61,6 +62,11 @@ export default function TasksPage() {
 
   const { data: verifiedIdeas } = useQuery<Idea[]>({
     queryKey: ["/api/projects", currentProject?.id, "verified-ideas"],
+    enabled: !!currentProject,
+  });
+
+  const { data: vendors } = useQuery<any[]>({
+    queryKey: ["/api/projects", currentProject?.id, "vendors"],
     enabled: !!currentProject,
   });
 
@@ -113,6 +119,7 @@ export default function TasksPage() {
       setCostDescription("");
       setCostAmount("");
       setReceiptFile(null);
+      setVendorId("");
       toast({ title: "Cost added successfully" });
     },
     onError: () => {
@@ -152,6 +159,9 @@ export default function TasksPage() {
     const formData = new FormData();
     formData.append("description", costDescription);
     formData.append("amount", costAmount);
+    if (vendorId) {
+      formData.append("vendorId", vendorId);
+    }
     if (receiptFile) {
       formData.append("receipt", receiptFile);
     }
@@ -375,6 +385,22 @@ export default function TasksPage() {
                 placeholder="0.00"
                 data-testid="input-cost-amount"
               />
+            </div>
+            <div>
+              <Label htmlFor="vendor-select">Vendor (optional)</Label>
+              <Select value={vendorId} onValueChange={setVendorId}>
+                <SelectTrigger id="vendor-select" data-testid="select-vendor">
+                  <SelectValue placeholder="Select a vendor" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="_none">No Vendor</SelectItem>
+                  {vendors?.map((vendor) => (
+                    <SelectItem key={vendor.id} value={vendor.id}>
+                      {vendor.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div>
               <Label htmlFor="receipt-file">Receipt (optional)</Label>
