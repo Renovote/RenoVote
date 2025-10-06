@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import type { Phase, FloorplanRoom } from "@shared/schema";
+import type { FloorplanRoom } from "@shared/schema";
 
 interface AddIdeaDialogProps {
   projectId?: string;
@@ -37,10 +37,10 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
   const [formData, setFormData] = useState({
     title: "",
     description: "",
-    actualCost: "",
-    phaseId: "",
+    estimatedCost: "",
     selectedRooms: [] as string[],
     isPublic: false,
+    verified: false,
     startDate: "",
     endDate: "",
   });
@@ -48,18 +48,6 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
   const [image, setImage] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
-
-  const { data: phases, isLoading: isPhasesLoading } = useQuery<Phase[]>({
-    queryKey: ["/api/projects", projectId, "phases"],
-    queryFn: async () => {
-      const response = await fetch(`/api/projects/${projectId}/phases`, {
-        credentials: "include",
-      });
-      if (!response.ok) throw new Error("Failed to fetch phases");
-      return response.json();
-    },
-    enabled: !!projectId,
-  });
 
   const { data: rooms, isLoading: isRoomsLoading } = useQuery<FloorplanRoom[]>({
     queryKey: ["/api/projects", projectId, "floorplan-rooms"],
@@ -94,10 +82,10 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
       setFormData({ 
         title: "", 
         description: "", 
-        actualCost: "", 
-        phaseId: "",
+        estimatedCost: "", 
         selectedRooms: [],
         isPublic: false,
+        verified: false,
         startDate: "",
         endDate: "",
       });
@@ -162,23 +150,22 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
       return;
     }
 
-    if (!formData.phaseId) {
+    if (!formData.title) {
       toast({
         variant: "destructive",
         title: "Error",
-        description: "Please select a phase.",
+        description: "Please enter a title.",
       });
       return;
     }
 
     const data = new FormData();
     data.append("projectId", projectId);
-    data.append("phaseId", formData.phaseId);
     data.append("title", formData.title);
     data.append("description", formData.description);
-    data.append("actualCost", formData.actualCost || "0");
+    data.append("estimatedCost", formData.estimatedCost || "0");
     data.append("status", "pending");
-    data.append("rooms", JSON.stringify(formData.selectedRooms));
+    data.append("verified", String(formData.verified));
     data.append("isPublic", String(formData.isPublic));
     data.append("startDate", formData.startDate || "");
     data.append("endDate", formData.endDate || "");
@@ -242,36 +229,6 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div className="space-y-2">
-                <Label htmlFor="phase">Phase *</Label>
-                <Select
-                  value={formData.phaseId}
-                  onValueChange={(value) => setFormData({ ...formData, phaseId: value })}
-                  required
-                >
-                  <SelectTrigger id="phase" data-testid="select-idea-phase">
-                    <SelectValue placeholder="Select a phase" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {isPhasesLoading ? (
-                      <SelectItem value="loading" disabled>
-                        Loading phases...
-                      </SelectItem>
-                    ) : phases && phases.length > 0 ? (
-                      phases.map((phase) => (
-                        <SelectItem key={phase.id} value={phase.id}>
-                          {phase.name}
-                        </SelectItem>
-                      ))
-                    ) : (
-                      <SelectItem value="no-phases" disabled>
-                        No phases available
-                      </SelectItem>
-                    )}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
                 <Label htmlFor="title">Title *</Label>
                 <Input
                   id="title"
@@ -316,13 +273,13 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="cost">Actual Cost</Label>
+                <Label htmlFor="cost">Estimated Cost</Label>
                 <Input
                   id="cost"
                   type="number"
                   placeholder="25000"
-                  value={formData.actualCost}
-                  onChange={(e) => setFormData({ ...formData, actualCost: e.target.value })}
+                  value={formData.estimatedCost}
+                  onChange={(e) => setFormData({ ...formData, estimatedCost: e.target.value })}
                   data-testid="input-idea-cost"
                 />
               </div>
@@ -362,6 +319,21 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
                   checked={formData.isPublic}
                   onCheckedChange={(checked) => setFormData({ ...formData, isPublic: checked })}
                   data-testid="switch-idea-public"
+                />
+              </div>
+
+              <div className="flex items-center justify-between rounded-lg border p-4">
+                <div className="space-y-0.5">
+                  <Label htmlFor="idea-verified">Mark as Verified</Label>
+                  <p className="text-sm text-muted-foreground">
+                    Verified ideas can be added to tasks for execution
+                  </p>
+                </div>
+                <Switch
+                  id="idea-verified"
+                  checked={formData.verified}
+                  onCheckedChange={(checked) => setFormData({ ...formData, verified: checked })}
+                  data-testid="switch-idea-verified"
                 />
               </div>
 
