@@ -251,7 +251,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAddressesByUserId(userId: string): Promise<Address[]> {
-    return db.select().from(addresses).where(eq(addresses.userId, userId));
+    return db.select().from(addresses).where(eq(addresses.userId, userId)).orderBy(desc(addresses.isDefault), desc(addresses.createdAt));
   }
 
   async createAddress(addressData: InsertAddress): Promise<Address> {
