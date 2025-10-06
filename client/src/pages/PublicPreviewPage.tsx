@@ -72,7 +72,7 @@ export default function PublicPreviewPage() {
   }
 
   return (
-    <div className="p-6 bg-background flex items-center justify-center min-h-full">
+    <div className="h-full w-full">
       <PublishPreviewOverlay projectId={currentProject.id} phases={phases} ideas={ideas as Idea[]} />
     </div>
   );

@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { X, Eye, Upload } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Settings, Upload, Maximize2, Minimize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { queryClient, apiRequest } from "@/lib/queryClient";
 import { PreviewModeContext } from "@/contexts/PreviewModeContext";
 import LandingPage from "@/pages/LandingPage";
 import type { Phase, Idea, PhaseVisibilityOverride, IdeaVisibilityOverride, ProjectVisibilitySettings } from "@shared/schema";
@@ -10,6 +9,7 @@ import { ItemVisibilitySettings } from "./ItemVisibilitySettings";
 import { SettingsPanel } from "./SettingsPanel";
 import { PublishDialog } from "./PublishDialog";
 import { VersionHistory } from "./VersionHistory";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 interface PublishPreviewOverlayProps {
   projectId?: string;
@@ -18,8 +18,9 @@ interface PublishPreviewOverlayProps {
 }
 
 export function PublishPreviewOverlay({ projectId, phases, ideas }: PublishPreviewOverlayProps) {
-  const [open, setOpen] = useState(false);
   const [publishDialogOpen, setPublishDialogOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [fullScreen, setFullScreen] = useState(false);
   const [editingItem, setEditingItem] = useState<{
     type: "phase" | "idea";
     item: Phase | Idea;
@@ -28,7 +29,7 @@ export function PublishPreviewOverlay({ projectId, phases, ideas }: PublishPrevi
 
   const { data: visibilitySettings } = useQuery<ProjectVisibilitySettings>({
     queryKey: ["/api/projects", projectId, "visibility-settings"],
-    enabled: !!projectId && open,
+    enabled: !!projectId,
   });
 
   const handleEditPhase = (phase: Phase, override?: PhaseVisibilityOverride | null) => {
@@ -48,57 +49,41 @@ export function PublishPreviewOverlay({ projectId, phases, ideas }: PublishPrevi
   };
 
   return (
-    <>
-      <Button
-        onClick={() => setOpen(true)}
-        variant="default"
-        size="lg"
-        className="gap-2"
-        data-testid="button-open-preview"
-      >
-        <Eye className="h-5 w-5" />
-        Preview Public Showcase
-      </Button>
-
-      {open && (
-        <div className="fixed inset-0 z-50 bg-background">
-      {/* Top bar */}
-      <div className="flex items-center justify-between border-b px-4 h-14">
-        <div className="flex items-center gap-2">
-          <h2 className="text-lg font-semibold">Publish Preview</h2>
-          <span className="text-sm text-muted-foreground">
-            This is how your public showcase will appear
-          </span>
-        </div>
+    <div className={`${fullScreen ? 'fixed inset-0 z-50' : 'relative w-full h-full'} bg-background`}>
+      {/* Floating control buttons */}
+      <div className="absolute top-4 right-4 z-50 flex gap-2">
         <Button
-          variant="ghost"
+          variant="secondary"
           size="icon"
-          onClick={() => setOpen(false)}
-          data-testid="button-close-preview"
+          onClick={() => setFullScreen(!fullScreen)}
+          data-testid="button-toggle-fullscreen"
+          className="shadow-lg"
         >
-          <X className="h-5 w-5" />
+          {fullScreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
         </Button>
-      </div>
 
-          {/* Main content: split view */}
-          <div className="flex h-[calc(100vh-3.5rem)]">
-            {/* Left: Preview */}
-            <div className="flex-1 overflow-auto border-r">
-              <PreviewModeContext.Provider
-                value={{
-                  inPreviewMode: true,
-                  onEditPhase: handleEditPhase,
-                  onEditIdea: handleEditIdea,
-                }}
-              >
-                <LandingPage />
-              </PreviewModeContext.Provider>
-            </div>
-
-            {/* Right: Settings and Publishing */}
-            <div className="w-96 overflow-auto p-4 space-y-4">
+        <Sheet open={settingsOpen} onOpenChange={setSettingsOpen}>
+          <SheetTrigger asChild>
+            <Button
+              variant="secondary"
+              size="icon"
+              data-testid="button-open-settings"
+              className="shadow-lg"
+            >
+              <Settings className="h-4 w-4" />
+            </Button>
+          </SheetTrigger>
+          <SheetContent className="w-96 overflow-auto">
+            <SheetHeader>
+              <SheetTitle>Public Showcase Settings</SheetTitle>
+            </SheetHeader>
+            
+            <div className="space-y-4 mt-6">
               <Button
-                onClick={() => setPublishDialogOpen(true)}
+                onClick={() => {
+                  setPublishDialogOpen(true);
+                  setSettingsOpen(false);
+                }}
                 variant="default"
                 className="w-full gap-2"
                 data-testid="button-publish"
@@ -111,28 +96,41 @@ export function PublishPreviewOverlay({ projectId, phases, ideas }: PublishPrevi
               
               <SettingsPanel projectId={projectId} visibilitySettings={visibilitySettings} />
             </div>
-          </div>
+          </SheetContent>
+        </Sheet>
+      </div>
 
-          {/* Item editing drawer */}
-          {editingItem && (
-            <ItemVisibilitySettings
-              open={!!editingItem}
-              onClose={() => setEditingItem(null)}
-              type={editingItem.type}
-              item={editingItem.item}
-              override={editingItem.override}
-              projectId={projectId}
-            />
-          )}
+      {/* Preview content */}
+      <div className="w-full h-full overflow-auto">
+        <PreviewModeContext.Provider
+          value={{
+            inPreviewMode: true,
+            onEditPhase: handleEditPhase,
+            onEditIdea: handleEditIdea,
+          }}
+        >
+          <LandingPage />
+        </PreviewModeContext.Provider>
+      </div>
 
-          {/* Publish dialog */}
-          <PublishDialog
-            projectId={projectId!}
-            open={publishDialogOpen}
-            onOpenChange={setPublishDialogOpen}
-          />
-        </div>
+      {/* Item editing drawer */}
+      {editingItem && (
+        <ItemVisibilitySettings
+          open={!!editingItem}
+          onClose={() => setEditingItem(null)}
+          type={editingItem.type}
+          item={editingItem.item}
+          override={editingItem.override}
+          projectId={projectId}
+        />
       )}
-    </>
+
+      {/* Publish dialog */}
+      <PublishDialog
+        projectId={projectId!}
+        open={publishDialogOpen}
+        onOpenChange={setPublishDialogOpen}
+      />
+    </div>
   );
 }
