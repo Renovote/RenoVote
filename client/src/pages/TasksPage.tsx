@@ -145,13 +145,24 @@ export default function TasksPage() {
     <div className="p-6">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-bold" data-testid="text-page-title">Tasks</h1>
-        <Button onClick={() => setAddTaskDialogOpen(true)} data-testid="button-add-task">
-          <Plus className="h-4 w-4 mr-2" />
-          Add Task
-        </Button>
+        {currentProject && (
+          <Button onClick={() => setAddTaskDialogOpen(true)} data-testid="button-add-task">
+            <Plus className="h-4 w-4 mr-2" />
+            Add Task
+          </Button>
+        )}
       </div>
 
-      {tasks && tasks.length > 0 ? (
+      {!currentProject ? (
+        <div className="text-center py-12 text-muted-foreground">
+          <h2 className="text-xl font-semibold mb-2">No Project Found</h2>
+          <p className="mb-4" data-testid="text-no-project">Create your first renovation project to get started!</p>
+          <Button onClick={() => window.location.href = '/projects'} data-testid="button-create-first-project">
+            <Plus className="h-4 w-4 mr-2" />
+            Create Your First Project
+          </Button>
+        </div>
+      ) : tasks && tasks.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {tasks.map((task) => (
             <TaskCard key={task.id} task={task} onAddCost={(t) => { setSelectedTask(t); setAddCostDialogOpen(true); }} />
@@ -163,13 +174,15 @@ export default function TasksPage() {
         </div>
       )}
 
-      <Dialog open={addTaskDialogOpen} onOpenChange={setAddTaskDialogOpen}>
-        <DialogContent data-testid="dialog-add-task">
-          <DialogHeader>
-            <DialogTitle>Add New Task</DialogTitle>
-            <DialogDescription>Create a new task for your renovation project</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
+      {currentProject && (
+        <>
+          <Dialog open={addTaskDialogOpen} onOpenChange={setAddTaskDialogOpen}>
+            <DialogContent data-testid="dialog-add-task">
+              <DialogHeader>
+                <DialogTitle>Add New Task</DialogTitle>
+                <DialogDescription>Create a new task for your renovation project</DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4">
             <div>
               <Label htmlFor="task-name">Task Name</Label>
               <Input
@@ -239,26 +252,26 @@ export default function TasksPage() {
                   data-testid="input-task-end-date"
                 />
               </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setAddTaskDialogOpen(false)} data-testid="button-cancel-task">
-              Cancel
-            </Button>
-            <Button onClick={handleCreateTask} disabled={!taskName || !taskPhaseId} data-testid="button-save-task">
-              Create Task
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+              </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setAddTaskDialogOpen(false)} data-testid="button-cancel-task">
+                  Cancel
+                </Button>
+                <Button onClick={handleCreateTask} disabled={!taskName || !taskPhaseId} data-testid="button-save-task">
+                  Create Task
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
 
-      <Dialog open={addCostDialogOpen} onOpenChange={setAddCostDialogOpen}>
-        <DialogContent data-testid="dialog-add-cost">
-          <DialogHeader>
-            <DialogTitle>Add Cost & Receipt</DialogTitle>
-            <DialogDescription>Record a cost for {selectedTask?.title}</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
+          <Dialog open={addCostDialogOpen} onOpenChange={setAddCostDialogOpen}>
+            <DialogContent data-testid="dialog-add-cost">
+              <DialogHeader>
+                <DialogTitle>Add Cost & Receipt</DialogTitle>
+                <DialogDescription>Record a cost for {selectedTask?.name}</DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4">
             <div>
               <Label htmlFor="cost-description">Description</Label>
               <Input
@@ -290,18 +303,20 @@ export default function TasksPage() {
                 onChange={(e) => setReceiptFile(e.target.files?.[0] || null)}
                 data-testid="input-receipt-file"
               />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setAddCostDialogOpen(false)} data-testid="button-cancel-cost">
-              Cancel
-            </Button>
-            <Button onClick={handleAddCost} disabled={!costDescription || !costAmount} data-testid="button-save-cost">
-              Add Cost
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+              </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setAddCostDialogOpen(false)} data-testid="button-cancel-cost">
+                  Cancel
+                </Button>
+                <Button onClick={handleAddCost} disabled={!costDescription || !costAmount} data-testid="button-save-cost">
+                  Add Cost
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </>
+      )}
     </div>
   );
 }
@@ -317,7 +332,7 @@ function TaskCard({ task, onAddCost }: { task: Task; onAddCost: (task: Task) => 
     <Card data-testid={`card-task-${task.id}`}>
       <CardHeader>
         <div className="flex items-start justify-between">
-          <CardTitle className="text-lg" data-testid={`text-task-name-${task.id}`}>{task.title}</CardTitle>
+          <CardTitle className="text-lg" data-testid={`text-task-name-${task.id}`}>{task.name}</CardTitle>
           <Badge variant={task.status === "completed" ? "default" : "secondary"} data-testid={`badge-task-status-${task.id}`}>
             {task.status}
           </Badge>

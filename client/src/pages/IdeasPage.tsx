@@ -7,6 +7,7 @@ import { useAddress } from "@/contexts/AddressContext";
 import { useLocation } from "wouter";
 import type { Project, Phase, Idea, FloorplanRoom } from "@shared/schema";
 import { Button } from "@/components/ui/button";
+import { Plus } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Label } from "@/components/ui/label";
 import { Filter } from "lucide-react";
@@ -81,10 +82,21 @@ export default function IdeasPage() {
           <h1 className="text-3xl font-bold">Renovation Ideas</h1>
           <p className="text-muted-foreground">Browse and vote on design concepts</p>
         </div>
-        <AddIdeaDialog projectId={currentProject?.id} />
+        {currentProject && <AddIdeaDialog projectId={currentProject.id} />}
       </div>
 
-      <div className="flex items-center gap-3 p-4 bg-muted rounded-lg flex-wrap">
+      {!currentProject ? (
+        <div className="text-center py-12 text-muted-foreground">
+          <h2 className="text-xl font-semibold mb-2">No Project Found</h2>
+          <p className="mb-4">Create your first renovation project to get started!</p>
+          <Button onClick={() => window.location.href = '/projects'} data-testid="button-create-first-project">
+            <Plus className="h-4 w-4 mr-2" />
+            Create Your First Project
+          </Button>
+        </div>
+      ) : (
+        <>
+          <div className="flex items-center gap-3 p-4 bg-muted rounded-lg flex-wrap">
         <Filter className="h-4 w-4 text-muted-foreground" />
         <span className="text-sm font-medium">Filters:</span>
         
@@ -170,6 +182,8 @@ export default function IdeasPage() {
         </div>
       ) : (
         <p className="text-muted-foreground">No ideas yet. Add one to get started!</p>
+      )}
+        </>
       )}
     </div>
   );
