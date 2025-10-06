@@ -1,0 +1,220 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+interface PolygonDrawingToolProps {
+  imageRef: React.RefObject<HTMLDivElement>;
+  onComplete: (points: Point[], name: string, color: string) => void;
+  onCancel: () => void;
+}
+
+const ROOM_COLORS = [
+  { name: "Blue", value: "#3b82f6" },
+  { name: "Green", value: "#22c55e" },
+  { name: "Yellow", value: "#eab308" },
+  { name: "Red", value: "#ef4444" },
+  { name: "Purple", value: "#a855f7" },
+  { name: "Pink", value: "#ec4899" },
+  { name: "Orange", value: "#f97316" },
+  { name: "Teal", value: "#14b8a6" },
+];
+
+export function PolygonDrawingTool({ imageRef, onComplete, onCancel }: PolygonDrawingToolProps) {
+  const [points, setPoints] = useState<Point[]>([]);
+  const [roomName, setRoomName] = useState("");
+  const [selectedColor, setSelectedColor] = useState(ROOM_COLORS[0].value);
+  const [isNamingRoom, setIsNamingRoom] = useState(false);
+
+  const handleImageClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (isNamingRoom || !imageRef.current) return;
+    
+    const rect = imageRef.current.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    
+    setPoints([...points, { x, y }]);
+  };
+
+  const handleFinishDrawing = () => {
+    if (points.length < 3) {
+      alert("A room needs at least 3 points to form a shape");
+      return;
+    }
+    setIsNamingRoom(true);
+  };
+
+  const handleComplete = () => {
+    if (!roomName.trim()) {
+      alert("Please enter a room name");
+      return;
+    }
+    onComplete(points, roomName.trim(), selectedColor);
+  };
+
+  const handleUndo = () => {
+    setPoints(points.slice(0, -1));
+  };
+
+  const handleReset = () => {
+    setPoints([]);
+    setIsNamingRoom(false);
+    setRoomName("");
+  };
+
+  return (
+    <div>
+      <div className="mb-4 p-4 bg-muted rounded-lg space-y-3">
+        {!isNamingRoom ? (
+          <>
+            <p className="text-sm text-muted-foreground">
+              Click on the floorplan to draw the room shape. Need at least 3 points.
+            </p>
+            <div className="flex gap-2">
+              <Button 
+                onClick={handleFinishDrawing} 
+                disabled={points.length < 3}
+                data-testid="button-finish-drawing"
+              >
+                Finish Shape ({points.length} points)
+              </Button>
+              <Button 
+                variant="outline" 
+                onClick={handleUndo} 
+                disabled={points.length === 0}
+                data-testid="button-undo-point"
+              >
+                Undo Last Point
+              </Button>
+              <Button 
+                variant="outline" 
+                onClick={handleReset}
+                disabled={points.length === 0}
+              >
+                Reset
+              </Button>
+              <Button variant="outline" onClick={onCancel}>
+                Cancel
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="text-sm text-muted-foreground">
+              Name your room and choose a color
+            </p>
+            <div className="space-y-3">
+              <Input
+                placeholder="e.g., Kitchen"
+                value={roomName}
+                onChange={(e) => setRoomName(e.target.value)}
+                onKeyPress={(e) => e.key === "Enter" && handleComplete()}
+                data-testid="input-room-name"
+              />
+              <div className="flex gap-2 items-center">
+                <span className="text-sm text-muted-foreground">Color:</span>
+                {ROOM_COLORS.map((color) => (
+                  <button
+                    key={color.value}
+                    className={`w-8 h-8 rounded-md border-2 transition-all ${
+                      selectedColor === color.value ? "border-foreground scale-110" : "border-border"
+                    }`}
+                    style={{ backgroundColor: color.value }}
+                    onClick={() => setSelectedColor(color.value)}
+                    title={color.name}
+                    data-testid={`button-color-${color.name.toLowerCase()}`}
+                  />
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <Button 
+                  onClick={handleComplete} 
+                  disabled={!roomName.trim()}
+                  data-testid="button-save-room"
+                >
+                  Save Room
+                </Button>
+                <Button variant="outline" onClick={() => setIsNamingRoom(false)}>
+                  Back to Drawing
+                </Button>
+                <Button variant="outline" onClick={() => { handleReset(); onCancel(); }}>
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Overlay for drawing */}
+      <div 
+        className="absolute inset-0 cursor-crosshair" 
+        onClick={handleImageClick}
+        style={{ pointerEvents: isNamingRoom ? 'none' : 'auto' }}
+      >
+        <svg className="absolute inset-0 w-full h-full pointer-events-none">
+          {/* Draw lines between points */}
+          {points.map((point, i) => {
+            if (i === 0) return null;
+            const prevPoint = points[i - 1];
+            return (
+              <line
+                key={i}
+                x1={`${prevPoint.x}%`}
+                y1={`${prevPoint.y}%`}
+                x2={`${point.x}%`}
+                y2={`${point.y}%`}
+                stroke={selectedColor}
+                strokeWidth="3"
+                strokeOpacity="0.8"
+              />
+            );
+          })}
+          
+          {/* Draw closing line if we have at least 3 points */}
+          {points.length >= 3 && (
+            <line
+              x1={`${points[points.length - 1].x}%`}
+              y1={`${points[points.length - 1].y}%`}
+              x2={`${points[0].x}%`}
+              y2={`${points[0].y}%`}
+              stroke={selectedColor}
+              strokeWidth="3"
+              strokeOpacity="0.4"
+              strokeDasharray="5,5"
+            />
+          )}
+          
+          {/* Draw filled polygon if naming room */}
+          {isNamingRoom && points.length >= 3 && (
+            <polygon
+              points={points.map(p => `${p.x},${p.y}`).join(' ')}
+              fill={selectedColor}
+              fillOpacity="0.3"
+              stroke={selectedColor}
+              strokeWidth="3"
+            />
+          )}
+          
+          {/* Draw points */}
+          {points.map((point, i) => (
+            <circle
+              key={i}
+              cx={`${point.x}%`}
+              cy={`${point.y}%`}
+              r="6"
+              fill={selectedColor}
+              stroke="white"
+              strokeWidth="2"
+              className="pointer-events-none"
+            />
+          ))}
+        </svg>
+      </div>
+    </div>
+  );
+}
