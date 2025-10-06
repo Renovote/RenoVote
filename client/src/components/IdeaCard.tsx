@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { VoteButton } from "./VoteButton";
 import { StatusBadge, type Status } from "./StatusBadge";
-import { DollarSign, MapPin, Trash2, Edit, X, Upload, Plus, Globe, Lock, Settings } from "lucide-react";
+import { DollarSign, MapPin, Trash2, Edit, X, Upload, Plus, Globe, Lock, Settings, CheckCircle } from "lucide-react";
 import { usePreviewMode } from "@/contexts/PreviewModeContext";
 import type { Idea, IdeaVisibilityOverride } from "@shared/schema";
 import {
@@ -55,6 +55,7 @@ interface IdeaCardProps {
   endDate?: string | null;
   rooms?: string[];
   isPublic?: boolean;
+  verified?: boolean;
   onRoomClick?: (room: string) => void;
   showPrice?: boolean;
   showDates?: boolean;
@@ -74,6 +75,7 @@ export function IdeaCard({
   endDate,
   rooms = [],
   isPublic = false,
+  verified = false,
   onRoomClick,
   showPrice = true,
   showDates = true,
@@ -89,6 +91,7 @@ export function IdeaCard({
     endDate: endDate ? new Date(endDate).toISOString().split('T')[0] : "",
     selectedRooms: rooms,
     isPublic: isPublic,
+    verified: verified,
   });
   const [newRoomName, setNewRoomName] = useState("");
   const [image, setImage] = useState<File | null>(null);
@@ -262,6 +265,7 @@ export function IdeaCard({
       endDate: endDate ? new Date(endDate).toISOString().split('T')[0] : "",
       selectedRooms: rooms,
       isPublic: isPublic,
+      verified: verified,
     });
     setImage(null);
     setShowEditDialog(true);
@@ -278,6 +282,7 @@ export function IdeaCard({
     data.append("endDate", formData.endDate || "");
     data.append("rooms", JSON.stringify(formData.selectedRooms));
     data.append("isPublic", formData.isPublic.toString());
+    data.append("verified", formData.verified.toString());
     
     if (image) {
       data.append("image", image);
@@ -370,6 +375,12 @@ export function IdeaCard({
             </div>
           )}
           <div className="absolute top-3 right-3 flex gap-2">
+            {verified && (
+              <Badge variant="default" className="gap-1 bg-green-600 hover:bg-green-700">
+                <CheckCircle className="h-3 w-3" />
+                Verified
+              </Badge>
+            )}
             {projectId && (
               <Badge variant={isPublic ? "default" : "secondary"} className="gap-1">
                 {isPublic ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
@@ -386,15 +397,14 @@ export function IdeaCard({
                   const idea: Idea = {
                     id,
                     projectId: projectId!,
-                    phaseId: null,
+                    taskId: null,
                     title,
                     description,
                     imageUrl,
                     status,
+                    verified,
+                    estimatedCost: null,
                     actualCost: actualCost?.toString() || null,
-                    rooms: rooms,
-                    startDate: null,
-                    endDate: null,
                     isPublic,
                     createdById: "",
                     createdAt: new Date(),
@@ -554,6 +564,21 @@ export function IdeaCard({
                 checked={formData.isPublic}
                 onCheckedChange={(checked) => setFormData({ ...formData, isPublic: checked })}
                 data-testid="switch-edit-idea-public"
+              />
+            </div>
+
+            <div className="flex items-center justify-between space-x-2">
+              <div className="space-y-0.5">
+                <Label htmlFor="edit-verified">Verified Idea</Label>
+                <p className="text-sm text-muted-foreground">
+                  Mark this idea as verified and ready for execution
+                </p>
+              </div>
+              <Switch
+                id="edit-verified"
+                checked={formData.verified}
+                onCheckedChange={(checked) => setFormData({ ...formData, verified: checked })}
+                data-testid="switch-edit-idea-verified"
               />
             </div>
 

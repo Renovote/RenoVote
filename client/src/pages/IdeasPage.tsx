@@ -175,6 +175,7 @@ export default function IdeasPage() {
                 endDate={(idea as any).endDate ? new Date((idea as any).endDate).toISOString() : null}
                 rooms={(idea as any).rooms || []}
                 isPublic={idea.isPublic}
+                verified={(idea as any).verified || false}
                 onRoomClick={handleRoomClick}
               />
             );
