@@ -51,7 +51,7 @@ export function PublishPreviewOverlay({ projectId, phases, ideas }: PublishPrevi
   return (
     <div className={`${fullScreen ? 'fixed inset-0 z-50' : 'relative w-full h-full'} bg-background`}>
       {/* Floating control buttons */}
-      <div className="absolute top-4 right-4 z-50 flex gap-2">
+      <div className="fixed top-4 right-4 z-[100] flex gap-2">
         <Button
           variant="secondary"
           size="icon"
