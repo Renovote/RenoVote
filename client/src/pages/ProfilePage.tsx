@@ -47,7 +47,7 @@ const userUpdateSchema = z.object({
 export default function ProfilePage() {
   const { user } = useAuth();
   const { toast } = useToast();
-  const { currentAddressId } = useAddress();
+  const { currentAddressId, setCurrentAddressId } = useAddress();
   const [editingUser, setEditingUser] = useState(false);
   const [addressDialogOpen, setAddressDialogOpen] = useState(false);
   const [editingAddress, setEditingAddress] = useState<Address | null>(null);
@@ -501,7 +501,10 @@ export default function ProfilePage() {
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() => setDefaultAddressMutation.mutate(address.id)}
+                              onClick={() => {
+                                setCurrentAddressId(address.id);
+                                queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
+                              }}
                               data-testid={`button-switch-${address.id}`}
                             >
                               Switch
