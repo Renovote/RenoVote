@@ -246,16 +246,18 @@ export const insertTaskCostSchema = createInsertSchema(taskCosts).omit({
 export type InsertTaskCost = z.infer<typeof insertTaskCostSchema>;
 export type TaskCost = typeof taskCosts.$inferSelect;
 
-// Ideas (linked to tasks for execution)
+// Ideas (can be created independently, then linked to tasks for execution)
 export const ideas = pgTable("ideas", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
-  taskId: varchar("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+  taskId: varchar("task_id").references(() => tasks.id, { onDelete: "cascade" }),
   title: varchar("title", { length: 255 }).notNull(),
   description: text("description"),
   imageUrl: text("image_url"),
   status: varchar("status", { length: 50 }).notNull().default("pending"),
+  verified: boolean("verified").notNull().default(false),
   estimatedCost: decimal("estimated_cost", { precision: 12, scale: 2 }).default("0"),
+  actualCost: decimal("actual_cost", { precision: 12, scale: 2 }),
   isPublic: boolean("is_public").notNull().default(false),
   createdById: varchar("created_by_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at").defaultNow(),
