@@ -1,14 +1,16 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ZoomIn, ZoomOut, Maximize2, Upload, Plus } from "lucide-react";
+import { ZoomIn, ZoomOut, Maximize2, Upload, Plus, Edit2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { FloorplanRoom, Project } from "@shared/schema";
-import { PolygonDrawingTool } from "@/components/PolygonDrawingTool";
+import { PolygonDrawingTool, ROOM_COLORS } from "@/components/PolygonDrawingTool";
 import floorplanImage from "@assets/generated_images/Sample_floorplan_blueprint_0c137d7a.png";
 
 interface FloorplanViewerProps {
@@ -25,6 +27,11 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
   const [zoom, setZoom] = useState(1);
   const [addingRoom, setAddingRoom] = useState(false);
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
+  const [selectedRoom, setSelectedRoom] = useState<FloorplanRoom | null>(null);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editColor, setEditColor] = useState("");
   const imageRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
@@ -116,6 +123,65 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
     },
   });
 
+  const updateRoomMutation = useMutation({
+    mutationFn: async (data: { id: string; name: string; color: string }) => {
+      const response = await fetch(`/api/floorplan-rooms/${data.id}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: data.name,
+          color: data.color,
+        }),
+      });
+      if (!response.ok) throw new Error("Failed to update room");
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "floorplan-rooms"] });
+      toast({
+        title: "Room updated",
+        description: "Room has been updated successfully.",
+      });
+      setEditDialogOpen(false);
+      setSelectedRoom(null);
+    },
+    onError: () => {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to update room. Please try again.",
+      });
+    },
+  });
+
+  const deleteRoomMutation = useMutation({
+    mutationFn: async (roomId: string) => {
+      const response = await fetch(`/api/floorplan-rooms/${roomId}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!response.ok) throw new Error("Failed to delete room");
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "floorplan-rooms"] });
+      toast({
+        title: "Room deleted",
+        description: "Room has been deleted from the floorplan.",
+      });
+      setDeleteDialogOpen(false);
+      setSelectedRoom(null);
+    },
+    onError: () => {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to delete room. Please try again.",
+      });
+    },
+  });
+
   const handleRoomComplete = (points: Point[], name: string, color: string) => {
     addRoomMutation.mutate({ name, polygon: points, color });
   };
@@ -128,9 +194,37 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
   };
 
   const handleRoomPolygonClick = (e: React.MouseEvent, room: FloorplanRoom) => {
-    if (onRoomClick) {
-      e.stopPropagation();
+    e.stopPropagation();
+    if (onRoomClick && !addingRoom) {
       onRoomClick(room.name);
+    }
+  };
+
+  const handleEditRoom = (room: FloorplanRoom) => {
+    setSelectedRoom(room);
+    setEditName(room.name);
+    setEditColor(room.color || "#3b82f6");
+    setEditDialogOpen(true);
+  };
+
+  const handleDeleteRoom = (room: FloorplanRoom) => {
+    setSelectedRoom(room);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleSaveEdit = () => {
+    if (selectedRoom && editName.trim()) {
+      updateRoomMutation.mutate({
+        id: selectedRoom.id,
+        name: editName.trim(),
+        color: editColor,
+      });
+    }
+  };
+
+  const handleConfirmDelete = () => {
+    if (selectedRoom) {
+      deleteRoomMutation.mutate(selectedRoom.id);
     }
   };
 
@@ -301,7 +395,127 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
             )}
           </div>
         </div>
+
+        {/* Room List */}
+        {rooms && rooms.length > 0 && (
+          <div className="mt-4 space-y-2">
+            <h3 className="text-sm font-semibold text-muted-foreground">Rooms</h3>
+            <div className="grid gap-2">
+              {rooms.map((room) => (
+                <div 
+                  key={room.id} 
+                  className="flex items-center justify-between p-2 rounded-md border"
+                  data-testid={`room-item-${room.id}`}
+                >
+                  <div className="flex items-center gap-2">
+                    <div 
+                      className="w-4 h-4 rounded" 
+                      style={{ backgroundColor: room.color || "#3b82f6" }}
+                    />
+                    <span className="text-sm font-medium">{room.name}</span>
+                  </div>
+                  <div className="flex gap-1">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => handleEditRoom(room)}
+                      data-testid={`button-edit-room-${room.id}`}
+                    >
+                      <Edit2 className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => handleDeleteRoom(room)}
+                      data-testid={`button-delete-room-${room.id}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </CardContent>
+
+      {/* Edit Room Dialog */}
+      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Room</DialogTitle>
+            <DialogDescription>
+              Update the room name and color.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Room Name</label>
+              <Input
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                placeholder="e.g., Kitchen"
+                data-testid="input-edit-room-name"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Color</label>
+              <div className="flex gap-2">
+                {ROOM_COLORS.map((color) => (
+                  <button
+                    key={color.value}
+                    className={`w-8 h-8 rounded-md border-2 transition-all ${
+                      editColor === color.value ? "border-foreground scale-110" : "border-border"
+                    }`}
+                    style={{ backgroundColor: color.value }}
+                    onClick={() => setEditColor(color.value)}
+                    title={color.name}
+                    data-testid={`button-edit-color-${color.name.toLowerCase()}`}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setEditDialogOpen(false)}
+              data-testid="button-cancel-edit"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSaveEdit}
+              disabled={!editName.trim() || updateRoomMutation.isPending}
+              data-testid="button-save-edit"
+            >
+              {updateRoomMutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Room Confirmation */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Room</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete "{selectedRoom?.name}"? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDelete}
+              data-testid="button-confirm-delete"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteRoomMutation.isPending ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }

@@ -13,7 +13,7 @@ interface PolygonDrawingToolProps {
   onCancel: () => void;
 }
 
-const ROOM_COLORS = [
+export const ROOM_COLORS = [
   { name: "Blue", value: "#3b82f6" },
   { name: "Green", value: "#22c55e" },
   { name: "Yellow", value: "#eab308" },
