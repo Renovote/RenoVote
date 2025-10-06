@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Upload, DollarSign, Calendar, Image as ImageIcon } from "lucide-react";
+import { Plus, Upload, DollarSign, Calendar, Image as ImageIcon, X } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
@@ -414,19 +414,31 @@ function TaskIdeasDialog({ open, onOpenChange, task }: { open: boolean; onOpenCh
   const [editingIdea, setEditingIdea] = useState<string | null>(null);
   const [actualCost, setActualCost] = useState("");
   const [ideaStatus, setIdeaStatus] = useState("");
+  const [showAddIdeas, setShowAddIdeas] = useState(false);
+  const [selectedNewIdeaIds, setSelectedNewIdeaIds] = useState<string[]>([]);
 
   const { data: ideas } = useQuery<Idea[]>({
     queryKey: ["/api/tasks", task?.id, "ideas"],
     enabled: !!task,
   });
 
+  const { data: verifiedIdeas } = useQuery<Idea[]>({
+    queryKey: ["/api/projects", task?.projectId, "verified-ideas"],
+    enabled: !!task && showAddIdeas,
+  });
+
+  const availableIdeas = verifiedIdeas?.filter(
+    (verifiedIdea) => !ideas?.some((idea) => idea.id === verifiedIdea.id)
+  );
+
   const updateIdeaMutation = useMutation({
-    mutationFn: async ({ ideaId, data }: { ideaId: string; data: { status?: string; actualCost?: string } }) => {
+    mutationFn: async ({ ideaId, data }: { ideaId: string; data: { status?: string; actualCost?: string; taskId?: string | null } }) => {
       return apiRequest("PATCH", `/api/ideas/${ideaId}`, data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/tasks", task?.id, "ideas"] });
       queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", task?.projectId, "verified-ideas"] });
       setEditingIdea(null);
       setActualCost("");
       setIdeaStatus("");
@@ -450,106 +462,231 @@ function TaskIdeasDialog({ open, onOpenChange, task }: { open: boolean; onOpenCh
     updateIdeaMutation.mutate({ ideaId, data });
   };
 
+  const handleRemoveIdea = (ideaId: string) => {
+    updateIdeaMutation.mutate({ ideaId, data: { taskId: null } });
+  };
+
+  const handleAddIdeas = () => {
+    if (selectedNewIdeaIds.length === 0) return;
+    
+    Promise.all(
+      selectedNewIdeaIds.map(ideaId =>
+        apiRequest("PATCH", `/api/ideas/${ideaId}`, { taskId: task?.id })
+      )
+    ).then(() => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks", task?.id, "ideas"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", task?.projectId, "verified-ideas"] });
+      setSelectedNewIdeaIds([]);
+      setShowAddIdeas(false);
+      toast({ title: "Ideas added to task" });
+    }).catch(() => {
+      toast({ title: "Failed to add ideas", variant: "destructive" });
+    });
+  };
+
+  const toggleNewIdeaSelection = (ideaId: string) => {
+    setSelectedNewIdeaIds(prev =>
+      prev.includes(ideaId) ? prev.filter(id => id !== ideaId) : [...prev, ideaId]
+    );
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto" data-testid="dialog-task-ideas">
         <DialogHeader>
-          <DialogTitle>Ideas for {task?.name}</DialogTitle>
-          <DialogDescription>View and manage ideas associated with this task</DialogDescription>
+          <DialogTitle>Manage Ideas for {task?.name}</DialogTitle>
+          <DialogDescription>Add, remove, and update ideas associated with this task</DialogDescription>
         </DialogHeader>
-        {ideas && ideas.length > 0 ? (
-          <div className="space-y-4">
-            {ideas.map((idea) => (
-              <Card key={idea.id} data-testid={`card-idea-${idea.id}`}>
-                <CardHeader>
-                  <div className="flex items-start justify-between gap-2">
-                    <CardTitle className="text-base">{idea.title}</CardTitle>
-                    <Badge variant={idea.status === "completed" ? "default" : "secondary"}>
-                      {idea.status}
-                    </Badge>
-                  </div>
-                  {idea.description && (
-                    <CardDescription>{idea.description}</CardDescription>
-                  )}
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  {idea.imageUrl && (
-                    <img src={idea.imageUrl} alt={idea.title} className="w-full h-40 object-cover rounded" />
-                  )}
-                  <div className="grid grid-cols-2 gap-3 text-sm">
-                    <div>
-                      <span className="text-muted-foreground">Estimated: </span>
-                      <span className="font-medium">
-                        ${idea.estimatedCost ? Number(idea.estimatedCost).toFixed(2) : "0.00"}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground">Actual: </span>
-                      <span className="font-medium">
-                        ${idea.actualCost ? Number(idea.actualCost).toFixed(2) : "—"}
-                      </span>
-                    </div>
-                  </div>
-                  
-                  {editingIdea === idea.id ? (
-                    <div className="space-y-3 pt-2 border-t">
-                      <div>
-                        <Label htmlFor={`status-${idea.id}`}>Status</Label>
-                        <Select value={ideaStatus} onValueChange={setIdeaStatus}>
-                          <SelectTrigger data-testid={`select-idea-status-${idea.id}`}>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="pending">Pending</SelectItem>
-                            <SelectItem value="in_progress">In Progress</SelectItem>
-                            <SelectItem value="completed">Completed</SelectItem>
-                          </SelectContent>
-                        </Select>
+        
+        {!showAddIdeas ? (
+          <>
+            <div className="flex justify-end mb-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setShowAddIdeas(true)}
+                data-testid="button-show-add-ideas"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Add Ideas
+              </Button>
+            </div>
+
+            {ideas && ideas.length > 0 ? (
+              <div className="space-y-4">
+                {ideas.map((idea) => (
+                  <Card key={idea.id} data-testid={`card-idea-${idea.id}`}>
+                    <CardHeader>
+                      <div className="flex items-start justify-between gap-2">
+                        <CardTitle className="text-base">{idea.title}</CardTitle>
+                        <div className="flex gap-2">
+                          <Badge variant={idea.status === "completed" ? "default" : "secondary"}>
+                            {idea.status}
+                          </Badge>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleRemoveIdea(idea.id)}
+                            data-testid={`button-remove-idea-${idea.id}`}
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </div>
-                      <div>
-                        <Label htmlFor={`actual-cost-${idea.id}`}>Actual Cost ($)</Label>
-                        <Input
-                          id={`actual-cost-${idea.id}`}
-                          type="number"
-                          step="0.01"
-                          value={actualCost}
-                          onChange={(e) => setActualCost(e.target.value)}
-                          placeholder="0.00"
-                          data-testid={`input-actual-cost-${idea.id}`}
-                        />
+                      {idea.description && (
+                        <CardDescription>{idea.description}</CardDescription>
+                      )}
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      {idea.imageUrl && (
+                        <img src={idea.imageUrl} alt={idea.title} className="w-full h-40 object-cover rounded" />
+                      )}
+                      <div className="grid grid-cols-2 gap-3 text-sm">
+                        <div>
+                          <span className="text-muted-foreground">Estimated: </span>
+                          <span className="font-medium">
+                            ${idea.estimatedCost ? Number(idea.estimatedCost).toFixed(2) : "0.00"}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Actual: </span>
+                          <span className="font-medium">
+                            ${idea.actualCost ? Number(idea.actualCost).toFixed(2) : "—"}
+                          </span>
+                        </div>
                       </div>
-                      <div className="flex gap-2">
-                        <Button size="sm" onClick={() => handleSave(idea.id)} data-testid={`button-save-idea-${idea.id}`}>
-                          Save
-                        </Button>
+                      
+                      {editingIdea === idea.id ? (
+                        <div className="space-y-3 pt-2 border-t">
+                          <div>
+                            <Label htmlFor={`status-${idea.id}`}>Status</Label>
+                            <Select value={ideaStatus} onValueChange={setIdeaStatus}>
+                              <SelectTrigger data-testid={`select-idea-status-${idea.id}`}>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="pending">Pending</SelectItem>
+                                <SelectItem value="in_progress">In Progress</SelectItem>
+                                <SelectItem value="completed">Completed</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <Label htmlFor={`actual-cost-${idea.id}`}>Actual Cost ($)</Label>
+                            <Input
+                              id={`actual-cost-${idea.id}`}
+                              type="number"
+                              step="0.01"
+                              value={actualCost}
+                              onChange={(e) => setActualCost(e.target.value)}
+                              placeholder="0.00"
+                              data-testid={`input-actual-cost-${idea.id}`}
+                            />
+                          </div>
+                          <div className="flex gap-2">
+                            <Button size="sm" onClick={() => handleSave(idea.id)} data-testid={`button-save-idea-${idea.id}`}>
+                              Save
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setEditingIdea(null)}
+                              data-testid={`button-cancel-edit-${idea.id}`}
+                            >
+                              Cancel
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => setEditingIdea(null)}
-                          data-testid={`button-cancel-edit-${idea.id}`}
+                          onClick={() => startEditing(idea)}
+                          data-testid={`button-edit-idea-${idea.id}`}
                         >
-                          Cancel
+                          Update Progress
                         </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => startEditing(idea)}
-                      data-testid={`button-edit-idea-${idea.id}`}
-                    >
-                      Update Progress
-                    </Button>
-                  )}
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-8 text-muted-foreground">
+                <p>No ideas associated with this task yet.</p>
+                <p className="text-sm mt-2">Click "Add Ideas" to get started.</p>
+              </div>
+            )}
+          </>
         ) : (
-          <div className="text-center py-8 text-muted-foreground">
-            <p>No ideas associated with this task yet.</p>
-          </div>
+          <>
+            <div className="flex justify-between items-center mb-2">
+              <h3 className="text-sm font-medium">Select Ideas to Add</h3>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setShowAddIdeas(false);
+                  setSelectedNewIdeaIds([]);
+                }}
+                data-testid="button-cancel-add-ideas"
+              >
+                Cancel
+              </Button>
+            </div>
+
+            {availableIdeas && availableIdeas.length > 0 ? (
+              <div className="space-y-2 max-h-96 overflow-y-auto">
+                {availableIdeas.map((idea) => (
+                  <div
+                    key={idea.id}
+                    className="flex items-start space-x-2 p-3 rounded hover-elevate border"
+                    data-testid={`add-idea-option-${idea.id}`}
+                  >
+                    <Checkbox
+                      id={`new-idea-${idea.id}`}
+                      checked={selectedNewIdeaIds.includes(idea.id)}
+                      onCheckedChange={() => toggleNewIdeaSelection(idea.id)}
+                    />
+                    <div className="flex-1 space-y-1">
+                      <label
+                        htmlFor={`new-idea-${idea.id}`}
+                        className="text-sm font-medium leading-none cursor-pointer"
+                      >
+                        {idea.title}
+                      </label>
+                      {idea.description && (
+                        <p className="text-sm text-muted-foreground line-clamp-2">
+                          {idea.description}
+                        </p>
+                      )}
+                      {idea.estimatedCost && Number(idea.estimatedCost) > 0 && (
+                        <p className="text-xs text-muted-foreground">
+                          Est. Cost: ${Number(idea.estimatedCost).toFixed(2)}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-8 text-muted-foreground">
+                <p>No verified ideas available to add.</p>
+              </div>
+            )}
+
+            {availableIdeas && availableIdeas.length > 0 && (
+              <div className="flex justify-end gap-2 mt-4">
+                <Button
+                  onClick={handleAddIdeas}
+                  disabled={selectedNewIdeaIds.length === 0}
+                  data-testid="button-confirm-add-ideas"
+                >
+                  Add {selectedNewIdeaIds.length > 0 ? `(${selectedNewIdeaIds.length})` : ''} Ideas
+                </Button>
+              </div>
+            )}
+          </>
         )}
       </DialogContent>
     </Dialog>
