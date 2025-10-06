@@ -33,7 +33,7 @@ export default function TasksPage() {
   const [selectedIdeaIds, setSelectedIdeaIds] = useState<string[]>([]);
   const [costDescription, setCostDescription] = useState("");
   const [costAmount, setCostAmount] = useState("");
-  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [receiptFiles, setReceiptFiles] = useState<File[]>([]);
   const [vendorId, setVendorId] = useState("");
   const { user } = useAuth();
   const { currentAddressId } = useAddress();
@@ -118,7 +118,7 @@ export default function TasksPage() {
       setAddCostDialogOpen(false);
       setCostDescription("");
       setCostAmount("");
-      setReceiptFile(null);
+      setReceiptFiles([]);
       setVendorId("");
       toast({ title: "Cost added successfully" });
     },
@@ -162,9 +162,9 @@ export default function TasksPage() {
     if (vendorId) {
       formData.append("vendorId", vendorId);
     }
-    if (receiptFile) {
-      formData.append("receipt", receiptFile);
-    }
+    receiptFiles.forEach(file => {
+      formData.append("receipts", file);
+    });
 
     createCostMutation.mutate(formData);
   };
@@ -388,7 +388,7 @@ export default function TasksPage() {
             </div>
             <div>
               <Label htmlFor="vendor-select">Vendor (optional)</Label>
-              <Select value={vendorId} onValueChange={setVendorId}>
+              <Select value={vendorId || "_none"} onValueChange={(value) => setVendorId(value === "_none" ? "" : value)}>
                 <SelectTrigger id="vendor-select" data-testid="select-vendor">
                   <SelectValue placeholder="Select a vendor" />
                 </SelectTrigger>
@@ -403,14 +403,20 @@ export default function TasksPage() {
               </Select>
             </div>
             <div>
-              <Label htmlFor="receipt-file">Receipt (optional)</Label>
+              <Label htmlFor="receipt-file">Receipts (optional)</Label>
               <Input
                 id="receipt-file"
                 type="file"
                 accept="image/*,.pdf"
-                onChange={(e) => setReceiptFile(e.target.files?.[0] || null)}
+                multiple
+                onChange={(e) => setReceiptFiles(Array.from(e.target.files || []))}
                 data-testid="input-receipt-file"
               />
+              {receiptFiles.length > 0 && (
+                <p className="text-xs text-muted-foreground mt-1">
+                  {receiptFiles.length} file{receiptFiles.length > 1 ? 's' : ''} selected
+                </p>
+              )}
               </div>
               </div>
               <DialogFooter>

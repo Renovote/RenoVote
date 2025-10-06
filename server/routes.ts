@@ -1735,28 +1735,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/tasks/:taskId/costs", isAuthenticated, upload.single("receipt"), async (req, res) => {
+  app.post("/api/tasks/:taskId/costs", isAuthenticated, upload.array("receipts"), async (req, res) => {
     try {
-      let receiptUrl = req.body.receiptUrl;
+      const receiptUrls: string[] = [];
       
-      if (req.file) {
-        const filename = `receipts/${Date.now()}-${req.file.originalname}`;
-        await s3Client.send(
-          new PutObjectCommand({
-            Bucket: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!,
-            Key: filename,
-            Body: req.file.buffer,
-            ContentType: req.file.mimetype,
-          })
-        );
-        receiptUrl = `${process.env.R2_PUBLIC_URL}/${filename}`;
+      if (req.files && Array.isArray(req.files)) {
+        for (const file of req.files) {
+          const filename = `receipts/${Date.now()}-${file.originalname}`;
+          await s3Client.send(
+            new PutObjectCommand({
+              Bucket: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!,
+              Key: filename,
+              Body: file.buffer,
+              ContentType: file.mimetype,
+            })
+          );
+          receiptUrls.push(`${process.env.R2_PUBLIC_URL}/${filename}`);
+        }
       }
 
       const data = insertTaskCostSchema.parse({
         taskId: req.params.taskId,
         description: req.body.description,
         amount: req.body.amount,
-        receiptUrl,
+        vendorId: req.body.vendorId || null,
+        receiptUrls,
       });
       const cost = await storage.createTaskCost(data);
       res.json(cost);
