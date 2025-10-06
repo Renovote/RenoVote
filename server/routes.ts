@@ -2048,6 +2048,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.patch("/api/floorplan-rooms/:id", isAuthenticated, async (req, res) => {
+    try {
+      const data = insertFloorplanRoomSchema.partial().parse(req.body);
+      const room = await storage.updateFloorplanRoom(req.params.id, data);
+      res.json(room);
+    } catch (error) {
+      console.error("Error updating floorplan room:", error);
+      res.status(400).json({ message: "Failed to update floorplan room" });
+    }
+  });
+
+  app.delete("/api/floorplan-rooms/:id", isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteFloorplanRoom(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting floorplan room:", error);
+      res.status(500).json({ message: "Failed to delete floorplan room" });
+    }
+  });
+
   // Cost item routes
   app.get("/api/phases/:phaseId/cost-items", async (req, res) => {
     try {
