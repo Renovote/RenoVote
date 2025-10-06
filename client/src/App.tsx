@@ -34,8 +34,16 @@ import {
 } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AddressSwitcher } from "@/components/AddressSwitcher";
-import { LayoutDashboard, Layers, CheckSquare, Users, LogOut, UserCircle, Settings, Map, Lightbulb, DollarSign, Folder, Eye } from "lucide-react";
+import { LayoutDashboard, Layers, CheckSquare, Users, LogOut, UserCircle, Settings, Map, Lightbulb, DollarSign, Folder, Eye, History, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { VersionHistory } from "@/components/VersionHistory";
+import { PublishDialog } from "@/components/PublishDialog";
+import { SettingsPanel } from "@/components/SettingsPanel";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { useQuery } from "@tanstack/react-query";
+import type { Project, ProjectVisibilitySettings } from "@shared/schema";
+import { useAddress } from "@/contexts/AddressContext";
+import { useState } from "react";
 
 const menuItems = [
   { title: "Overview", icon: LayoutDashboard, path: "/dashboard" },
@@ -113,6 +121,73 @@ function AppSidebar() {
   );
 }
 
+function PreviewHeaderControls() {
+  const [publishDialogOpen, setPublishDialogOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { currentAddressId } = useAddress();
+  
+  const projectsQueryKey = currentAddressId 
+    ? [`/api/projects?addressId=${currentAddressId}`] 
+    : ["/api/projects"];
+  
+  const { data: projects } = useQuery<Project[]>({
+    queryKey: projectsQueryKey,
+  });
+
+  const currentProject = projects?.[0];
+  
+  const { data: visibilitySettings } = useQuery<ProjectVisibilitySettings>({
+    queryKey: ["/api/projects", currentProject?.id, "visibility-settings"],
+    enabled: !!currentProject,
+  });
+
+  if (!currentProject) return null;
+
+  return (
+    <div className="flex items-center gap-2">
+      <VersionHistory 
+        projectId={currentProject.id}
+        trigger={
+          <Button variant="ghost" size="icon" data-testid="button-history">
+            <History className="h-4 w-4" />
+          </Button>
+        }
+      />
+      
+      <Button 
+        variant="ghost" 
+        size="icon"
+        onClick={() => setPublishDialogOpen(true)}
+        data-testid="button-publish-header"
+      >
+        <Upload className="h-4 w-4" />
+      </Button>
+
+      <Sheet open={settingsOpen} onOpenChange={setSettingsOpen}>
+        <SheetTrigger asChild>
+          <Button variant="ghost" size="icon" data-testid="button-settings-header">
+            <Settings className="h-4 w-4" />
+          </Button>
+        </SheetTrigger>
+        <SheetContent className="w-96 overflow-auto">
+          <SheetHeader>
+            <SheetTitle>Public Showcase Settings</SheetTitle>
+          </SheetHeader>
+          <div className="mt-6">
+            <SettingsPanel projectId={currentProject.id} visibilitySettings={visibilitySettings} />
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      <PublishDialog
+        projectId={currentProject.id}
+        open={publishDialogOpen}
+        onOpenChange={setPublishDialogOpen}
+      />
+    </div>
+  );
+}
+
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
   const [location] = useLocation();
@@ -137,6 +212,7 @@ function Router() {
   // Pages that don't need address context
   const addressIndependentPages = ['/profile'];
   const showAddressSwitcher = !addressIndependentPages.includes(location);
+  const isPreviewPage = location === '/public-preview';
 
   return (
     <AddressProvider>
@@ -149,7 +225,10 @@ function Router() {
               <div className="flex-1 flex justify-center">
                 {showAddressSwitcher && <AddressSwitcher />}
               </div>
-              <ThemeToggle />
+              <div className="flex items-center gap-2">
+                {isPreviewPage && <PreviewHeaderControls />}
+                <ThemeToggle />
+              </div>
             </header>
             <main className="flex-1 overflow-auto">
               <Switch>
