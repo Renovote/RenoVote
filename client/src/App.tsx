@@ -34,11 +34,12 @@ import {
 } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AddressSwitcher } from "@/components/AddressSwitcher";
-import { LayoutDashboard, Layers, CheckSquare, Users, LogOut, UserCircle, Settings, Map, Lightbulb, DollarSign, Folder, Eye, History, Upload } from "lucide-react";
+import { LayoutDashboard, Layers, CheckSquare, Users, LogOut, UserCircle, Settings, Map, Lightbulb, DollarSign, Folder, Eye, History, Upload, ClipboardList } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { VersionHistory } from "@/components/VersionHistory";
 import { PublishDialog } from "@/components/PublishDialog";
 import { SettingsPanel } from "@/components/SettingsPanel";
+import { ProjectsManagementPanel } from "@/components/ProjectsManagementPanel";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useQuery } from "@tanstack/react-query";
 import type { Project, ProjectVisibilitySettings } from "@shared/schema";
@@ -124,6 +125,7 @@ function AppSidebar() {
 function PreviewHeaderControls() {
   const [publishDialogOpen, setPublishDialogOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [projectsManagementOpen, setProjectsManagementOpen] = useState(false);
   const { currentAddressId } = useAddress();
   
   const projectsQueryKey = currentAddressId 
@@ -145,6 +147,22 @@ function PreviewHeaderControls() {
 
   return (
     <div className="flex items-center gap-2">
+      <Sheet open={projectsManagementOpen} onOpenChange={setProjectsManagementOpen}>
+        <SheetTrigger asChild>
+          <Button variant="ghost" size="icon" data-testid="button-projects-management">
+            <ClipboardList className="h-4 w-4" />
+          </Button>
+        </SheetTrigger>
+        <SheetContent className="w-96 overflow-auto">
+          <SheetHeader>
+            <SheetTitle>Manage Projects</SheetTitle>
+          </SheetHeader>
+          <div className="mt-6">
+            {currentAddressId && <ProjectsManagementPanel addressId={currentAddressId} />}
+          </div>
+        </SheetContent>
+      </Sheet>
+
       <VersionHistory 
         projectId={currentProject.id}
         trigger={

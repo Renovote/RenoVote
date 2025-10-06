@@ -5,12 +5,16 @@ import type { Project, Phase, Idea } from "@shared/schema";
 import { PublishPreviewOverlay } from "@/components/PublishPreviewOverlay";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { Plus } from "lucide-react";
+import { Plus, Eye, EyeOff } from "lucide-react";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";
+import { useState } from "react";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { ProjectsManagementPanel } from "@/components/ProjectsManagementPanel";
 
 export default function PublicPreviewPage() {
   const { user } = useAuth();
   const { currentAddressId } = useAddress();
+  const [projectsManagementOpen, setProjectsManagementOpen] = useState(false);
 
   const projectsQueryKey = currentAddressId 
     ? [`/api/projects?addressId=${currentAddressId}`] 
@@ -21,7 +25,9 @@ export default function PublicPreviewPage() {
     enabled: !!user,
   });
 
-  const currentProject = projects?.[0];
+  const publicProjects = projects?.filter(p => p.isPublic) || [];
+  const hasPublicProjects = publicProjects.length > 0;
+  const currentProject = publicProjects[0];
 
   const { data: phases, isLoading: loadingPhases } = useQuery<Phase[]>({
     queryKey: ["/api/projects", currentProject?.id, "phases"],
@@ -52,7 +58,7 @@ export default function PublicPreviewPage() {
     );
   }
 
-  if (!currentProject) {
+  if (!projects || projects.length === 0) {
     return (
       <div className="p-6 bg-background">
         <div className="text-center py-12 text-muted-foreground">
@@ -66,6 +72,54 @@ export default function PublicPreviewPage() {
               </Button>
             }
           />
+        </div>
+      </div>
+    );
+  }
+
+  if (!hasPublicProjects) {
+    return (
+      <div className="relative h-full w-full">
+        {/* Grayed out preview in background */}
+        <div className="absolute inset-0 opacity-20 pointer-events-none">
+          <PublishPreviewOverlay projectId={projects[0].id} phases={phases} ideas={ideas as Idea[]} />
+        </div>
+
+        {/* Overlay message */}
+        <div className="absolute inset-0 flex items-center justify-center bg-background/80 backdrop-blur-sm">
+          <div className="max-w-md p-8 text-center space-y-4">
+            <div className="flex justify-center">
+              <div className="rounded-full bg-muted p-4">
+                <EyeOff className="h-8 w-8 text-muted-foreground" />
+              </div>
+            </div>
+            
+            <h2 className="text-2xl font-semibold" data-testid="text-no-public-projects">
+              No Public Projects
+            </h2>
+            
+            <p className="text-muted-foreground">
+              You have {projects.length} {projects.length === 1 ? 'project' : 'projects'} in this address, 
+              but none are set to public. Make a project public to see it in the preview showcase.
+            </p>
+
+            <Sheet open={projectsManagementOpen} onOpenChange={setProjectsManagementOpen}>
+              <SheetTrigger asChild>
+                <Button variant="default" data-testid="button-make-public">
+                  <Eye className="h-4 w-4 mr-2" />
+                  Make a Project Public
+                </Button>
+              </SheetTrigger>
+              <SheetContent className="w-96 overflow-auto">
+                <SheetHeader>
+                  <SheetTitle>Manage Projects</SheetTitle>
+                </SheetHeader>
+                <div className="mt-6">
+                  {currentAddressId && <ProjectsManagementPanel addressId={currentAddressId} />}
+                </div>
+              </SheetContent>
+            </Sheet>
+          </div>
         </div>
       </div>
     );
