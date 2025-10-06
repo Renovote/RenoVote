@@ -6,23 +6,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { MapPin } from "lucide-react";
-import { apiRequest, queryClient } from "@/lib/queryClient";
-import { useToast } from "@/hooks/use-toast";
+import { queryClient } from "@/lib/queryClient";
 import { useAddress } from "@/contexts/AddressContext";
 
 export function AddressSwitcher() {
-  const { toast } = useToast();
   const { currentAddressId, setCurrentAddressId, currentAddress, addresses, isLoading } = useAddress();
 
-  const handleAddressChange = async (addressId: string) => {
+  const handleAddressChange = (addressId: string) => {
     setCurrentAddressId(addressId);
-    try {
-      await apiRequest("POST", `/api/addresses/${addressId}/set-default`);
-      queryClient.invalidateQueries({ queryKey: ["/api/addresses"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
-    } catch (error) {
-      toast({ title: "Failed to switch address", variant: "destructive" });
-    }
+    queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
   };
 
   if (isLoading || !addresses || addresses.length === 0 || !currentAddressId) {
