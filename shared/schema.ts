@@ -295,6 +295,8 @@ export const floorplanRooms = pgTable("floorplan_rooms", {
   name: varchar("name", { length: 255 }).notNull(),
   x: decimal("x", { precision: 5, scale: 2 }).notNull(),
   y: decimal("y", { precision: 5, scale: 2 }).notNull(),
+  polygon: jsonb("polygon"), // Array of {x, y} coordinates for the room shape
+  color: varchar("color", { length: 20 }).default("#3b82f6"), // Background color for the room
   phaseId: varchar("phase_id").references(() => phases.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").defaultNow(),
 });
