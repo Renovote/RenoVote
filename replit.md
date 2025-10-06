@@ -37,7 +37,7 @@ PostgreSQL, accessed via Neon serverless driver, serves as the primary database.
 - **Public/Private Visibility**: `isPublic` flag on projects, phases, and ideas, defaulting to private, gives fine-grained control over what content is visible on the public showcase.
 - **Interactive Timeline Scrubber**: Visualizes project phases and ideas chronologically, allowing users to "time-travel" through the project's evolution, with dynamic coloring and budget display based on the selected date.
 - **Redesigned Public Landing Page**: Features an interactive floorplan for filtering ideas by room, and organized sections for "Before," "Current," and "Planned" ideas.
-- **Direct Public Preview**: The Public Preview page (`/preview`) now shows the public showcase directly without intermediate buttons. Floating controls in the top-right provide full-screen toggle and settings access. The settings panel includes version history for backup/restore functionality and visibility controls.
+- **Direct Public Preview with Header Controls**: The Public Preview page (`/public-preview`) shows the public showcase directly without intermediate buttons or floating controls. Preview-specific controls (version history, publish, and settings) are integrated into the main application header next to the address switcher, appearing only when viewing the preview page.
 - **In-Place Project Creation**: A reusable `CreateProjectDialog` component allows users to create projects from any page without navigation, improving workflow continuity across dashboard pages.
 
 ## External Dependencies
