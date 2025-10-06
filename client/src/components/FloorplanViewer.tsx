@@ -2,14 +2,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ZoomIn, ZoomOut, Maximize2, Upload, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { FloorplanRoom, Project } from "@shared/schema";
+import { PolygonDrawingTool } from "@/components/PolygonDrawingTool";
 import floorplanImage from "@assets/generated_images/Sample_floorplan_blueprint_0c137d7a.png";
 
 interface FloorplanViewerProps {
@@ -17,11 +16,14 @@ interface FloorplanViewerProps {
   onRoomClick?: (roomName: string) => void;
 }
 
+interface Point {
+  x: number;
+  y: number;
+}
+
 export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps) {
   const [zoom, setZoom] = useState(1);
   const [addingRoom, setAddingRoom] = useState(false);
-  const [newRoomName, setNewRoomName] = useState("");
-  const [clickPosition, setClickPosition] = useState<{ x: number; y: number } | null>(null);
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
   const imageRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -76,7 +78,11 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
   });
 
   const addRoomMutation = useMutation({
-    mutationFn: async (data: { name: string; x: number; y: number }) => {
+    mutationFn: async (data: { name: string; polygon: Point[]; color: string }) => {
+      // Calculate centroid for x, y
+      const centroidX = data.polygon.reduce((sum, p) => sum + p.x, 0) / data.polygon.length;
+      const centroidY = data.polygon.reduce((sum, p) => sum + p.y, 0) / data.polygon.length;
+      
       const response = await fetch("/api/floorplan-rooms", {
         method: "POST",
         credentials: "include",
@@ -84,8 +90,10 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
         body: JSON.stringify({
           projectId,
           name: data.name,
-          x: String(data.x),
-          y: String(data.y),
+          x: String(centroidX),
+          y: String(centroidY),
+          polygon: data.polygon,
+          color: data.color,
         }),
       });
       if (!response.ok) throw new Error("Failed to add room");
@@ -95,45 +103,34 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "floorplan-rooms"] });
       toast({
         title: "Room added",
-        description: "Room marker has been added to the floorplan.",
+        description: "Room has been added to the floorplan.",
       });
-      setNewRoomName("");
-      setClickPosition(null);
       setAddingRoom(false);
     },
     onError: () => {
       toast({
         variant: "destructive",
         title: "Error",
-        description: "Failed to add room marker. Please try again.",
+        description: "Failed to add room. Please try again.",
       });
     },
   });
 
-  const handleFloorplanClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!addingRoom || !imageRef.current) return;
-    
-    const rect = imageRef.current.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * 100;
-    const y = ((e.clientY - rect.top) / rect.height) * 100;
-    
-    setClickPosition({ x, y });
-  };
-
-  const handleAddRoom = () => {
-    if (clickPosition && newRoomName.trim()) {
-      addRoomMutation.mutate({
-        name: newRoomName.trim(),
-        x: clickPosition.x,
-        y: clickPosition.y,
-      });
-    }
+  const handleRoomComplete = (points: Point[], name: string, color: string) => {
+    addRoomMutation.mutate({ name, polygon: points, color });
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       uploadFloorplanMutation.mutate(file);
+    }
+  };
+
+  const handleRoomPolygonClick = (e: React.MouseEvent, room: FloorplanRoom) => {
+    if (onRoomClick) {
+      e.stopPropagation();
+      onRoomClick(room.name);
     }
   };
 
@@ -202,11 +199,7 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
           <Button 
             variant={addingRoom ? "default" : "outline"}
             size="sm"
-            onClick={() => {
-              setAddingRoom(!addingRoom);
-              setClickPosition(null);
-              setNewRoomName("");
-            }}
+            onClick={() => setAddingRoom(!addingRoom)}
             data-testid="button-add-room"
           >
             <Plus className="h-4 w-4 mr-2" />
@@ -216,70 +209,96 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
       </CardHeader>
       
       <CardContent>
-        {addingRoom && (
-          <div className="mb-4 p-4 bg-muted rounded-lg">
-            <p className="text-sm text-muted-foreground mb-3">
-              {clickPosition ? "Enter room name:" : "Click on the floorplan to place a room marker"}
-            </p>
-            {clickPosition && (
-              <div className="flex gap-2">
-                <Input
-                  placeholder="e.g., Kitchen"
-                  value={newRoomName}
-                  onChange={(e) => setNewRoomName(e.target.value)}
-                  onKeyPress={(e) => e.key === "Enter" && handleAddRoom()}
-                  data-testid="input-room-name"
-                />
-                <Button onClick={handleAddRoom} disabled={!newRoomName.trim()} data-testid="button-confirm-room">
-                  Add
-                </Button>
-                <Button variant="outline" onClick={() => { setClickPosition(null); setNewRoomName(""); }}>
-                  Cancel
-                </Button>
-              </div>
-            )}
-          </div>
-        )}
-
         <div 
           ref={imageRef}
-          className={`relative w-full aspect-video bg-muted rounded-lg overflow-hidden ${addingRoom ? 'cursor-crosshair' : ''}`}
-          onClick={handleFloorplanClick}
+          className="relative w-full aspect-video bg-muted rounded-lg overflow-hidden"
         >
           <div 
             className="transition-transform duration-300"
             style={{ transform: `scale(${zoom})` }}
           >
-            <img
-              src={floorplanUrl}
-              alt="Floorplan"
-              className="w-full h-full object-contain"
-            />
-            
-            {rooms && rooms.map((room) => (
-              <div
-                key={room.id}
-                className="absolute transform -translate-x-1/2 -translate-y-1/2 cursor-pointer hover-elevate active-elevate-2 transition-all"
-                style={{ 
-                  left: `${room.x}%`, 
-                  top: `${room.y}%`,
-                }}
-                onClick={(e) => {
-                  if (onRoomClick) {
-                    e.stopPropagation();
-                    onRoomClick(room.name);
-                  }
-                }}
-                data-testid={`marker-room-${room.id}`}
-              >
-                <div className="flex flex-col items-center gap-1">
-                  <div className="h-3 w-3 rounded-full bg-primary border-2 border-white shadow-lg" />
-                  <Badge variant="secondary" className="text-xs whitespace-nowrap shadow-md">
-                    {room.name}
-                  </Badge>
-                </div>
-              </div>
-            ))}
+            {/* SVG Container with floorplan image */}
+            <svg 
+              viewBox="0 0 100 100" 
+              preserveAspectRatio="xMidYMid meet"
+              className="w-full h-full"
+            >
+              {/* Embed the floorplan image */}
+              <image
+                href={floorplanUrl}
+                x="0"
+                y="0"
+                width="100"
+                height="100"
+                preserveAspectRatio="xMidYMid slice"
+              />
+              
+              {/* Render room polygons */}
+              {rooms && rooms.map((room) => {
+                const polygon = room.polygon as Point[] | null;
+                if (!polygon || polygon.length < 3) {
+                  // Fallback for old point-based rooms
+                  return (
+                    <g key={room.id}>
+                      <circle
+                        cx={Number(room.x)}
+                        cy={Number(room.y)}
+                        r="1.5"
+                        fill={room.color || "#3b82f6"}
+                        stroke="white"
+                        strokeWidth="0.3"
+                        className="cursor-pointer hover-elevate"
+                        onClick={(e) => handleRoomPolygonClick(e as any, room)}
+                        data-testid={`marker-room-${room.id}`}
+                      />
+                      <text
+                        x={Number(room.x)}
+                        y={Number(room.y) - 2}
+                        textAnchor="middle"
+                        className="text-xs fill-foreground pointer-events-none"
+                        fontSize="2"
+                      >
+                        {room.name}
+                      </text>
+                    </g>
+                  );
+                }
+                
+                return (
+                  <g key={room.id}>
+                    <polygon
+                      points={polygon.map(p => `${p.x},${p.y}`).join(' ')}
+                      fill={room.color || "#3b82f6"}
+                      fillOpacity="0.3"
+                      stroke={room.color || "#3b82f6"}
+                      strokeWidth="0.5"
+                      className="cursor-pointer transition-all hover:fill-opacity-50"
+                      onClick={(e) => handleRoomPolygonClick(e as any, room)}
+                      data-testid={`polygon-room-${room.id}`}
+                    />
+                    <text
+                      x={Number(room.x)}
+                      y={Number(room.y)}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      className="fill-foreground pointer-events-none font-semibold"
+                      fontSize="2.5"
+                    >
+                      {room.name}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+
+            {/* Drawing tool overlay */}
+            {addingRoom && (
+              <PolygonDrawingTool
+                imageRef={imageRef}
+                onComplete={handleRoomComplete}
+                onCancel={() => setAddingRoom(false)}
+              />
+            )}
           </div>
         </div>
       </CardContent>
