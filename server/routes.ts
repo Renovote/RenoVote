@@ -37,6 +37,8 @@ import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import multer from "multer";
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import axios from "axios";
+import * as cheerio from "cheerio";
 
 const s3Client = new S3Client({
   region: "auto",
@@ -189,6 +191,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error setting default address:", error);
       res.status(500).json({ message: "Failed to set default address" });
+    }
+  });
+
+  // URL Scraper route
+  app.post("/api/scrape-url", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const { url } = req.body;
+      
+      if (!url) {
+        return res.status(400).json({ message: "URL is required" });
+      }
+
+      // Fetch the webpage
+      const response = await axios.get(url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+        },
+        timeout: 10000,
+      });
+
+      const html = response.data;
+      const $ = cheerio.load(html);
+
+      // Extract metadata
+      let title = $('meta[property="og:title"]').attr('content') || 
+                  $('meta[name="twitter:title"]').attr('content') || 
+                  $('title').text() || 
+                  '';
+
+      let description = $('meta[property="og:description"]').attr('content') || 
+                        $('meta[name="twitter:description"]').attr('content') || 
+                        $('meta[name="description"]').attr('content') || 
+                        '';
+
+      let imageUrl = $('meta[property="og:image"]').attr('content') || 
+                     $('meta[name="twitter:image"]').attr('content') || 
+                     '';
+
+      // Clean up title and description
+      title = title.trim();
+      description = description.trim();
+
+      res.json({
+        title,
+        description,
+        imageUrl,
+      });
+    } catch (error: any) {
+      console.error("Error scraping URL:", error);
+      res.status(500).json({ 
+        message: "Failed to scrape URL", 
+        error: error.message 
+      });
     }
   });
 

@@ -99,6 +99,9 @@ export function IdeaCard({
   });
   const [newRoomName, setNewRoomName] = useState("");
   const [image, setImage] = useState<File | null>(null);
+  const [scrapedImageUrl, setScrapedImageUrl] = useState<string>("");
+  const [urlToScrape, setUrlToScrape] = useState("");
+  const [isScrapingUrl, setIsScrapingUrl] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const { inPreviewMode, onEditIdea } = usePreviewMode();
@@ -190,6 +193,57 @@ export function IdeaCard({
       });
     },
   });
+
+  const handleScrapeUrl = async () => {
+    if (!urlToScrape.trim()) {
+      toast({
+        variant: "destructive",
+        title: "URL required",
+        description: "Please enter a URL to scrape.",
+      });
+      return;
+    }
+
+    setIsScrapingUrl(true);
+
+    try {
+      const response = await fetch("/api/scrape-url", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: urlToScrape }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to scrape URL");
+      }
+
+      const data = await response.json();
+
+      setFormData((prev) => ({
+        ...prev,
+        title: data.title || prev.title,
+        description: data.description || prev.description,
+      }));
+
+      if (data.imageUrl) {
+        setScrapedImageUrl(data.imageUrl);
+      }
+
+      toast({
+        title: "URL scraped successfully",
+        description: "Title, description, and image have been extracted.",
+      });
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Scraping failed",
+        description: "Unable to extract data from the URL. Please try manually.",
+      });
+    } finally {
+      setIsScrapingUrl(false);
+    }
+  };
 
   const updateIdeaMutation = useMutation({
     mutationFn: async (data: FormData) => {
@@ -344,6 +398,8 @@ export function IdeaCard({
     
     if (image) {
       data.append("image", image);
+    } else if (scrapedImageUrl) {
+      data.append("imageUrl", scrapedImageUrl);
     }
 
     // Check if we're marking the idea as public and if the parent phase is private
@@ -555,6 +611,31 @@ export function IdeaCard({
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
+              <Label htmlFor="url">Import from URL (optional)</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="url"
+                  type="url"
+                  placeholder="https://example.com/product"
+                  value={urlToScrape}
+                  onChange={(e) => setUrlToScrape(e.target.value)}
+                  data-testid="input-edit-scrape-url"
+                />
+                <Button
+                  type="button"
+                  onClick={handleScrapeUrl}
+                  disabled={isScrapingUrl || !urlToScrape.trim()}
+                  data-testid="button-edit-scrape-url"
+                >
+                  {isScrapingUrl ? "Scraping..." : "Import"}
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Paste a URL to automatically extract title, description, and image
+              </p>
+            </div>
+
+            <div className="space-y-2">
               <Label htmlFor="edit-title">Title</Label>
               <Input
                 id="edit-title"
@@ -587,15 +668,34 @@ export function IdeaCard({
                 className="hidden"
                 onChange={handleImageChange}
               />
-              <div 
-                className="border-2 border-dashed border-border rounded-lg p-6 text-center hover-elevate cursor-pointer transition-all"
-                onClick={handleImageClick}
-              >
-                <Upload className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
-                <p className="text-sm text-muted-foreground">
-                  {image ? image.name : "Click to upload new image (optional)"}
-                </p>
-              </div>
+              {scrapedImageUrl && !image ? (
+                <div className="space-y-2">
+                  <img 
+                    src={scrapedImageUrl} 
+                    alt="Scraped preview" 
+                    className="w-full h-48 object-cover rounded-lg"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setScrapedImageUrl("")}
+                    data-testid="button-edit-remove-scraped-image"
+                  >
+                    Remove Image
+                  </Button>
+                </div>
+              ) : (
+                <div 
+                  className="border-2 border-dashed border-border rounded-lg p-6 text-center hover-elevate cursor-pointer transition-all"
+                  onClick={handleImageClick}
+                >
+                  <Upload className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
+                  <p className="text-sm text-muted-foreground">
+                    {image ? image.name : "Click to upload new image (optional)"}
+                  </p>
+                </div>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -788,11 +888,14 @@ export function IdeaCard({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="_none">No Task</SelectItem>
-                {availableTasks?.map((task) => (
-                  <SelectItem key={task.id} value={task.id}>
-                    {task.name}
-                  </SelectItem>
-                ))}
+                {availableTasks?.map((task) => {
+                  const taskPhase = phases?.find(p => p.id === task.phaseId);
+                  return (
+                    <SelectItem key={task.id} value={task.id}>
+                      {task.name} {taskPhase && `(${taskPhase.name})`}
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
             </Select>
           </div>

@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import type { FloorplanRoom } from "@shared/schema";
+import type { FloorplanRoom, Task } from "@shared/schema";
 
 interface AddIdeaDialogProps {
   projectId?: string;
@@ -39,6 +39,7 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
     description: "",
     estimatedCost: "",
     selectedRooms: [] as string[],
+    taskId: "",
     isPublic: false,
     verified: false,
     startDate: "",
@@ -46,6 +47,9 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
   });
   const [newRoomName, setNewRoomName] = useState("");
   const [image, setImage] = useState<File | null>(null);
+  const [scrapedImageUrl, setScrapedImageUrl] = useState<string>("");
+  const [urlToScrape, setUrlToScrape] = useState("");
+  const [isScrapingUrl, setIsScrapingUrl] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
@@ -56,6 +60,18 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
         credentials: "include",
       });
       if (!response.ok) throw new Error("Failed to fetch rooms");
+      return response.json();
+    },
+    enabled: !!projectId,
+  });
+
+  const { data: tasks } = useQuery<Task[]>({
+    queryKey: ["/api/projects", projectId, "tasks"],
+    queryFn: async () => {
+      const response = await fetch(`/api/projects/${projectId}/tasks`, {
+        credentials: "include",
+      });
+      if (!response.ok) throw new Error("Failed to fetch tasks");
       return response.json();
     },
     enabled: !!projectId,
@@ -84,12 +100,15 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
         description: "", 
         estimatedCost: "", 
         selectedRooms: [],
+        taskId: "",
         isPublic: false,
         verified: false,
         startDate: "",
         endDate: "",
       });
       setImage(null);
+      setScrapedImageUrl("");
+      setUrlToScrape("");
     },
     onError: () => {
       toast({
@@ -99,6 +118,57 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
       });
     },
   });
+
+  const handleScrapeUrl = async () => {
+    if (!urlToScrape.trim()) {
+      toast({
+        variant: "destructive",
+        title: "URL required",
+        description: "Please enter a URL to scrape.",
+      });
+      return;
+    }
+
+    setIsScrapingUrl(true);
+
+    try {
+      const response = await fetch("/api/scrape-url", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: urlToScrape }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to scrape URL");
+      }
+
+      const data = await response.json();
+
+      setFormData((prev) => ({
+        ...prev,
+        title: data.title || prev.title,
+        description: data.description || prev.description,
+      }));
+
+      if (data.imageUrl) {
+        setScrapedImageUrl(data.imageUrl);
+      }
+
+      toast({
+        title: "URL scraped successfully",
+        description: "Title, description, and image have been extracted.",
+      });
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Scraping failed",
+        description: "Unable to extract data from the URL. Please try manually.",
+      });
+    } finally {
+      setIsScrapingUrl(false);
+    }
+  };
 
   const addRoomMutation = useMutation({
     mutationFn: async (name: string) => {
@@ -170,8 +240,14 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
     data.append("startDate", formData.startDate || "");
     data.append("endDate", formData.endDate || "");
     
+    if (formData.taskId) {
+      data.append("taskId", formData.taskId);
+    }
+    
     if (image) {
       data.append("image", image);
+    } else if (scrapedImageUrl) {
+      data.append("imageUrl", scrapedImageUrl);
     }
 
     createIdeaMutation.mutate(data);
@@ -229,6 +305,31 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div className="space-y-2">
+                <Label htmlFor="url">Import from URL (optional)</Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="url"
+                    type="url"
+                    placeholder="https://example.com/product"
+                    value={urlToScrape}
+                    onChange={(e) => setUrlToScrape(e.target.value)}
+                    data-testid="input-scrape-url"
+                  />
+                  <Button
+                    type="button"
+                    onClick={handleScrapeUrl}
+                    disabled={isScrapingUrl || !urlToScrape.trim()}
+                    data-testid="button-scrape-url"
+                  >
+                    {isScrapingUrl ? "Scraping..." : "Import"}
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Paste a URL to automatically extract title, description, and image
+                </p>
+              </div>
+
+              <div className="space-y-2">
                 <Label htmlFor="title">Title *</Label>
                 <Input
                   id="title"
@@ -261,15 +362,34 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
                   className="hidden"
                   onChange={handleImageChange}
                 />
-                <div 
-                  className="border-2 border-dashed border-border rounded-lg p-6 text-center hover-elevate cursor-pointer transition-all"
-                  onClick={handleImageClick}
-                >
-                  <Upload className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
-                  <p className="text-sm text-muted-foreground">
-                    {image ? image.name : "Click to upload or drag and drop"}
-                  </p>
-                </div>
+                {scrapedImageUrl && !image ? (
+                  <div className="space-y-2">
+                    <img 
+                      src={scrapedImageUrl} 
+                      alt="Scraped preview" 
+                      className="w-full h-48 object-cover rounded-lg"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setScrapedImageUrl("")}
+                      data-testid="button-remove-scraped-image"
+                    >
+                      Remove Image
+                    </Button>
+                  </div>
+                ) : (
+                  <div 
+                    className="border-2 border-dashed border-border rounded-lg p-6 text-center hover-elevate cursor-pointer transition-all"
+                    onClick={handleImageClick}
+                  >
+                    <Upload className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
+                    <p className="text-sm text-muted-foreground">
+                      {image ? image.name : "Click to upload or drag and drop"}
+                    </p>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-2">
@@ -283,6 +403,25 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
                   data-testid="input-idea-cost"
                 />
               </div>
+
+              {tasks && tasks.length > 0 && (
+                <div className="space-y-2">
+                  <Label htmlFor="task">Assign to Task (optional)</Label>
+                  <Select value={formData.taskId || "_none"} onValueChange={(value) => setFormData({ ...formData, taskId: value === "_none" ? "" : value })}>
+                    <SelectTrigger id="task" data-testid="select-idea-task">
+                      <SelectValue placeholder="Select a task" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="_none">No Task</SelectItem>
+                      {tasks.map((task) => (
+                        <SelectItem key={task.id} value={task.id}>
+                          {task.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">

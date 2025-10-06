@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Upload, DollarSign, Calendar, Image as ImageIcon, X } from "lucide-react";
+import { Plus, Upload, DollarSign, Calendar, Image as ImageIcon, X, Edit } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
@@ -24,6 +24,7 @@ export default function TasksPage() {
   const [addCostDialogOpen, setAddCostDialogOpen] = useState(false);
   const [taskIdeasDialogOpen, setTaskIdeasDialogOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [taskName, setTaskName] = useState("");
   const [taskDescription, setTaskDescription] = useState("");
   const [taskPhaseId, setTaskPhaseId] = useState("");
@@ -31,6 +32,7 @@ export default function TasksPage() {
   const [taskStartDate, setTaskStartDate] = useState("");
   const [taskEndDate, setTaskEndDate] = useState("");
   const [selectedIdeaIds, setSelectedIdeaIds] = useState<string[]>([]);
+  const [selectedRoomIds, setSelectedRoomIds] = useState<string[]>([]);
   const [costDescription, setCostDescription] = useState("");
   const [costAmount, setCostAmount] = useState("");
   const [receiptFiles, setReceiptFiles] = useState<File[]>([]);
@@ -70,6 +72,11 @@ export default function TasksPage() {
     enabled: !!currentProject,
   });
 
+  const { data: rooms } = useQuery<any[]>({
+    queryKey: ["/api/projects", currentProject?.id, "floorplan-rooms"],
+    enabled: !!currentProject && addTaskDialogOpen,
+  });
+
   const createTaskMutation = useMutation({
     mutationFn: async (data: { name: string; description: string; phaseId: string; projectId: string; status: string; startDate?: string; endDate?: string; ideaIds: string[] }) => {
       const response = await apiRequest("POST", "/api/tasks", data);
@@ -90,6 +97,7 @@ export default function TasksPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "ideas"] });
       queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "verified-ideas"] });
       setAddTaskDialogOpen(false);
+      setEditingTask(null);
       setTaskName("");
       setTaskDescription("");
       setTaskPhaseId("");
@@ -101,6 +109,29 @@ export default function TasksPage() {
     },
     onError: () => {
       toast({ title: "Failed to create task", variant: "destructive" });
+    },
+  });
+
+  const updateTaskMutation = useMutation({
+    mutationFn: async (data: { id: string; name: string; description: string; phaseId: string; status: string; startDate?: string; endDate?: string }) => {
+      const response = await apiRequest("PATCH", `/api/tasks/${data.id}`, data);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "tasks"] });
+      setAddTaskDialogOpen(false);
+      setEditingTask(null);
+      setTaskName("");
+      setTaskDescription("");
+      setTaskPhaseId("");
+      setTaskStatus("pending");
+      setTaskStartDate("");
+      setTaskEndDate("");
+      setSelectedIdeaIds([]);
+      toast({ title: "Task updated successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to update task", variant: "destructive" });
     },
   });
 
@@ -127,22 +158,110 @@ export default function TasksPage() {
     },
   });
 
-  const handleCreateTask = () => {
+  const handleEditTask = async (task: Task) => {
+    setEditingTask(task);
+    setTaskName(task.name);
+    setTaskDescription(task.description || "");
+    setTaskPhaseId(task.phaseId);
+    setTaskStatus(task.status);
+    setTaskStartDate(task.startDate ? new Date(task.startDate).toISOString().split('T')[0] : "");
+    setTaskEndDate(task.endDate ? new Date(task.endDate).toISOString().split('T')[0] : "");
+    
+    try {
+      const response = await fetch(`/api/tasks/${task.id}/rooms`);
+      if (response.ok) {
+        const taskRooms = await response.json();
+        setSelectedRoomIds(taskRooms.map((tr: any) => tr.roomId));
+      }
+    } catch (error) {
+      console.error("Failed to fetch task rooms:", error);
+    }
+    
+    setAddTaskDialogOpen(true);
+  };
+
+  const handleCreateTask = async () => {
     if (!currentProject || !taskName || !taskPhaseId) return;
     
-    const data: any = {
-      name: taskName,
-      description: taskDescription,
-      phaseId: taskPhaseId,
-      projectId: currentProject.id,
-      status: taskStatus,
-      ideaIds: selectedIdeaIds,
-    };
+    if (editingTask) {
+      const data: any = {
+        id: editingTask.id,
+        name: taskName,
+        description: taskDescription,
+        phaseId: taskPhaseId,
+        status: taskStatus,
+      };
 
-    if (taskStartDate) data.startDate = new Date(taskStartDate).toISOString();
-    if (taskEndDate) data.endDate = new Date(taskEndDate).toISOString();
+      if (taskStartDate) data.startDate = new Date(taskStartDate).toISOString();
+      if (taskEndDate) data.endDate = new Date(taskEndDate).toISOString();
 
-    createTaskMutation.mutate(data);
+      try {
+        await updateTaskMutation.mutateAsync(data);
+        
+        const existingRooms = await fetch(`/api/tasks/${editingTask.id}/rooms`).then(r => r.json());
+        const existingRoomIds = existingRooms.map((tr: any) => tr.roomId);
+        
+        const roomsToAdd = selectedRoomIds.filter(id => !existingRoomIds.includes(id));
+        const roomsToRemove = existingRoomIds.filter((id: string) => !selectedRoomIds.includes(id));
+        
+        await Promise.all([
+          ...roomsToAdd.map(roomId => 
+            fetch(`/api/tasks/${editingTask.id}/rooms`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ roomId }),
+              credentials: 'include',
+            })
+          ),
+          ...roomsToRemove.map((roomId: string) => {
+            const roomToDelete = existingRooms.find((r: any) => r.roomId === roomId);
+            if (roomToDelete) {
+              return fetch(`/api/task-rooms/${roomToDelete.id}`, {
+                method: 'DELETE',
+                credentials: 'include',
+              });
+            }
+            return Promise.resolve();
+          }),
+        ]);
+        
+        queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject.id, "tasks"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/tasks", editingTask.id, "rooms"] });
+        
+        toast({ title: "Task updated successfully" });
+        setAddTaskDialogOpen(false);
+      } catch (error) {
+        console.error("Failed to update task:", error);
+        toast({ title: "Failed to update task", variant: "destructive" });
+      }
+    } else {
+      const data: any = {
+        name: taskName,
+        description: taskDescription,
+        phaseId: taskPhaseId,
+        projectId: currentProject.id,
+        status: taskStatus,
+        ideaIds: selectedIdeaIds,
+      };
+
+      if (taskStartDate) data.startDate = new Date(taskStartDate).toISOString();
+      if (taskEndDate) data.endDate = new Date(taskEndDate).toISOString();
+
+      const task = await createTaskMutation.mutateAsync(data);
+      
+      if (selectedRoomIds.length > 0) {
+        await Promise.all(
+          selectedRoomIds.map(roomId =>
+            fetch(`/api/tasks/${task.id}/rooms`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ roomId }),
+              credentials: 'include',
+            })
+          )
+        );
+      }
+    }
   };
   
   const toggleIdeaSelection = (ideaId: string) => {
@@ -213,6 +332,7 @@ export default function TasksPage() {
             <TaskCard 
               key={task.id} 
               task={task} 
+              onEdit={handleEditTask}
               onAddCost={(t) => { setSelectedTask(t); setAddCostDialogOpen(true); }}
               onViewIdeas={(t) => { setSelectedTask(t); setTaskIdeasDialogOpen(true); }}
             />
@@ -226,11 +346,24 @@ export default function TasksPage() {
 
       {currentProject && (
         <>
-          <Dialog open={addTaskDialogOpen} onOpenChange={setAddTaskDialogOpen}>
+          <Dialog open={addTaskDialogOpen} onOpenChange={(open) => {
+            setAddTaskDialogOpen(open);
+            if (!open) {
+              setEditingTask(null);
+              setTaskName("");
+              setTaskDescription("");
+              setTaskPhaseId("");
+              setTaskStatus("pending");
+              setTaskStartDate("");
+              setTaskEndDate("");
+              setSelectedIdeaIds([]);
+              setSelectedRoomIds([]);
+            }
+          }}>
             <DialogContent data-testid="dialog-add-task">
               <DialogHeader>
-                <DialogTitle>Add New Task</DialogTitle>
-                <DialogDescription>Create a new task for your renovation project</DialogDescription>
+                <DialogTitle>{editingTask ? "Edit Task" : "Add New Task"}</DialogTitle>
+                <DialogDescription>{editingTask ? "Update the task details" : "Create a new task for your renovation project"}</DialogDescription>
               </DialogHeader>
               <div className="space-y-4">
             <div>
@@ -304,7 +437,43 @@ export default function TasksPage() {
               </div>
               </div>
               
-              {verifiedIdeas && verifiedIdeas.length > 0 && (
+              {rooms && rooms.length > 0 && (
+                <div>
+                  <Label>Assign to Rooms (optional)</Label>
+                  <p className="text-sm text-muted-foreground mb-2">
+                    Select rooms where this task will be performed
+                  </p>
+                  <div className="space-y-2">
+                    {rooms.map((room: any) => (
+                      <div
+                        key={room.id}
+                        className="flex items-center space-x-2"
+                        data-testid={`room-checkbox-${room.id}`}
+                      >
+                        <Checkbox
+                          id={`room-${room.id}`}
+                          checked={selectedRoomIds.includes(room.id)}
+                          onCheckedChange={(checked) => {
+                            if (checked) {
+                              setSelectedRoomIds([...selectedRoomIds, room.id]);
+                            } else {
+                              setSelectedRoomIds(selectedRoomIds.filter(id => id !== room.id));
+                            }
+                          }}
+                        />
+                        <label
+                          htmlFor={`room-${room.id}`}
+                          className="text-sm font-medium leading-none cursor-pointer"
+                        >
+                          {room.name}
+                        </label>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              
+              {!editingTask && verifiedIdeas && verifiedIdeas.length > 0 && (
                 <div>
                   <Label>Add Verified Ideas</Label>
                   <p className="text-sm text-muted-foreground mb-2">
@@ -351,7 +520,7 @@ export default function TasksPage() {
                   Cancel
                 </Button>
                 <Button onClick={handleCreateTask} disabled={!taskName || !taskPhaseId} data-testid="button-save-task">
-                  Create Task
+                  {editingTask ? "Update Task" : "Create Task"}
                 </Button>
               </DialogFooter>
             </DialogContent>
@@ -725,7 +894,7 @@ function TaskIdeasDialog({ open, onOpenChange, task }: { open: boolean; onOpenCh
   );
 }
 
-function TaskCard({ task, onAddCost, onViewIdeas }: { task: Task; onAddCost: (task: Task) => void; onViewIdeas: (task: Task) => void }) {
+function TaskCard({ task, onEdit, onAddCost, onViewIdeas }: { task: Task; onEdit: (task: Task) => void; onAddCost: (task: Task) => void; onViewIdeas: (task: Task) => void }) {
   const { data: costs } = useQuery<TaskCost[]>({
     queryKey: ["/api/tasks", task.id, "costs"],
   });
@@ -770,7 +939,11 @@ function TaskCard({ task, onAddCost, onViewIdeas }: { task: Task; onAddCost: (ta
           <span className="text-sm text-muted-foreground">({costs?.length || 0} costs)</span>
         </div>
       </CardContent>
-      <CardFooter className="flex gap-2">
+      <CardFooter className="flex gap-2 flex-wrap">
+        <Button size="sm" variant="outline" onClick={() => onEdit(task)} data-testid={`button-edit-task-${task.id}`}>
+          <Edit className="h-4 w-4 mr-2" />
+          Edit
+        </Button>
         <Button size="sm" variant="outline" onClick={() => onViewIdeas(task)} data-testid={`button-view-ideas-${task.id}`}>
           <ImageIcon className="h-4 w-4 mr-2" />
           View Ideas
