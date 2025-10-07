@@ -144,9 +144,14 @@ export type Phase = typeof phases.$inferSelect;
 // Vendors (stubbed for future contractor/vendor tracking)
 export const vendors = pgTable("vendors", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
-  name: varchar("name", { length: 255 }).notNull(),
-  contactInfo: text("contact_info"),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  businessName: varchar("business_name", { length: 255 }).notNull(),
+  contactName: varchar("contact_name", { length: 255 }),
+  email: varchar("email", { length: 255 }),
+  phone: varchar("phone", { length: 50 }),
+  website: varchar("website", { length: 500 }),
+  logoUrl: text("logo_url"),
+  description: text("description"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -501,3 +506,21 @@ export const insertProjectInvitationSchema = createInsertSchema(projectInvitatio
 
 export type InsertProjectInvitation = z.infer<typeof insertProjectInvitationSchema>;
 export type ProjectInvitation = typeof projectInvitations.$inferSelect;
+
+// Idea Vendors (many-to-many relationship)
+export const ideaVendors = pgTable("idea_vendors", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  ideaId: varchar("idea_id").notNull().references(() => ideas.id, { onDelete: "cascade" }),
+  vendorId: varchar("vendor_id").notNull().references(() => vendors.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  unique().on(table.ideaId, table.vendorId),
+]);
+
+export const insertIdeaVendorSchema = createInsertSchema(ideaVendors).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertIdeaVendor = z.infer<typeof insertIdeaVendorSchema>;
+export type IdeaVendor = typeof ideaVendors.$inferSelect;

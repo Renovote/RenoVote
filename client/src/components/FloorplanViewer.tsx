@@ -32,6 +32,8 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [editName, setEditName] = useState("");
   const [editColor, setEditColor] = useState("");
+  const [redrawingRoom, setRedrawingRoom] = useState(false);
+  const [newPolygon, setNewPolygon] = useState<Point[] | null>(null);
   const imageRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
@@ -124,15 +126,26 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
   });
 
   const updateRoomMutation = useMutation({
-    mutationFn: async (data: { id: string; name: string; color: string }) => {
+    mutationFn: async (data: { id: string; name: string; color: string; polygon?: Point[] }) => {
+      const payload: any = {
+        name: data.name,
+        color: data.color,
+      };
+      
+      // If polygon is provided, calculate new centroid and update coordinates
+      if (data.polygon && data.polygon.length > 0) {
+        const centroidX = data.polygon.reduce((sum, p) => sum + p.x, 0) / data.polygon.length;
+        const centroidY = data.polygon.reduce((sum, p) => sum + p.y, 0) / data.polygon.length;
+        payload.x = String(centroidX);
+        payload.y = String(centroidY);
+        payload.polygon = data.polygon;
+      }
+      
       const response = await fetch(`/api/floorplan-rooms/${data.id}`, {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: data.name,
-          color: data.color,
-        }),
+        body: JSON.stringify(payload),
       });
       if (!response.ok) throw new Error("Failed to update room");
       return response.json();
@@ -145,6 +158,8 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
       });
       setEditDialogOpen(false);
       setSelectedRoom(null);
+      setRedrawingRoom(false);
+      setNewPolygon(null);
     },
     onError: () => {
       toast({
@@ -204,6 +219,8 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
     setSelectedRoom(room);
     setEditName(room.name);
     setEditColor(room.color || "#3b82f6");
+    setNewPolygon(null);
+    setRedrawingRoom(false);
     setEditDialogOpen(true);
   };
 
@@ -212,12 +229,33 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
     setDeleteDialogOpen(true);
   };
 
+  const handleRedrawPolygonComplete = (points: Point[]) => {
+    setNewPolygon(points);
+    setRedrawingRoom(false);
+    // Reopen the edit dialog to show the changes
+    setEditDialogOpen(true);
+  };
+
+  const handleStartRedraw = () => {
+    setRedrawingRoom(true);
+    setEditDialogOpen(false);
+  };
+
+  const handleCancelRedraw = () => {
+    setRedrawingRoom(false);
+    setNewPolygon(null);
+    if (selectedRoom) {
+      setEditDialogOpen(true);
+    }
+  };
+
   const handleSaveEdit = () => {
     if (selectedRoom && editName.trim()) {
       updateRoomMutation.mutate({
         id: selectedRoom.id,
         name: editName.trim(),
         color: editColor,
+        polygon: newPolygon || undefined,
       });
     }
   };
@@ -238,6 +276,14 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
     onCancel: () => setAddingRoom(false),
     zoom: currentZoom,
     enabled: addingRoom,
+  });
+
+  const redrawingTool = usePolygonDrawingTool({
+    imageRef,
+    onComplete: handleRedrawPolygonComplete,
+    onCancel: handleCancelRedraw,
+    zoom: currentZoom,
+    enabled: redrawingRoom,
   });
 
   return (
@@ -294,7 +340,8 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
       
       <CardContent>
         {/* Control panel - outside zoom area */}
-        {drawingTool?.controlPanel}
+        {addingRoom && drawingTool?.controlPanel}
+        {redrawingRoom && redrawingTool?.controlPanel}
         
         <TransformWrapper
           initialScale={1}
@@ -553,6 +600,24 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
                   />
                 ))}
               </div>
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Polygon</label>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={handleStartRedraw}
+                data-testid="button-redraw-polygon"
+              >
+                <Edit2 className="h-4 w-4 mr-2" />
+                {newPolygon ? "Redraw Polygon Again" : "Redraw Polygon"}
+              </Button>
+              {newPolygon && (
+                <p className="text-xs text-muted-foreground">
+                  New polygon drawn ({newPolygon.length} points). Save to apply changes.
+                </p>
+              )}
             </div>
           </div>
           <div className="flex justify-end gap-2">
