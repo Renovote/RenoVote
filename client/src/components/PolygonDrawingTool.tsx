@@ -15,6 +15,7 @@ interface PolygonDrawingToolProps {
   enabled?: boolean;
   skipNaming?: boolean; // Skip name/color input and complete immediately
   initialColor?: string; // Color to use when drawing (for redrawing existing rooms)
+  svgRef?: React.RefObject<SVGSVGElement>; // Reference to the SVG for accurate coordinate mapping
 }
 
 export const ROOM_COLORS = [
@@ -28,7 +29,7 @@ export const ROOM_COLORS = [
   { name: "Teal", value: "#14b8a6" },
 ];
 
-export function usePolygonDrawingTool({ imageRef, onComplete, onCancel, zoom = 1, enabled = true, skipNaming = false, initialColor }: PolygonDrawingToolProps) {
+export function usePolygonDrawingTool({ imageRef, onComplete, onCancel, zoom = 1, enabled = true, skipNaming = false, initialColor, svgRef }: PolygonDrawingToolProps) {
   const [points, setPoints] = useState<Point[]>([]);
   const [roomName, setRoomName] = useState("");
   const [selectedColor, setSelectedColor] = useState(initialColor || ROOM_COLORS[0].value);
@@ -55,14 +56,27 @@ export function usePolygonDrawingTool({ imageRef, onComplete, onCancel, zoom = 1
   const handleImageClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (isNamingRoom) return;
     
-    // Use the overlay's own bounding rect since it's the element we're clicking on
-    const rect = overlayRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    
-    const x = ((e.clientX - rect.left) / rect.width) * 100;
-    const y = ((e.clientY - rect.top) / rect.height) * 100;
-    
-    setPoints([...points, { x, y }]);
+    // Use SVG coordinate system if available for accurate mapping
+    if (svgRef?.current) {
+      const svg = svgRef.current;
+      const pt = svg.createSVGPoint();
+      pt.x = e.clientX;
+      pt.y = e.clientY;
+      
+      // Transform point from screen space to SVG space
+      const svgP = pt.matrixTransform(svg.getScreenCTM()?.inverse());
+      
+      setPoints([...points, { x: svgP.x, y: svgP.y }]);
+    } else {
+      // Fallback: use the overlay's bounding rect
+      const rect = overlayRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      
+      const x = ((e.clientX - rect.left) / rect.width) * 100;
+      const y = ((e.clientY - rect.top) / rect.height) * 100;
+      
+      setPoints([...points, { x, y }]);
+    }
   };
 
   const handleFinishDrawing = () => {

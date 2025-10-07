@@ -270,6 +270,7 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
   const floorplanUrl = project?.floorplanUrl || floorplanImage;
 
   const [currentZoom, setCurrentZoom] = useState(1);
+  const svgRef = useRef<SVGSVGElement>(null);
 
   const drawingTool = usePolygonDrawingTool({
     imageRef,
@@ -277,6 +278,7 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
     onCancel: () => setAddingRoom(false),
     zoom: currentZoom,
     enabled: addingRoom,
+    svgRef,
   });
 
   const redrawingTool = usePolygonDrawingTool({
@@ -287,6 +289,7 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
     enabled: redrawingRoom,
     skipNaming: true, // Skip name/color input when redrawing
     initialColor: editColor, // Use the room's current color
+    svgRef,
   });
 
   return (
@@ -445,6 +448,7 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
                 >
                   {/* SVG Container with floorplan image */}
                   <svg 
+                    ref={svgRef}
                     viewBox="0 0 100 100" 
                     preserveAspectRatio="xMidYMid meet"
                     className="w-full h-full"
