@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { useState, useRef } from "react";
+import { useState, useRef, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -230,6 +230,16 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
 
   const floorplanUrl = project?.floorplanUrl || floorplanImage;
 
+  const drawingTool = useMemo(() => {
+    if (!addingRoom) return null;
+    return PolygonDrawingTool({
+      imageRef,
+      onComplete: handleRoomComplete,
+      onCancel: () => setAddingRoom(false),
+      zoom,
+    });
+  }, [addingRoom, zoom]);
+
   return (
     <Card data-testid="card-floorplan">
       <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0">
@@ -303,6 +313,9 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
       </CardHeader>
       
       <CardContent>
+        {/* Control panel - outside zoom area */}
+        {drawingTool?.controlPanel}
+        
         <div 
           ref={imageRef}
           className="relative w-full aspect-video bg-muted rounded-lg overflow-hidden"
@@ -385,14 +398,8 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
               })}
             </svg>
 
-            {/* Drawing tool overlay */}
-            {addingRoom && (
-              <PolygonDrawingTool
-                imageRef={imageRef}
-                onComplete={handleRoomComplete}
-                onCancel={() => setAddingRoom(false)}
-              />
-            )}
+            {/* Drawing tool overlay - inside zoom area */}
+            {drawingTool?.overlay}
           </div>
         </div>
 
