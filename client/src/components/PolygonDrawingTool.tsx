@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -33,6 +33,14 @@ export function usePolygonDrawingTool({ imageRef, onComplete, onCancel, zoom = 1
   const [roomName, setRoomName] = useState("");
   const [selectedColor, setSelectedColor] = useState(initialColor || ROOM_COLORS[0].value);
   const [isNamingRoom, setIsNamingRoom] = useState(false);
+  const overlayRef = useRef<HTMLDivElement>(null);
+
+  // Update color when initialColor changes
+  useEffect(() => {
+    if (initialColor) {
+      setSelectedColor(initialColor);
+    }
+  }, [initialColor]);
 
   // Reset state when disabled/enabled to start fresh
   if (!enabled) {
@@ -45,10 +53,12 @@ export function usePolygonDrawingTool({ imageRef, onComplete, onCancel, zoom = 1
   }
 
   const handleImageClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (isNamingRoom || !imageRef.current) return;
+    if (isNamingRoom) return;
     
-    const rect = imageRef.current.getBoundingClientRect();
-    // Don't account for zoom here - coordinates are already in the zoomed space
+    // Use the overlay's own bounding rect since it's the element we're clicking on
+    const rect = overlayRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    
     const x = ((e.clientX - rect.left) / rect.width) * 100;
     const y = ((e.clientY - rect.top) / rect.height) * 100;
     
@@ -182,6 +192,7 @@ export function usePolygonDrawingTool({ imageRef, onComplete, onCancel, zoom = 1
 
   const overlay = (
     <div 
+      ref={overlayRef}
       className="absolute inset-0 cursor-crosshair" 
       onClick={handleImageClick}
       style={{ pointerEvents: isNamingRoom ? 'none' : 'auto' }}
