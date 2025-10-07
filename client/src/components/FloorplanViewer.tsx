@@ -303,7 +303,8 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
           wheel={{
             wheelDisabled: false,
             touchPadDisabled: false,
-            step: 0.15
+            step: 0.15,
+            activationKeys: ['Control', 'Meta']
           }}
           pinch={{
             disabled: false,
@@ -371,7 +372,7 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
                   <Maximize2 className="h-4 w-4" />
                 </Button>
                 <span className="text-xs text-muted-foreground ml-2 hidden sm:inline">
-                  {currentZoom > 1 ? 'Drag to pan' : 'Scroll to zoom'}
+                  {currentZoom > 1 ? 'Drag to pan' : 'Ctrl+scroll to zoom'}
                 </span>
               </div>
 
