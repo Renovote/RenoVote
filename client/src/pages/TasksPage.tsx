@@ -739,8 +739,17 @@ function TaskIdeasDialog({ open, onOpenChange, task }: { open: boolean; onOpenCh
                       )}
                     </CardHeader>
                     <CardContent className="space-y-3">
-                      {idea.imageUrl && (
-                        <img src={idea.imageUrl} alt={idea.title} className="w-full h-40 object-cover rounded" />
+                      {idea.imageUrls && idea.imageUrls.length > 0 && (
+                        <div className="grid grid-cols-2 gap-2">
+                          {idea.imageUrls.map((imageUrl, idx) => (
+                            <img 
+                              key={idx} 
+                              src={imageUrl} 
+                              alt={`${idea.title} - Image ${idx + 1}`} 
+                              className="w-full h-32 object-cover rounded" 
+                            />
+                          ))}
+                        </div>
                       )}
                       <div className="grid grid-cols-2 gap-3 text-sm">
                         <div>

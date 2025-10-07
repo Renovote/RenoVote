@@ -99,8 +99,10 @@ export function IdeaCard({
   });
   const [newRoomName, setNewRoomName] = useState("");
   const [images, setImages] = useState<File[]>([]);
+  const [image, setImage] = useState<File | null>(null);
   const [existingImageUrls, setExistingImageUrls] = useState<string[]>(imageUrls || []);
   const [scrapedImageUrls, setScrapedImageUrls] = useState<string[]>([]);
+  const [scrapedImageUrl, setScrapedImageUrl] = useState<string>("");
   const [urlToScrape, setUrlToScrape] = useState("");
   const [isScrapingUrl, setIsScrapingUrl] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -228,7 +230,7 @@ export function IdeaCard({
       }));
 
       if (data.imageUrl) {
-        setScrapedImageUrl(data.imageUrl);
+        setScrapedImageUrls([data.imageUrl]);
       }
 
       toast({
@@ -380,7 +382,9 @@ export function IdeaCard({
       isPublic: isPublic,
       verified: verified,
     });
-    setImage(null);
+    setImages([]);
+    setExistingImageUrls(imageUrls || []);
+    setScrapedImageUrls([]);
     setShowEditDialog(true);
   };
 
@@ -397,11 +401,16 @@ export function IdeaCard({
     data.append("isPublic", formData.isPublic.toString());
     data.append("verified", formData.verified.toString());
     
-    if (image) {
-      data.append("image", image);
-    } else if (scrapedImageUrl) {
-      data.append("imageUrl", scrapedImageUrl);
-    }
+    // Combine existing URLs and scraped URLs into one array
+    const allExistingUrls = [...existingImageUrls, ...scrapedImageUrls];
+    
+    // Always send existing image URLs (even if empty) to signal which images to keep
+    data.append("existingImageUrls", JSON.stringify(allExistingUrls));
+    
+    // Send new uploaded images
+    images.forEach((img) => {
+      data.append("images", img);
+    });
 
     // Check if we're marking the idea as public and if the parent phase is private
     const isMarkingPublic = !isPublic && formData.isPublic;
@@ -421,10 +430,27 @@ export function IdeaCard({
   };
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setImage(file);
+    const files = Array.from(e.target.files || []);
+    if (files.length > 0) {
+      const totalImages = existingImageUrls.length + images.length + files.length;
+      if (totalImages > 5) {
+        toast({
+          variant: "destructive",
+          title: "Too many images",
+          description: "You can only have up to 5 images per idea.",
+        });
+        return;
+      }
+      setImages(prev => [...prev, ...files]);
     }
+  };
+
+  const handleRemoveExistingImage = (url: string) => {
+    setExistingImageUrls(prev => prev.filter(u => u !== url));
+  };
+
+  const handleRemoveNewImage = (index: number) => {
+    setImages(prev => prev.filter((_, i) => i !== index));
   };
 
   const handleAddRoom = (roomName: string) => {
@@ -520,7 +546,7 @@ export function IdeaCard({
                     taskId: null,
                     title,
                     description,
-                    imageUrl,
+                    imageUrls,
                     status,
                     verified,
                     estimatedCost: null,
@@ -666,39 +692,94 @@ export function IdeaCard({
             </div>
 
             <div className="space-y-2">
-              <Label>Image</Label>
+              <Label>Images (max 5)</Label>
               <input
                 ref={fileInputRef}
                 type="file"
                 accept="image/*"
+                multiple
                 className="hidden"
                 onChange={handleImageChange}
               />
-              {scrapedImageUrl && !image ? (
-                <div className="space-y-2">
-                  <img 
-                    src={scrapedImageUrl} 
-                    alt="Scraped preview" 
-                    className="w-full h-48 object-cover rounded-lg"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setScrapedImageUrl("")}
-                    data-testid="button-edit-remove-scraped-image"
-                  >
-                    Remove Image
-                  </Button>
+              
+              {/* Display existing images */}
+              {existingImageUrls.length > 0 && (
+                <div className="grid grid-cols-2 gap-2">
+                  {existingImageUrls.map((url, idx) => (
+                    <div key={url} className="relative group">
+                      <img src={url} alt={`Existing ${idx + 1}`} className="w-full h-32 object-cover rounded-lg" />
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="icon"
+                        className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                        onClick={() => handleRemoveExistingImage(url)}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
                 </div>
-              ) : (
+              )}
+              
+              {/* Display newly uploaded images */}
+              {images.length > 0 && (
+                <div className="grid grid-cols-2 gap-2">
+                  {images.map((file, idx) => (
+                    <div key={idx} className="relative group">
+                      <img 
+                        src={URL.createObjectURL(file)} 
+                        alt={`New ${idx + 1}`} 
+                        className="w-full h-32 object-cover rounded-lg" 
+                      />
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="icon"
+                        className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                        onClick={() => handleRemoveNewImage(idx)}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              
+              {/* Display scraped images */}
+              {scrapedImageUrls.length > 0 && (
+                <div className="grid grid-cols-2 gap-2">
+                  {scrapedImageUrls.map((url, idx) => (
+                    <div key={url} className="relative group">
+                      <img 
+                        src={url} 
+                        alt={`Scraped ${idx + 1}`} 
+                        className="w-full h-32 object-cover rounded-lg"
+                      />
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="icon"
+                        className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                        onClick={() => setScrapedImageUrls(prev => prev.filter((_, i) => i !== idx))}
+                        data-testid="button-edit-remove-scraped-image"
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              
+              {/* Upload button */}
+              {(existingImageUrls.length + images.length + scrapedImageUrls.length) < 5 && (
                 <div 
                   className="border-2 border-dashed border-border rounded-lg p-6 text-center hover-elevate cursor-pointer transition-all"
                   onClick={handleImageClick}
                 >
                   <Upload className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
                   <p className="text-sm text-muted-foreground">
-                    {image ? image.name : "Click to upload new image (optional)"}
+                    Click to add images ({existingImageUrls.length + images.length + scrapedImageUrls.length}/5)
                   </p>
                 </div>
               )}
