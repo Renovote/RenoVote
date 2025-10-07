@@ -13,6 +13,7 @@ interface PolygonDrawingToolProps {
   onCancel: () => void;
   zoom?: number;
   enabled?: boolean;
+  skipNaming?: boolean; // Skip name/color input and complete immediately
 }
 
 export const ROOM_COLORS = [
@@ -26,7 +27,7 @@ export const ROOM_COLORS = [
   { name: "Teal", value: "#14b8a6" },
 ];
 
-export function usePolygonDrawingTool({ imageRef, onComplete, onCancel, zoom = 1, enabled = true }: PolygonDrawingToolProps) {
+export function usePolygonDrawingTool({ imageRef, onComplete, onCancel, zoom = 1, enabled = true, skipNaming = false }: PolygonDrawingToolProps) {
   const [points, setPoints] = useState<Point[]>([]);
   const [roomName, setRoomName] = useState("");
   const [selectedColor, setSelectedColor] = useState(ROOM_COLORS[0].value);
@@ -51,6 +52,13 @@ export function usePolygonDrawingTool({ imageRef, onComplete, onCancel, zoom = 1
       alert("A room needs at least 3 points to form a shape");
       return;
     }
+    
+    // If skipNaming is true, complete immediately without asking for name/color
+    if (skipNaming) {
+      onComplete(points, "", selectedColor);
+      return;
+    }
+    
     setIsNamingRoom(true);
   };
 

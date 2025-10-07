@@ -285,6 +285,7 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
     onCancel: handleCancelRedraw,
     zoom: currentZoom,
     enabled: redrawingRoom,
+    skipNaming: true, // Skip name/color input when redrawing
   });
 
   return (
