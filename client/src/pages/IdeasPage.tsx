@@ -27,18 +27,6 @@ export default function IdeasPage() {
   const { user } = useAuth();
   const { currentAddressId } = useAddress();
 
-  useEffect(() => {
-    const searchParams = new URLSearchParams(location.split('?')[1]);
-    const roomParam = searchParams.get('room');
-    if (roomParam) {
-      // Decode the room name in case it was URL encoded
-      setSelectedRoom(decodeURIComponent(roomParam));
-    } else {
-      // Clear filter if no room param
-      setSelectedRoom(null);
-    }
-  }, [location]);
-
   const projectsQueryKey = currentAddressId 
     ? [`/api/projects?addressId=${currentAddressId}`] 
     : ["/api/projects"];
@@ -64,6 +52,25 @@ export default function IdeasPage() {
     queryKey: ["/api/projects", currentProject?.id, "floorplan-rooms"],
     enabled: !!currentProject,
   });
+
+  useEffect(() => {
+    const searchParams = new URLSearchParams(location.split('?')[1]);
+    const roomParam = searchParams.get('room');
+    if (roomParam) {
+      // Decode the room name in case it was URL encoded
+      const decodedRoom = decodeURIComponent(roomParam);
+      console.log('Setting room from URL:', decodedRoom);
+      setSelectedRoom(decodedRoom);
+    } else {
+      // Clear filter if no room param
+      setSelectedRoom(null);
+    }
+  }, [location]);
+
+  useEffect(() => {
+    console.log('Selected room:', selectedRoom);
+    console.log('Available rooms:', floorplanRooms?.map(r => r.name));
+  }, [selectedRoom, floorplanRooms]);
 
   const filteredIdeas = ideas?.filter((idea) => {
     if (selectedRoom && !(idea as any).rooms?.includes(selectedRoom)) return false;
