@@ -1354,7 +1354,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.set('Pragma', 'no-cache');
       res.set('Expires', '0');
       
-      // Get all projects that have published versions
+      // Get all projects that have published versions and are marked as public
       const publishedProjects = await db
         .select({
           id: projects.id,
@@ -1368,7 +1368,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .from(publishedVersions)
         .innerJoin(projects, eq(publishedVersions.projectId, projects.id))
         .innerJoin(users, eq(projects.ownerId, users.id))
-        .where(eq(publishedVersions.isLatestPublished, true));
+        .where(and(
+          eq(publishedVersions.isLatestPublished, true),
+          eq(projects.isPublic, true)
+        ));
       
       res.json(publishedProjects);
     } catch (error) {
