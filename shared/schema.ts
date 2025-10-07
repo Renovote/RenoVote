@@ -253,7 +253,7 @@ export const ideas = pgTable("ideas", {
   taskId: varchar("task_id").references(() => tasks.id, { onDelete: "cascade" }),
   title: varchar("title", { length: 255 }).notNull(),
   description: text("description"),
-  imageUrl: text("image_url"),
+  imageUrls: text("image_urls").array(),
   status: varchar("status", { length: 50 }).notNull().default("pending"),
   verified: boolean("verified").notNull().default(false),
   estimatedCost: decimal("estimated_cost", { precision: 12, scale: 2 }).default("0"),
