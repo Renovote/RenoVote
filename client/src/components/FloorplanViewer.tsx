@@ -316,10 +316,11 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
         
         <div 
           ref={imageRef}
-          className="relative w-full aspect-video bg-muted rounded-lg overflow-hidden"
+          className="relative w-full bg-muted rounded-lg overflow-hidden"
+          style={{ aspectRatio: '1' }}
         >
           <div 
-            className="transition-transform duration-300"
+            className="transition-transform duration-300 origin-top-left"
             style={{ transform: `scale(${zoom})` }}
           >
             {/* SVG Container with floorplan image */}
@@ -335,7 +336,7 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
                 y="0"
                 width="100"
                 height="100"
-                preserveAspectRatio="xMidYMid slice"
+                preserveAspectRatio="xMidYMid meet"
               />
               
               {/* Render room polygons */}
