@@ -149,20 +149,18 @@ function PreviewHeaderControls() {
   return (
     <div className="flex items-center gap-2">
       <Sheet open={projectsManagementOpen} onOpenChange={setProjectsManagementOpen}>
-        <SheetTrigger asChild>
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" data-testid="button-projects-management">
-                  <ClipboardList className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>Manage Projects & Public Visibility</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-        </SheetTrigger>
+        <Tooltip>
+          <SheetTrigger asChild>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" size="icon" data-testid="button-projects-management">
+                <ClipboardList className="h-4 w-4" />
+              </Button>
+            </TooltipTrigger>
+          </SheetTrigger>
+          <TooltipContent>
+            <p>Manage Projects & Public Visibility</p>
+          </TooltipContent>
+        </Tooltip>
         <SheetContent className="w-96 overflow-auto">
           <SheetHeader>
             <SheetTitle>Manage Projects</SheetTitle>

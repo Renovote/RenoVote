@@ -458,7 +458,15 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
                     />
                     
                     {/* Render room polygons */}
-                    {rooms && rooms.map((room) => {
+                    {rooms && rooms
+                      .filter(room => {
+                        // Hide the room being edited when redrawing
+                        if (redrawingRoom && selectedRoom && room.id === selectedRoom.id) {
+                          return false;
+                        }
+                        return true;
+                      })
+                      .map((room) => {
                 const polygon = room.polygon as Point[] | null;
                 if (!polygon || polygon.length < 3) {
                   // Fallback for old point-based rooms
