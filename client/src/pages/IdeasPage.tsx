@@ -130,7 +130,9 @@ export default function IdeasPage() {
           <Label htmlFor="room-filter" className="text-sm text-muted-foreground">Room:</Label>
           <Select value={selectedRoom || "_all"} onValueChange={(value) => setSelectedRoom(value === "_all" ? null : value)}>
             <SelectTrigger id="room-filter" className="w-[180px]" data-testid="select-filter-room">
-              <SelectValue placeholder="All Rooms" />
+              <SelectValue>
+                {selectedRoom || "All Rooms"}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="_all">All Rooms</SelectItem>
