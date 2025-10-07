@@ -54,23 +54,14 @@ export default function IdeasPage() {
   });
 
   useEffect(() => {
-    const searchParams = new URLSearchParams(location.split('?')[1]);
+    const searchParams = new URLSearchParams(window.location.search);
     const roomParam = searchParams.get('room');
     if (roomParam) {
-      // Decode the room name in case it was URL encoded
-      const decodedRoom = decodeURIComponent(roomParam);
-      console.log('Setting room from URL:', decodedRoom);
-      setSelectedRoom(decodedRoom);
+      setSelectedRoom(decodeURIComponent(roomParam));
     } else {
-      // Clear filter if no room param
       setSelectedRoom(null);
     }
   }, [location]);
-
-  useEffect(() => {
-    console.log('Selected room:', selectedRoom);
-    console.log('Available rooms:', floorplanRooms?.map(r => r.name));
-  }, [selectedRoom, floorplanRooms]);
 
   const filteredIdeas = ideas?.filter((idea) => {
     if (selectedRoom && !(idea as any).rooms?.includes(selectedRoom)) return false;
@@ -137,9 +128,7 @@ export default function IdeasPage() {
           <Label htmlFor="room-filter" className="text-sm text-muted-foreground">Room:</Label>
           <Select value={selectedRoom || "_all"} onValueChange={(value) => setSelectedRoom(value === "_all" ? null : value)}>
             <SelectTrigger id="room-filter" className="w-[180px]" data-testid="select-filter-room">
-              <SelectValue>
-                {selectedRoom || "All Rooms"}
-              </SelectValue>
+              <SelectValue placeholder="All Rooms" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="_all">All Rooms</SelectItem>
