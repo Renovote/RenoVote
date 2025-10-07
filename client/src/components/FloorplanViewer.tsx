@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import type { FloorplanRoom, Project } from "@shared/schema";
 import { usePolygonDrawingTool, ROOM_COLORS } from "@/components/PolygonDrawingTool";
 import floorplanImage from "@assets/generated_images/Sample_floorplan_blueprint_0c137d7a.png";
+import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 
 interface FloorplanViewerProps {
   projectId?: string;
@@ -24,7 +25,6 @@ interface Point {
 }
 
 export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps) {
-  const [zoom, setZoom] = useState(1);
   const [addingRoom, setAddingRoom] = useState(false);
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
   const [selectedRoom, setSelectedRoom] = useState<FloorplanRoom | null>(null);
@@ -230,11 +230,13 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
 
   const floorplanUrl = project?.floorplanUrl || floorplanImage;
 
+  const [currentZoom, setCurrentZoom] = useState(1);
+
   const drawingTool = usePolygonDrawingTool({
     imageRef,
     onComplete: handleRoomComplete,
     onCancel: () => setAddingRoom(false),
-    zoom,
+    zoom: currentZoom,
     enabled: addingRoom,
   });
 
@@ -243,26 +245,6 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
       <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0">
         <CardTitle>Floorplan</CardTitle>
         <div className="flex items-center gap-2">
-          <Button 
-            variant="outline" 
-            size="icon" 
-            onClick={() => setZoom(Math.max(0.5, zoom - 0.25))}
-            data-testid="button-zoom-out"
-          >
-            <ZoomOut className="h-4 w-4" />
-          </Button>
-          <span className="text-sm font-mono min-w-[3rem] text-center">{(zoom * 100).toFixed(0)}%</span>
-          <Button 
-            variant="outline" 
-            size="icon" 
-            onClick={() => setZoom(Math.min(2, zoom + 0.25))}
-            data-testid="button-zoom-in"
-          >
-            <ZoomIn className="h-4 w-4" />
-          </Button>
-          <Button variant="outline" size="icon" data-testid="button-fullscreen">
-            <Maximize2 className="h-4 w-4" />
-          </Button>
           
           <Dialog open={uploadDialogOpen} onOpenChange={setUploadDialogOpen}>
             <DialogTrigger asChild>
@@ -314,33 +296,77 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
         {/* Control panel - outside zoom area */}
         {drawingTool?.controlPanel}
         
-        <div 
-          ref={imageRef}
-          className="relative w-full bg-muted rounded-lg overflow-hidden"
-          style={{ aspectRatio: '1' }}
+        <TransformWrapper
+          initialScale={1}
+          minScale={0.5}
+          maxScale={4}
+          wheel={{ step: 0.1 }}
+          pinch={{ step: 5 }}
+          doubleClick={{ mode: "reset" }}
+          onTransformed={(ref, state) => {
+            setCurrentZoom(state.scale);
+          }}
         >
-          <div 
-            className="transition-transform duration-300 origin-top-left"
-            style={{ transform: `scale(${zoom})` }}
-          >
-            {/* SVG Container with floorplan image */}
-            <svg 
-              viewBox="0 0 100 100" 
-              preserveAspectRatio="xMidYMid meet"
-              className="w-full h-full"
-            >
-              {/* Embed the floorplan image */}
-              <image
-                href={floorplanUrl}
-                x="0"
-                y="0"
-                width="100"
-                height="100"
-                preserveAspectRatio="xMidYMid meet"
-              />
-              
-              {/* Render room polygons */}
-              {rooms && rooms.map((room) => {
+          {({ zoomIn, zoomOut, resetTransform }) => (
+            <>
+              {/* Zoom Controls */}
+              <div className="flex items-center gap-2 mb-4">
+                <Button 
+                  variant="outline" 
+                  size="icon" 
+                  onClick={() => zoomOut()}
+                  data-testid="button-zoom-out"
+                >
+                  <ZoomOut className="h-4 w-4" />
+                </Button>
+                <span className="text-sm font-mono min-w-[3rem] text-center">
+                  {Math.round(currentZoom * 100)}%
+                </span>
+                <Button 
+                  variant="outline" 
+                  size="icon" 
+                  onClick={() => zoomIn()}
+                  data-testid="button-zoom-in"
+                >
+                  <ZoomIn className="h-4 w-4" />
+                </Button>
+                <Button 
+                  variant="outline" 
+                  size="icon" 
+                  onClick={() => resetTransform()}
+                  data-testid="button-reset-zoom"
+                >
+                  <Maximize2 className="h-4 w-4" />
+                </Button>
+              </div>
+
+              <div 
+                ref={imageRef}
+                className="relative w-full bg-muted rounded-lg overflow-hidden"
+                style={{ aspectRatio: '1' }}
+              >
+                <TransformComponent
+                  wrapperClass="w-full h-full"
+                  contentClass="w-full h-full"
+                >
+                  {/* SVG Container with floorplan image */}
+                  <svg 
+                    viewBox="0 0 100 100" 
+                    preserveAspectRatio="xMidYMid meet"
+                    className="w-full h-full"
+                  >
+                    {/* Embed the floorplan image */}
+                    <image
+                      href={floorplanUrl}
+                      x="0"
+                      y="0"
+                      width="100"
+                      height="100"
+                      preserveAspectRatio="xMidYMid meet"
+                    />
+                    
+                    {/* Render room polygons */}
+                    {rooms && rooms.map((room) => {
                 const polygon = room.polygon as Point[] | null;
                 if (!polygon || polygon.length < 3) {
                   // Fallback for old point-based rooms
@@ -395,12 +421,15 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
                   </g>
                 );
               })}
-            </svg>
+                  </svg>
 
-            {/* Drawing tool overlay - inside zoom area */}
-            {drawingTool?.overlay}
-          </div>
-        </div>
+                  {/* Drawing tool overlay - inside zoom area */}
+                  {drawingTool?.overlay}
+                </TransformComponent>
+              </div>
+            </>
+          )}
+        </TransformWrapper>
 
         {/* Room List */}
         {rooms && rooms.length > 0 && (
