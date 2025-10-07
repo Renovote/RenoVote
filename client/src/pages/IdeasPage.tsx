@@ -31,7 +31,11 @@ export default function IdeasPage() {
     const searchParams = new URLSearchParams(location.split('?')[1]);
     const roomParam = searchParams.get('room');
     if (roomParam) {
-      setSelectedRoom(roomParam);
+      // Decode the room name in case it was URL encoded
+      setSelectedRoom(decodeURIComponent(roomParam));
+    } else {
+      // Clear filter if no room param
+      setSelectedRoom(null);
     }
   }, [location]);
 
