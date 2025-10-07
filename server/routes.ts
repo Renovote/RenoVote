@@ -1901,28 +1901,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/ideas", isAuthenticated, upload.single("image"), async (req: AuthRequest, res) => {
+  app.post("/api/ideas", isAuthenticated, upload.array("images", 10), async (req: AuthRequest, res) => {
     try {
       const userId = req.user!.claims.sub;
-      let imageUrl = req.body.imageUrl;
+      const imageUrls: string[] = [];
 
-      if (req.file) {
-        const filename = `ideas/${Date.now()}-${req.file.originalname}`;
-        await s3Client.send(
-          new PutObjectCommand({
-            Bucket: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!,
-            Key: `${process.env.PRIVATE_OBJECT_DIR}/${filename}`,
-            Body: req.file.buffer,
-            ContentType: req.file.mimetype,
-          })
-        );
-        imageUrl = `/${process.env.PRIVATE_OBJECT_DIR}/${filename}`;
+      // Handle scraped image URL if provided
+      if (req.body.imageUrl) {
+        imageUrls.push(req.body.imageUrl);
+      }
+
+      // Handle uploaded files
+      if (req.files && Array.isArray(req.files)) {
+        for (const file of req.files) {
+          const filename = `ideas/${Date.now()}-${file.originalname}`;
+          await s3Client.send(
+            new PutObjectCommand({
+              Bucket: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!,
+              Key: `${process.env.PRIVATE_OBJECT_DIR}/${filename}`,
+              Body: file.buffer,
+              ContentType: file.mimetype,
+            })
+          );
+          imageUrls.push(`/${process.env.PRIVATE_OBJECT_DIR}/${filename}`);
+        }
       }
 
       const data = insertIdeaSchema.parse({
         ...req.body,
         rooms: req.body.rooms ? JSON.parse(req.body.rooms) : [],
-        imageUrl,
+        imageUrls: imageUrls.length > 0 ? imageUrls : null,
         createdById: userId,
       });
       
@@ -1941,26 +1949,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/ideas/:id", isAuthenticated, upload.single("image"), async (req, res) => {
+  app.patch("/api/ideas/:id", isAuthenticated, upload.array("images", 10), async (req, res) => {
     try {
-      let imageUrl = req.body.imageUrl;
-      
-      // Handle image upload if present
-      if (req.file) {
-        const filename = `ideas/${Date.now()}-${req.file.originalname}`;
-        await s3Client.send(
-          new PutObjectCommand({
-            Bucket: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!,
-            Key: `${process.env.PRIVATE_OBJECT_DIR}/${filename}`,
-            Body: req.file.buffer,
-            ContentType: req.file.mimetype,
-          })
-        );
-        imageUrl = `/${process.env.PRIVATE_OBJECT_DIR}/${filename}`;
-      }
-      
       // Parse multipart form data - convert string values to proper types
       const updateData: any = { ...req.body };
+      
+      // Handle existing imageUrls from the request
+      let imageUrls: string[] = [];
+      if (updateData.existingImageUrls && typeof updateData.existingImageUrls === 'string') {
+        try {
+          imageUrls = JSON.parse(updateData.existingImageUrls);
+        } catch {
+          imageUrls = [];
+        }
+      }
+      
+      // Handle new scraped image URL if provided
+      if (updateData.imageUrl) {
+        imageUrls.push(updateData.imageUrl);
+      }
+      
+      // Handle new uploaded files
+      if (req.files && Array.isArray(req.files)) {
+        for (const file of req.files) {
+          const filename = `ideas/${Date.now()}-${file.originalname}`;
+          await s3Client.send(
+            new PutObjectCommand({
+              Bucket: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!,
+              Key: `${process.env.PRIVATE_OBJECT_DIR}/${filename}`,
+              Body: file.buffer,
+              ContentType: file.mimetype,
+            })
+          );
+          imageUrls.push(`/${process.env.PRIVATE_OBJECT_DIR}/${filename}`);
+        }
+      }
+      
+      // Update imageUrls if we have any
+      if (imageUrls.length > 0) {
+        updateData.imageUrls = imageUrls;
+      }
+      
       if (updateData.rooms && typeof updateData.rooms === 'string') {
         updateData.rooms = JSON.parse(updateData.rooms);
       }
@@ -1975,9 +2004,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       if (updateData.actualCost !== undefined && updateData.actualCost !== '') {
         updateData.actualCost = updateData.actualCost.toString();
-      }
-      if (imageUrl) {
-        updateData.imageUrl = imageUrl;
       }
       
       // Convert date strings to Date objects
