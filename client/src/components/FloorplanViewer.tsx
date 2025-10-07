@@ -525,6 +525,7 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
 
                   {/* Drawing tool overlay - inside zoom area */}
                   {drawingTool?.overlay}
+                  {redrawingTool?.overlay}
                 </TransformComponent>
               </div>
             </>
