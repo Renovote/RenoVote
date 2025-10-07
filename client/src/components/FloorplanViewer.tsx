@@ -10,7 +10,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { FloorplanRoom, Project } from "@shared/schema";
-import { PolygonDrawingTool, ROOM_COLORS } from "@/components/PolygonDrawingTool";
+import { usePolygonDrawingTool, ROOM_COLORS } from "@/components/PolygonDrawingTool";
 import floorplanImage from "@assets/generated_images/Sample_floorplan_blueprint_0c137d7a.png";
 
 interface FloorplanViewerProps {
@@ -230,15 +230,13 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
 
   const floorplanUrl = project?.floorplanUrl || floorplanImage;
 
-  const drawingTool = useMemo(() => {
-    if (!addingRoom) return null;
-    return PolygonDrawingTool({
-      imageRef,
-      onComplete: handleRoomComplete,
-      onCancel: () => setAddingRoom(false),
-      zoom,
-    });
-  }, [addingRoom, zoom]);
+  const drawingTool = usePolygonDrawingTool({
+    imageRef,
+    onComplete: handleRoomComplete,
+    onCancel: () => setAddingRoom(false),
+    zoom,
+    enabled: addingRoom,
+  });
 
   return (
     <Card data-testid="card-floorplan">

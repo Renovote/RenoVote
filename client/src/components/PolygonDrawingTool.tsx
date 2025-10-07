@@ -12,6 +12,7 @@ interface PolygonDrawingToolProps {
   onComplete: (points: Point[], name: string, color: string) => void;
   onCancel: () => void;
   zoom?: number;
+  enabled?: boolean;
 }
 
 export const ROOM_COLORS = [
@@ -25,11 +26,15 @@ export const ROOM_COLORS = [
   { name: "Teal", value: "#14b8a6" },
 ];
 
-export function PolygonDrawingTool({ imageRef, onComplete, onCancel, zoom = 1 }: PolygonDrawingToolProps) {
+export function usePolygonDrawingTool({ imageRef, onComplete, onCancel, zoom = 1, enabled = true }: PolygonDrawingToolProps) {
   const [points, setPoints] = useState<Point[]>([]);
   const [roomName, setRoomName] = useState("");
   const [selectedColor, setSelectedColor] = useState(ROOM_COLORS[0].value);
   const [isNamingRoom, setIsNamingRoom] = useState(false);
+
+  if (!enabled) {
+    return null;
+  }
 
   const handleImageClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (isNamingRoom || !imageRef.current) return;
