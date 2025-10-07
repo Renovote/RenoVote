@@ -46,8 +46,8 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
     endDate: "",
   });
   const [newRoomName, setNewRoomName] = useState("");
-  const [image, setImage] = useState<File | null>(null);
-  const [scrapedImageUrl, setScrapedImageUrl] = useState<string>("");
+  const [images, setImages] = useState<File[]>([]);
+  const [scrapedImageUrls, setScrapedImageUrls] = useState<string[]>([]);
   const [urlToScrape, setUrlToScrape] = useState("");
   const [isScrapingUrl, setIsScrapingUrl] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -106,8 +106,8 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
         startDate: "",
         endDate: "",
       });
-      setImage(null);
-      setScrapedImageUrl("");
+      setImages([]);
+      setScrapedImageUrls([]);
       setUrlToScrape("");
     },
     onError: () => {
@@ -152,7 +152,7 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
       }));
 
       if (data.imageUrl) {
-        setScrapedImageUrl(data.imageUrl);
+        setScrapedImageUrls(prev => [...prev, data.imageUrl]);
       }
 
       toast({
@@ -244,10 +244,14 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
       data.append("taskId", formData.taskId);
     }
     
-    if (image) {
-      data.append("image", image);
-    } else if (scrapedImageUrl) {
-      data.append("imageUrl", scrapedImageUrl);
+    // Append all uploaded images
+    images.forEach((img) => {
+      data.append("images", img);
+    });
+    
+    // Append first scraped image URL if any
+    if (scrapedImageUrls.length > 0) {
+      data.append("imageUrl", scrapedImageUrls[0]);
     }
 
     createIdeaMutation.mutate(data);
@@ -258,9 +262,9 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
   };
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setImage(file);
+    const files = e.target.files;
+    if (files && files.length > 0) {
+      setImages(prev => [...prev, ...Array.from(files)]);
     }
   };
 
@@ -354,42 +358,75 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
               </div>
 
               <div className="space-y-2">
-                <Label>Image</Label>
+                <Label>Images (multiple)</Label>
                 <input
                   ref={fileInputRef}
                   type="file"
                   accept="image/*"
+                  multiple
                   className="hidden"
                   onChange={handleImageChange}
                 />
-                {scrapedImageUrl && !image ? (
-                  <div className="space-y-2">
-                    <img 
-                      src={scrapedImageUrl} 
-                      alt="Scraped preview" 
-                      className="w-full h-48 object-cover rounded-lg"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setScrapedImageUrl("")}
-                      data-testid="button-remove-scraped-image"
-                    >
-                      Remove Image
-                    </Button>
-                  </div>
-                ) : (
-                  <div 
-                    className="border-2 border-dashed border-border rounded-lg p-6 text-center hover-elevate cursor-pointer transition-all"
-                    onClick={handleImageClick}
-                  >
-                    <Upload className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
-                    <p className="text-sm text-muted-foreground">
-                      {image ? image.name : "Click to upload or drag and drop"}
-                    </p>
+                
+                {/* Display existing images */}
+                {(images.length > 0 || scrapedImageUrls.length > 0) && (
+                  <div className="grid grid-cols-2 gap-2 mb-2">
+                    {scrapedImageUrls.map((url, index) => (
+                      <div key={`scraped-${index}`} className="relative">
+                        <img 
+                          src={url} 
+                          alt={`Scraped ${index + 1}`} 
+                          className="w-full h-32 object-cover rounded-lg"
+                        />
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="icon"
+                          className="absolute top-1 right-1 h-6 w-6"
+                          onClick={() => setScrapedImageUrls(prev => prev.filter((_, i) => i !== index))}
+                          data-testid={`button-remove-scraped-${index}`}
+                        >
+                          <X className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    ))}
+                    {images.map((file, index) => (
+                      <div key={`file-${index}`} className="relative">
+                        <img 
+                          src={URL.createObjectURL(file)} 
+                          alt={file.name} 
+                          className="w-full h-32 object-cover rounded-lg"
+                        />
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="icon"
+                          className="absolute top-1 right-1 h-6 w-6"
+                          onClick={() => setImages(prev => prev.filter((_, i) => i !== index))}
+                          data-testid={`button-remove-image-${index}`}
+                        >
+                          <X className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    ))}
                   </div>
                 )}
+                
+                {/* Upload button */}
+                <div 
+                  className="border-2 border-dashed border-border rounded-lg p-6 text-center hover-elevate cursor-pointer transition-all"
+                  onClick={handleImageClick}
+                >
+                  <Upload className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
+                  <p className="text-sm text-muted-foreground">
+                    Click to upload images (multiple allowed)
+                  </p>
+                  {(images.length > 0 || scrapedImageUrls.length > 0) && (
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {images.length + scrapedImageUrls.length} image(s) selected
+                    </p>
+                  )}
+                </div>
               </div>
 
               <div className="space-y-2">

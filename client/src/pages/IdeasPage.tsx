@@ -168,7 +168,7 @@ export default function IdeasPage() {
                 taskId={(idea as any).taskId || null}
                 title={idea.title}
                 description={idea.description || ""}
-                imageUrl={idea.imageUrl || ""}
+                imageUrls={idea.imageUrls || null}
                 status={status}
                 votes={idea.votes}
                 actualCost={Number((idea as any).actualCost || 0)}

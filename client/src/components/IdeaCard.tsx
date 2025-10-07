@@ -48,7 +48,7 @@ interface IdeaCardProps {
   taskId?: string | null;
   title: string;
   description: string;
-  imageUrl: string;
+  imageUrls: string[] | null;
   status: Status;
   votes: number;
   actualCost?: number;
@@ -69,7 +69,7 @@ export function IdeaCard({
   taskId,
   title, 
   description, 
-  imageUrl, 
+  imageUrls, 
   status, 
   votes,
   actualCost,
@@ -98,8 +98,9 @@ export function IdeaCard({
     verified: verified,
   });
   const [newRoomName, setNewRoomName] = useState("");
-  const [image, setImage] = useState<File | null>(null);
-  const [scrapedImageUrl, setScrapedImageUrl] = useState<string>("");
+  const [images, setImages] = useState<File[]>([]);
+  const [existingImageUrls, setExistingImageUrls] = useState<string[]>(imageUrls || []);
+  const [scrapedImageUrls, setScrapedImageUrls] = useState<string[]>([]);
   const [urlToScrape, setUrlToScrape] = useState("");
   const [isScrapingUrl, setIsScrapingUrl] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -452,9 +453,9 @@ export function IdeaCard({
     <>
       <Card className="overflow-hidden hover-elevate transition-all break-inside-avoid mb-4" data-testid={`card-idea-${id}`}>
         <div className="relative aspect-[4/3] overflow-hidden">
-          {imageUrl ? (
+          {imageUrls && imageUrls.length > 0 ? (
             <img
-              src={imageUrl}
+              src={imageUrls[0]}
               alt={title}
               className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
             />
@@ -465,6 +466,11 @@ export function IdeaCard({
                 <p className="text-sm text-muted-foreground/70">No image</p>
               </div>
             </div>
+          )}
+          {imageUrls && imageUrls.length > 1 && (
+            <Badge className="absolute bottom-3 right-3" variant="secondary">
+              +{imageUrls.length - 1} more
+            </Badge>
           )}
           {projectId && (
             <div className="absolute top-3 left-3 flex gap-2">
