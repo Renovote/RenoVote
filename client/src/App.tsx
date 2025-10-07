@@ -2,7 +2,7 @@ import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/useAuth";
 import { AddressProvider } from "@/contexts/AddressContext";
 import HomePage from "@/pages/HomePage";
@@ -150,9 +150,18 @@ function PreviewHeaderControls() {
     <div className="flex items-center gap-2">
       <Sheet open={projectsManagementOpen} onOpenChange={setProjectsManagementOpen}>
         <SheetTrigger asChild>
-          <Button variant="ghost" size="icon" data-testid="button-projects-management">
-            <ClipboardList className="h-4 w-4" />
-          </Button>
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="icon" data-testid="button-projects-management">
+                  <ClipboardList className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>Manage Projects & Public Visibility</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         </SheetTrigger>
         <SheetContent className="w-96 overflow-auto">
           <SheetHeader>

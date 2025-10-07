@@ -229,7 +229,8 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
     setDeleteDialogOpen(true);
   };
 
-  const handleRedrawPolygonComplete = (points: Point[]) => {
+  const handleRedrawPolygonComplete = (points: Point[], _name: string, _color: string) => {
+    // We only need the points when redrawing - name and color come from the edit form
     setNewPolygon(points);
     setRedrawingRoom(false);
     // Reopen the edit dialog to show the changes
