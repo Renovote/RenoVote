@@ -300,14 +300,43 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
           initialScale={1}
           minScale={0.5}
           maxScale={4}
-          wheel={{ step: 0.1 }}
-          pinch={{ step: 5 }}
-          doubleClick={{ mode: "reset" }}
+          wheel={{
+            wheelDisabled: false,
+            touchPadDisabled: false,
+            step: 0.15
+          }}
+          pinch={{
+            disabled: false,
+            step: 8
+          }}
+          panning={{
+            disabled: currentZoom <= 1,
+            velocityDisabled: false,
+            lockAxisX: false,
+            lockAxisY: false
+          }}
+          doubleClick={{ 
+            disabled: false,
+            mode: "zoomIn" 
+          }}
+          alignmentAnimation={{ 
+            disabled: false,
+            sizeX: 0,
+            sizeY: 0
+          }}
+          velocityAnimation={{
+            disabled: false,
+            sensitivity: 1,
+            animationTime: 400
+          }}
+          limitToBounds={true}
+          centerOnInit={false}
+          disablePadding={false}
           onTransformed={(ref, state) => {
             setCurrentZoom(state.scale);
           }}
         >
-          {({ zoomIn, zoomOut, resetTransform }) => (
+          {({ zoomIn, zoomOut, resetTransform, centerView }) => (
             <>
               {/* Zoom Controls */}
               <div className="flex items-center gap-2 mb-4">
@@ -333,21 +362,34 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
                 <Button 
                   variant="outline" 
                   size="icon" 
-                  onClick={() => resetTransform()}
+                  onClick={() => {
+                    resetTransform();
+                    centerView();
+                  }}
                   data-testid="button-reset-zoom"
                 >
                   <Maximize2 className="h-4 w-4" />
                 </Button>
+                <span className="text-xs text-muted-foreground ml-2 hidden sm:inline">
+                  {currentZoom > 1 ? 'Drag to pan' : 'Scroll to zoom'}
+                </span>
               </div>
 
               <div 
                 ref={imageRef}
                 className="relative w-full bg-muted rounded-lg overflow-hidden"
-                style={{ aspectRatio: '1' }}
+                style={{ 
+                  aspectRatio: '1',
+                  cursor: currentZoom > 1 ? 'grab' : 'default',
+                  touchAction: 'none'
+                }}
               >
                 <TransformComponent
                   wrapperClass="w-full h-full"
                   contentClass="w-full h-full"
+                  wrapperStyle={{
+                    cursor: currentZoom > 1 ? 'grab' : 'default',
+                  }}
                 >
                   {/* SVG Container with floorplan image */}
                   <svg 
