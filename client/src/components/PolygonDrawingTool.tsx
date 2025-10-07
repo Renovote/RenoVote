@@ -211,7 +211,7 @@ export function usePolygonDrawingTool({ imageRef, onComplete, onCancel, zoom = 1
       onClick={handleImageClick}
       style={{ pointerEvents: isNamingRoom ? 'none' : 'auto' }}
     >
-      <svg className="absolute inset-0 w-full h-full pointer-events-none">
+      <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
         {/* Draw lines between points */}
         {points.map((point, i) => {
           if (i === 0) return null;
@@ -219,12 +219,12 @@ export function usePolygonDrawingTool({ imageRef, onComplete, onCancel, zoom = 1
           return (
             <line
               key={i}
-              x1={`${prevPoint.x}%`}
-              y1={`${prevPoint.y}%`}
-              x2={`${point.x}%`}
-              y2={`${point.y}%`}
+              x1={prevPoint.x}
+              y1={prevPoint.y}
+              x2={point.x}
+              y2={point.y}
               stroke={selectedColor}
-              strokeWidth="3"
+              strokeWidth="0.5"
               strokeOpacity="0.8"
             />
           );
@@ -233,25 +233,25 @@ export function usePolygonDrawingTool({ imageRef, onComplete, onCancel, zoom = 1
         {/* Draw closing line if we have at least 3 points */}
         {points.length >= 3 && (
           <line
-            x1={`${points[points.length - 1].x}%`}
-            y1={`${points[points.length - 1].y}%`}
-            x2={`${points[0].x}%`}
-            y2={`${points[0].y}%`}
+            x1={points[points.length - 1].x}
+            y1={points[points.length - 1].y}
+            x2={points[0].x}
+            y2={points[0].y}
             stroke={selectedColor}
-            strokeWidth="3"
+            strokeWidth="0.5"
             strokeOpacity="0.4"
-            strokeDasharray="5,5"
+            strokeDasharray="2,2"
           />
         )}
         
         {/* Draw filled polygon if naming room */}
         {isNamingRoom && points.length >= 3 && (
           <polygon
-            points={points.map(p => `${p.x}%,${p.y}%`).join(' ')}
+            points={points.map(p => `${p.x},${p.y}`).join(' ')}
             fill={selectedColor}
             fillOpacity="0.3"
             stroke={selectedColor}
-            strokeWidth="3"
+            strokeWidth="0.5"
           />
         )}
         
@@ -259,12 +259,12 @@ export function usePolygonDrawingTool({ imageRef, onComplete, onCancel, zoom = 1
         {points.map((point, i) => (
           <circle
             key={i}
-            cx={`${point.x}%`}
-            cy={`${point.y}%`}
-            r="6"
+            cx={point.x}
+            cy={point.y}
+            r="1"
             fill={selectedColor}
             stroke="white"
-            strokeWidth="2"
+            strokeWidth="0.3"
             className="pointer-events-none"
           />
         ))}
