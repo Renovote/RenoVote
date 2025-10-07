@@ -380,6 +380,7 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
                 className="relative w-full bg-muted rounded-lg overflow-hidden"
                 style={{ 
                   aspectRatio: '1',
+                  maxHeight: '90vh',
                   cursor: currentZoom > 1 ? 'grab' : 'default',
                   touchAction: 'none'
                 }}
