@@ -12,7 +12,10 @@ import type {
   FloorplanRoom, 
   PhaseVisibilityOverride,
   IdeaVisibilityOverride,
-  ProjectVisibilitySettings
+  ProjectVisibilitySettings,
+  Project,
+  CostItem,
+  Task
 } from "@shared/schema";
 import heroImage from "@assets/generated_images/Hero_renovation_showcase_image_df482ec3.png";
 import { usePreviewMode } from "@/contexts/PreviewModeContext";
@@ -23,6 +26,18 @@ type IdeaSection = "before" | "current" | "planned";
 interface LandingPageProps {
   projectId?: string;
 }
+
+// Color palette for phases (since phases don't have a color property in the schema)
+const PHASE_COLORS = [
+  '#3b82f6', // blue
+  '#8b5cf6', // purple
+  '#ec4899', // pink
+  '#f59e0b', // amber
+  '#10b981', // green
+  '#06b6d4', // cyan
+  '#f97316', // orange
+  '#6366f1', // indigo
+];
 
 export default function LandingPage({ projectId }: LandingPageProps = {}) {
   const [selectedRooms, setSelectedRooms] = useState<string[]>([]);
@@ -75,6 +90,57 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
           : `/api/showcase/${projectId}/floorplan-rooms`;
         const res = await fetch(endpoint);
         if (!res.ok) throw new Error("Failed to fetch floorplan rooms");
+        return res.json();
+      }
+    } : {}),
+    retry: false,
+  });
+
+  const { data: publicProject } = useQuery<Project>({
+    queryKey: projectId
+      ? (inPreviewMode ? ["/api/projects", projectId] : ["/api/showcase", projectId])
+      : ["/api/projects/default"],
+    ...(projectId ? {
+      queryFn: async () => {
+        const endpoint = inPreviewMode
+          ? `/api/projects/${projectId}`
+          : `/api/showcase/${projectId}`;
+        const res = await fetch(endpoint);
+        if (!res.ok) throw new Error("Failed to fetch project");
+        return res.json();
+      }
+    } : {}),
+    retry: false,
+  });
+
+  const { data: publicCosts } = useQuery<CostItem[]>({
+    queryKey: projectId
+      ? (inPreviewMode ? ["/api/projects", projectId, "cost-items"] : ["/api/showcase", projectId, "cost-items"])
+      : ["/api/projects/default/cost-items"],
+    ...(projectId ? {
+      queryFn: async () => {
+        const endpoint = inPreviewMode
+          ? `/api/projects/${projectId}/cost-items`
+          : `/api/showcase/${projectId}/cost-items`;
+        const res = await fetch(endpoint);
+        if (!res.ok) throw new Error("Failed to fetch cost items");
+        return res.json();
+      }
+    } : {}),
+    retry: false,
+  });
+
+  const { data: publicTasks } = useQuery<Task[]>({
+    queryKey: projectId
+      ? (inPreviewMode ? ["/api/projects", projectId, "tasks"] : ["/api/showcase", projectId, "tasks"])
+      : ["/api/projects/default/tasks"],
+    ...(projectId ? {
+      queryFn: async () => {
+        const endpoint = inPreviewMode
+          ? `/api/projects/${projectId}/tasks`
+          : `/api/showcase/${projectId}/tasks`;
+        const res = await fetch(endpoint);
+        if (!res.ok) throw new Error("Failed to fetch tasks");
         return res.json();
       }
     } : {}),
@@ -134,22 +200,27 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
   const getEffectiveVisibility = (
     itemId: string,
     type: 'phase' | 'idea'
-  ): { showPrice: boolean; showProgress?: boolean; showDates: boolean } => {
+  ): { showPrice: boolean; showProgress?: boolean; showDates?: boolean } => {
     if (!inPreviewMode || !globalSettings) {
       // In public mode, always show everything since backend already filtered
       return { showPrice: true, showProgress: true, showDates: true };
     }
 
     // In preview mode, apply visibility settings to show owner what public will see
-    const override = type === 'phase'
-      ? phaseOverrides?.find(o => o.phaseId === itemId)
-      : ideaOverrides?.find(o => o.ideaId === itemId);
-
-    return {
-      showPrice: override?.showPrice ?? globalSettings.showPricesPublic,
-      showProgress: type === 'phase' ? (override as PhaseVisibilityOverride)?.showProgress ?? globalSettings.showProgressPublic : undefined,
-      showDates: override?.showDates ?? globalSettings.showDatesPublic,
-    };
+    if (type === 'phase') {
+      const override = phaseOverrides?.find(o => o.phaseId === itemId);
+      return {
+        showPrice: override?.showPrice ?? globalSettings.showPricesPublic,
+        showProgress: override?.showProgress ?? globalSettings.showProgressPublic,
+        showDates: override?.showDates ?? globalSettings.showDatesPublic,
+      };
+    } else {
+      // Ideas only have showPrice visibility (no showDates or showProgress)
+      const override = ideaOverrides?.find(o => o.ideaId === itemId);
+      return {
+        showPrice: override?.showPrice ?? globalSettings.showPricesPublic,
+      };
+    }
   };
 
   const toggleRoom = (roomName: string) => {
@@ -236,19 +307,17 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
       .reduce((sum, p) => sum + Number(p.estimatedCost), 0);
   }, [sortedPhases, timelineDate]);
 
-  // Filter ideas by selected rooms
+  // Calculate total budget from phases
+  const totalBudget = useMemo(() => {
+    if (!sortedPhases) return 0;
+    return sortedPhases.reduce((sum, p) => sum + Number(p.estimatedCost), 0);
+  }, [sortedPhases]);
+
+  // Filter ideas (no room filtering since ideas don't have rooms in schema)
   const filteredIdeas = useMemo(() => {
     if (!publicIdeas) return [];
-    
-    // Filter by selected rooms
-    if (selectedRooms.length > 0) {
-      return publicIdeas.filter(idea => 
-        idea.rooms && idea.rooms.some(room => selectedRooms.includes(room))
-      );
-    }
-    
     return publicIdeas;
-  }, [publicIdeas, selectedRooms]);
+  }, [publicIdeas]);
 
   // Organize ideas by status
   const beforeIdeas = filteredIdeas.filter(idea => idea.status === "completed");
@@ -297,7 +366,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
               <div className="space-y-2">
                 <div className="text-2xl font-bold">{publicProject?.name || "Renovation"}</div>
                 <p className="text-sm text-muted-foreground line-clamp-2">{publicProject?.description || "Transform your space"}</p>
-                {globalVisibility.showProgress && sortedPhases && sortedPhases.length > 0 && (
+                {globalSettings?.showProgressPublic && sortedPhases && sortedPhases.length > 0 && (
                   <div className="mt-4">
                     <div className="flex items-center justify-between text-sm mb-1">
                       <span className="text-muted-foreground">Progress</span>
@@ -359,9 +428,9 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
                 <p className="text-sm text-muted-foreground">Timeline and milestones</p>
                 {sortedPhases && sortedPhases.length > 0 && (
                   <div className="mt-3 space-y-1">
-                    {sortedPhases.slice(0, 2).map((phase) => (
+                    {sortedPhases.slice(0, 2).map((phase, index) => (
                       <div key={phase.id} className="flex items-center gap-2">
-                        <div className="w-2 h-2 rounded-full" style={{ backgroundColor: phase.color || '#3b82f6' }} />
+                        <div className="w-2 h-2 rounded-full" style={{ backgroundColor: PHASE_COLORS[index % PHASE_COLORS.length] }} />
                         <span className="text-xs text-muted-foreground truncate">{phase.name}</span>
                       </div>
                     ))}
@@ -446,7 +515,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
             </CardHeader>
             <CardContent>
               <div className="space-y-2">
-                {globalVisibility.showPrice ? (
+                {globalSettings?.showPricesPublic ? (
                   <>
                     <div className="text-2xl font-bold">
                       ${totalBudget.toLocaleString()}
@@ -480,9 +549,9 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
               <div className="space-y-2">
                 <div className="text-2xl font-bold">{publicCosts?.length || 0} Items</div>
                 <p className="text-sm text-muted-foreground">Tracked expenses</p>
-                {publicCosts && publicCosts.length > 0 && globalVisibility.showPrice && (
+                {publicCosts && publicCosts.length > 0 && globalSettings?.showPricesPublic && (
                   <div className="mt-3 text-xs text-muted-foreground">
-                    ${publicCosts.reduce((sum, c) => sum + Number(c.amount), 0).toLocaleString()} total
+                    ${publicCosts.reduce((sum, c) => sum + Number(c.actualCost || c.estimatedCost), 0).toLocaleString()} total
                   </div>
                 )}
               </div>
@@ -625,8 +694,6 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
                     const isAfterSelected = phaseStart > timelineDate;
                     const isActive = !isBeforeSelected && !isAfterSelected;
                     
-                    const phaseIdeas = publicIdeas?.filter(idea => idea.phaseId === phase.id) || [];
-                    
                     return (
                       <div
                         key={phase.id}
@@ -666,38 +733,6 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
                               <Settings className="h-3 w-3" />
                             </button>
                           )}
-                          
-                          {/* Idea markers */}
-                          {phaseIdeas.map((idea) => {
-                            if (!idea.startDate) return null;
-                            const ideaDate = new Date(idea.startDate);
-                            const phaseSpan = phaseEnd.getTime() - phaseStart.getTime();
-                            
-                            // Guard against zero-length phase
-                            if (phaseSpan === 0) return null;
-                            
-                            // Calculate and clamp idea position within phase
-                            const ideaPercent = Math.max(0, Math.min(100, 
-                              ((ideaDate.getTime() - phaseStart.getTime()) / phaseSpan) * 100
-                            ));
-                            
-                            return (
-                              <div
-                                key={idea.id}
-                                className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2"
-                                style={{ left: `${ideaPercent}%` }}
-                                title={idea.title}
-                              >
-                                <div className={`w-3 h-3 rounded-full border-2 border-background ${
-                                  idea.status === "completed"
-                                    ? "bg-chart-3"
-                                    : idea.status === "in-progress"
-                                    ? "bg-primary"
-                                    : "bg-muted-foreground"
-                                }`} />
-                              </div>
-                            );
-                          })}
                         </div>
                         
                         {/* Phase label below bar */}
@@ -785,13 +820,8 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
                         imageUrls={idea.imageUrls || null}
                         status="completed"
                         votes={idea.votes}
-                        estimatedCost={idea.estimatedCost ? Number(idea.estimatedCost) : undefined}
-                        startDate={idea.startDate ? new Date(idea.startDate).toISOString() : null}
-                        endDate={idea.endDate ? new Date(idea.endDate).toISOString() : null}
-                        rooms={idea.rooms || []}
-                        onRoomClick={(room) => toggleRoom(room)}
+                        actualCost={idea.actualCost ? Number(idea.actualCost) : undefined}
                         showPrice={visibility.showPrice}
-                        showDates={visibility.showDates}
                       />
                     );
                   })}
@@ -828,13 +858,8 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
                         imageUrls={idea.imageUrls || null}
                         status="in-progress"
                         votes={idea.votes}
-                        estimatedCost={idea.estimatedCost ? Number(idea.estimatedCost) : undefined}
-                        startDate={idea.startDate ? new Date(idea.startDate).toISOString() : null}
-                        endDate={idea.endDate ? new Date(idea.endDate).toISOString() : null}
-                        rooms={idea.rooms || []}
-                        onRoomClick={(room) => toggleRoom(room)}
+                        actualCost={idea.actualCost ? Number(idea.actualCost) : undefined}
                         showPrice={visibility.showPrice}
-                        showDates={visibility.showDates}
                       />
                     );
                   })}
@@ -871,13 +896,8 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
                         imageUrls={idea.imageUrls || null}
                         status="pending"
                         votes={idea.votes}
-                        estimatedCost={idea.estimatedCost ? Number(idea.estimatedCost) : undefined}
-                        startDate={idea.startDate ? new Date(idea.startDate).toISOString() : null}
-                        endDate={idea.endDate ? new Date(idea.endDate).toISOString() : null}
-                        rooms={idea.rooms || []}
-                        onRoomClick={(room) => toggleRoom(room)}
+                        actualCost={idea.actualCost ? Number(idea.actualCost) : undefined}
                         showPrice={visibility.showPrice}
-                        showDates={visibility.showDates}
                       />
                     );
                   })}
