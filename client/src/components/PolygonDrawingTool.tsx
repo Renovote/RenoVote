@@ -14,6 +14,7 @@ interface PolygonDrawingToolProps {
   zoom?: number;
   enabled?: boolean;
   skipNaming?: boolean; // Skip name/color input and complete immediately
+  initialColor?: string; // Color to use when drawing (for redrawing existing rooms)
 }
 
 export const ROOM_COLORS = [
@@ -27,13 +28,19 @@ export const ROOM_COLORS = [
   { name: "Teal", value: "#14b8a6" },
 ];
 
-export function usePolygonDrawingTool({ imageRef, onComplete, onCancel, zoom = 1, enabled = true, skipNaming = false }: PolygonDrawingToolProps) {
+export function usePolygonDrawingTool({ imageRef, onComplete, onCancel, zoom = 1, enabled = true, skipNaming = false, initialColor }: PolygonDrawingToolProps) {
   const [points, setPoints] = useState<Point[]>([]);
   const [roomName, setRoomName] = useState("");
-  const [selectedColor, setSelectedColor] = useState(ROOM_COLORS[0].value);
+  const [selectedColor, setSelectedColor] = useState(initialColor || ROOM_COLORS[0].value);
   const [isNamingRoom, setIsNamingRoom] = useState(false);
 
+  // Reset state when disabled/enabled to start fresh
   if (!enabled) {
+    if (points.length > 0) {
+      setPoints([]);
+      setRoomName("");
+      setIsNamingRoom(false);
+    }
     return null;
   }
 
@@ -41,8 +48,9 @@ export function usePolygonDrawingTool({ imageRef, onComplete, onCancel, zoom = 1
     if (isNamingRoom || !imageRef.current) return;
     
     const rect = imageRef.current.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / (rect.width * zoom)) * 100;
-    const y = ((e.clientY - rect.top) / (rect.height * zoom)) * 100;
+    // Don't account for zoom here - coordinates are already in the zoomed space
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
     
     setPoints([...points, { x, y }]);
   };
@@ -56,6 +64,10 @@ export function usePolygonDrawingTool({ imageRef, onComplete, onCancel, zoom = 1
     // If skipNaming is true, complete immediately without asking for name/color
     if (skipNaming) {
       onComplete(points, "", selectedColor);
+      // Reset after completing
+      setPoints([]);
+      setRoomName("");
+      setIsNamingRoom(false);
       return;
     }
     
@@ -68,6 +80,10 @@ export function usePolygonDrawingTool({ imageRef, onComplete, onCancel, zoom = 1
       return;
     }
     onComplete(points, roomName.trim(), selectedColor);
+    // Reset after completing
+    setPoints([]);
+    setRoomName("");
+    setIsNamingRoom(false);
   };
 
   const handleUndo = () => {
