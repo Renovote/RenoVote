@@ -16,7 +16,7 @@ import type {
 } from "@shared/schema";
 import heroImage from "@assets/generated_images/Hero_renovation_showcase_image_df482ec3.png";
 import { usePreviewMode } from "@/contexts/PreviewModeContext";
-import { Settings } from "lucide-react";
+import { Settings, Home, LayoutDashboard, Calendar, CheckSquare, Lightbulb, Users, DollarSign, Receipt } from "lucide-react";
 
 type IdeaSection = "before" | "current" | "planned";
 
@@ -274,6 +274,220 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
           <p className="text-xl md:text-2xl text-white/90 max-w-3xl mx-auto">
             Follow our journey transforming a historic ice house into a modern home
           </p>
+        </div>
+      </section>
+
+      {/* Project Overview Cards */}
+      <section className="max-w-7xl mx-auto px-6 py-12">
+        <div className="mb-8">
+          <h2 className="text-3xl font-bold mb-2">Project Overview</h2>
+          <p className="text-muted-foreground">Explore all aspects of this renovation</p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {/* Project Card */}
+          <Card className="hover-elevate transition-all" data-testid="card-overview-project">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Home className="h-5 w-5" />
+                Project
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                <div className="text-2xl font-bold">{publicProject?.name || "Renovation"}</div>
+                <p className="text-sm text-muted-foreground line-clamp-2">{publicProject?.description || "Transform your space"}</p>
+                {globalVisibility.showProgress && sortedPhases && sortedPhases.length > 0 && (
+                  <div className="mt-4">
+                    <div className="flex items-center justify-between text-sm mb-1">
+                      <span className="text-muted-foreground">Progress</span>
+                      <span className="font-medium">{Math.round(sortedPhases.reduce((sum, p) => sum + p.progress, 0) / sortedPhases.length)}%</span>
+                    </div>
+                    <div className="h-2 bg-muted rounded-full overflow-hidden">
+                      <div 
+                        className="h-full bg-primary transition-all"
+                        style={{ width: `${Math.round(sortedPhases.reduce((sum, p) => sum + p.progress, 0) / sortedPhases.length)}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Floorplan Card */}
+          <Card className="hover-elevate transition-all" data-testid="card-overview-floorplan">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <LayoutDashboard className="h-5 w-5" />
+                Floorplan
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                <div className="text-2xl font-bold">{floorplanRooms?.length || 0} Rooms</div>
+                <p className="text-sm text-muted-foreground">Interactive floor plan with room-based filtering</p>
+                {floorplanRooms && floorplanRooms.length > 0 && (
+                  <div className="flex flex-wrap gap-1 mt-3">
+                    {floorplanRooms.slice(0, 3).map((room) => (
+                      <Badge key={room.id} variant="secondary" className="text-xs">
+                        {room.name}
+                      </Badge>
+                    ))}
+                    {floorplanRooms.length > 3 && (
+                      <Badge variant="secondary" className="text-xs">
+                        +{floorplanRooms.length - 3} more
+                      </Badge>
+                    )}
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Phases Card */}
+          <Card className="hover-elevate transition-all" data-testid="card-overview-phases">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Calendar className="h-5 w-5" />
+                Phases
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                <div className="text-2xl font-bold">{sortedPhases?.length || 0} Phases</div>
+                <p className="text-sm text-muted-foreground">Timeline and milestones</p>
+                {sortedPhases && sortedPhases.length > 0 && (
+                  <div className="mt-3 space-y-1">
+                    {sortedPhases.slice(0, 2).map((phase) => (
+                      <div key={phase.id} className="flex items-center gap-2">
+                        <div className="w-2 h-2 rounded-full" style={{ backgroundColor: phase.color || '#3b82f6' }} />
+                        <span className="text-xs text-muted-foreground truncate">{phase.name}</span>
+                      </div>
+                    ))}
+                    {sortedPhases.length > 2 && (
+                      <p className="text-xs text-muted-foreground">+{sortedPhases.length - 2} more phases</p>
+                    )}
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Tasks Card */}
+          <Card className="hover-elevate transition-all" data-testid="card-overview-tasks">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <CheckSquare className="h-5 w-5" />
+                Tasks
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                <div className="text-2xl font-bold">{publicTasks?.length || 0} Tasks</div>
+                <p className="text-sm text-muted-foreground">Project action items</p>
+                {publicTasks && publicTasks.length > 0 && (
+                  <div className="mt-3">
+                    <div className="text-xs text-muted-foreground">
+                      {publicTasks.filter(t => t.status === 'completed').length} completed
+                    </div>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Ideas Card */}
+          <Card className="hover-elevate transition-all" data-testid="card-overview-ideas">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Lightbulb className="h-5 w-5" />
+                Ideas
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                <div className="text-2xl font-bold">{publicIdeas?.length || 0} Ideas</div>
+                <p className="text-sm text-muted-foreground">Design concepts and changes</p>
+                {publicIdeas && publicIdeas.length > 0 && (
+                  <div className="mt-3 text-xs text-muted-foreground space-y-1">
+                    <div>{beforeIdeas.length} completed</div>
+                    <div>{currentIdeas.length} in progress</div>
+                    <div>{plannedIdeas.length} planned</div>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Vendors Card */}
+          <Card className="hover-elevate transition-all" data-testid="card-overview-vendors">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Users className="h-5 w-5" />
+                Vendors
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                <div className="text-2xl font-bold">0 Vendors</div>
+                <p className="text-sm text-muted-foreground">Trusted contractors and suppliers</p>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Budget Card */}
+          <Card className="hover-elevate transition-all" data-testid="card-overview-budget">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <DollarSign className="h-5 w-5" />
+                Budget
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                {globalVisibility.showPrice ? (
+                  <>
+                    <div className="text-2xl font-bold">
+                      ${totalBudget.toLocaleString()}
+                    </div>
+                    <p className="text-sm text-muted-foreground">Total estimated cost</p>
+                    {publicCosts && publicCosts.length > 0 && (
+                      <div className="mt-3 text-xs text-muted-foreground">
+                        {publicCosts.length} line items
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="text-2xl font-bold">Private</div>
+                    <p className="text-sm text-muted-foreground">Budget details hidden</p>
+                  </>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Costs Card */}
+          <Card className="hover-elevate transition-all" data-testid="card-overview-costs">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Receipt className="h-5 w-5" />
+                Costs
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                <div className="text-2xl font-bold">{publicCosts?.length || 0} Items</div>
+                <p className="text-sm text-muted-foreground">Tracked expenses</p>
+                {publicCosts && publicCosts.length > 0 && globalVisibility.showPrice && (
+                  <div className="mt-3 text-xs text-muted-foreground">
+                    ${publicCosts.reduce((sum, c) => sum + Number(c.amount), 0).toLocaleString()} total
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
         </div>
       </section>
 
