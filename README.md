@@ -84,7 +84,7 @@ Ensure `sqld` and SeaweedFS are running locally, or adjust `.env` to target exte
 
 See `template.env` for the full list. Key entries:
 
-- `DATABASE_URL` – libSQL connection string (`libsql://sqld:8080?tls=off` in Docker, `libsql://localhost:8080?tls=off` on host).
+- `DATABASE_URL` – libSQL connection string (`libsql://sqld:8080?tls=0` in Docker, `libsql://localhost:8080?tls=0` on host).
 - `DEFAULT_LIBSQL_URL` / `DATABASE_AUTH_TOKEN` – Optional fallbacks and auth token for Turso/libSQL.
 - `COCKROACH_URL` – Postgres connection string for CockroachDB.
 - `AUTH_JWT_SECRET` – Secure secret for BetterAuth token signing.
@@ -101,7 +101,7 @@ Run Drizzle migrations from the app container:
 docker compose exec app bunx drizzle-kit push
 ```
 
-Point `DATABASE_URL` to `libsql://sqld:8080?tls=off` for local development or to the Cockroach URL in production.
+Point `DATABASE_URL` to `libsql://sqld:8080?tls=0` for local development or to the Cockroach URL in production.
 
 ## Testing & Linting
 

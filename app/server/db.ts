@@ -5,7 +5,7 @@ import { Pool } from "pg";
 import * as schema from "@shared/schema";
 
 const DEFAULT_LIBSQL_URL =
-  process.env.DEFAULT_LIBSQL_URL ?? "libsql://localhost:8080?tls=off";
+  process.env.DEFAULT_LIBSQL_URL ?? "libsql://localhost:8080?tls=0";
 
 const databaseUrl = process.env.DATABASE_URL ?? DEFAULT_LIBSQL_URL;
 
