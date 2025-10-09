@@ -65,9 +65,9 @@ import {
   type InsertProjectMember,
   type ProjectInvitation,
   type InsertProjectInvitation,
-} from "@shared/schema";
+} from "@shared/drizzle-schema";
 import { db } from "./db";
-import { eq, and, desc, sql } from "drizzle-orm";
+import { eq, and, desc, sql, inArray } from "drizzle-orm";
 
 export interface IStorage {
   // User operations (required for Replit Auth)
@@ -504,7 +504,7 @@ export class DatabaseStorage implements IStorage {
     return db
       .select()
       .from(projects)
-      .where(sql`${projects.addressId} = ANY(ARRAY[${sql.join(allAddressIds.map(id => sql`${id}`), sql`, `)}])`);
+      .where(inArray(projects.addressId, allAddressIds));
   }
 
   async createProject(projectData: InsertProject): Promise<Project> {

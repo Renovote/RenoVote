@@ -5,7 +5,7 @@ import { useAddress } from "@/contexts/AddressContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Plus, Edit2, Trash2, Eye, EyeOff } from "lucide-react";
-import type { Project } from "@shared/schema";
+import type { Project } from "@shared/drizzle-schema";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import {
   Dialog,

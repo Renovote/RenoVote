@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { useAddress } from "@/contexts/AddressContext";
 import { useLocation } from "wouter";
-import type { Project, Phase, Idea, FloorplanRoom } from "@shared/schema";
+import type { Project, Phase, Idea, FloorplanRoom } from "@shared/drizzle-schema";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";

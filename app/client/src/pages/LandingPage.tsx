@@ -16,7 +16,7 @@ import type {
   Project,
   CostItem,
   Task
-} from "@shared/schema";
+} from "@shared/drizzle-schema";
 import heroImage from "@assets/generated_images/Hero_renovation_showcase_image_df482ec3.png";
 import { usePreviewMode } from "@/contexts/PreviewModeContext";
 import { Settings, Home, LayoutDashboard, Calendar, CheckSquare, Lightbulb, Users, DollarSign, Receipt } from "lucide-react";

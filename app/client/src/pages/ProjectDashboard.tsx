@@ -7,7 +7,7 @@ import { Home, LayoutDashboard, Lightbulb, DollarSign, Plus } from "lucide-react
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { useAddress } from "@/contexts/AddressContext";
-import type { Project, Phase, Idea } from "@shared/schema";
+import type { Project, Phase, Idea } from "@shared/drizzle-schema";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";

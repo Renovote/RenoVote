@@ -2,7 +2,7 @@ import { createClient } from "@libsql/client";
 import { drizzle as drizzleLibsql } from "drizzle-orm/libsql";
 import { drizzle as drizzlePostgres } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
-import * as schema from "@shared/schema";
+import * as schema from "@shared/drizzle-schema";
 
 const DEFAULT_LIBSQL_URL =
   process.env.DEFAULT_LIBSQL_URL ?? "libsql://localhost:8080?tls=0";

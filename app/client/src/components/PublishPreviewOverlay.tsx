@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { PreviewModeContext } from "@/contexts/PreviewModeContext";
 import LandingPage from "@/pages/LandingPage";
-import type { Phase, Idea, PhaseVisibilityOverride, IdeaVisibilityOverride } from "@shared/schema";
+import type { Phase, Idea, PhaseVisibilityOverride, IdeaVisibilityOverride } from "@shared/drizzle-schema";
 import { ItemVisibilitySettings } from "./ItemVisibilitySettings";
 
 interface PublishPreviewOverlayProps {

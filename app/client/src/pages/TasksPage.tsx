@@ -15,7 +15,7 @@ import { Plus, Upload, DollarSign, Calendar, Image as ImageIcon, X, Edit } from 
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import type { Project, Phase, Task, TaskCost, Idea } from "@shared/schema";
+import type { Project, Phase, Task, TaskCost, Idea } from "@shared/drizzle-schema";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";
 import { Checkbox } from "@/components/ui/checkbox";
 

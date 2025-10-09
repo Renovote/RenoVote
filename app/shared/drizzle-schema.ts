@@ -37,8 +37,8 @@ export const users = pgTable("users", {
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
 export type UpsertUser = typeof users.$inferInsert;
@@ -56,8 +56,8 @@ export const addresses = pgTable("addresses", {
   country: varchar("country", { length: 100 }).notNull().default("United States"),
   isDefault: boolean("is_default").notNull().default(false),
   isPublic: boolean("is_public").notNull().default(false),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const insertAddressSchema = createInsertSchema(addresses).omit({
@@ -75,8 +75,8 @@ export const addressMemberships = pgTable("address_memberships", {
   addressId: varchar("address_id").notNull().references(() => addresses.id, { onDelete: "cascade" }),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   role: projectRoleEnum("role").notNull().default('viewer'),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [
   unique().on(table.addressId, table.userId),
 ]);
@@ -99,8 +99,8 @@ export const projects = pgTable("projects", {
   ownerId: varchar("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   floorplanUrl: text("floorplan_url"),
   isPublic: boolean("is_public").notNull().default(false),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const insertProjectSchema = createInsertSchema(projects).omit({
@@ -125,8 +125,8 @@ export const phases = pgTable("phases", {
   startDate: timestamp("start_date"),
   endDate: timestamp("end_date"),
   isPublic: boolean("is_public").notNull().default(false),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const insertPhaseSchema = createInsertSchema(phases).omit({
@@ -152,8 +152,8 @@ export const vendors = pgTable("vendors", {
   website: varchar("website", { length: 500 }),
   logoUrl: text("logo_url"),
   description: text("description"),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const insertVendorSchema = createInsertSchema(vendors).omit({
@@ -177,8 +177,8 @@ export const tasks = pgTable("tasks", {
   startDate: timestamp("start_date"),
   endDate: timestamp("end_date"),
   isPublic: boolean("is_public").notNull().default(false),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const insertTaskSchema = createInsertSchema(tasks).omit({
@@ -198,7 +198,7 @@ export const taskRooms = pgTable("task_rooms", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   taskId: varchar("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
   roomId: varchar("room_id").notNull().references(() => floorplanRooms.id, { onDelete: "cascade" }),
-  createdAt: timestamp("created_at").defaultNow(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const insertTaskRoomSchema = createInsertSchema(taskRooms).omit({
@@ -216,7 +216,7 @@ export const taskPhotos = pgTable("task_photos", {
   photoUrl: text("photo_url").notNull(),
   caption: text("caption"),
   order: integer("order").notNull().default(0),
-  createdAt: timestamp("created_at").defaultNow(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const insertTaskPhotoSchema = createInsertSchema(taskPhotos).omit({
@@ -236,8 +236,8 @@ export const taskCosts = pgTable("task_costs", {
   receiptUrls: text("receipt_urls").array(),
   vendorId: varchar("vendor_id").references(() => vendors.id, { onDelete: "set null" }),
   paidDate: timestamp("paid_date"),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const insertTaskCostSchema = createInsertSchema(taskCosts).omit({
@@ -265,8 +265,8 @@ export const ideas = pgTable("ideas", {
   actualCost: decimal("actual_cost", { precision: 12, scale: 2 }),
   isPublic: boolean("is_public").notNull().default(false),
   createdById: varchar("created_by_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const insertIdeaSchema = createInsertSchema(ideas).omit({
@@ -284,7 +284,7 @@ export const votes = pgTable("votes", {
   ideaId: varchar("idea_id").notNull().references(() => ideas.id, { onDelete: "cascade" }),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   value: integer("value").notNull(), // 1 for upvote, -1 for downvote
-  createdAt: timestamp("created_at").defaultNow(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const insertVoteSchema = createInsertSchema(votes).omit({
@@ -305,7 +305,7 @@ export const floorplanRooms = pgTable("floorplan_rooms", {
   polygon: jsonb("polygon"), // Array of {x, y} coordinates for the room shape
   color: varchar("color", { length: 20 }).default("#3b82f6"), // Background color for the room
   phaseId: varchar("phase_id").references(() => phases.id, { onDelete: "set null" }),
-  createdAt: timestamp("created_at").defaultNow(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const insertFloorplanRoomSchema = createInsertSchema(floorplanRooms).omit({
@@ -324,8 +324,8 @@ export const costItems = pgTable("cost_items", {
   description: text("description"),
   estimatedCost: decimal("estimated_cost", { precision: 12, scale: 2 }).notNull(),
   actualCost: decimal("actual_cost", { precision: 12, scale: 2 }).default("0"),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const insertCostItemSchema = createInsertSchema(costItems).omit({
@@ -345,8 +345,8 @@ export const projectVisibilitySettings = pgTable("project_visibility_settings", 
   showPricesPublic: boolean("show_prices_public").notNull().default(true),
   showProgressPublic: boolean("show_progress_public").notNull().default(true),
   showDatesPublic: boolean("show_dates_public").notNull().default(true),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const insertProjectVisibilitySettingsSchema = createInsertSchema(projectVisibilitySettings).omit({
@@ -365,8 +365,8 @@ export const phaseVisibilityOverrides = pgTable("phase_visibility_overrides", {
   showPrice: boolean("show_price"),
   showProgress: boolean("show_progress"),
   showDates: boolean("show_dates"),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const insertPhaseVisibilityOverrideSchema = createInsertSchema(phaseVisibilityOverrides).omit({
@@ -385,8 +385,8 @@ export const taskVisibilityOverrides = pgTable("task_visibility_overrides", {
   showPrice: boolean("show_price"),
   showProgress: boolean("show_progress"),
   showDates: boolean("show_dates"),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const insertTaskVisibilityOverrideSchema = createInsertSchema(taskVisibilityOverrides).omit({
@@ -403,8 +403,8 @@ export const ideaVisibilityOverrides = pgTable("idea_visibility_overrides", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   ideaId: varchar("idea_id").notNull().unique().references(() => ideas.id, { onDelete: "cascade" }),
   showPrice: boolean("show_price"),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const insertIdeaVisibilityOverrideSchema = createInsertSchema(ideaVisibilityOverrides).omit({
@@ -420,7 +420,7 @@ export type IdeaVisibilityOverride = typeof ideaVisibilityOverrides.$inferSelect
 export const publishedVersions = pgTable("published_versions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
-  versionNumber: integer("version_number").notNull(),
+  versionNumber: integer("version_number").notNull().default(1),
   isSnapshot: boolean("is_snapshot").notNull().default(false),
   isLatestPublished: boolean("is_latest_published").notNull().default(false),
   label: varchar("label", { length: 255 }),
@@ -433,7 +433,7 @@ export const publishedVersions = pgTable("published_versions", {
   ideaOverrides: jsonb("idea_overrides").notNull(),
   publishedBy: varchar("published_by").notNull().references(() => users.id, { onDelete: "cascade" }),
   description: text("description"),
-  createdAt: timestamp("created_at").defaultNow(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const insertPublishedVersionSchema = createInsertSchema(publishedVersions).omit({
@@ -452,7 +452,7 @@ export const draftSnapshots = pgTable("draft_snapshots", {
   description: text("description"),
   savedBy: varchar("saved_by").notNull().references(() => users.id, { onDelete: "cascade" }),
   snapshot: jsonb("snapshot").notNull(),
-  createdAt: timestamp("created_at").defaultNow(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const insertDraftSnapshotSchema = createInsertSchema(draftSnapshots).omit({
@@ -469,8 +469,8 @@ export const projectMembers = pgTable("project_members", {
   projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   role: projectRoleEnum("role").notNull().default('viewer'),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [
   unique().on(table.projectId, table.userId),
 ]);
@@ -494,8 +494,8 @@ export const projectInvitations = pgTable("project_invitations", {
   token: varchar("token", { length: 255 }).notNull().unique(),
   invitedBy: varchar("invited_by").notNull().references(() => users.id, { onDelete: "cascade" }),
   expiresAt: timestamp("expires_at").notNull(),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const insertProjectInvitationSchema = createInsertSchema(projectInvitations).omit({
@@ -512,7 +512,7 @@ export const ideaVendors = pgTable("idea_vendors", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   ideaId: varchar("idea_id").notNull().references(() => ideas.id, { onDelete: "cascade" }),
   vendorId: varchar("vendor_id").notNull().references(() => vendors.id, { onDelete: "cascade" }),
-  createdAt: timestamp("created_at").defaultNow(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [
   unique().on(table.ideaId, table.vendorId),
 ]);

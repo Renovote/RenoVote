@@ -17,7 +17,7 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { InsertPhase } from "@shared/schema";
+import type { InsertPhase } from "@shared/drizzle-schema";
 
 interface AddPhaseDialogProps {
   projectId?: string;

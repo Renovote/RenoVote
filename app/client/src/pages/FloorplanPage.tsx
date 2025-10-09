@@ -2,7 +2,7 @@ import { FloorplanViewer } from "@/components/FloorplanViewer";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { useAddress } from "@/contexts/AddressContext";
-import type { Project } from "@shared/schema";
+import type { Project } from "@shared/drizzle-schema";
 import { useLocation } from "wouter";
 
 export default function FloorplanPage() {

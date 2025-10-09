@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { Phase, Idea, PhaseVisibilityOverride, IdeaVisibilityOverride } from "@shared/schema";
+import type { Phase, Idea, PhaseVisibilityOverride, IdeaVisibilityOverride } from "@shared/drizzle-schema";
 
 interface PreviewModeContextValue {
   inPreviewMode: boolean;

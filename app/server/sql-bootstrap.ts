@@ -1,0 +1,111 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { db, connections } from "./db";
+import { seedDatabase } from "../sql/seed";
+import { users } from "@shared/drizzle-schema";
+import { eq } from "drizzle-orm";
+
+async function applySchema() {
+  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  const schemaPath = path.resolve(__dirname, "../sql/schema.sql");
+  const sqlText = await readFile(schemaPath, "utf-8");
+
+  const statements = sqlText
+    .split(/;\s*\n/)
+    .map((stmt) => stmt.trim())
+    .filter((stmt) => stmt.length > 0);
+
+  const sqliteAlterStatements = [
+    "ALTER TABLE published_versions ADD COLUMN version_number INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE published_versions ADD COLUMN is_snapshot INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE published_versions ADD COLUMN is_latest_published INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE published_versions ADD COLUMN phases TEXT",
+    "ALTER TABLE published_versions ADD COLUMN tasks TEXT",
+    "ALTER TABLE published_versions ADD COLUMN ideas TEXT",
+    "ALTER TABLE published_versions ADD COLUMN visibility_settings TEXT",
+    "ALTER TABLE published_versions ADD COLUMN phase_overrides TEXT",
+    "ALTER TABLE published_versions ADD COLUMN task_overrides TEXT",
+    "ALTER TABLE published_versions ADD COLUMN idea_overrides TEXT",
+    "ALTER TABLE published_versions ADD COLUMN description TEXT",
+  ];
+
+  const postgresAlterStatements = [
+    "ALTER TABLE published_versions ADD COLUMN IF NOT EXISTS version_number INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE published_versions ADD COLUMN IF NOT EXISTS is_snapshot BOOLEAN NOT NULL DEFAULT FALSE",
+    "ALTER TABLE published_versions ADD COLUMN IF NOT EXISTS is_latest_published BOOLEAN NOT NULL DEFAULT FALSE",
+    "ALTER TABLE published_versions ADD COLUMN IF NOT EXISTS phases JSONB",
+    "ALTER TABLE published_versions ADD COLUMN IF NOT EXISTS tasks JSONB",
+    "ALTER TABLE published_versions ADD COLUMN IF NOT EXISTS ideas JSONB",
+    "ALTER TABLE published_versions ADD COLUMN IF NOT EXISTS visibility_settings JSONB",
+    "ALTER TABLE published_versions ADD COLUMN IF NOT EXISTS phase_overrides JSONB",
+    "ALTER TABLE published_versions ADD COLUMN IF NOT EXISTS task_overrides JSONB",
+    "ALTER TABLE published_versions ADD COLUMN IF NOT EXISTS idea_overrides JSONB",
+    "ALTER TABLE published_versions ADD COLUMN IF NOT EXISTS description TEXT",
+  ];
+
+  if (connections.libsql) {
+    for (const statement of statements) {
+      await connections.libsql.execute(statement);
+    }
+    for (const alter of sqliteAlterStatements) {
+      try {
+        await connections.libsql.execute(alter);
+      } catch (error) {
+        const message = (error as Error).message ?? "";
+        if (!message.includes("duplicate column name")) {
+          throw error;
+        }
+      }
+    }
+    await connections.libsql.execute(
+      "UPDATE published_versions SET phases = COALESCE(phases, '[]'), tasks = COALESCE(tasks, '[]'), ideas = COALESCE(ideas, '[]'), visibility_settings = COALESCE(visibility_settings, '{}'), phase_overrides = COALESCE(phase_overrides, '{}'), task_overrides = COALESCE(task_overrides, '{}'), idea_overrides = COALESCE(idea_overrides, '{}'), is_snapshot = COALESCE(is_snapshot, 0), is_latest_published = COALESCE(is_latest_published, 0), version_number = COALESCE(version_number, 1)",
+    );
+  } else if (connections.pgPool) {
+    for (const statement of statements) {
+      await connections.pgPool.query(statement);
+    }
+    for (const alter of postgresAlterStatements) {
+      await connections.pgPool.query(alter);
+    }
+    await connections.pgPool.query(
+      "UPDATE published_versions SET phases = COALESCE(phases, '[]'::jsonb), tasks = COALESCE(tasks, '[]'::jsonb), ideas = COALESCE(ideas, '[]'::jsonb), visibility_settings = COALESCE(visibility_settings, '{}'::jsonb), phase_overrides = COALESCE(phase_overrides, '{}'::jsonb), task_overrides = COALESCE(task_overrides, '{}'::jsonb), idea_overrides = COALESCE(idea_overrides, '{}'::jsonb), is_snapshot = COALESCE(is_snapshot, FALSE), is_latest_published = COALESCE(is_latest_published, FALSE), version_number = COALESCE(version_number, 1)",
+    );
+  } else {
+    throw new Error("Database connection not initialised.");
+  }
+}
+
+async function shouldSeed(force: boolean) {
+  if (force) {
+    return true;
+  }
+
+  const existingUser = await db.query.users.findFirst({
+    columns: { id: true },
+    where: eq(users.id, process.env.DEFAULT_USER_ID ?? "demo-user"),
+  });
+
+  return !existingUser;
+}
+
+export async function bootstrapDatabase() {
+  await applySchema();
+
+  const force = process.env.DB_FORCE_RESEED === "true";
+  if (await shouldSeed(force)) {
+    await seedDatabase({ force });
+  }
+}
+
+if (import.meta.main) {
+  bootstrapDatabase()
+    .then(() => {
+      console.log("Database bootstrap completed.");
+      process.exit(0);
+    })
+    .catch((error) => {
+      console.error("Database bootstrap failed:", error);
+      process.exit(1);
+    });
+}

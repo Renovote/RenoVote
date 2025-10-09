@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Plus, Phone, Mail, User, Trash2 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { Project, Vendor } from "@shared/schema";
+import type { Project, Vendor } from "@shared/drizzle-schema";
 
 export default function VendorsPage() {
   const [addDialogOpen, setAddDialogOpen] = useState(false);

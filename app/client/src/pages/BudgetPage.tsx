@@ -2,7 +2,7 @@ import { CostBreakdown } from "@/components/CostBreakdown";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { useAddress } from "@/contexts/AddressContext";
-import type { Project, Phase, Idea } from "@shared/schema";
+import type { Project, Phase, Idea } from "@shared/drizzle-schema";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function BudgetPage() {

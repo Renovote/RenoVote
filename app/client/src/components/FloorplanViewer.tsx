@@ -9,7 +9,7 @@ import { useState, useRef, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { FloorplanRoom, Project } from "@shared/schema";
+import type { FloorplanRoom, Project } from "@shared/drizzle-schema";
 import { usePolygonDrawingTool, ROOM_COLORS } from "@/components/PolygonDrawingTool";
 import floorplanImage from "@assets/generated_images/Sample_floorplan_blueprint_0c137d7a.png";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";

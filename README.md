@@ -71,7 +71,7 @@ docker compose exec app bun run db:migrate
 docker compose exec app bun run db:seed
 ```
 
-Compose runs migrations (`migrator` service) on every start to ensure tables exist. The seed job runs idempotently—if the demo user/project already exist it does nothing. Set `DB_FORCE_RESEED=true` in `.env` when you want the seed service to wipe current data and repopulate the defaults.
+The app boots the database schema on startup and seeds demo data only when needed. Set `DB_FORCE_RESEED=true` in `.env` when you want it to wipe current data and repopulate the defaults.
 
 ### 4. Local Bun usage (optional)
 

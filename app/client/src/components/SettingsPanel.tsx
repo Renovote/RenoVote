@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { ProjectVisibilitySettings } from "@shared/schema";
+import type { ProjectVisibilitySettings } from "@shared/drizzle-schema";
 
 interface SettingsPanelProps {
   projectId?: string;

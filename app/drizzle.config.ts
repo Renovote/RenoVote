@@ -15,7 +15,7 @@ const dialect = isLibsql ? "turso" : "postgresql";
 
 export default defineConfig({
   out: "./migrations",
-  schema: "./shared/schema.ts",
+  schema: "./shared/drizzle-schema.ts",
   dialect,
   dbCredentials: isLibsql
     ? {

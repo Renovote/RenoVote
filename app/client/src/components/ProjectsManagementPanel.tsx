@@ -3,7 +3,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import type { Project } from "@shared/schema";
+import type { Project } from "@shared/drizzle-schema";
 import { Loader2 } from "lucide-react";
 
 interface ProjectsManagementPanelProps {

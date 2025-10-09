@@ -35,7 +35,7 @@ import {
   taskVisibilityOverrides,
   publishedVersions,
   type Project
-} from "@shared/schema";
+} from "@shared/drizzle-schema";
 import { db } from "./db";
 import { eq, and } from "drizzle-orm";
 import { z } from "zod";

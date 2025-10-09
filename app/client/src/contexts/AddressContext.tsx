@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { Address } from "@shared/schema";
+import type { Address } from "@shared/drizzle-schema";
 
 interface AddressContextType {
   currentAddressId: string | null;

@@ -43,7 +43,7 @@ import { SettingsPanel } from "@/components/SettingsPanel";
 import { ProjectsManagementPanel } from "@/components/ProjectsManagementPanel";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useQuery } from "@tanstack/react-query";
-import type { Project, ProjectVisibilitySettings } from "@shared/schema";
+import type { Project, ProjectVisibilitySettings } from "@shared/drizzle-schema";
 import { useAddress } from "@/contexts/AddressContext";
 import { useState } from "react";
 

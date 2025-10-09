@@ -20,10 +20,10 @@ import {
   phases,
   sessions,
   users,
-} from "@shared/schema";
+} from "@shared/drizzle-schema";
 import { db } from "../server/db";
 
-async function wipeData() {
+export async function wipeSeedData() {
   const tables = [
     ideaVendors,
     projectInvitations,
@@ -48,16 +48,17 @@ async function wipeData() {
   for (const table of tables) {
     await db.delete(table);
   }
-  console.log("Existing data wiped before seeding (DB_FORCE_RESEED=true).");
+  console.log("Existing data wiped before seeding.");
 }
 
-async function seed() {
+export async function seedDatabase(options: { force?: boolean } = {}) {
+  const { force = false } = options;
   const defaultUserId = process.env.DEFAULT_USER_ID ?? "demo-user";
   const defaultEmail = process.env.DEFAULT_USER_EMAIL ?? "demo@example.com";
   const defaultTenant = process.env.DEFAULT_TENANT_ID ?? "demo-tenant";
 
-  if (process.env.DB_FORCE_RESEED === "true") {
-    await wipeData();
+  if (force) {
+    await wipeSeedData();
   }
 
   const existingUser = await db.query.users.findFirst({
@@ -161,17 +162,21 @@ async function seed() {
         publishedAt: new Date().toISOString(),
       }),
       publishedBy: defaultUserId,
+      versionNumber: 1,
     });
     console.log("Seeded initial published project.");
   }
 }
 
-seed()
-  .then(() => {
-    console.log("Database seeded successfully.");
-    process.exit(0);
-  })
-  .catch((error) => {
-    console.error("Seeding failed:", error);
-    process.exit(1);
-  });
+if (import.meta.main) {
+  const force = process.env.DB_FORCE_RESEED === "true";
+  seedDatabase({ force })
+    .then(() => {
+      console.log("Database seeded successfully.");
+      process.exit(0);
+    })
+    .catch((error) => {
+      console.error("Seeding failed:", error);
+      process.exit(1);
+    });
+}

@@ -245,6 +245,7 @@ CREATE TABLE IF NOT EXISTS published_versions (
   task_overrides TEXT,
   idea_overrides TEXT,
   published_by TEXT NOT NULL,
+  version_number INTEGER NOT NULL DEFAULT 1,
   created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
   FOREIGN KEY (published_by) REFERENCES users(id) ON DELETE CASCADE
