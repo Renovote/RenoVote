@@ -1,15 +1,54 @@
-import { Pool, neonConfig } from '@neondatabase/serverless';
-import { drizzle } from 'drizzle-orm/neon-serverless';
-import ws from "ws";
+import { createClient } from "@libsql/client";
+import { drizzle as drizzleLibsql } from "drizzle-orm/libsql";
+import { drizzle as drizzlePostgres } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
 import * as schema from "@shared/schema";
 
-neonConfig.webSocketConstructor = ws;
+const DEFAULT_LIBSQL_URL =
+  process.env.DEFAULT_LIBSQL_URL ?? "libsql://localhost:8080?tls=off";
 
-if (!process.env.DATABASE_URL) {
+const databaseUrl = process.env.DATABASE_URL ?? DEFAULT_LIBSQL_URL;
+
+if (!databaseUrl) {
   throw new Error(
-    "DATABASE_URL must be set. Did you forget to provision a database?",
+    "DATABASE_URL must be set. Provide it via environment or .env file.",
   );
 }
 
-export const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-export const db = drizzle({ client: pool, schema });
+const isLibsql =
+  databaseUrl.startsWith("libsql://") || databaseUrl.startsWith("file:");
+const isPostgres =
+  databaseUrl.startsWith("postgres://") ||
+  databaseUrl.startsWith("postgresql://");
+
+if (!isLibsql && !isPostgres) {
+  throw new Error(
+    `Unsupported DATABASE_URL scheme for "${databaseUrl}". Use libsql:// or postgresql://`,
+  );
+}
+
+export const connections: {
+  libsql?: ReturnType<typeof createClient>;
+  pgPool?: Pool;
+} = {};
+
+export const db = (() => {
+  if (isLibsql) {
+    const client = createClient({
+      url: databaseUrl,
+      authToken: process.env.DATABASE_AUTH_TOKEN,
+    });
+    connections.libsql = client;
+    return drizzleLibsql(client, { schema });
+  }
+
+  const pool = new Pool({
+    connectionString: databaseUrl,
+    ssl:
+      process.env.DATABASE_SSL === "true" || databaseUrl.includes("sslmode=")
+        ? { rejectUnauthorized: false }
+        : undefined,
+  });
+  connections.pgPool = pool;
+  return drizzlePostgres(pool, { schema });
+})();

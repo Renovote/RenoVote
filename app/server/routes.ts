@@ -1,7 +1,11 @@
-import type { Express, Request } from "express";
+import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { setupAuth, isAuthenticated } from "./replitAuth";
+import {
+  setupAuth,
+  isAuthenticated,
+  type AuthenticatedRequest,
+} from "./auth";
 import { randomBytes } from "crypto";
 import { 
   insertAddressSchema,
@@ -51,9 +55,7 @@ const s3Client = new S3Client({
 
 const upload = multer({ storage: multer.memoryStorage() });
 
-interface AuthRequest extends Request {
-  user?: any;
-}
+type AuthRequest = AuthenticatedRequest;
 
 export async function registerRoutes(app: Express): Promise<Server> {
   await setupAuth(app);
@@ -640,18 +642,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } else {
         // Get all projects user has access to across all addresses
         projects = await storage.getAllUserProjects(userId);
-      }
-      
-      // Check if there's a preferred address ID in session (from login redirect)
-      const preferredAddressId = (req.session as any)?.preferredAddressId;
-      if (preferredAddressId && !addressId) {
-        // Clear it after using it once
-        delete (req.session as any).preferredAddressId;
-        
-        // Reorder projects to put the preferred address's projects first
-        const preferredProjects = projects.filter(p => p.addressId === preferredAddressId);
-        const otherProjects = projects.filter(p => p.addressId !== preferredAddressId);
-        projects = [...preferredProjects, ...otherProjects];
       }
       
       res.json(projects);

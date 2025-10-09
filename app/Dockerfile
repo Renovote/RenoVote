@@ -4,8 +4,8 @@ FROM oven/bun:1 AS base
 WORKDIR /app
 
 # Install dependencies separately to leverage build cache
-COPY package.json package-lock.json* bun.lockb* tsconfig.json* ./
-RUN bun install --frozen-lockfile
+COPY package.json tsconfig.json* ./
+RUN bun install
 
 FROM base AS dev
 ENV NODE_ENV=development

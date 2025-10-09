@@ -18,8 +18,12 @@ services:
     depends_on:
       - sqld
       - seaweedfs
-    command: >
-      sh -c "bun install && bun run dev"
+    command:
+      - sh
+      - -lc
+      - >
+        if [ ! -d node_modules ] || [ -z "$(ls -A node_modules)" ]; then bun install; fi;
+        bun run dev
     volumes:
       - ./app:/app
       - bun-cache:/root/.bun
@@ -35,11 +39,10 @@ services:
             - .git/
         - action: rebuild
           path: ./app/package.json
-        - action: rebuild
-          path: ./app/package-lock.json
 
   sqld:
     image: ghcr.io/libsql/sqld:latest
+    platform: ${SQLD_PLATFORM:-linux/amd64}
     container_name: libsql
     restart: unless-stopped
     command:

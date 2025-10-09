@@ -35,6 +35,7 @@ RenoVote is a renovation planning and voting tool built with a Bun runtime, a Re
 
 ```bash
 cp template.env .env
+bun install    # optional locally to warm the cache / generate bun.lock
 ```
 
 Update values for secrets, database URLs, and storage credentials as needed.
@@ -59,6 +60,7 @@ Services exposed:
 - `http://localhost:8080` – libSQL HTTP endpoint
 - `http://localhost:8333` – SeaweedFS S3 gateway
 - `http://localhost:9333` – SeaweedFS master dashboard
+- `SQLD_PLATFORM` env var controls the libSQL image architecture (defaults to `linux/amd64` so Apple Silicon runs under emulation; set to `linux/arm64/v8` if an ARM build becomes available).
 
 ### 3. Run commands inside the container
 
@@ -82,9 +84,12 @@ Ensure `sqld` and SeaweedFS are running locally, or adjust `.env` to target exte
 
 See `template.env` for the full list. Key entries:
 
-- `DATABASE_URL` – libSQL connection string (`libsql://sqld:8080?tls=off` in Docker).
+- `DATABASE_URL` – libSQL connection string (`libsql://sqld:8080?tls=off` in Docker, `libsql://localhost:8080?tls=off` on host).
+- `DEFAULT_LIBSQL_URL` / `DATABASE_AUTH_TOKEN` – Optional fallbacks and auth token for Turso/libSQL.
 - `COCKROACH_URL` – Postgres connection string for CockroachDB.
-- `AUTH_JWT_SECRET`, `SESSION_SECRET` – Secure secrets for BetterAuth/session handling.
+- `AUTH_JWT_SECRET` – Secure secret for BetterAuth token signing.
+- `USER_HEADER_NAME` / `TENANT_HEADER_NAME` – Request headers that identify the current user and tenant (defaults to `X-User-ID` / `X-Tenant-ID`).
+- `DEFAULT_USER_ID`, `DEFAULT_TENANT_ID` – Development fallbacks if headers are omitted.
 - `SEAWEEDFS_*` – S3 gateway endpoint and credentials.
 - `PORT` – Bun server port (default `5000`).
 
