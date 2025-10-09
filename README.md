@@ -67,7 +67,11 @@ Services exposed:
 ```bash
 docker compose exec app bun run lint
 docker compose exec app bun run build
+docker compose exec app bun run db:migrate
+docker compose exec app bun run db:seed
 ```
+
+Compose runs migrations (`migrator` service) on every start to ensure tables exist. The seed job runs idempotently—if the demo user/project already exist it does nothing. Set `DB_FORCE_RESEED=true` in `.env` when you want the seed service to wipe current data and repopulate the defaults.
 
 ### 4. Local Bun usage (optional)
 
@@ -89,7 +93,8 @@ See `template.env` for the full list. Key entries:
 - `COCKROACH_URL` – Postgres connection string for CockroachDB.
 - `AUTH_JWT_SECRET` – Secure secret for BetterAuth token signing.
 - `USER_HEADER_NAME` / `TENANT_HEADER_NAME` – Request headers that identify the current user and tenant (defaults to `X-User-ID` / `X-Tenant-ID`).
-- `DEFAULT_USER_ID`, `DEFAULT_TENANT_ID` – Development fallbacks if headers are omitted.
+- `DEFAULT_USER_ID`, `DEFAULT_TENANT_ID`, `DEFAULT_USER_EMAIL` – Development fallbacks if headers are omitted.
+- `DB_FORCE_RESEED` – Set to `true` to wipe demo data and reseed on next startup; otherwise the seed step is idempotent.
 - `SEAWEEDFS_*` – S3 gateway endpoint and credentials.
 - `PORT` – Bun server port (default `5000`).
 

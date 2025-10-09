@@ -3,6 +3,7 @@ services:
     build:
       context: ./app
       target: dev
+    image: renovote-app
     container_name: renovote-app
     restart: unless-stopped
     entrypoint: []
@@ -15,8 +16,12 @@ services:
     ports:
       - "5000:5000"
     depends_on:
-      - sqld
-      - seaweedfs
+      sqld:
+        condition: service_started
+      seaweedfs:
+        condition: service_started
+      seed:
+        condition: service_completed_successfully
     command:
       - /bin/sh
       - -lc
@@ -36,6 +41,42 @@ services:
             - .git/
         - action: rebuild
           path: ./app/package.json
+
+  migrator:
+    image: renovote-app
+    depends_on:
+      sqld:
+        condition: service_started
+    command:
+      - /bin/sh
+      - -lc
+      - bun install && bun run db:migrate
+    env_file:
+      - template.env
+    restart: "no"
+    volumes:
+      - ./app:/app
+      - bun-cache:/root/.bun
+      - bun-node-modules:/app/node_modules
+
+  seed:
+    image: renovote-app
+    depends_on:
+      sqld:
+        condition: service_started
+      migrator:
+        condition: service_completed_successfully
+    command:
+      - /bin/sh
+      - -lc
+      - bun install && bun run db:seed
+    env_file:
+      - template.env
+    restart: "no"
+    volumes:
+      - ./app:/app
+      - bun-cache:/root/.bun
+      - bun-node-modules:/app/node_modules
 
   sqld:
     image: ghcr.io/libsql/sqld:latest
