@@ -651,7 +651,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/projects/:id", async (req, res) => {
+  app.get("/api/projects/:id", isAuthenticated, async (req: AuthenticatedRequest, res) => {
     try {
       const project = await storage.getProject(req.params.id);
       if (!project) {
@@ -676,7 +676,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/projects/:id", isAuthenticated, async (req, res) => {
+  app.patch("/api/projects/:id", isAuthenticated, async (req: AuthenticatedRequest, res) => {
     try {
       const project = await storage.updateProject(req.params.id, req.body);
       res.json(project);
@@ -686,7 +686,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/projects/:id", isAuthenticated, async (req, res) => {
+  app.delete("/api/projects/:id", isAuthenticated, async (req: AuthenticatedRequest, res) => {
     try {
       await storage.deleteProject(req.params.id);
       res.json({ success: true });
@@ -815,8 +815,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Batch routes to get all overrides for a project
   app.get("/api/projects/:projectId/phase-visibility-overrides", isAuthenticated, async (req, res) => {
     try {
-      const overrides = await db.select().from(phaseVisibilityOverrides).innerJoin(phases, eq(phaseVisibilityOverrides.phaseId, phases.id)).where(eq(phases.projectId, req.params.projectId));
-      res.json(overrides.map(o => o.phase_visibility_overrides));
+      const overrides = await (db as any).select().from(phaseVisibilityOverrides).innerJoin(phases, eq(phaseVisibilityOverrides.phaseId, phases.id)).where(eq(phases.projectId, req.params.projectId));
+      res.json(overrides.map((o: any) => o.phase_visibility_overrides));
     } catch (error) {
       console.error("Error fetching phase visibility overrides:", error);
       res.status(500).json({ message: "Failed to fetch phase visibility overrides" });
@@ -825,8 +825,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/projects/:projectId/idea-visibility-overrides", isAuthenticated, async (req, res) => {
     try {
-      const overrides = await db.select().from(ideaVisibilityOverrides).innerJoin(ideas, eq(ideaVisibilityOverrides.ideaId, ideas.id)).where(eq(ideas.projectId, req.params.projectId));
-      res.json(overrides.map(o => o.idea_visibility_overrides));
+      const overrides = await (db as any).select().from(ideaVisibilityOverrides).innerJoin(ideas, eq(ideaVisibilityOverrides.ideaId, ideas.id)).where(eq(ideas.projectId, req.params.projectId));
+      res.json(overrides.map((o: any) => o.idea_visibility_overrides));
     } catch (error) {
       console.error("Error fetching idea visibility overrides:", error);
       res.status(500).json({ message: "Failed to fetch idea visibility overrides" });
@@ -961,7 +961,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/projects/:projectId/publish", isAuthenticated, async (req, res) => {
+  app.post("/api/projects/:projectId/publish", isAuthenticated, async (req: AuthRequest, res) => {
     try {
       const projectId = req.params.projectId;
       const { description } = req.body;
@@ -971,13 +971,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const currentTasks = await storage.getTasksByProjectId(projectId);
       const currentIdeas = await storage.getIdeasByProjectId(projectId);
       const settings = await storage.getVisibilitySettings(projectId);
-      const phaseOverrides = await db.select().from(phaseVisibilityOverrides)
+      const phaseOverrides = await (db as any).select().from(phaseVisibilityOverrides)
         .innerJoin(phases, eq(phaseVisibilityOverrides.phaseId, phases.id))
         .where(eq(phases.projectId, projectId));
-      const taskOverrides = await db.select().from(taskVisibilityOverrides)
+      const taskOverrides = await (db as any).select().from(taskVisibilityOverrides)
         .innerJoin(tasks, eq(taskVisibilityOverrides.taskId, tasks.id))
         .where(eq(tasks.projectId, projectId));
-      const ideaOverrides = await db.select().from(ideaVisibilityOverrides)
+      const ideaOverrides = await (db as any).select().from(ideaVisibilityOverrides)
         .innerJoin(ideas, eq(ideaVisibilityOverrides.ideaId, ideas.id))
         .where(eq(ideas.projectId, projectId));
 
@@ -986,7 +986,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const versionNumber = (latestVersion?.versionNumber || 0) + 1;
 
       // Mark all other versions as not latest
-      await db.update(publishedVersions)
+      await (db as any).update(publishedVersions)
         .set({ isLatestPublished: false })
         .where(eq(publishedVersions.projectId, projectId));
 
@@ -1003,9 +1003,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         tasks: currentTasks,
         ideas: currentIdeas,
         visibilitySettings: settings || {},
-        phaseOverrides: phaseOverrides.map(o => o.phase_visibility_overrides),
-        taskOverrides: taskOverrides.map(o => o.task_visibility_overrides),
-        ideaOverrides: ideaOverrides.map(o => o.idea_visibility_overrides),
+        phaseOverrides: phaseOverrides.map((o: any) => o.phase_visibility_overrides),
+        taskOverrides: taskOverrides.map((o: any) => o.task_visibility_overrides),
+        ideaOverrides: ideaOverrides.map((o: any) => o.idea_visibility_overrides),
       });
 
       res.json(version);
@@ -1015,7 +1015,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/projects/:projectId/snapshot", isAuthenticated, async (req, res) => {
+  app.post("/api/projects/:projectId/snapshot", isAuthenticated, async (req: AuthRequest, res) => {
     try {
       const projectId = req.params.projectId;
       const { description } = req.body;
@@ -1025,13 +1025,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const currentTasks = await storage.getTasksByProjectId(projectId);
       const currentIdeas = await storage.getIdeasByProjectId(projectId);
       const settings = await storage.getVisibilitySettings(projectId);
-      const phaseOverrides = await db.select().from(phaseVisibilityOverrides)
+      const phaseOverrides = await (db as any).select().from(phaseVisibilityOverrides)
         .innerJoin(phases, eq(phaseVisibilityOverrides.phaseId, phases.id))
         .where(eq(phases.projectId, projectId));
-      const taskOverrides = await db.select().from(taskVisibilityOverrides)
+      const taskOverrides = await (db as any).select().from(taskVisibilityOverrides)
         .innerJoin(tasks, eq(taskVisibilityOverrides.taskId, tasks.id))
         .where(eq(tasks.projectId, projectId));
-      const ideaOverrides = await db.select().from(ideaVisibilityOverrides)
+      const ideaOverrides = await (db as any).select().from(ideaVisibilityOverrides)
         .innerJoin(ideas, eq(ideaVisibilityOverrides.ideaId, ideas.id))
         .where(eq(ideas.projectId, projectId));
 
@@ -1052,9 +1052,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         tasks: currentTasks,
         ideas: currentIdeas,
         visibilitySettings: settings || {},
-        phaseOverrides: phaseOverrides.map(o => o.phase_visibility_overrides),
-        taskOverrides: taskOverrides.map(o => o.task_visibility_overrides),
-        ideaOverrides: ideaOverrides.map(o => o.idea_visibility_overrides),
+        phaseOverrides: phaseOverrides.map((o: any) => o.phase_visibility_overrides),
+        taskOverrides: taskOverrides.map((o: any) => o.task_visibility_overrides),
+        ideaOverrides: ideaOverrides.map((o: any) => o.idea_visibility_overrides),
       });
 
       res.json(version);
@@ -1108,11 +1108,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Mark all versions as not latest, then mark target as latest
-      await db.update(publishedVersions)
+      await (db as any).update(publishedVersions)
         .set({ isLatestPublished: false })
         .where(eq(publishedVersions.projectId, projectId));
       
-      await db.update(publishedVersions)
+      await (db as any).update(publishedVersions)
         .set({ isLatestPublished: true })
         .where(eq(publishedVersions.id, versionId));
 
@@ -1134,7 +1134,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/projects/:projectId/draft-snapshots", isAuthenticated, async (req, res) => {
+  app.post("/api/projects/:projectId/draft-snapshots", isAuthenticated, async (req: AuthRequest, res) => {
     try {
       const projectId = req.params.projectId;
       const { name, description } = req.body;
@@ -1143,10 +1143,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const currentPhases = await storage.getPhasesByProjectId(projectId);
       const currentIdeas = await storage.getIdeasByProjectId(projectId);
       const settings = await storage.getVisibilitySettings(projectId);
-      const phaseOverrides = await db.select().from(phaseVisibilityOverrides)
+      const phaseOverrides = await (db as any).select().from(phaseVisibilityOverrides)
         .innerJoin(phases, eq(phaseVisibilityOverrides.phaseId, phases.id))
         .where(eq(phases.projectId, projectId));
-      const ideaOverrides = await db.select().from(ideaVisibilityOverrides)
+      const ideaOverrides = await (db as any).select().from(ideaVisibilityOverrides)
         .innerJoin(ideas, eq(ideaVisibilityOverrides.ideaId, ideas.id))
         .where(eq(ideas.projectId, projectId));
 
@@ -1155,8 +1155,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         phases: currentPhases.filter(p => p.isPublic),
         ideas: currentIdeas.filter(i => i.isPublic),
         settings,
-        phaseOverrides: phaseOverrides.map(o => o.phase_visibility_overrides),
-        ideaOverrides: ideaOverrides.map(o => o.idea_visibility_overrides),
+        phaseOverrides: phaseOverrides.map((o: any) => o.phase_visibility_overrides),
+        ideaOverrides: ideaOverrides.map((o: any) => o.idea_visibility_overrides),
       };
 
       // Save draft snapshot
@@ -1194,7 +1194,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.set('Expires', '0');
       
       // Get all projects that have published versions and are marked as public
-      const publishedProjects = await db
+      const publishedProjects = await (db as any)
         .select({
           id: projects.id,
           name: projects.name,
@@ -1229,7 +1229,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { projectId } = req.params;
       
       // Find the published version for this project
-      const [latestPublished] = await db
+      const [latestPublished] = await (db as any)
         .select({
           phases: publishedVersions.phases,
           visibilitySettings: publishedVersions.visibilitySettings,
@@ -1301,7 +1301,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { projectId } = req.params;
       
       // Find the published version for this project
-      const [latestPublished] = await db
+      const [latestPublished] = await (db as any)
         .select({
           ideas: publishedVersions.ideas,
           visibilitySettings: publishedVersions.visibilitySettings,

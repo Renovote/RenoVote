@@ -47,7 +47,7 @@ export async function wipeSeedData() {
   ];
 
   for (const table of tables) {
-    await db.delete(table);
+    await (db as any).delete(table);
   }
   console.log("Existing data wiped before seeding.");
 }
@@ -63,11 +63,11 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
   }
 
   // Seed user
-  const existingUserArr = await db.select().from(users).where(eq(users.id, defaultUserId));
+  const existingUserArr = await (db as any).select().from(users).where(eq(users.id, defaultUserId));
   const existingUser = existingUserArr[0];
 
   if (!existingUser) {
-    await db.insert(users).values({
+    await (db as any).insert(users).values({
       id: defaultUserId,
       email: defaultEmail,
       firstName: "Demo",
@@ -78,13 +78,13 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
   }
 
   // Seed address
-  const existingAddressArr = await db.select().from(addresses).where(eq(addresses.userId, defaultUserId));
+  const existingAddressArr = await (db as any).select().from(addresses).where(eq(addresses.userId, defaultUserId));
   const existingAddress = existingAddressArr[0];
 
   let addressId = existingAddress?.id ?? randomUUID();
 
   if (!existingAddress) {
-    await db.insert(addresses).values({
+    await (db as any).insert(addresses).values({
       id: addressId,
       userId: defaultUserId,
       name: "Default Address",
@@ -102,13 +102,13 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
   }
 
   // Seed project
-  const existingProjectArr = await db.select().from(projects).where(eq(projects.addressId, addressId));
+  const existingProjectArr = await (db as any).select().from(projects).where(eq(projects.addressId, addressId));
   const existingProject = existingProjectArr[0];
 
   let projectId = existingProject?.id ?? randomUUID();
 
   if (!existingProject) {
-    await db.insert(projects).values({
+    await (db as any).insert(projects).values({
       id: projectId,
       addressId,
       name: "Sample Renovation Project",
@@ -122,11 +122,11 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
   }
 
   // Seed project member
-  const existingMembershipArr = await db.select().from(projectMembers).where(eq(projectMembers.projectId, projectId));
+  const existingMembershipArr = await (db as any).select().from(projectMembers).where(eq(projectMembers.projectId, projectId));
   const existingMembership = existingMembershipArr[0];
 
   if (!existingMembership) {
-    await db.insert(projectMembers).values({
+    await (db as any).insert(projectMembers).values({
       id: randomUUID(),
       projectId,
       userId: defaultUserId,
@@ -135,11 +135,11 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
   }
 
   // Seed address membership
-  const existingAddressMembershipArr = await db.select().from(addressMemberships).where(eq(addressMemberships.addressId, addressId));
+  const existingAddressMembershipArr = await (db as any).select().from(addressMemberships).where(eq(addressMemberships.addressId, addressId));
   const existingAddressMembership = existingAddressMembershipArr[0];
 
   if (!existingAddressMembership) {
-    await db.insert(addressMemberships).values({
+    await (db as any).insert(addressMemberships).values({
       id: randomUUID(),
       addressId,
       userId: defaultUserId,
@@ -148,11 +148,11 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
   }
 
   // Seed published version
-  const existingPublishedArr = await db.select().from(publishedVersions).where(eq(publishedVersions.projectId, projectId));
+  const existingPublishedArr = await (db as any).select().from(publishedVersions).where(eq(publishedVersions.projectId, projectId));
   const existingPublished = existingPublishedArr[0];
 
   if (!existingPublished) {
-    await db.insert(publishedVersions).values({
+    await (db as any).insert(publishedVersions).values({
       id: randomUUID(),
       projectId,
       label: "Initial Showcase",
@@ -167,11 +167,11 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
   }
 
   // Seed vendor for the sample project
-  const existingVendorArr = await db.select().from(vendors).where(eq(vendors.projectId, projectId));
+  const existingVendorArr = await (db as any).select().from(vendors).where(eq(vendors.projectId, projectId));
   const existingVendor = existingVendorArr[0];
 
   if (!existingVendor) {
-    await db.insert(vendors).values({
+    await (db as any).insert(vendors).values({
       id: randomUUID(),
       userId: defaultUserId,
       projectId,
