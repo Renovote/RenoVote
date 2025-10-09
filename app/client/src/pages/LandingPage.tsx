@@ -48,7 +48,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
   const { data: phases } = useQuery<Phase[]>({
     queryKey: projectId 
       ? (inPreviewMode ? ["/api/projects", projectId, "phases"] : ["/api/showcase", projectId, "phases"])
-      : ["/api/projects/default/phases"],
+      : [],
     ...(projectId ? {
       queryFn: async () => {
         const endpoint = inPreviewMode 
@@ -59,13 +59,14 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
         return res.json();
       }
     } : {}),
+    enabled: !!projectId,
     retry: false,
   });
 
   const { data: ideas } = useQuery<(Idea & { votes: number })[]>({
     queryKey: projectId
       ? (inPreviewMode ? ["/api/projects", projectId, "ideas"] : ["/api/showcase", projectId, "ideas"])
-      : ["/api/projects/default/ideas"],
+      : [],
     ...(projectId ? {
       queryFn: async () => {
         const endpoint = inPreviewMode
@@ -76,13 +77,14 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
         return res.json();
       }
     } : {}),
+    enabled: !!projectId,
     retry: false,
   });
 
   const { data: floorplanRooms } = useQuery<FloorplanRoom[]>({
     queryKey: projectId
       ? (inPreviewMode ? ["/api/projects", projectId, "floorplan-rooms"] : ["/api/showcase", projectId, "floorplan-rooms"])
-      : ["/api/projects/default/floorplan-rooms"],
+      : [],
     ...(projectId ? {
       queryFn: async () => {
         const endpoint = inPreviewMode
@@ -93,13 +95,14 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
         return res.json();
       }
     } : {}),
+    enabled: !!projectId,
     retry: false,
   });
 
   const { data: publicProject } = useQuery<Project>({
     queryKey: projectId
       ? (inPreviewMode ? ["/api/projects", projectId] : ["/api/showcase", projectId])
-      : ["/api/projects/default"],
+      : [],
     ...(projectId ? {
       queryFn: async () => {
         const endpoint = inPreviewMode
@@ -110,13 +113,14 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
         return res.json();
       }
     } : {}),
+    enabled: !!projectId,
     retry: false,
   });
 
   const { data: publicCosts } = useQuery<CostItem[]>({
     queryKey: projectId
       ? (inPreviewMode ? ["/api/projects", projectId, "cost-items"] : ["/api/showcase", projectId, "cost-items"])
-      : ["/api/projects/default/cost-items"],
+      : [],
     ...(projectId ? {
       queryFn: async () => {
         const endpoint = inPreviewMode
@@ -127,13 +131,14 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
         return res.json();
       }
     } : {}),
+    enabled: !!projectId,
     retry: false,
   });
 
   const { data: publicTasks } = useQuery<Task[]>({
     queryKey: projectId
       ? (inPreviewMode ? ["/api/projects", projectId, "tasks"] : ["/api/showcase", projectId, "tasks"])
-      : ["/api/projects/default/tasks"],
+      : [],
     ...(projectId ? {
       queryFn: async () => {
         const endpoint = inPreviewMode
@@ -144,6 +149,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
         return res.json();
       }
     } : {}),
+    enabled: !!projectId,
     retry: false,
   });
 

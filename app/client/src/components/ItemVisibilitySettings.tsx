@@ -99,9 +99,6 @@ export function ItemVisibilitySettings({
       queryClient.invalidateQueries({
         queryKey: ["/api/projects", projectId, type === "phase" ? "phases" : "ideas"],
       });
-      queryClient.invalidateQueries({
-        queryKey: [type === "phase" ? "/api/projects/default/phases" : "/api/projects/default/ideas"],
-      });
       // Invalidate batch override queries used in preview mode
       queryClient.invalidateQueries({
         queryKey: ["/api/projects", projectId, type === "phase" ? "phase-visibility-overrides" : "idea-visibility-overrides"],
@@ -133,9 +130,6 @@ export function ItemVisibilitySettings({
       });
       queryClient.invalidateQueries({
         queryKey: ["/api/projects", projectId, type === "phase" ? "phases" : "ideas"],
-      });
-      queryClient.invalidateQueries({
-        queryKey: [type === "phase" ? "/api/projects/default/phases" : "/api/projects/default/ideas"],
       });
       // Invalidate batch override queries used in preview mode
       queryClient.invalidateQueries({

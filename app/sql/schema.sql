@@ -85,6 +85,7 @@ CREATE INDEX IF NOT EXISTS idx_phases_project_id ON phases(project_id);
 CREATE TABLE IF NOT EXISTS vendors (
   id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
   user_id TEXT NOT NULL,
+  project_id TEXT NOT NULL,
   business_name TEXT NOT NULL,
   contact_name TEXT,
   email TEXT,
@@ -94,7 +95,8 @@ CREATE TABLE IF NOT EXISTS vendors (
   description TEXT,
   created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
-  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS tasks (

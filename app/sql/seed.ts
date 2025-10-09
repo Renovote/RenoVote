@@ -20,6 +20,7 @@ import {
   phases,
   sessions,
   users,
+  vendors,
 } from "@shared/drizzle-schema";
 import { db } from "../server/db";
 
@@ -61,9 +62,9 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
     await wipeSeedData();
   }
 
-  const existingUser = await db.query.users.findFirst({
-    where: eq(users.id, defaultUserId),
-  });
+  // Seed user
+  const existingUserArr = await db.select().from(users).where(eq(users.id, defaultUserId));
+  const existingUser = existingUserArr[0];
 
   if (!existingUser) {
     await db.insert(users).values({
@@ -76,9 +77,9 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
     console.log(`Seeded demo user ${defaultEmail} (${defaultUserId})`);
   }
 
-  const existingAddress = await db.query.addresses.findFirst({
-    where: eq(addresses.userId, defaultUserId),
-  });
+  // Seed address
+  const existingAddressArr = await db.select().from(addresses).where(eq(addresses.userId, defaultUserId));
+  const existingAddress = existingAddressArr[0];
 
   let addressId = existingAddress?.id ?? randomUUID();
 
@@ -100,9 +101,9 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
     addressId = existingAddress.id;
   }
 
-  const existingProject = await db.query.projects.findFirst({
-    where: eq(projects.addressId, addressId),
-  });
+  // Seed project
+  const existingProjectArr = await db.select().from(projects).where(eq(projects.addressId, addressId));
+  const existingProject = existingProjectArr[0];
 
   let projectId = existingProject?.id ?? randomUUID();
 
@@ -120,9 +121,9 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
     projectId = existingProject.id;
   }
 
-  const existingMembership = await db.query.projectMembers.findFirst({
-    where: eq(projectMembers.projectId, projectId),
-  });
+  // Seed project member
+  const existingMembershipArr = await db.select().from(projectMembers).where(eq(projectMembers.projectId, projectId));
+  const existingMembership = existingMembershipArr[0];
 
   if (!existingMembership) {
     await db.insert(projectMembers).values({
@@ -133,11 +134,9 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
     });
   }
 
-  const existingAddressMembership = await db
-    .query.addressMemberships
-    .findFirst({
-      where: eq(addressMemberships.addressId, addressId),
-    });
+  // Seed address membership
+  const existingAddressMembershipArr = await db.select().from(addressMemberships).where(eq(addressMemberships.addressId, addressId));
+  const existingAddressMembership = existingAddressMembershipArr[0];
 
   if (!existingAddressMembership) {
     await db.insert(addressMemberships).values({
@@ -148,9 +147,9 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
     });
   }
 
-  const existingPublished = await db.query.publishedVersions.findFirst({
-    where: eq(publishedVersions.projectId, projectId),
-  });
+  // Seed published version
+  const existingPublishedArr = await db.select().from(publishedVersions).where(eq(publishedVersions.projectId, projectId));
+  const existingPublished = existingPublishedArr[0];
 
   if (!existingPublished) {
     await db.insert(publishedVersions).values({
@@ -166,9 +165,29 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
     });
     console.log("Seeded initial published project.");
   }
+
+  // Seed vendor for the sample project
+  const existingVendorArr = await db.select().from(vendors).where(eq(vendors.projectId, projectId));
+  const existingVendor = existingVendorArr[0];
+
+  if (!existingVendor) {
+    await db.insert(vendors).values({
+      id: randomUUID(),
+      userId: defaultUserId,
+      projectId,
+      businessName: "Demo Vendor",
+      contactName: "Jane Doe",
+      email: "vendor@example.com",
+      phone: "555-1234",
+      website: "https://vendor.example.com",
+      logoUrl: "",
+      description: "Demo vendor for seeded project",
+    });
+    console.log("Seeded demo vendor for sample project.");
+  }
 }
 
-if (import.meta.main) {
+if (require.main === module) {
   const force = process.env.DB_FORCE_RESEED === "true";
   seedDatabase({ force })
     .then(() => {

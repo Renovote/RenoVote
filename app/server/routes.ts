@@ -1185,157 +1185,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Public routes to get default project data (only public items)
-  app.get("/api/projects/default/phases", async (req, res) => {
-    try {
-      // Prevent caching to ensure latest published content is always shown
-      res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
-      res.set('Pragma', 'no-cache');
-      res.set('Expires', '0');
-      
-      // Find the project with a published version
-      const [latestPublished] = await db
-        .select()
-        .from(publishedVersions)
-        .where(eq(publishedVersions.isLatestPublished, true))
-        .limit(1);
-      
-      if (!latestPublished) {
-        // No published version yet, return empty array
-        return res.json([]);
-      }
-      
-      const snapshotPhases = (latestPublished.phases as any[]) || [];
-      const snapshotSettings = latestPublished.visibilitySettings as any;
-      const snapshotPhaseOverrides = (latestPublished.phaseOverrides as any[]) || [];
-      
-      // Filter only public phases from the snapshot
-      const publicPhases = snapshotPhases.filter((p: any) => p.isPublic);
-      
-      // Apply visibility settings to filter what fields public can see
-      const filteredPhases = publicPhases.map((phase: any) => {
-        const filtered: any = { ...phase };
-        const override = snapshotPhaseOverrides.find((o: any) => o.phaseId === phase.id);
-        
-        // Apply price visibility (override takes precedence)
-        const showPrice = override && override.showPrice !== null 
-          ? override.showPrice 
-          : (snapshotSettings?.showPricesPublic ?? true);
-        if (!showPrice) {
-          filtered.estimatedCost = "0";
-          filtered.actualCost = "0";
-        }
-        
-        // Apply progress visibility (override takes precedence)
-        const showProgress = override && override.showProgress !== null 
-          ? override.showProgress 
-          : (snapshotSettings?.showProgressPublic ?? true);
-        if (!showProgress) {
-          filtered.progress = 0;
-        }
-        
-        // Apply dates visibility (override takes precedence)
-        const showDates = override && override.showDates !== null 
-          ? override.showDates 
-          : (snapshotSettings?.showDatesPublic ?? true);
-        if (!showDates) {
-          filtered.startDate = null;
-          filtered.endDate = null;
-        }
-        
-        return filtered;
-      });
-      
-      res.json(filteredPhases);
-    } catch (error) {
-      console.error("Error fetching public phases:", error);
-      res.status(500).json({ message: "Failed to fetch phases" });
-    }
-  });
-
-  app.get("/api/projects/default/ideas", async (req, res) => {
-    try {
-      // Prevent caching to ensure latest published content is always shown
-      res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
-      res.set('Pragma', 'no-cache');
-      res.set('Expires', '0');
-      
-      // Find the project with a published version
-      const [latestPublished] = await db
-        .select()
-        .from(publishedVersions)
-        .where(eq(publishedVersions.isLatestPublished, true))
-        .limit(1);
-      
-      if (!latestPublished) {
-        // No published version yet, return empty array
-        return res.json([]);
-      }
-      
-      const snapshotIdeas = (latestPublished.ideas as any[]) || [];
-      const snapshotSettings = latestPublished.visibilitySettings as any;
-      const snapshotIdeaOverrides = (latestPublished.ideaOverrides as any[]) || [];
-      
-      // Filter only public ideas from the snapshot
-      const publicIdeas = snapshotIdeas.filter((i: any) => i.isPublic);
-      
-      // Apply visibility settings to filter what fields public can see
-      const ideasWithVotes = await Promise.all(
-        publicIdeas.map(async (idea: any) => {
-          const votes = await storage.getVotesByIdeaId(idea.id);
-          const totalVotes = votes.reduce((sum, vote) => sum + vote.value, 0);
-          const ideaWithVotes: any = { ...idea, votes: totalVotes };
-          const override = snapshotIdeaOverrides.find((o: any) => o.ideaId === idea.id);
-          
-          // Apply price visibility (override takes precedence)
-          const showPrice = override && override.showPrice !== null 
-            ? override.showPrice 
-            : (snapshotSettings?.showPricesPublic ?? true);
-          if (!showPrice) {
-            ideaWithVotes.estimatedCost = "0";
-            ideaWithVotes.actualCost = "0";
-          }
-          
-          // Apply dates visibility (override takes precedence)
-          const showDates = override && override.showDates !== null 
-            ? override.showDates 
-            : (snapshotSettings?.showDatesPublic ?? true);
-          if (!showDates) {
-            ideaWithVotes.plannedDate = null;
-          }
-          
-          return ideaWithVotes;
-        })
-      );
-      res.json(ideasWithVotes);
-    } catch (error) {
-      console.error("Error fetching public ideas:", error);
-      res.status(500).json({ message: "Failed to fetch ideas" });
-    }
-  });
-
-  app.get("/api/projects/default/floorplan-rooms", async (req, res) => {
-    try {
-      // Prevent caching to ensure latest published content is always shown
-      res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
-      res.set('Pragma', 'no-cache');
-      res.set('Expires', '0');
-      
-      // This application is designed as a single-project showcase (Ice House Renovation)
-      // Get rooms from the first (and typically only) project for the public landing page
-      const allProjects = await db.select().from(projects);
-      if (allProjects.length === 0) {
-        return res.json([]);
-      }
-      
-      const projectId = allProjects[0].id;
-      const rooms = await storage.getFloorplanRoomsByProjectId(projectId);
-      res.json(rooms);
-    } catch (error) {
-      console.error("Error fetching public floorplan rooms:", error);
-      res.status(500).json({ message: "Failed to fetch floorplan rooms" });
-    }
-  });
 
   app.get("/api/public-projects", async (req, res) => {
     try {
@@ -2087,7 +1936,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Vendor routes
   app.get("/api/projects/:projectId/vendors", async (req, res) => {
     try {
-      const vendors = await storage.getVendorsByProjectId(req.params.projectId);
+      const { projectId } = req.params;
+      // Validate projectId as UUID (simple regex) and not "None"
+      if (
+        !projectId ||
+        projectId === "None" ||
+        !/^[0-9a-fA-F-]{36}$/.test(projectId)
+      ) {
+        return res.status(400).json({ message: "Invalid projectId" });
+      }
+      const vendors = await storage.getVendorsByProjectId(projectId);
       res.json(vendors);
     } catch (error) {
       console.error("Error fetching vendors:", error);

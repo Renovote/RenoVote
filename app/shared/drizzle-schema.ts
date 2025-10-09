@@ -145,6 +145,7 @@ export type Phase = typeof phases.$inferSelect;
 export const vendors = pgTable("vendors", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
   businessName: varchar("business_name", { length: 255 }).notNull(),
   contactName: varchar("contact_name", { length: 255 }),
   email: varchar("email", { length: 255 }),
