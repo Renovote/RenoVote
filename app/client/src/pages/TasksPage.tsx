@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, Upload, DollarSign, Calendar, Image as ImageIcon, X, Edit } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { resolveAssetUrl } from "@/lib/assetUrls";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import type { Project, Phase, Task, TaskCost, Idea } from "@shared/drizzle-schema";
@@ -744,7 +745,7 @@ function TaskIdeasDialog({ open, onOpenChange, task }: { open: boolean; onOpenCh
                           {idea.imageUrls.map((imageUrl, idx) => (
                             <img 
                               key={idx} 
-                              src={imageUrl} 
+                              src={resolveAssetUrl(imageUrl)} 
                               alt={`${idea.title} - Image ${idx + 1}`} 
                               className="w-full h-32 object-cover rounded" 
                             />

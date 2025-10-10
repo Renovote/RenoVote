@@ -10,7 +10,7 @@ import {
 import { SAMPLE_ASSETS } from "@shared/sample-assets";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const assetsRoot = path.resolve(__dirname, "..", "seed-assets");
+const assetsRoot = path.resolve(__dirname);
 
 function buildS3Client() {
   const endpoint = process.env.R2_ENDPOINT ?? process.env.SEAWEEDFS_S3_ENDPOINT;
@@ -73,15 +73,21 @@ export async function seedSampleAssets(options: { force?: boolean } = {}) {
 
   const client = buildS3Client();
   await ensureBucketExists(client, bucket);
+  const prefix = (
+    process.env.OBJECT_STORAGE_PREFIX ?? process.env.PRIVATE_OBJECT_DIR ?? ""
+  )
+    .replace(/^\/+/, "")
+    .replace(/\/+$/, "");
 
   for (const asset of Object.values(SAMPLE_ASSETS)) {
     const localPath = path.join(assetsRoot, asset.relativePath);
+    const key = prefix ? `${prefix}/${asset.objectKey}` : asset.objectKey;
     if (!force) {
       try {
         await client.send(
           new HeadObjectCommand({
             Bucket: bucket,
-            Key: asset.objectKey,
+            Key: key,
           }),
         );
         continue; // Already uploaded
@@ -100,13 +106,13 @@ export async function seedSampleAssets(options: { force?: boolean } = {}) {
     await client.send(
       new PutObjectCommand({
         Bucket: bucket,
-        Key: asset.objectKey,
+        Key: key,
         Body,
         ACL: "public-read",
         ContentType: asset.contentType,
       }),
     );
-    console.log(`Uploaded sample asset to ${bucket}/${asset.objectKey}`);
+    console.log(`Uploaded sample asset to ${bucket}/${key}`);
   }
 }
 

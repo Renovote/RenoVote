@@ -31,7 +31,12 @@ export type SampleAssetKey = keyof typeof SAMPLE_ASSETS;
 export function buildSampleAssetUrl(
   key: SampleAssetKey,
   baseUrl: string,
+  prefix?: string,
 ): string {
   const { objectKey } = SAMPLE_ASSETS[key];
-  return `${baseUrl.replace(/\/$/, "")}/${objectKey}`;
+  const trimmedBase = baseUrl.replace(/\/$/, "");
+  const normalizedPrefix =
+    prefix?.replace(/^\/+/, "").replace(/\/+$/, "") ?? "";
+  const prefixSegment = normalizedPrefix ? `/${normalizedPrefix}` : "";
+  return `${trimmedBase}${prefixSegment}/${objectKey}`;
 }

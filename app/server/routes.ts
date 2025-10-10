@@ -40,7 +40,7 @@ import { db } from "./db";
 import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import multer from "multer";
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import axios from "axios";
 import * as cheerio from "cheerio";
 
@@ -51,7 +51,71 @@ const s3Client = new S3Client({
     accessKeyId: process.env.R2_ACCESS_KEY_ID!,
     secretAccessKey: process.env.R2_SECRET_ACCESS_KEY!,
   },
+  forcePathStyle: true,
 });
+
+const objectStorageBucket =
+  process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID ??
+  process.env.SEAWEEDFS_PUBLIC_BUCKET;
+
+if (!objectStorageBucket) {
+  throw new Error(
+    "Object storage bucket is not configured. Set DEFAULT_OBJECT_STORAGE_BUCKET_ID or SEAWEEDFS_PUBLIC_BUCKET.",
+  );
+}
+
+const objectStoragePrefix = (
+  process.env.OBJECT_STORAGE_PREFIX ?? process.env.PRIVATE_OBJECT_DIR ?? ""
+)
+  .replace(/^\/+/, "")
+  .replace(/\/+$/, "");
+
+const publicStorageBase = (
+  process.env.R2_PUBLIC_URL ?? process.env.SEAWEEDFS_S3_ENDPOINT ?? ""
+).replace(/\/$/, "");
+
+const assetProxyBase = (process.env.ASSET_PROXY_BASE_URL ?? "").replace(/\/$/, "");
+
+function sanitizeFilename(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9.\-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+function buildObjectKey(folder: string, originalName: string): string {
+  const safeName = sanitizeFilename(originalName) || "asset";
+  const prefixSegment = objectStoragePrefix ? `${objectStoragePrefix}/` : "";
+  return `${prefixSegment}${folder}/${Date.now()}-${safeName}`;
+}
+
+function buildServedObjectUrl(key: string): string {
+  if (assetProxyBase) {
+    return `${assetProxyBase}/assets/${key}`;
+  }
+  if (publicStorageBase) {
+    return `${publicStorageBase}/${objectStorageBucket}/${key}`;
+  }
+  return `/assets/${key}`;
+}
+
+async function uploadToObjectStorage(
+  folder: string,
+  file: Express.Multer.File,
+): Promise<{ key: string; url: string }> {
+  const key = buildObjectKey(folder, file.originalname);
+  await s3Client.send(
+    new PutObjectCommand({
+      Bucket: objectStorageBucket,
+      Key: key,
+      Body: file.buffer,
+      ContentType: file.mimetype,
+      ACL: "public-read",
+    }),
+  );
+  return { key, url: buildServedObjectUrl(key) };
+}
 
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -59,6 +123,57 @@ type AuthRequest = AuthenticatedRequest;
 
 export async function registerRoutes(app: Express): Promise<Server> {
   await setupAuth(app);
+
+  app.get("/assets/*", async (req, res) => {
+    const params = req.params as Record<string, string | undefined>;
+    const key = (params["0"] ?? "").replace(/^\/+/, "");
+
+    if (!key) {
+      res.status(404).end();
+      return;
+    }
+
+    try {
+      const object = await s3Client.send(
+        new GetObjectCommand({
+          Bucket: objectStorageBucket,
+          Key: key,
+        }),
+      );
+
+      if (!object.Body) {
+        res.status(404).end();
+        return;
+      }
+
+      if (object.ContentType) {
+        res.setHeader("Content-Type", object.ContentType);
+      }
+      if (object.ContentLength !== undefined) {
+        res.setHeader("Content-Length", object.ContentLength.toString());
+      }
+      if (object.CacheControl) {
+        res.setHeader("Cache-Control", object.CacheControl);
+      } else {
+        res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      }
+
+      const body = object.Body as NodeJS.ReadableStream;
+      body.on("error", (error) => {
+        console.error("Error streaming object:", error);
+        res.destroy(error);
+      });
+      body.pipe(res);
+    } catch (error: any) {
+      const status = error?.$metadata?.httpStatusCode;
+      if (status === 404) {
+        res.status(404).end();
+      } else {
+        console.error("Error fetching object from storage:", error, { key });
+        res.status(500).end();
+      }
+    }
+  });
 
   // Auth routes
   app.get('/api/auth/user', isAuthenticated, async (req: AuthRequest, res) => {
@@ -1574,16 +1689,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let photoUrl = req.body.photoUrl;
       
       if (req.file) {
-        const filename = `tasks/${Date.now()}-${req.file.originalname}`;
-        await s3Client.send(
-          new PutObjectCommand({
-            Bucket: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!,
-            Key: filename,
-            Body: req.file.buffer,
-            ContentType: req.file.mimetype,
-          })
-        );
-        photoUrl = `${process.env.R2_PUBLIC_URL}/${filename}`;
+        const { url } = await uploadToObjectStorage("tasks/photos", req.file);
+        photoUrl = url;
       }
 
       const data = insertTaskPhotoSchema.parse({
@@ -1638,16 +1745,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (req.files && Array.isArray(req.files)) {
         for (const file of req.files) {
-          const filename = `receipts/${Date.now()}-${file.originalname}`;
-          await s3Client.send(
-            new PutObjectCommand({
-              Bucket: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!,
-              Key: filename,
-              Body: file.buffer,
-              ContentType: file.mimetype,
-            })
-          );
-          receiptUrls.push(`${process.env.R2_PUBLIC_URL}/${filename}`);
+          const { url } = await uploadToObjectStorage("tasks/receipts", file);
+          receiptUrls.push(url);
         }
       }
 
@@ -1753,16 +1852,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Handle uploaded files
       if (req.files && Array.isArray(req.files)) {
         for (const file of req.files) {
-          const filename = `ideas/${Date.now()}-${file.originalname}`;
-          await s3Client.send(
-            new PutObjectCommand({
-              Bucket: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!,
-              Key: `${process.env.PRIVATE_OBJECT_DIR}/${filename}`,
-              Body: file.buffer,
-              ContentType: file.mimetype,
-            })
-          );
-          imageUrls.push(`/${process.env.PRIVATE_OBJECT_DIR}/${filename}`);
+          const { url } = await uploadToObjectStorage("ideas", file);
+          imageUrls.push(url);
         }
       }
 
@@ -1811,16 +1902,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Handle new uploaded files
       if (req.files && Array.isArray(req.files)) {
         for (const file of req.files) {
-          const filename = `ideas/${Date.now()}-${file.originalname}`;
-          await s3Client.send(
-            new PutObjectCommand({
-              Bucket: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!,
-              Key: `${process.env.PRIVATE_OBJECT_DIR}/${filename}`,
-              Body: file.buffer,
-              ContentType: file.mimetype,
-            })
-          );
-          imageUrls.push(`/${process.env.PRIVATE_OBJECT_DIR}/${filename}`);
+          const { url } = await uploadToObjectStorage("ideas", file);
+          imageUrls.push(url);
         }
       }
       
@@ -2066,17 +2149,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "No file uploaded" });
       }
 
-      const filename = `floorplans/${Date.now()}-${req.file.originalname}`;
-      await s3Client.send(
-        new PutObjectCommand({
-          Bucket: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID!,
-          Key: `${process.env.PUBLIC_OBJECT_SEARCH_PATHS}/${filename}`,
-          Body: req.file.buffer,
-          ContentType: req.file.mimetype,
-        })
-      );
-
-      const url = `/${process.env.PUBLIC_OBJECT_SEARCH_PATHS}/${filename}`;
+      const { url } = await uploadToObjectStorage("floorplans", req.file);
       res.json({ url });
     } catch (error) {
       console.error("Error uploading floorplan:", error);

@@ -38,6 +38,7 @@ import {
 import { useState, useRef } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { resolveAssetUrl } from "@/lib/assetUrls";
 import { useToast } from "@/hooks/use-toast";
 import type { Phase, FloorplanRoom, Task } from "@shared/drizzle-schema";
 
@@ -481,7 +482,7 @@ export function IdeaCard({
         <div className="relative aspect-[4/3] overflow-hidden">
           {imageUrls && imageUrls.length > 0 ? (
             <img
-              src={imageUrls[0]}
+              src={resolveAssetUrl(imageUrls[0])}
               alt={title}
               className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
             />
@@ -707,7 +708,7 @@ export function IdeaCard({
                 <div className="grid grid-cols-2 gap-2">
                   {existingImageUrls.map((url, idx) => (
                     <div key={url} className="relative group">
-                      <img src={url} alt={`Existing ${idx + 1}`} className="w-full h-32 object-cover rounded-lg" />
+                      <img src={resolveAssetUrl(url)} alt={`Existing ${idx + 1}`} className="w-full h-32 object-cover rounded-lg" />
                       <Button
                         type="button"
                         variant="destructive"
@@ -752,7 +753,7 @@ export function IdeaCard({
                   {scrapedImageUrls.map((url, idx) => (
                     <div key={url} className="relative group">
                       <img 
-                        src={url} 
+                        src={resolveAssetUrl(url)} 
                         alt={`Scraped ${idx + 1}`} 
                         className="w-full h-32 object-cover rounded-lg"
                       />
