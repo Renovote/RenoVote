@@ -96,6 +96,7 @@ See `template.env` for the full list. Key entries:
 - `DEFAULT_USER_ID`, `DEFAULT_TENANT_ID`, `DEFAULT_USER_EMAIL` – Development fallbacks if headers are omitted.
 - `DB_FORCE_RESEED` – Set to `true` to wipe demo data and reseed on next startup; otherwise the seed step is idempotent.
 - `SEAWEEDFS_*` – S3 gateway endpoint and credentials.
+- `VITE_PUBLIC_ASSET_BASE_URL` – Public base URL (including bucket) where seeded sample assets are served, e.g. `http://localhost:8333/public-assets`.
 - `PORT` – Bun server port (default `5000`).
 
 ## Migrations

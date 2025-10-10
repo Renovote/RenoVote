@@ -23,6 +23,7 @@ import {
   vendors,
 } from "@shared/drizzle-schema";
 import { db } from "../server/db";
+import { seedSampleAssets } from "./seed-assets";
 
 export async function wipeSeedData() {
   const tables = [
@@ -184,6 +185,15 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
       description: "Demo vendor for seeded project",
     });
     console.log("Seeded demo vendor for sample project.");
+  }
+
+  try {
+    await seedSampleAssets({ force });
+  } catch (error) {
+    console.warn(
+      "Sample asset seeding failed; UI placeholders may be missing.",
+      error,
+    );
   }
 }
 

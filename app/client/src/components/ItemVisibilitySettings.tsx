@@ -55,7 +55,9 @@ export function ItemVisibilitySettings({
       setOverrideSettings({
         showPrice: (override as PhaseVisibilityOverride).showPrice ?? null,
         showProgress: (override as PhaseVisibilityOverride).showProgress ?? null,
-        showDates: override.showDates ?? null,
+        showDates: type === "phase"
+          ? (override as PhaseVisibilityOverride).showDates ?? null
+          : null,
       });
     } else {
       setOverrideSettings({

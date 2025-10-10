@@ -17,7 +17,7 @@ import type {
   CostItem,
   Task
 } from "@shared/drizzle-schema";
-import heroImage from "@assets/generated_images/Hero_renovation_showcase_image_df482ec3.png";
+import { getSampleAssetUrl } from "@/lib/sampleAssets";
 import { usePreviewMode } from "@/contexts/PreviewModeContext";
 import { Settings, Home, LayoutDashboard, Calendar, CheckSquare, Lightbulb, Users, DollarSign, Receipt } from "lucide-react";
 
@@ -40,6 +40,8 @@ const PHASE_COLORS = [
 ];
 
 export default function LandingPage({ projectId }: LandingPageProps = {}) {
+  const heroImageUrl = getSampleAssetUrl("marketingHero");
+
   const [selectedRooms, setSelectedRooms] = useState<string[]>([]);
   const [activeSection, setActiveSection] = useState<IdeaSection>("current");
   const [timelineDate, setTimelineDate] = useState<Date>(new Date());
@@ -338,7 +340,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
       <section className="relative h-[60vh] flex items-center justify-center overflow-hidden mt-16">
         <div 
           className="absolute inset-0 bg-cover bg-center"
-          style={{ backgroundImage: `url(${heroImage})` }}
+          style={heroImageUrl ? { backgroundImage: `url(${heroImageUrl})` } : undefined}
         />
         <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/40 to-black/60" />
         

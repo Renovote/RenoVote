@@ -11,7 +11,7 @@ import { queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { FloorplanRoom, Project } from "@shared/drizzle-schema";
 import { usePolygonDrawingTool, ROOM_COLORS } from "@/components/PolygonDrawingTool";
-import floorplanImage from "@assets/generated_images/Sample_floorplan_blueprint_0c137d7a.png";
+import { getSampleAssetUrl } from "@/lib/sampleAssets";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 
 interface FloorplanViewerProps {
@@ -267,7 +267,8 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
     }
   };
 
-  const floorplanUrl = project?.floorplanUrl || floorplanImage;
+  const floorplanUrl =
+    project?.floorplanUrl || getSampleAssetUrl("floorplanBlueprint");
 
   const [currentZoom, setCurrentZoom] = useState(1);
   const svgRef = useRef<SVGSVGElement>(null);

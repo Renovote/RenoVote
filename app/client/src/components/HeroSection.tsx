@@ -1,13 +1,15 @@
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Play } from "lucide-react";
-import heroImage from "@assets/generated_images/Hero_renovation_showcase_image_df482ec3.png";
+import { getSampleAssetUrl } from "@/lib/sampleAssets";
 
 export function HeroSection() {
+  const heroImageUrl = getSampleAssetUrl("marketingHero");
+
   return (
     <section className="relative min-h-screen flex items-center justify-center overflow-hidden">
       <div 
         className="absolute inset-0 bg-cover bg-center"
-        style={{ backgroundImage: `url(${heroImage})` }}
+        style={heroImageUrl ? { backgroundImage: `url(${heroImageUrl})` } : undefined}
       />
       <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/40 to-black/60" />
       

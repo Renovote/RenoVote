@@ -110,7 +110,7 @@ export default function VendorsPage() {
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-2">
                     <User className="h-5 w-5 text-muted-foreground" />
-                    <CardTitle data-testid={`text-vendor-name-${vendor.id}`}>{vendor.name}</CardTitle>
+                    <CardTitle data-testid={`text-vendor-name-${vendor.id}`}>{vendor.businessName}</CardTitle>
                   </div>
                   <Button
                     variant="ghost"
@@ -122,11 +122,34 @@ export default function VendorsPage() {
                   </Button>
                 </div>
               </CardHeader>
-              {vendor.contactInfo && (
+              {(vendor.phone || vendor.email || vendor.website || vendor.contactName) && (
                 <CardContent>
-                  <p className="text-sm text-muted-foreground whitespace-pre-wrap" data-testid={`text-vendor-contact-${vendor.id}`}>
-                    {vendor.contactInfo}
-                  </p>
+                  <div className="text-sm text-muted-foreground whitespace-pre-wrap" data-testid={`text-vendor-contact-${vendor.id}`}>
+                    {vendor.contactName && (
+                      <div>
+                        <span className="font-semibold">Contact:</span> {vendor.contactName}
+                      </div>
+                    )}
+                    {vendor.phone && (
+                      <div>
+                        <Phone className="inline h-4 w-4 mr-1" />
+                        <span>{vendor.phone}</span>
+                      </div>
+                    )}
+                    {vendor.email && (
+                      <div>
+                        <Mail className="inline h-4 w-4 mr-1" />
+                        <span>{vendor.email}</span>
+                      </div>
+                    )}
+                    {vendor.website && (
+                      <div>
+                        <a href={vendor.website} target="_blank" rel="noopener noreferrer" className="underline">
+                          {vendor.website}
+                        </a>
+                      </div>
+                    )}
+                  </div>
                 </CardContent>
               )}
             </Card>
