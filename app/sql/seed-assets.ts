@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import {
   CreateBucketCommand,
+  HeadBucketCommand,
   HeadObjectCommand,
   PutObjectCommand,
   S3Client,
@@ -11,6 +12,85 @@ import { SAMPLE_ASSETS } from "@shared/sample-assets";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const assetsRoot = path.resolve(__dirname);
+
+function isConnectionError(error: unknown): boolean {
+  const code = (error as { code?: string } | undefined)?.code ?? "";
+  if (typeof code === "string" && code.length > 0) {
+    const normalized = code.toUpperCase();
+    if (
+      normalized === "ECONNREFUSED" ||
+      normalized === "EHOSTUNREACH" ||
+      normalized === "ENOTFOUND" ||
+      normalized === "EAI_AGAIN"
+    ) {
+      return true;
+    }
+  }
+
+  const message =
+    error instanceof Error ? error.message : (error as { message?: string })?.message;
+  if (!message) {
+    return false;
+  }
+  return /ECONNREFUSED|EHOSTUNREACH|ENOTFOUND|EAI_AGAIN/i.test(message);
+}
+
+function isNotFoundError(error: unknown): boolean {
+  const status = (error as { $metadata?: { httpStatusCode?: number } } | undefined)
+    ?.$metadata?.httpStatusCode;
+  if (status === 404) {
+    return true;
+  }
+  const code = (error as { code?: string; Code?: string } | undefined)?.code ?? (
+    error as { code?: string; Code?: string } | undefined
+  )?.Code;
+  if (typeof code === "string") {
+    const normalized = code.toUpperCase();
+    return normalized === "NOTFOUND" || normalized === "NOSUCHBUCKET";
+  }
+  return false;
+}
+
+async function sleep(ms: number) {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitForObjectStorage(
+  client: S3Client,
+  bucket: string,
+): Promise<void> {
+  const maxAttempts =
+    Number(process.env.OBJECT_STORAGE_WAIT_ATTEMPTS ?? "10") || 10;
+  const delayMs =
+    Number(process.env.OBJECT_STORAGE_WAIT_DELAY_MS ?? "1000") || 1000;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      await client.send(new HeadBucketCommand({ Bucket: bucket }));
+      return;
+    } catch (error) {
+      if (isNotFoundError(error)) {
+        return;
+      }
+
+      if (!isConnectionError(error) || attempt === maxAttempts) {
+        throw error;
+      }
+
+      const waitTime = delayMs * attempt;
+      if (attempt === 1) {
+        console.info(
+          `Waiting for object storage at attempt ${attempt}/${maxAttempts}...`,
+        );
+      } else {
+        console.info(
+          `Retrying object storage check (${attempt}/${maxAttempts}) in ${waitTime}ms...`,
+        );
+      }
+      await sleep(waitTime);
+    }
+  }
+}
 
 function buildS3Client() {
   const endpoint = process.env.R2_ENDPOINT ?? process.env.SEAWEEDFS_S3_ENDPOINT;
@@ -41,20 +121,80 @@ async function ensureBucketExists(
   client: S3Client,
   bucket: string,
 ): Promise<void> {
-  try {
-    await client.send(new CreateBucketCommand({ Bucket: bucket }));
-    // eslint-disable-next-line no-empty
-  } catch (error) {
-    const name = (error as { name?: string } | undefined)?.name ?? "";
-    const message =
-      error instanceof Error ? error.message.toLowerCase() : String(error);
-    if (
-      name !== "BucketAlreadyOwnedByYou" &&
-      name !== "BucketAlreadyExists" &&
-      !message.includes("bucket already owned by you") &&
-      !message.includes("bucket already exists")
-    ) {
-      throw error;
+  const maxAttempts =
+    Number(process.env.OBJECT_STORAGE_BUCKET_ATTEMPTS ?? "5") || 5;
+  const delayMs =
+    Number(process.env.OBJECT_STORAGE_BUCKET_DELAY_MS ?? "1000") || 1000;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      await client.send(new CreateBucketCommand({ Bucket: bucket }));
+      return;
+    } catch (error) {
+      const name = (error as { name?: string } | undefined)?.name ?? "";
+      const message =
+        error instanceof Error ? error.message.toLowerCase() : String(error);
+      if (
+        name === "BucketAlreadyOwnedByYou" ||
+        name === "BucketAlreadyExists" ||
+        message.includes("bucket already owned by you") ||
+        message.includes("bucket already exists")
+      ) {
+        return;
+      }
+
+      if (!isConnectionError(error) || attempt === maxAttempts) {
+        throw error;
+      }
+
+      const waitTime = delayMs * attempt;
+      console.info(
+        `Retrying bucket creation (${attempt}/${maxAttempts}) in ${waitTime}ms...`,
+      );
+      await sleep(waitTime);
+    }
+  }
+}
+
+async function putObjectWithRetry(
+  client: S3Client,
+  params: {
+    bucket: string;
+    key: string;
+    body: Buffer;
+    contentType: string;
+  },
+): Promise<void> {
+  const maxAttempts =
+    Number(process.env.OBJECT_STORAGE_UPLOAD_ATTEMPTS ?? "5") || 5;
+  const delayMs =
+    Number(process.env.OBJECT_STORAGE_UPLOAD_DELAY_MS ?? "1000") || 1000;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      await client.send(
+        new PutObjectCommand({
+          Bucket: params.bucket,
+          Key: params.key,
+          Body: params.body,
+          ACL: "public-read",
+          ContentType: params.contentType,
+        }),
+      );
+      return;
+    } catch (error) {
+      const shouldRetry =
+        isConnectionError(error) || isNotFoundError(error);
+
+      if (!shouldRetry || attempt === maxAttempts) {
+        throw error;
+      }
+
+      const waitTime = delayMs * attempt;
+      console.info(
+        `Retrying object upload (${attempt}/${maxAttempts}) for ${params.key} in ${waitTime}ms...`,
+      );
+      await sleep(waitTime);
     }
   }
 }
@@ -72,6 +212,7 @@ export async function seedSampleAssets(options: { force?: boolean } = {}) {
   }
 
   const client = buildS3Client();
+  await waitForObjectStorage(client, bucket);
   await ensureBucketExists(client, bucket);
   const prefix = (
     process.env.OBJECT_STORAGE_PREFIX ?? process.env.PRIVATE_OBJECT_DIR ?? ""
@@ -103,15 +244,12 @@ export async function seedSampleAssets(options: { force?: boolean } = {}) {
 
     const Body = await readFile(localPath);
 
-    await client.send(
-      new PutObjectCommand({
-        Bucket: bucket,
-        Key: key,
-        Body,
-        ACL: "public-read",
-        ContentType: asset.contentType,
-      }),
-    );
+    await putObjectWithRetry(client, {
+      bucket,
+      key,
+      body: Body,
+      contentType: asset.contentType,
+    });
     console.log(`Uploaded sample asset to ${bucket}/${key}`);
   }
 }

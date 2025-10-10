@@ -19,7 +19,7 @@ services:
       sqld:
         condition: service_started
       seaweedfs:
-        condition: service_started
+        condition: service_healthy
     command:
       - /bin/sh
       - -lc
@@ -28,6 +28,8 @@ services:
       - ./app:/app
       - bun-cache:/root/.bun
       - bun-node-modules:/app/node_modules
+    networks:
+      - app-net
     develop:
       watch:
         - action: sync
@@ -54,6 +56,8 @@ services:
       - "8080:8080"
     volumes:
       - sqld-data:/var/lib/sqld
+    networks:
+      - app-net
 
   seaweedfs:
     image: chrislusf/seaweedfs:3.68
@@ -68,14 +72,29 @@ services:
       WEED_S3_ACCESS_KEY: ${SEAWEEDFS_ACCESS_KEY:-local-access-key}
       WEED_S3_SECRET_KEY: ${SEAWEEDFS_SECRET_KEY:-local-secret-key}
     ports:
-      - "8333:8333" # S3 gateway
-      - "9333:9333" # master dashboard
-      - "8888:8888" # filer API/UI
+      - "127.0.0.1:8333:8333"  # S3 gateway
+      - "127.0.0.1:9333:9333"  # master dashboard
+      - "127.0.0.1:8888:8888"  # filer API/UI
     volumes:
       - seaweedfs-data:/data
+    healthcheck:
+      test: >
+        sh -c "
+          wget -qO- http://127.0.0.1:9333/cluster/status 2>/dev/null | grep -q 'IsLeader'
+        "
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    networks:
+      - app-net
 
 volumes:
   bun-cache:
   bun-node-modules:
   sqld-data:
   seaweedfs-data:
+
+networks:
+  app-net:
+    driver: bridge
