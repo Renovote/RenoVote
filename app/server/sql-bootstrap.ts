@@ -98,7 +98,7 @@ export async function bootstrapDatabase() {
   }
 }
 
-if (import.meta.main) {
+if (process.argv[1] === import.meta.filename) {
   bootstrapDatabase()
     .then(() => {
       console.log("Database bootstrap completed.");

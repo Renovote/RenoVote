@@ -67,7 +67,7 @@ import {
   type InsertProjectInvitation,
 } from "@shared/drizzle-schema";
 import { db } from "./db";
-import { eq, and, desc, sql, inArray } from "drizzle-orm";
+import { eq, and, desc, inArray } from "drizzle-orm";
 
 export interface IStorage {
   // User operations (required for Replit Auth)
@@ -346,7 +346,7 @@ export class DatabaseStorage implements IStorage {
   async updateAddressMembershipRole(addressId: string, userId: string, role: 'owner' | 'manager' | 'collaborator' | 'viewer'): Promise<AddressMembership> {
     const [updated] = await db
       .update(addressMemberships)
-      .set({ role, updatedAt: sql`NOW()` })
+      .set({ role, updatedAt: new Date() })
       .where(and(eq(addressMemberships.addressId, addressId), eq(addressMemberships.userId, userId)))
       .returning();
     if (!updated) {
@@ -383,7 +383,10 @@ export class DatabaseStorage implements IStorage {
     const projectIds = members.map(m => m.projectId);
     if (projectIds.length === 0) return [];
     
-    return db.select().from(projects).where(sql`${projects.id} = ANY(${projectIds})`);
+    return db
+      .select()
+      .from(projects)
+      .where(inArray(projects.id, projectIds));
   }
 
   async createProjectMember(memberData: InsertProjectMember): Promise<ProjectMember> {

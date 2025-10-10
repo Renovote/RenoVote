@@ -32,16 +32,19 @@ export const connections: {
   pgPool?: Pool;
 } = {};
 
-export const db = (() => {
-  if (isLibsql) {
-    const client = createClient({
-      url: databaseUrl,
-      authToken: process.env.DATABASE_AUTH_TOKEN,
-    });
-    connections.libsql = client;
-    return drizzleLibsql(client, { schema });
-  }
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
+type Database = NodePgDatabase<typeof schema>;
+
+let dbInstance: Database;
+if (isLibsql) {
+  const client = createClient({
+    url: databaseUrl,
+    authToken: process.env.DATABASE_AUTH_TOKEN,
+  });
+  connections.libsql = client;
+  dbInstance = drizzleLibsql(client, { schema }) as unknown as Database;
+} else {
   const pool = new Pool({
     connectionString: databaseUrl,
     ssl:
@@ -50,5 +53,8 @@ export const db = (() => {
         : undefined,
   });
   connections.pgPool = pool;
-  return drizzlePostgres(pool, { schema });
-})();
+  dbInstance = drizzlePostgres(pool, { schema });
+}
+
+export const db: Database = dbInstance;
+export const dbDialect = isLibsql ? "libsql" : "postgres";
