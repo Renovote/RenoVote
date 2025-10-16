@@ -28,6 +28,8 @@ async function applySchema() {
     "ALTER TABLE published_versions ADD COLUMN task_overrides TEXT",
     "ALTER TABLE published_versions ADD COLUMN idea_overrides TEXT",
     "ALTER TABLE published_versions ADD COLUMN description TEXT",
+    "ALTER TABLE users ADD COLUMN name TEXT NOT NULL DEFAULT 'User'",
+    "ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0",
   ];
 
   const postgresAlterStatements = [
@@ -42,6 +44,8 @@ async function applySchema() {
     "ALTER TABLE published_versions ADD COLUMN IF NOT EXISTS task_overrides JSONB",
     "ALTER TABLE published_versions ADD COLUMN IF NOT EXISTS idea_overrides JSONB",
     "ALTER TABLE published_versions ADD COLUMN IF NOT EXISTS description TEXT",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS name TEXT NOT NULL DEFAULT 'User'",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE",
   ];
 
   if (connections.libsql) {
@@ -61,6 +65,9 @@ async function applySchema() {
     await connections.libsql.execute(
       "UPDATE published_versions SET phases = COALESCE(phases, '[]'), tasks = COALESCE(tasks, '[]'), ideas = COALESCE(ideas, '[]'), visibility_settings = COALESCE(visibility_settings, '{}'), phase_overrides = COALESCE(phase_overrides, '{}'), task_overrides = COALESCE(task_overrides, '{}'), idea_overrides = COALESCE(idea_overrides, '{}'), is_snapshot = COALESCE(is_snapshot, 0), is_latest_published = COALESCE(is_latest_published, 0), version_number = COALESCE(version_number, 1)",
     );
+    await connections.libsql.execute(
+      "UPDATE users SET name = COALESCE(name, 'User'), email_verified = COALESCE(email_verified, 0)",
+    );
   } else if (connections.pgPool) {
     for (const statement of statements) {
       await connections.pgPool.query(statement);
@@ -70,6 +77,9 @@ async function applySchema() {
     }
     await connections.pgPool.query(
       "UPDATE published_versions SET phases = COALESCE(phases, '[]'::jsonb), tasks = COALESCE(tasks, '[]'::jsonb), ideas = COALESCE(ideas, '[]'::jsonb), visibility_settings = COALESCE(visibility_settings, '{}'::jsonb), phase_overrides = COALESCE(phase_overrides, '{}'::jsonb), task_overrides = COALESCE(task_overrides, '{}'::jsonb), idea_overrides = COALESCE(idea_overrides, '{}'::jsonb), is_snapshot = COALESCE(is_snapshot, FALSE), is_latest_published = COALESCE(is_latest_published, FALSE), version_number = COALESCE(version_number, 1)",
+    );
+    await connections.pgPool.query(
+      "UPDATE users SET name = COALESCE(name, 'User'), email_verified = COALESCE(email_verified, FALSE)",
     );
   } else {
     throw new Error("Database connection not initialised.");

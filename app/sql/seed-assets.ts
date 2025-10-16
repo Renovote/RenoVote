@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile, access } from "node:fs/promises";
 import path from "node:path";
+import crypto from "node:crypto";
 import {
   CreateBucketCommand,
   HeadBucketCommand,
@@ -12,6 +13,38 @@ import { SAMPLE_ASSETS } from "@shared/sample-assets";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const assetsRoot = path.resolve(__dirname);
+const defaultBucketPrefix = (process.env.BUCKET_PREFIX ?? "tenant").toLowerCase();
+
+interface BucketMetadata {
+  bucketId: string;
+  bucketName: string;
+}
+
+async function getOrCreateBucketMetadata(): Promise<BucketMetadata> {
+  try {
+    await access(idStorePath);
+    const raw = await readFile(idStorePath, "utf8");
+    const data = JSON.parse(raw) as Partial<BucketMetadata>;
+    if (data?.bucketName && data?.bucketId) {
+      return { bucketId: data.bucketId, bucketName: data.bucketName };
+    }
+    if (data?.bucketId) {
+      const bucketName = `${defaultBucketPrefix}-${data.bucketId}`;
+      const metadata = { bucketId: data.bucketId, bucketName };
+      await writeFile(idStorePath, JSON.stringify(metadata, null, 2));
+      return metadata;
+    }
+  } catch {
+    // ignore missing file
+  }
+
+  const bucketId = crypto.randomUUID();
+  const bucketName = `${defaultBucketPrefix}-${bucketId}`;
+  const metadata = { bucketId, bucketName };
+  await writeFile(idStorePath, JSON.stringify(metadata, null, 2));
+  return metadata;
+}
+const idStorePath = path.resolve(__dirname, "bucket-id.json");
 
 function isConnectionError(error: unknown): boolean {
   const code = (error as { code?: string } | undefined)?.code ?? "";
@@ -69,11 +102,8 @@ async function waitForObjectStorage(
       await client.send(new HeadBucketCommand({ Bucket: bucket }));
       return;
     } catch (error) {
-      if (isNotFoundError(error)) {
-        return;
-      }
-
-      if (!isConnectionError(error) || attempt === maxAttempts) {
+      const shouldRetry = isConnectionError(error) || isNotFoundError(error);
+      if (!shouldRetry || attempt === maxAttempts) {
         throw error;
       }
 
@@ -129,6 +159,7 @@ async function ensureBucketExists(
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
       await client.send(new CreateBucketCommand({ Bucket: bucket }));
+      console.info(`Created bucket ${bucket}.`);
       return;
     } catch (error) {
       const name = (error as { name?: string } | undefined)?.name ?? "";
@@ -143,7 +174,8 @@ async function ensureBucketExists(
         return;
       }
 
-      if (!isConnectionError(error) || attempt === maxAttempts) {
+      const shouldRetry = isConnectionError(error) || isNotFoundError(error);
+      if (!shouldRetry || attempt === maxAttempts) {
         throw error;
       }
 
@@ -201,19 +233,12 @@ async function putObjectWithRetry(
 
 export async function seedSampleAssets(options: { force?: boolean } = {}) {
   const { force = false } = options;
-  const bucket =
-    process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID ??
-    process.env.SEAWEEDFS_PUBLIC_BUCKET;
-
-  if (!bucket) {
-    throw new Error(
-      "DEFAULT_OBJECT_STORAGE_BUCKET_ID (or SEAWEEDFS_PUBLIC_BUCKET) must be set to seed sample assets.",
-    );
-  }
-
   const client = buildS3Client();
-  await waitForObjectStorage(client, bucket);
-  await ensureBucketExists(client, bucket);
+  const { bucketId, bucketName } = await getOrCreateBucketMetadata();
+  process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID = bucketName;
+
+  await ensureBucketExists(client, bucketName);
+  await waitForObjectStorage(client, bucketName);
   const prefix = (
     process.env.OBJECT_STORAGE_PREFIX ?? process.env.PRIVATE_OBJECT_DIR ?? ""
   )
@@ -227,7 +252,7 @@ export async function seedSampleAssets(options: { force?: boolean } = {}) {
       try {
         await client.send(
           new HeadObjectCommand({
-            Bucket: bucket,
+            Bucket: bucketName,
             Key: key,
           }),
         );
@@ -245,12 +270,12 @@ export async function seedSampleAssets(options: { force?: boolean } = {}) {
     const Body = await readFile(localPath);
 
     await putObjectWithRetry(client, {
-      bucket,
+      bucket: bucketName,
       key,
       body: Body,
       contentType: asset.contentType,
     });
-    console.log(`Uploaded sample asset to ${bucket}/${key}`);
+    console.log(`Uploaded sample asset to ${bucketName}/${key}`);
   }
 }
 

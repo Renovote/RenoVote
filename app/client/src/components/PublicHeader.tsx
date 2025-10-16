@@ -13,10 +13,13 @@ export function PublicHeader({ projectId }: PublicHeaderProps = {}) {
   const { inPreviewMode } = usePreviewMode();
 
   const handleLogin = () => {
-    const loginUrl = projectId 
-      ? `/api/login?projectId=${projectId}`
-      : "/api/login";
-    window.location.href = loginUrl;
+    const params = new URLSearchParams();
+    if (projectId) {
+      params.set("projectId", projectId);
+      params.set("redirect", `/public-preview?projectId=${projectId}`);
+    }
+    const loginPath = params.toString() ? `/login?${params.toString()}` : "/login";
+    setLocation(loginPath);
   };
 
   return (

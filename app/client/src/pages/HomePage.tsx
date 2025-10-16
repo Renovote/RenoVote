@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { LogIn, ExternalLink } from "lucide-react";
@@ -15,12 +16,14 @@ interface PublicProject {
 }
 
 export default function HomePage() {
+  const [ , navigate ] = useLocation();
+
   const { data: publicProjects, isLoading } = useQuery<PublicProject[]>({
     queryKey: ["/api/public-projects"],
   });
 
   const handleLogin = () => {
-    window.location.href = "/api/login";
+    navigate("/login");
   };
 
   return (

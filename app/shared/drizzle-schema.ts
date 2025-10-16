@@ -19,21 +19,11 @@ import { z } from "zod";
 export const projectRoleEnum = pgEnum('project_role', ['owner', 'manager', 'collaborator', 'viewer']);
 export const invitationStatusEnum = pgEnum('invitation_status', ['pending', 'accepted', 'declined', 'expired']);
 
-// Session storage table (required for Replit Auth)
-export const sessions = pgTable(
-  "sessions",
-  {
-    sid: varchar("sid").primaryKey(),
-    sess: jsonb("sess").notNull(),
-    expire: timestamp("expire").notNull(),
-  },
-  (table) => [index("IDX_session_expire").on(table.expire)],
-);
-
-// User storage table (required for Replit Auth)
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  email: varchar("email").unique(),
+  email: varchar("email").unique().notNull(),
+  name: varchar("name").notNull().default("User"),
+  emailVerified: boolean("email_verified").notNull().default(false),
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
@@ -89,6 +79,79 @@ export const insertAddressMembershipSchema = createInsertSchema(addressMembershi
 
 export type InsertAddressMembership = z.infer<typeof insertAddressMembershipSchema>;
 export type AddressMembership = typeof addressMemberships.$inferSelect;
+
+export const authSessions = pgTable(
+  "auth_sessions",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    userId: varchar("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    token: varchar("token").notNull().unique(),
+    expiresAt: timestamp("expires_at").notNull(),
+    createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+    updatedAt: timestamp("updated_at")
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    ipAddress: varchar("ip_address"),
+    userAgent: varchar("user_agent"),
+  },
+  (table) => [
+    index("idx_auth_sessions_user_id").on(table.userId),
+    index("idx_auth_sessions_token").on(table.token),
+  ],
+);
+
+export type AuthSession = typeof authSessions.$inferSelect;
+export type InsertAuthSession = typeof authSessions.$inferInsert;
+
+export const authAccounts = pgTable(
+  "auth_accounts",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    userId: varchar("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    providerId: varchar("provider_id").notNull(),
+    accountId: varchar("account_id").notNull(),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: timestamp("access_token_expires_at"),
+    refreshTokenExpiresAt: timestamp("refresh_token_expires_at"),
+    scope: text("scope"),
+    password: text("password"),
+    createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+    updatedAt: timestamp("updated_at")
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [
+    unique("uniq_auth_account_provider").on(table.providerId, table.accountId),
+    index("idx_auth_accounts_user_id").on(table.userId),
+  ],
+);
+
+export type AuthAccount = typeof authAccounts.$inferSelect;
+export type InsertAuthAccount = typeof authAccounts.$inferInsert;
+
+export const authVerifications = pgTable(
+  "auth_verifications",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    identifier: varchar("identifier").notNull(),
+    value: text("value").notNull(),
+    expiresAt: timestamp("expires_at").notNull(),
+    createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+    updatedAt: timestamp("updated_at")
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [index("idx_auth_verifications_identifier").on(table.identifier)],
+);
+
+export type AuthVerification = typeof authVerifications.$inferSelect;
+export type InsertAuthVerification = typeof authVerifications.$inferInsert;
 
 // Projects
 export const projects = pgTable("projects", {

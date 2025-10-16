@@ -25,4 +25,10 @@ export default defineConfig({
       deny: ["**/.*"],
     },
   },
+  optimizeDeps: {
+    exclude: ["better-auth"],
+  },
+  ssr: {
+    noExternal: ["better-auth"],
+  },
 });

@@ -1,15 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
-import { queryClient } from "@/lib/queryClient";
+import { getQueryFn, queryClient } from "@/lib/queryClient";
 import type { User } from "@shared/drizzle-schema";
 
 export function useAuth() {
-  const { data: user, isLoading } = useQuery<User>({
+  const { data: user, isLoading } = useQuery<User | null>({
     queryKey: ["/api/auth/user"],
     retry: false,
+    queryFn: getQueryFn<User | null>({ on401: "returnNull" }),
   });
 
   const logout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
+    await fetch("/api/auth/sign-out", { method: "POST" });
     await Promise.all([
       queryClient.removeQueries({ queryKey: ["/api/auth/user"] }),
       queryClient.removeQueries({ queryKey: ["/api/projects"] }),

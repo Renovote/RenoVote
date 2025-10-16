@@ -1,11 +1,17 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { storage } from "./storage";
 import {
   setupAuth,
   isAuthenticated,
   type AuthenticatedRequest,
+  auth,
+  markDevFallbackDisabled,
 } from "./auth";
+import { fromNodeHeaders } from "better-auth/node";
 import { randomBytes } from "crypto";
 import { 
   insertAddressSchema,
@@ -54,14 +60,49 @@ const s3Client = new S3Client({
   forcePathStyle: true,
 });
 
-const objectStorageBucket =
-  process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID ??
-  process.env.SEAWEEDFS_PUBLIC_BUCKET;
+const moduleDir = path.dirname(fileURLToPath(import.meta.url));
+const bucketMetadataPath = path.resolve(moduleDir, "..", "sql", "bucket-id.json");
+const bucketPrefix = (process.env.BUCKET_PREFIX ?? "tenant").toLowerCase();
+let cachedBucketName: string | null = null;
 
-if (!objectStorageBucket) {
+function readStoredBucketMetadata(): { bucketId?: string; bucketName?: string } | null {
+  try {
+    const raw = fs.readFileSync(bucketMetadataPath, "utf8");
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function resolveObjectStorageBucket(): string {
+  const envBucket = process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID;
+  if (envBucket && envBucket.trim()) {
+    return envBucket.trim();
+  }
+
+  const metadata = readStoredBucketMetadata();
+  if (metadata?.bucketName) {
+    return metadata.bucketName;
+  }
+  if (metadata?.bucketId) {
+    return `${bucketPrefix}-${metadata.bucketId}`;
+  }
+
+  const fallback = process.env.SEAWEEDFS_PUBLIC_BUCKET;
+  if (fallback && fallback.trim()) {
+    return fallback.trim();
+  }
+
   throw new Error(
-    "Object storage bucket is not configured. Set DEFAULT_OBJECT_STORAGE_BUCKET_ID or SEAWEEDFS_PUBLIC_BUCKET.",
+    "Object storage bucket is not configured. Seed sample assets or set DEFAULT_OBJECT_STORAGE_BUCKET_ID.",
   );
+}
+
+function getObjectStorageBucket(): string {
+  if (!cachedBucketName) {
+    cachedBucketName = resolveObjectStorageBucket();
+  }
+  return cachedBucketName;
 }
 
 const objectStoragePrefix = (
@@ -95,7 +136,7 @@ function buildServedObjectUrl(key: string): string {
     return `${assetProxyBase}/assets/${key}`;
   }
   if (publicStorageBase) {
-    return `${publicStorageBase}/${objectStorageBucket}/${key}`;
+    return `${publicStorageBase}/${getObjectStorageBucket()}/${key}`;
   }
   return `/assets/${key}`;
 }
@@ -105,9 +146,10 @@ async function uploadToObjectStorage(
   file: Express.Multer.File,
 ): Promise<{ key: string; url: string }> {
   const key = buildObjectKey(folder, file.originalname);
+  const bucket = getObjectStorageBucket();
   await s3Client.send(
     new PutObjectCommand({
-      Bucket: objectStorageBucket,
+      Bucket: bucket,
       Key: key,
       Body: file.buffer,
       ContentType: file.mimetype,
@@ -122,6 +164,64 @@ const upload = multer({ storage: multer.memoryStorage() });
 type AuthRequest = AuthenticatedRequest;
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  const authContext = await auth.$context;
+  const sessionTokenCookieName = authContext.authCookies.sessionToken.name;
+
+  app.post("/api/auth/sign-out", async (req, res) => {
+    const cookieHeader = req.headers.cookie ?? "";
+    const hasSessionCookie = cookieHeader
+      .split(";")
+      .map((part) => part.trim())
+      .some((chunk) => chunk.startsWith(`${sessionTokenCookieName}=`));
+
+    if (!hasSessionCookie) {
+      markDevFallbackDisabled(res);
+      res.json({ success: true });
+      return;
+    }
+
+    try {
+      const result = await auth.api.signOut({
+        headers: fromNodeHeaders(
+          req.headers as Record<string, string | string[] | undefined>,
+        ),
+        returnHeaders: true,
+      });
+
+      const maybeHeaders = (result as any)?.headers as Headers | undefined;
+      if (maybeHeaders && typeof (maybeHeaders as any).getSetCookie === "function") {
+        const setCookieValues = (maybeHeaders as any).getSetCookie() as string[];
+        setCookieValues.forEach((value) => res.append("set-cookie", value));
+      }
+
+      markDevFallbackDisabled(res);
+
+      const payload = (result as any)?.response ?? result;
+      if (payload && typeof payload === "object" && "success" in payload) {
+        res.json(payload as Record<string, unknown>);
+      } else {
+        res.json({ success: true });
+      }
+    } catch (error: any) {
+      const message: string | undefined =
+        error?.message || error?.cause?.message || error?.data?.message;
+      const isMissingSession = Boolean(
+        message && message.toLowerCase().includes("failed to get session"),
+      );
+
+      if (isMissingSession) {
+        markDevFallbackDisabled(res);
+        res.json({ success: true, fallback: true });
+        return;
+      }
+
+      console.error("BetterAuth sign-out failed:", error);
+      res.status(error?.status ?? 400).json({
+        message: message ?? "Failed to sign out",
+      });
+    }
+  });
+
   await setupAuth(app);
 
   app.get("/assets/*", async (req, res) => {
@@ -134,9 +234,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
 
     try {
+      const bucket = getObjectStorageBucket();
       const object = await s3Client.send(
         new GetObjectCommand({
-          Bucket: objectStorageBucket,
+          Bucket: bucket,
           Key: key,
         }),
       );

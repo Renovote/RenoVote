@@ -18,7 +18,7 @@ import {
   floorplanRooms,
   costItems,
   phases,
-  sessions,
+  authSessions,
   users,
   vendors,
 } from "@shared/drizzle-schema";
@@ -44,7 +44,7 @@ export async function wipeSeedData() {
     addressMemberships,
     addresses,
     users,
-    sessions,
+    authSessions,
   ];
 
   for (const table of tables) {
@@ -71,11 +71,29 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
     await (db as any).insert(users).values({
       id: defaultUserId,
       email: defaultEmail,
+      name: "Demo User",
+      emailVerified: true,
       firstName: "Demo",
       lastName: "User",
       profileImageUrl: "",
     });
     console.log(`Seeded demo user ${defaultEmail} (${defaultUserId})`);
+  } else {
+    const shouldUpdateName =
+      !existingUser.name || existingUser.name.trim().length === 0;
+    const shouldUpdateEmailVerification =
+      existingUser.emailVerified === null ||
+      typeof existingUser.emailVerified === "undefined";
+    if (shouldUpdateName || shouldUpdateEmailVerification) {
+      await (db as any)
+        .update(users)
+        .set({
+          ...(shouldUpdateName ? { name: "Demo User" } : {}),
+          ...(shouldUpdateEmailVerification ? { emailVerified: true } : {}),
+          updatedAt: new Date(),
+        })
+        .where(eq(users.id, defaultUserId));
+    }
   }
 
   // Seed address

@@ -69,6 +69,33 @@ import {
 import { db } from "./db";
 import { eq, and, desc, inArray } from "drizzle-orm";
 
+function computeDisplayName(
+  input: Partial<UpsertUser>,
+  existing?: User | null,
+): string | undefined {
+  if (typeof input.name === "string") {
+    const trimmed = input.name.trim();
+    if (trimmed.length) {
+      return trimmed;
+    }
+  }
+
+  const first = (input.firstName ?? existing?.firstName ?? "").trim();
+  const last = (input.lastName ?? existing?.lastName ?? "").trim();
+  const combined = [first, last].filter(Boolean).join(" ").trim();
+  if (combined.length) {
+    return combined;
+  }
+
+  const fallback = (
+    existing?.name ??
+    input.email ??
+    existing?.email ??
+    ""
+  ).trim();
+  return fallback.length ? fallback : undefined;
+}
+
 export interface IStorage {
   // User operations (required for Replit Auth)
   getUser(id: string): Promise<User | undefined>;
@@ -222,13 +249,32 @@ export class DatabaseStorage implements IStorage {
   }
 
   async upsertUser(userData: UpsertUser): Promise<User> {
+    const insertPayload: UpsertUser = { ...userData };
+    const derivedName =
+      computeDisplayName(insertPayload) ??
+      insertPayload.name ??
+      insertPayload.email ??
+      "User";
+
+    insertPayload.name = derivedName;
+    if (insertPayload.emailVerified === undefined) {
+      insertPayload.emailVerified = false;
+    }
+
+    const {
+      id: _omitId,
+      createdAt: _omitCreatedAt,
+      updatedAt: _omitUpdatedAt,
+      ...updateSet
+    } = insertPayload;
+
     const [user] = await db
       .insert(users)
-      .values(userData)
+      .values(insertPayload)
       .onConflictDoUpdate({
         target: users.id,
         set: {
-          ...userData,
+          ...updateSet,
           updatedAt: new Date(),
         },
       })
@@ -237,9 +283,27 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateUser(id: string, userData: Partial<UpsertUser>): Promise<User> {
+    const existing = await this.getUser(id);
+    const updatePayload: Partial<UpsertUser> = {
+      ...userData,
+      updatedAt: new Date(),
+    };
+
+    if (
+      Object.prototype.hasOwnProperty.call(userData, "name") ||
+      Object.prototype.hasOwnProperty.call(userData, "firstName") ||
+      Object.prototype.hasOwnProperty.call(userData, "lastName")
+    ) {
+      updatePayload.name =
+        computeDisplayName(userData, existing) ??
+        existing?.name ??
+        userData.email ??
+        "User";
+    }
+
     const [user] = await db
       .update(users)
-      .set({ ...userData, updatedAt: new Date() })
+      .set(updatePayload)
       .where(eq(users.id, id))
       .returning();
     return user;

@@ -27,7 +27,7 @@ RenoVote is a renovation planning and voting tool built with a Bun runtime, a Re
 | ORM       | Drizzle ORM + Drizzle Kit                  | Strongly typed schema & migrations |
 | Database  | libSQL (`sqld`) local, CockroachDB in prod | Tenant scoping via `tenant_id` columns |
 | Storage   | SeaweedFS S3 gateway                       | S3-compatible uploads/downloads |
-| Auth      | BetterAuth (planned)                       | Issues tenant-aware JWTs |
+| Auth      | BetterAuth                                 | Issues tenant-aware JWTs |
 
 ## Getting Started
 
@@ -92,8 +92,11 @@ See `template.env` for the full list. Key entries:
 - `DEFAULT_LIBSQL_URL` / `DATABASE_AUTH_TOKEN` – Optional fallbacks and auth token for Turso/libSQL.
 - `COCKROACH_URL` – Postgres connection string for CockroachDB.
 - `AUTH_JWT_SECRET` – Secure secret for BetterAuth token signing.
+- `BETTER_AUTH_URL` – Public base URL used by BetterAuth for redirects and callbacks (defaults to the API origin).
+- `BETTER_AUTH_BASE_PATH` – Path prefix where BetterAuth routes are mounted (defaults to `/api/auth`).
 - `USER_HEADER_NAME` / `TENANT_HEADER_NAME` – Request headers that identify the current user and tenant (defaults to `X-User-ID` / `X-Tenant-ID`).
 - `DEFAULT_USER_ID`, `DEFAULT_TENANT_ID`, `DEFAULT_USER_EMAIL` – Development fallbacks if headers are omitted.
+- `AUTH_DEV_AUTOLOGIN` – Enable (`true`) or disable (`false`) automatic demo-user fallback when no auth session exists (set `false` to require an explicit sign-in).
 - `DB_FORCE_RESEED` – Set to `true` to wipe demo data and reseed on next startup; otherwise the seed step is idempotent.
 - `SEAWEEDFS_*` – S3 gateway endpoint and credentials.
 - `VITE_PUBLIC_ASSET_BASE_URL` – Public base URL (including bucket) where seeded sample assets are served, e.g. `http://localhost:8333/public-assets`.
@@ -126,7 +129,7 @@ Refer to the respective `LICENSE` files when upgrading dependencies.
 
 ## Roadmap
 
-- Replace Replit-specific authentication with BetterAuth and tenant context middleware.
+- Extend BetterAuth tenant context middleware and user management flows.
 - Update storage adapters to use SeaweedFS by default.
 - Harden tenancy via Drizzle helpers and Cockroach row-level security.
 - Add CI workflow for linting, tests, and Docker image builds.

@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { AddressProvider } from "@/contexts/AddressContext";
 import HomePage from "@/pages/HomePage";
 import LandingPage from "@/pages/LandingPage";
+import LoginPage from "@/pages/LoginPage";
 import ProjectDashboard from "@/pages/ProjectDashboard";
 import ProjectsPage from "@/pages/ProjectsPage";
 import PublicPreviewPage from "@/pages/PublicPreviewPage";
@@ -221,6 +222,7 @@ function Router() {
   if (isLoading || !isAuthenticated) {
     return (
       <Switch>
+        <Route path="/login" component={LoginPage} />
         <Route path="/" component={HomePage} />
         <Route path="/showcase/:projectId">
           {(params) => <LandingPage projectId={params.projectId} />}
