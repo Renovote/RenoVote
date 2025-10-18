@@ -44,6 +44,7 @@ export default function LoginPage(): JSX.Element {
       return res.json();
     },
     onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/session/status"] });
       await queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
       await queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
       await queryClient.invalidateQueries({ queryKey: ["/api/addresses"] });

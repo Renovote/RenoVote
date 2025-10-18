@@ -224,6 +224,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   await setupAuth(app);
 
+  app.get("/api/session/status", async (req, res) => {
+    const authReq = req as AuthRequest;
+    if (!authReq.user) {
+      res.json({ authenticated: false });
+      return;
+    }
+
+    res.json({
+      authenticated: true,
+      user: {
+        id: authReq.user.id,
+        email: authReq.user.email,
+        name: authReq.user.name,
+        tenantId: authReq.user.tenantId,
+      },
+      session: authReq.session ?? null,
+    });
+  });
+
   app.get("/assets/*", async (req, res) => {
     const params = req.params as Record<string, string | undefined>;
     const key = (params["0"] ?? "").replace(/^\/+/, "");
