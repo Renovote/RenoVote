@@ -23,6 +23,7 @@ import {
   vendors,
 } from "@shared/drizzle-schema";
 import { db } from "../server/db";
+import { auth } from "../server/auth";
 import { seedSampleAssets } from "./seed-assets";
 
 export async function wipeSeedData() {
@@ -58,6 +59,9 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
   const defaultUserId = process.env.DEFAULT_USER_ID ?? "demo-user";
   const defaultEmail = process.env.DEFAULT_USER_EMAIL ?? "demo@example.com";
   const defaultTenant = process.env.DEFAULT_TENANT_ID ?? "demo-tenant";
+  const seededAdminEmail = process.env.SEED_ADMIN_EMAIL ?? "admin@example.com";
+  const seededAdminPassword =
+    process.env.SEED_ADMIN_PASSWORD ?? "password";
 
   if (force) {
     await wipeSeedData();
@@ -93,6 +97,35 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
           updatedAt: new Date(),
         })
         .where(eq(users.id, defaultUserId));
+    }
+  }
+
+  // Seed BetterAuth admin user with email/password credentials
+  const existingAdminArr = await (db as any)
+    .select()
+    .from(users)
+    .where(eq(users.email, seededAdminEmail));
+  const existingAdmin = existingAdminArr[0];
+
+  if (!existingAdmin) {
+    try {
+      await auth.api.signUpEmail({
+        body: {
+          name: "Admin User",
+          email: seededAdminEmail,
+          password: seededAdminPassword,
+          rememberMe: false,
+        },
+        headers: new Headers(),
+      });
+      console.log(
+        `Seeded admin credentials ${seededAdminEmail} / ${seededAdminPassword}`,
+      );
+    } catch (error) {
+      console.error(
+        "Failed to seed admin credentials via BetterAuth:",
+        error,
+      );
     }
   }
 

@@ -1,5 +1,12 @@
 {
-  "include": ["client/src/**/*", "shared/**/*", "app/shared/**/*", "server/**/*", "sql/**/*"],
+  "include": [
+    "client/src/**/*",
+    "shared/**/*",
+    "app/shared/**/*",
+    "server/**/*",
+    "sql/**/*",
+    "tests/**/*"
+  ],
   "exclude": ["node_modules", "build", "dist", "**/*.test.ts"],
   "compilerOptions": {
     "incremental": true,

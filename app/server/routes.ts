@@ -280,8 +280,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/auth/user', isAuthenticated, async (req: AuthRequest, res) => {
     try {
       const userId = req.user!.claims.sub;
-      const user = await storage.getUser(userId);
-      
+      let user = await storage.getUser(userId);
+
+      if (!user) {
+        const incoming = req.user;
+        if (!incoming) {
+          return res.status(404).json({ message: "User not found" });
+        }
+
+        const displayName = incoming.name?.trim() || incoming.email;
+        const [firstFromName, ...restFromName] = displayName.split(/\s+/);
+        const derivedFirstName = incoming.firstName?.trim() || firstFromName || displayName;
+        const derivedLastNameValue = incoming.lastName?.trim() || restFromName.join(" ").trim();
+
+        user = await storage.upsertUser({
+          id: incoming.id,
+          email: incoming.email,
+          firstName: derivedFirstName,
+          lastName: derivedLastNameValue?.length ? derivedLastNameValue : undefined,
+          name: displayName,
+          emailVerified: incoming.emailVerified ?? false,
+          profileImageUrl: incoming.profileImageUrl ?? undefined,
+        });
+      }
+
       // Create default address if user has no addresses
       const addresses = await storage.getAddressesByUserId(userId);
       if (addresses.length === 0) {

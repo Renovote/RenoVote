@@ -1,0 +1,203 @@
+import { beforeAll, afterAll, describe, expect, it } from "vitest";
+import express from "express";
+import type { Server } from "http";
+import type { AddressInfo } from "net";
+import { mkdir, rm } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const testDir = fileURLToPath(new URL(".", import.meta.url));
+const tmpDir = path.join(testDir, ".tmp");
+const dbPath = path.join(tmpDir, "auth-integration.db");
+
+process.env.NODE_ENV = process.env.NODE_ENV ?? "test";
+process.env.DATABASE_URL = `file:${dbPath}`;
+process.env.BETTER_AUTH_URL = "http://127.0.0.1:4000";
+process.env.AUTH_DEV_AUTOLOGIN = "false";
+process.env.DB_FORCE_RESEED = "false";
+process.env.R2_ENDPOINT = process.env.R2_ENDPOINT ?? "http://127.0.0.1:8333";
+process.env.R2_ACCESS_KEY_ID = process.env.R2_ACCESS_KEY_ID ?? "test-access-key";
+process.env.R2_SECRET_ACCESS_KEY =
+  process.env.R2_SECRET_ACCESS_KEY ?? "test-secret-key";
+process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID =
+  process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID ?? "test-bucket";
+
+let server: Server | undefined;
+let baseUrl: string;
+
+const cookieJar = new Map<string, string>();
+
+function serializeCookies(): string | undefined {
+  if (!cookieJar.size) {
+    return undefined;
+  }
+  return Array.from(cookieJar.entries())
+    .map(([name, value]) => `${name}=${value}`)
+    .join("; ");
+}
+
+function storeCookies(setCookieValues: string[]): void {
+  setCookieValues.forEach((header) => {
+    const [pair] = header.split(";");
+    const equalsIndex = pair.indexOf("=");
+    if (equalsIndex === -1) {
+      return;
+    }
+    const name = pair.slice(0, equalsIndex).trim();
+    const value = pair.slice(equalsIndex + 1).trim();
+    const normalized = header.toLowerCase();
+    const shouldDelete =
+      value === "" ||
+      normalized.includes("max-age=0") ||
+      normalized.includes("expires=thu, 01 jan 1970");
+    if (shouldDelete) {
+      cookieJar.delete(name);
+    } else {
+      cookieJar.set(name, value);
+    }
+  });
+}
+
+async function httpRequest<T = unknown>(
+  method: string,
+  url: string,
+  body?: unknown,
+): Promise<{ response: Response; json?: T }> {
+  const headers: Record<string, string> = {
+    Origin: process.env.BETTER_AUTH_URL ?? "http://127.0.0.1:4000",
+  };
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+  const cookieHeader = serializeCookies();
+  if (cookieHeader) {
+    headers.Cookie = cookieHeader;
+  }
+
+  const response = await fetch(`${baseUrl}${url}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+    redirect: "manual",
+  });
+
+  const maybeGetSetCookie = (response.headers as unknown as {
+    getSetCookie?: () => string[];
+  }).getSetCookie;
+  if (typeof maybeGetSetCookie === "function") {
+    const cookies = maybeGetSetCookie.call(response.headers);
+    if (Array.isArray(cookies) && cookies.length > 0) {
+      storeCookies(cookies);
+    }
+  }
+
+  let json: T | undefined = undefined;
+  const contentType = response.headers.get("Content-Type") ?? "";
+  if (contentType.includes("application/json")) {
+    json = (await response.json()) as T;
+  }
+
+  return { response, json };
+}
+
+beforeAll(async () => {
+  await mkdir(tmpDir, { recursive: true });
+  await rm(dbPath, { force: true });
+
+  const [{ bootstrapDatabase }, { registerRoutes }] = await Promise.all([
+    import("../server/sql-bootstrap"),
+    import("../server/routes"),
+  ]);
+
+  await bootstrapDatabase({ skipSeed: true });
+
+  const app = express();
+  app.use(express.json());
+  app.use(express.urlencoded({ extended: false }));
+
+  server = await registerRoutes(app);
+
+  await new Promise<void>((resolve) => {
+    server!.listen(0, "127.0.0.1", () => {
+      const address = server!.address() as AddressInfo;
+      baseUrl = `http://127.0.0.1:${address.port}`;
+      resolve();
+    });
+  });
+});
+
+afterAll(async () => {
+  if (server) {
+    await new Promise<void>((resolve, reject) => {
+      server!.close((error) => {
+        if (error) {
+          reject(error);
+        } else {
+          resolve();
+        }
+      });
+    });
+  }
+
+  const { connections } = await import("../server/db");
+  if (connections.libsql) {
+    await connections.libsql.close();
+  }
+  if (connections.pgPool) {
+    await connections.pgPool.end();
+  }
+
+  await rm(dbPath, { force: true });
+});
+
+describe("Better Auth email flow", () => {
+  it("signs up, signs out, and signs back in with persisted cookies", async () => {
+    cookieJar.clear();
+    const email = `auth-test-${Date.now()}@example.com`;
+    const password = "test-password-123";
+    const name = "Test User";
+
+    const signUp = await httpRequest<{
+      user: { email: string; id: string };
+    }>("POST", "/api/auth/sign-up/email", {
+      email,
+      password,
+      name,
+      rememberMe: true,
+    });
+
+    expect(signUp.response.status).toBe(200);
+    expect(signUp.json?.user.email).toBe(email);
+
+    const currentUser = await httpRequest<{ email: string }>(
+      "GET",
+      "/api/auth/user",
+    );
+    expect(currentUser.response.status).toBe(200);
+    expect(currentUser.json?.email).toBe(email);
+
+    const signOut = await httpRequest("POST", "/api/auth/sign-out");
+    expect(signOut.response.status).toBe(200);
+
+    const afterLogout = await httpRequest("GET", "/api/auth/user");
+    expect(afterLogout.response.status).toBe(401);
+
+    const signIn = await httpRequest<{
+      user: { email: string; id: string };
+    }>("POST", "/api/auth/sign-in/email", {
+      email,
+      password,
+      rememberMe: true,
+    });
+
+    expect(signIn.response.status).toBe(200);
+    expect(signIn.json?.user.email).toBe(email);
+
+    const userAfterSignIn = await httpRequest<{ email: string }>(
+      "GET",
+      "/api/auth/user",
+    );
+    expect(userAfterSignIn.response.status).toBe(200);
+    expect(userAfterSignIn.json?.email).toBe(email);
+  });
+});

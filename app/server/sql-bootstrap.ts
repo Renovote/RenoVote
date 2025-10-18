@@ -99,10 +99,22 @@ async function shouldSeed(force: boolean) {
   return !existingUser;
 }
 
-export async function bootstrapDatabase() {
+export interface BootstrapDatabaseOptions {
+  skipSeed?: boolean;
+  forceSeed?: boolean;
+}
+
+export async function bootstrapDatabase(
+  options: BootstrapDatabaseOptions = {},
+) {
   await applySchema();
 
-  const force = process.env.DB_FORCE_RESEED === "true";
+  if (options.skipSeed) {
+    return;
+  }
+
+  const envForce = process.env.DB_FORCE_RESEED === "true";
+  const force = options.forceSeed ?? envForce;
   if (await shouldSeed(force)) {
     await seedDatabase({ force });
   }

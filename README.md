@@ -96,7 +96,8 @@ See `template.env` for the full list. Key entries:
 - `BETTER_AUTH_BASE_PATH` – Path prefix where BetterAuth routes are mounted (defaults to `/api/auth`).
 - `USER_HEADER_NAME` / `TENANT_HEADER_NAME` – Request headers that identify the current user and tenant (defaults to `X-User-ID` / `X-Tenant-ID`).
 - `DEFAULT_USER_ID`, `DEFAULT_TENANT_ID`, `DEFAULT_USER_EMAIL` – Development fallbacks if headers are omitted.
-- `AUTH_DEV_AUTOLOGIN` – Enable (`true`) or disable (`false`) automatic demo-user fallback when no auth session exists (set `false` to require an explicit sign-in).
+- `AUTH_DEV_AUTOLOGIN` – Set to `true` if you want the legacy header-based demo login; defaults to `false` so BetterAuth handles authentication end-to-end.
+- `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` – Credentials used to seed an admin BetterAuth account during database bootstrap.
 - `DB_FORCE_RESEED` – Set to `true` to wipe demo data and reseed on next startup; otherwise the seed step is idempotent.
 - `SEAWEEDFS_*` – S3 gateway endpoint and credentials.
 - `VITE_PUBLIC_ASSET_BASE_URL` – Public base URL (including bucket) where seeded sample assets are served, e.g. `http://localhost:8333/public-assets`.

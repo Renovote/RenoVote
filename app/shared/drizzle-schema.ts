@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { sql } from "drizzle-orm";
 import {
   index,
   jsonb,
@@ -15,12 +15,30 @@ import {
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+function generateId(): string {
+  const globalCrypto = globalThis.crypto as
+    | Crypto
+    | (Crypto & { randomUUID?: () => string })
+    | undefined;
+
+  if (globalCrypto && typeof globalCrypto.randomUUID === "function") {
+    return globalCrypto.randomUUID();
+  }
+
+  const pattern = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx";
+  return pattern.replace(/[xy]/g, (char) => {
+    const random = Math.floor(Math.random() * 16);
+    const value = char === "x" ? random : (random & 0x3) | 0x8;
+    return value.toString(16);
+  });
+}
+
 // Enums for project roles and invitation status
 export const projectRoleEnum = pgEnum('project_role', ['owner', 'manager', 'collaborator', 'viewer']);
 export const invitationStatusEnum = pgEnum('invitation_status', ['pending', 'accepted', 'declined', 'expired']);
 
 export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
   email: varchar("email").unique().notNull(),
   name: varchar("name").notNull().default("User"),
   emailVerified: boolean("email_verified").notNull().default(false),
@@ -36,7 +54,7 @@ export type User = typeof users.$inferSelect;
 
 // Addresses
 export const addresses = pgTable("addresses", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   name: varchar("name", { length: 100 }).notNull(),
   street: varchar("street", { length: 255 }).notNull(),
@@ -61,7 +79,7 @@ export type Address = typeof addresses.$inferSelect;
 
 // Address Memberships
 export const addressMemberships = pgTable("address_memberships", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
   addressId: varchar("address_id").notNull().references(() => addresses.id, { onDelete: "cascade" }),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   role: projectRoleEnum("role").notNull().default('viewer'),
@@ -83,7 +101,7 @@ export type AddressMembership = typeof addressMemberships.$inferSelect;
 export const authSessions = pgTable(
   "auth_sessions",
   {
-    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    id: varchar("id").$defaultFn(generateId).primaryKey(),
     userId: varchar("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
@@ -108,7 +126,7 @@ export type InsertAuthSession = typeof authSessions.$inferInsert;
 export const authAccounts = pgTable(
   "auth_accounts",
   {
-    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    id: varchar("id").$defaultFn(generateId).primaryKey(),
     userId: varchar("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
@@ -138,7 +156,7 @@ export type InsertAuthAccount = typeof authAccounts.$inferInsert;
 export const authVerifications = pgTable(
   "auth_verifications",
   {
-    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    id: varchar("id").$defaultFn(generateId).primaryKey(),
     identifier: varchar("identifier").notNull(),
     value: text("value").notNull(),
     expiresAt: timestamp("expires_at").notNull(),
@@ -155,7 +173,7 @@ export type InsertAuthVerification = typeof authVerifications.$inferInsert;
 
 // Projects
 export const projects = pgTable("projects", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
   addressId: varchar("address_id").notNull().references(() => addresses.id, { onDelete: "cascade" }),
   name: varchar("name", { length: 255 }).notNull(),
   description: text("description"),
@@ -177,7 +195,7 @@ export type Project = typeof projects.$inferSelect;
 
 // Phases
 export const phases = pgTable("phases", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
   projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
   name: varchar("name", { length: 255 }).notNull(),
   description: text("description"),
@@ -206,7 +224,7 @@ export type Phase = typeof phases.$inferSelect;
 
 // Vendors (stubbed for future contractor/vendor tracking)
 export const vendors = pgTable("vendors", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
   businessName: varchar("business_name", { length: 255 }).notNull(),
@@ -231,7 +249,7 @@ export type Vendor = typeof vendors.$inferSelect;
 
 // Tasks
 export const tasks = pgTable("tasks", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
   projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
   phaseId: varchar("phase_id").notNull().references(() => phases.id, { onDelete: "cascade" }),
   name: varchar("name", { length: 255 }).notNull(),
@@ -259,7 +277,7 @@ export type Task = typeof tasks.$inferSelect;
 
 // Task-Room assignment (many-to-many)
 export const taskRooms = pgTable("task_rooms", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
   taskId: varchar("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
   roomId: varchar("room_id").notNull().references(() => floorplanRooms.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
@@ -275,7 +293,7 @@ export type TaskRoom = typeof taskRooms.$inferSelect;
 
 // Task Photos (progress/completion photos)
 export const taskPhotos = pgTable("task_photos", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
   taskId: varchar("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
   photoUrl: text("photo_url").notNull(),
   caption: text("caption"),
@@ -293,7 +311,7 @@ export type TaskPhoto = typeof taskPhotos.$inferSelect;
 
 // Task Costs (actual costs with receipts)
 export const taskCosts = pgTable("task_costs", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
   taskId: varchar("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
   amount: decimal("amount", { precision: 12, scale: 2 }).notNull(),
   description: text("description"),
@@ -317,7 +335,7 @@ export type TaskCost = typeof taskCosts.$inferSelect;
 
 // Ideas (can be created independently, then linked to tasks for execution)
 export const ideas = pgTable("ideas", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
   projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
   taskId: varchar("task_id").references(() => tasks.id, { onDelete: "cascade" }),
   title: varchar("title", { length: 255 }).notNull(),
@@ -344,7 +362,7 @@ export type Idea = typeof ideas.$inferSelect;
 
 // Votes
 export const votes = pgTable("votes", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
   ideaId: varchar("idea_id").notNull().references(() => ideas.id, { onDelete: "cascade" }),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   value: integer("value").notNull(), // 1 for upvote, -1 for downvote
@@ -361,7 +379,7 @@ export type Vote = typeof votes.$inferSelect;
 
 // Floorplan Rooms
 export const floorplanRooms = pgTable("floorplan_rooms", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
   projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
   name: varchar("name", { length: 255 }).notNull(),
   x: decimal("x", { precision: 5, scale: 2 }).notNull(),
@@ -382,7 +400,7 @@ export type FloorplanRoom = typeof floorplanRooms.$inferSelect;
 
 // Cost Items
 export const costItems = pgTable("cost_items", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
   phaseId: varchar("phase_id").notNull().references(() => phases.id, { onDelete: "cascade" }),
   category: varchar("category", { length: 255 }).notNull(),
   description: text("description"),
@@ -403,7 +421,7 @@ export type CostItem = typeof costItems.$inferSelect;
 
 // Project Visibility Settings
 export const projectVisibilitySettings = pgTable("project_visibility_settings", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
   projectId: varchar("project_id").notNull().unique().references(() => projects.id, { onDelete: "cascade" }),
   defaultNewItemsPublic: boolean("default_new_items_public").notNull().default(false),
   showPricesPublic: boolean("show_prices_public").notNull().default(true),
@@ -424,7 +442,7 @@ export type ProjectVisibilitySettings = typeof projectVisibilitySettings.$inferS
 
 // Phase Visibility Overrides (per-item exceptions to global settings)
 export const phaseVisibilityOverrides = pgTable("phase_visibility_overrides", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
   phaseId: varchar("phase_id").notNull().unique().references(() => phases.id, { onDelete: "cascade" }),
   showPrice: boolean("show_price"),
   showProgress: boolean("show_progress"),
@@ -444,7 +462,7 @@ export type PhaseVisibilityOverride = typeof phaseVisibilityOverrides.$inferSele
 
 // Task Visibility Overrides (per-item exceptions to global settings)
 export const taskVisibilityOverrides = pgTable("task_visibility_overrides", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
   taskId: varchar("task_id").notNull().unique().references(() => tasks.id, { onDelete: "cascade" }),
   showPrice: boolean("show_price"),
   showProgress: boolean("show_progress"),
@@ -464,7 +482,7 @@ export type TaskVisibilityOverride = typeof taskVisibilityOverrides.$inferSelect
 
 // Idea Visibility Overrides (per-item exceptions to global settings)
 export const ideaVisibilityOverrides = pgTable("idea_visibility_overrides", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
   ideaId: varchar("idea_id").notNull().unique().references(() => ideas.id, { onDelete: "cascade" }),
   showPrice: boolean("show_price"),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
@@ -482,7 +500,7 @@ export type IdeaVisibilityOverride = typeof ideaVisibilityOverrides.$inferSelect
 
 // Published Versions (snapshots of published state)
 export const publishedVersions = pgTable("published_versions", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
   projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
   versionNumber: integer("version_number").notNull().default(1),
   isSnapshot: boolean("is_snapshot").notNull().default(false),
@@ -510,7 +528,7 @@ export type PublishedVersion = typeof publishedVersions.$inferSelect;
 
 // Draft Snapshots (saved drafts that haven't been published)
 export const draftSnapshots = pgTable("draft_snapshots", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
   projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
   name: varchar("name", { length: 255 }).notNull(),
   description: text("description"),
@@ -529,7 +547,7 @@ export type DraftSnapshot = typeof draftSnapshots.$inferSelect;
 
 // Project Members (for role-based access control)
 export const projectMembers = pgTable("project_members", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
   projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   role: projectRoleEnum("role").notNull().default('viewer'),
@@ -550,7 +568,7 @@ export type ProjectMember = typeof projectMembers.$inferSelect;
 
 // Project Invitations
 export const projectInvitations = pgTable("project_invitations", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
   projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
   email: varchar("email", { length: 255 }).notNull(),
   role: projectRoleEnum("role").notNull().default('viewer'),
@@ -573,7 +591,7 @@ export type ProjectInvitation = typeof projectInvitations.$inferSelect;
 
 // Idea Vendors (many-to-many relationship)
 export const ideaVendors = pgTable("idea_vendors", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
   ideaId: varchar("idea_id").notNull().references(() => ideas.id, { onDelete: "cascade" }),
   vendorId: varchar("vendor_id").notNull().references(() => vendors.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),

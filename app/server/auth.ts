@@ -14,7 +14,7 @@ const TENANT_HEADER =
 const USER_HEADER =
   process.env.USER_HEADER_NAME ?? "X-User-ID";
 const DEV_AUTOLOGIN_ENABLED =
-  process.env.AUTH_DEV_AUTOLOGIN !== "false";
+  process.env.AUTH_DEV_AUTOLOGIN === "true";
 
 export const DEV_LOGOUT_COOKIE_NAME = "rv_dev_auth_disabled";
 const DEV_LOGOUT_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24;
@@ -41,8 +41,8 @@ export const auth = betterAuth({
   database: drizzleAdapter(db, {
     schema,
     provider: adapterProvider,
-    usePlural: true,
-    camelCase: false,
+    usePlural: false,
+    camelCase: true,
   }),
   emailAndPassword: {
     enabled: true,
@@ -52,10 +52,10 @@ export const auth = betterAuth({
     fields: {
       name: "name",
       email: "email",
-      emailVerified: "email_verified",
-      image: "profile_image_url",
-      createdAt: "created_at",
-      updatedAt: "updated_at",
+      emailVerified: "emailVerified",
+      image: "profileImageUrl",
+      createdAt: "createdAt",
+      updatedAt: "updatedAt",
     },
     additionalFields: {
       firstName: {
@@ -84,30 +84,30 @@ export const auth = betterAuth({
   session: {
     modelName: "authSessions",
     fields: {
-      expiresAt: "expires_at",
+      expiresAt: "expiresAt",
       token: "token",
-      createdAt: "created_at",
-      updatedAt: "updated_at",
-      userId: "user_id",
-      ipAddress: "ip_address",
-      userAgent: "user_agent",
+      createdAt: "createdAt",
+      updatedAt: "updatedAt",
+      userId: "userId",
+      ipAddress: "ipAddress",
+      userAgent: "userAgent",
     },
   },
   account: {
     modelName: "authAccounts",
     fields: {
-      accountId: "account_id",
-      providerId: "provider_id",
-      userId: "user_id",
-      accessToken: "access_token",
-      refreshToken: "refresh_token",
-      idToken: "id_token",
-      accessTokenExpiresAt: "access_token_expires_at",
-      refreshTokenExpiresAt: "refresh_token_expires_at",
+      accountId: "accountId",
+      providerId: "providerId",
+      userId: "userId",
+      accessToken: "accessToken",
+      refreshToken: "refreshToken",
+      idToken: "idToken",
+      accessTokenExpiresAt: "accessTokenExpiresAt",
+      refreshTokenExpiresAt: "refreshTokenExpiresAt",
       scope: "scope",
       password: "password",
-      createdAt: "created_at",
-      updatedAt: "updated_at",
+      createdAt: "createdAt",
+      updatedAt: "updatedAt",
     },
   },
   verification: {
@@ -115,9 +115,9 @@ export const auth = betterAuth({
     fields: {
       identifier: "identifier",
       value: "value",
-      expiresAt: "expires_at",
-      createdAt: "created_at",
-      updatedAt: "updated_at",
+      expiresAt: "expiresAt",
+      createdAt: "createdAt",
+      updatedAt: "updatedAt",
     },
   },
 });
