@@ -20,6 +20,7 @@ import IdeasPage from "@/pages/IdeasPage";
 import FloorplanPage from "@/pages/FloorplanPage";
 import BudgetPage from "@/pages/BudgetPage";
 import NotFound from "@/pages/not-found";
+import AcceptInvitationPage from "@/pages/AcceptInvitationPage";
 import { 
   SidebarProvider, 
   Sidebar, 
@@ -218,11 +219,13 @@ function PreviewHeaderControls() {
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
   const [location] = useLocation();
+  const pathWithoutQuery = location.split("?")[0];
 
   if (isLoading || !isAuthenticated) {
     return (
       <Switch>
         <Route path="/login" component={LoginPage} />
+        <Route path="/accept-invitation" component={AcceptInvitationPage} />
         <Route path="/" component={HomePage} />
         <Route path="/showcase/:projectId">
           {(params) => <LandingPage projectId={params.projectId} />}
@@ -233,14 +236,18 @@ function Router() {
     );
   }
 
+  if (pathWithoutQuery === "/accept-invitation") {
+    return <AcceptInvitationPage />;
+  }
+
   const sidebarStyle = {
     "--sidebar-width": "16rem",
   };
 
   // Pages that don't need address context
-  const addressIndependentPages = ['/profile'];
-  const showAddressSwitcher = !addressIndependentPages.includes(location);
-  const isPreviewPage = location === '/public-preview';
+  const addressIndependentPages = ['/profile', '/accept-invitation'];
+  const showAddressSwitcher = !addressIndependentPages.includes(pathWithoutQuery);
+  const isPreviewPage = pathWithoutQuery === '/public-preview';
 
   return (
     <AddressProvider>

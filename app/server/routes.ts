@@ -118,6 +118,12 @@ const publicStorageBase = (
 ).replace(/\/$/, "");
 
 const assetProxyBase = (process.env.ASSET_PROXY_BASE_URL ?? "").replace(/\/$/, "");
+const AUTH_BASE_PATH = process.env.BETTER_AUTH_BASE_PATH ?? "/api/auth";
+const invitationSignupSchema = z.object({
+  name: z.string().min(1).max(120),
+  password: z.string().min(8).max(128),
+  rememberMe: z.boolean().optional(),
+});
 
 function formatUserDisplayName(user: User): string {
   const parts = [user.firstName, user.lastName]
@@ -238,6 +244,157 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(error?.status ?? 400).json({
         message: message ?? "Failed to sign out",
       });
+    }
+  });
+
+  app.post(`${AUTH_BASE_PATH}/sign-up/email`, (_req, res) => {
+    res.status(403).json({
+      message: "Sign-ups require a valid project invitation.",
+    });
+  });
+
+  app.get("/api/public/invitations/:token", async (req, res) => {
+    try {
+      const token = (req.params.token ?? "").trim();
+      if (!token) {
+        return res.status(400).json({ message: "Invitation token is required" });
+      }
+
+      const invitation = await storage.getProjectInvitationByToken(token);
+      if (!invitation) {
+        return res.status(404).json({ message: "Invitation not found" });
+      }
+
+      if (invitation.status !== "pending") {
+        return res.status(400).json({ message: "Invitation is no longer valid" });
+      }
+
+      const now = new Date();
+      const expiresAt = new Date(invitation.expiresAt);
+      if (now > expiresAt) {
+        await storage.updateProjectInvitation(invitation.id, { status: "expired" });
+        return res.status(400).json({ message: "Invitation expired" });
+      }
+
+      const project = await storage.getProject(invitation.projectId);
+      const inviter =
+        (await storage.getUser(invitation.invitedBy)) ??
+        null;
+
+      res.json({
+        email: invitation.email,
+        role: invitation.role,
+        projectId: invitation.projectId,
+        projectName: project?.name ?? "Project",
+        expiresAt: invitation.expiresAt,
+        invitedBy: inviter ? formatUserDisplayName(inviter) : null,
+      });
+    } catch (error) {
+      console.error("Error loading invitation:", error);
+      res.status(500).json({ message: "Failed to load invitation" });
+    }
+  });
+
+  app.post("/api/public/invitations/:token/signup", async (req, res) => {
+    try {
+      const token = (req.params.token ?? "").trim();
+      if (!token) {
+        return res.status(400).json({ message: "Invitation token is required" });
+      }
+
+      const body = invitationSignupSchema.parse(req.body ?? {});
+
+      const invitation = await storage.getProjectInvitationByToken(token);
+      if (!invitation) {
+        return res.status(404).json({ message: "Invitation not found" });
+      }
+
+      if (invitation.status !== "pending") {
+        return res.status(400).json({ message: "Invitation is no longer valid" });
+      }
+
+      const now = new Date();
+      const expiresAt = new Date(invitation.expiresAt);
+      if (now > expiresAt) {
+        await storage.updateProjectInvitation(invitation.id, { status: "expired" });
+        return res.status(400).json({ message: "Invitation expired" });
+      }
+
+      const existingUser = await storage.getUserByEmail(invitation.email);
+      if (existingUser) {
+        return res.status(409).json({
+          message: "An account with this email already exists. Please sign in instead.",
+        });
+      }
+
+      const headers = fromNodeHeaders(
+        req.headers as Record<string, string | string[] | undefined>,
+      );
+
+      const signUpResult = await auth.api.signUpEmail({
+        headers,
+        returnHeaders: true,
+        body: {
+          name: body.name,
+          email: invitation.email,
+          password: body.password,
+          rememberMe: body.rememberMe ?? true,
+        },
+      });
+
+      const maybeHeaders = (signUpResult as any)?.headers as Headers | undefined;
+      if (maybeHeaders && typeof (maybeHeaders as any).getSetCookie === "function") {
+        const setCookieValues = (maybeHeaders as any).getSetCookie() as string[];
+        setCookieValues.forEach((value: string) => res.append("set-cookie", value));
+      }
+
+      const payload = (signUpResult as any).response ?? signUpResult;
+      const createdUser = payload?.user;
+      if (!createdUser?.id) {
+        throw new Error("Failed to create user from invitation");
+      }
+
+      const [firstNameRaw, ...restName] = body.name.trim().split(/\s+/);
+      const firstName = firstNameRaw?.trim() ?? "";
+      const lastName = restName.join(" ").trim();
+
+      await storage.updateUser(createdUser.id, {
+        firstName: firstName || undefined,
+        lastName: lastName || undefined,
+        name: body.name.trim(),
+      });
+
+      try {
+        await storage.createProjectMember({
+          projectId: invitation.projectId,
+          userId: createdUser.id,
+          role: invitation.role,
+        });
+      } catch (membershipError) {
+        console.warn("Failed to create project membership for invitation signup:", membershipError);
+      }
+
+      await storage.updateProjectInvitation(invitation.id, { status: "accepted" });
+
+      res.json({
+        success: true,
+        projectId: invitation.projectId,
+        user: {
+          id: createdUser.id,
+          email: invitation.email,
+          name: body.name.trim(),
+        },
+      });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid signup payload" });
+      }
+      const message =
+        (error as any)?.data?.message ??
+        (error as Error)?.message ??
+        "Failed to complete invitation signup";
+      console.error("Invitation signup failed:", error);
+      res.status(400).json({ message });
     }
   });
 

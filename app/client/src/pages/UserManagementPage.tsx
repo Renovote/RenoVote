@@ -263,7 +263,7 @@ export default function UserManagementPage() {
 
       <div className="grid gap-6 md:grid-cols-2">
         {/* Current Members */}
-        <Card data-testid="card-members">
+        <Card data-testid="card-members" className="overflow-hidden">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Users className="w-5 h-5" />
@@ -281,24 +281,32 @@ export default function UserManagementPage() {
                 No members yet
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-3 max-h-[420px] overflow-auto pr-1">
                 {displayMembers.map((member) => (
                   <div
                     key={member.id}
-                    className="flex items-center justify-between p-3 rounded-md border"
+                    className="flex items-center justify-between gap-3 rounded-md border bg-background/60 p-3 shadow-sm"
                     data-testid={`member-${member.userId}`}
                   >
-                    <div className="flex items-center gap-3">
-                      <Badge variant={getRoleBadgeVariant(member.role)} className="gap-1" data-testid={`badge-role-${member.userId}`}>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Badge
+                        variant={getRoleBadgeVariant(member.role)}
+                        className="gap-1 shrink-0"
+                        data-testid={`badge-role-${member.userId}`}
+                      >
                         {getRoleIcon(member.role)}
                         {member.role}
                       </Badge>
-                      <span className="font-medium" data-testid={`text-member-id-${member.userId}`}>
+                      <span
+                        className="font-medium truncate text-sm text-foreground/90 max-w-[240px] md:max-w-[280px]"
+                        data-testid={`text-member-id-${member.userId}`}
+                        title={member.userId}
+                      >
                         {member.userId}
                       </span>
                     </div>
                     {isOwner && member.userId !== currentUser?.id && (
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 shrink-0">
                         <Select
                           value={member.role}
                           onValueChange={(role) => updateRoleMutation.mutate({ userId: member.userId, role })}
@@ -307,7 +315,7 @@ export default function UserManagementPage() {
                           <SelectTrigger className="w-32" data-testid={`select-change-role-${member.userId}`}>
                             <SelectValue />
                           </SelectTrigger>
-                          <SelectContent>
+                          <SelectContent className="max-h-[220px]">
                             <SelectItem value="viewer">Viewer</SelectItem>
                             <SelectItem value="collaborator">Collaborator</SelectItem>
                             <SelectItem value="manager">Manager</SelectItem>
@@ -352,7 +360,7 @@ export default function UserManagementPage() {
         </Card>
 
         {/* Pending Invitations */}
-        <Card data-testid="card-invitations">
+        <Card data-testid="card-invitations" className="overflow-hidden">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Mail className="w-5 h-5" />
@@ -370,23 +378,27 @@ export default function UserManagementPage() {
                 No invitations
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-3 max-h-[420px] overflow-auto pr-1">
                 {invitations.map((invitation) => (
                   <div
                     key={invitation.id}
-                    className="flex items-center justify-between p-3 rounded-md border"
+                    className="flex items-center justify-between gap-3 rounded-md border bg-background/60 p-3 shadow-sm"
                     data-testid={`invitation-${invitation.id}`}
                   >
-                    <div className="flex flex-col gap-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium" data-testid={`text-invitation-email-${invitation.id}`}>
+                    <div className="flex flex-col gap-1 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="font-medium truncate text-sm text-foreground/90 max-w-[220px] md:max-w-[260px]"
+                          data-testid={`text-invitation-email-${invitation.id}`}
+                          title={invitation.email}
+                        >
                           {invitation.email}
                         </span>
                         <Badge variant={getStatusBadgeVariant(invitation.status)} data-testid={`badge-status-${invitation.id}`}>
                           {invitation.status}
                         </Badge>
                       </div>
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground flex-wrap">
                         <Badge variant={getRoleBadgeVariant(invitation.role)} className="gap-1" data-testid={`badge-invitation-role-${invitation.id}`}>
                           {getRoleIcon(invitation.role)}
                           {invitation.role}
@@ -395,7 +407,7 @@ export default function UserManagementPage() {
                       </div>
                     </div>
                     {isOwner && invitation.status === 'pending' && (
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 shrink-0">
                         <Button
                           variant="ghost"
                           size="icon"

@@ -5,6 +5,7 @@ import type { AddressInfo } from "net";
 import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { randomUUID } from "node:crypto";
 
 const testDir = fileURLToPath(new URL(".", import.meta.url));
 const tmpDir = path.join(testDir, ".tmp");
@@ -26,6 +27,8 @@ process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID =
 
 let server: Server | undefined;
 let baseUrl: string;
+let defaultProjectId: string;
+let defaultProjectOwnerId: string;
 
 const cookieJar = new Map<string, string>();
 
@@ -111,7 +114,7 @@ beforeAll(async () => {
     import("../server/routes"),
   ]);
 
-  await bootstrapDatabase({ skipSeed: true });
+  await bootstrapDatabase();
 
   const app = express();
   app.use(express.json());
@@ -126,6 +129,14 @@ beforeAll(async () => {
       resolve();
     });
   });
+
+  const { storage } = await import("../server/storage");
+  defaultProjectOwnerId = process.env.DEFAULT_USER_ID ?? "demo-user";
+  const ownedProjects = await storage.getProjectsByOwnerId(defaultProjectOwnerId);
+  if (!ownedProjects.length) {
+    throw new Error("No default projects found for invitation integration test.");
+  }
+  defaultProjectId = ownedProjects[0].id;
 });
 
 afterAll(async () => {
@@ -159,12 +170,35 @@ describe("Better Auth email flow", () => {
     const password = "test-password-123";
     const name = "Test User";
 
+    const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 24);
+    const token = randomUUID();
+
+    const { storage } = await import("../server/storage");
+    await storage.createProjectInvitation({
+      projectId: defaultProjectId,
+      email,
+      role: "viewer",
+      token,
+      invitedBy: defaultProjectOwnerId,
+      expiresAt,
+      status: "pending",
+    });
+
+    const invitationDetails = await httpRequest<{
+      email: string;
+      projectId: string;
+      role: string;
+    }>("GET", `/api/public/invitations/${token}`);
+
+    expect(invitationDetails.response.status).toBe(200);
+    expect(invitationDetails.json?.email).toBe(email);
+    expect(invitationDetails.json?.projectId).toBe(defaultProjectId);
+
     const signUp = await httpRequest<{
       user: { email: string; id: string };
-    }>("POST", "/api/auth/sign-up/email", {
-      email,
-      password,
+    }>("POST", `/api/public/invitations/${token}/signup`, {
       name,
+      password,
       rememberMe: true,
     });
 

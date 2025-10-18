@@ -7,22 +7,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Loader2, LogIn, UserPlus } from "lucide-react";
-
-type AuthMode = "sign-in" | "sign-up";
+import { Loader2, LogIn } from "lucide-react";
 
 interface AuthPayload {
   email: string;
   password: string;
-  name?: string;
   rememberMe?: boolean;
 }
 
 export default function LoginPage(): JSX.Element {
-  const [mode, setMode] = useState<AuthMode>("sign-in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [name, setName] = useState("");
   const [location] = useLocation();
 
   const { redirectTo, projectId } = useMemo(() => {
@@ -36,11 +31,7 @@ export default function LoginPage(): JSX.Element {
 
   const mutation = useMutation({
     mutationFn: async (payload: AuthPayload) => {
-      const endpoint =
-        mode === "sign-in"
-          ? "/api/auth/sign-in/email"
-          : "/api/auth/sign-up/email";
-      const res = await apiRequest("POST", endpoint, payload);
+      const res = await apiRequest("POST", "/api/auth/sign-in/email", payload);
       return res.json();
     },
     onSuccess: async () => {
@@ -54,17 +45,10 @@ export default function LoginPage(): JSX.Element {
         params.set("projectId", projectId);
       }
       const redirectUrl =
-        mode === "sign-in" && projectId
-          ? `/public-preview?${params.toString()}`
-          : redirectTo;
+        projectId ? `/public-preview?${params.toString()}` : redirectTo;
       window.location.href = redirectUrl;
     },
   });
-
-  const toggleMode = () => {
-    setMode((prev) => (prev === "sign-in" ? "sign-up" : "sign-in"));
-    mutation.reset();
-  };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -75,10 +59,6 @@ export default function LoginPage(): JSX.Element {
       rememberMe: true,
     };
 
-    if (mode === "sign-up") {
-      payload.name = name || email.split("@")[0];
-    }
-
     mutation.mutate(payload);
   };
 
@@ -87,32 +67,15 @@ export default function LoginPage(): JSX.Element {
       <Card className="w-full max-w-md shadow-lg border">
         <CardHeader className="space-y-2">
           <CardTitle className="text-2xl font-semibold text-center">
-            {mode === "sign-in" ? "Welcome Back" : "Create an Account"}
+            Welcome Back
           </CardTitle>
           <CardDescription className="text-center">
-            {mode === "sign-in"
-              ? "Sign in with your email and password to continue."
-              : "Fill in your details to create a new workspace account."}
+            Sign in with the email address that received your project invitation.
           </CardDescription>
         </CardHeader>
 
         <CardContent>
           <form className="space-y-4" onSubmit={handleSubmit}>
-            {mode === "sign-up" && (
-              <div className="space-y-2">
-                <Label htmlFor="name">Name</Label>
-                <Input
-                  id="name"
-                  autoComplete="name"
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  placeholder="Jane Doe"
-                  required
-                  disabled={mutation.isPending}
-                />
-              </div>
-            )}
-
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
               <Input
@@ -132,7 +95,7 @@ export default function LoginPage(): JSX.Element {
               <Input
                 id="password"
                 type="password"
-                autoComplete={mode === "sign-in" ? "current-password" : "new-password"}
+                autoComplete="current-password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder="••••••••"
@@ -158,40 +121,18 @@ export default function LoginPage(): JSX.Element {
             >
               {mutation.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
-              ) : mode === "sign-in" ? (
-                <LogIn className="h-4 w-4" />
               ) : (
-                <UserPlus className="h-4 w-4" />
+                <LogIn className="h-4 w-4" />
               )}
-              {mode === "sign-in" ? "Sign In" : "Sign Up"}
+              Sign In
             </Button>
           </form>
         </CardContent>
 
         <CardFooter className="flex flex-col gap-4 text-sm text-muted-foreground">
-          {mode === "sign-in" ? (
-            <p className="text-center">
-              Need an account?{" "}
-              <button
-                type="button"
-                className="font-semibold text-primary hover:underline"
-                onClick={toggleMode}
-              >
-                Create one now.
-              </button>
-            </p>
-          ) : (
-            <p className="text-center">
-              Already have an account?{" "}
-              <button
-                type="button"
-                className="font-semibold text-primary hover:underline"
-                onClick={toggleMode}
-              >
-                Sign in instead.
-              </button>
-            </p>
-          )}
+          <p className="text-center">
+            Need access? Ask a project owner to send you an invitation email.
+          </p>
           <p className="text-center text-xs text-muted-foreground/80">
             By continuing, you agree to our terms of service and privacy policy.
           </p>
