@@ -1,23 +1,33 @@
 import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { useAddress } from "@/contexts/AddressContext";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Phone, Mail, User, Trash2 } from "lucide-react";
+import { Separator } from "@/components/ui/separator";
+import { Loader2, Mail, Pencil, Phone, Plus, Trash2, User, Globe } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { Project, Vendor } from "@shared/drizzle-schema";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import type { InsertVendor, Project, Vendor } from "@shared/drizzle-schema";
 
 export default function VendorsPage() {
-  const [addDialogOpen, setAddDialogOpen] = useState(false);
-  const [vendorName, setVendorName] = useState("");
-  const [vendorContactInfo, setVendorContactInfo] = useState("");
+  const [vendorDialogOpen, setVendorDialogOpen] = useState(false);
+  const [editingVendor, setEditingVendor] = useState<Vendor | null>(null);
   const { user } = useAuth();
   const { currentAddressId } = useAddress();
   const { toast } = useToast();
@@ -38,16 +48,96 @@ export default function VendorsPage() {
     enabled: !!currentProject,
   });
 
+  const vendorFormSchema = z.object({
+    businessName: z.string().trim().min(1, "Business name is required"),
+    contactName: z.string().optional().transform((value) => value?.trim() ?? ""),
+    email: z
+      .string()
+      .optional()
+      .transform((value) => value?.trim() ?? "")
+      .refine(
+        (value) => !value || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
+        { message: "Enter a valid email" },
+      ),
+    phone: z.string().optional().transform((value) => value?.trim() ?? ""),
+    website: z.string().optional().transform((value) => value?.trim() ?? ""),
+    description: z.string().optional().transform((value) => value?.trim() ?? ""),
+  });
+
+  type VendorFormValues = z.infer<typeof vendorFormSchema>;
+
+  const DEFAULT_VENDOR_FORM_VALUES: VendorFormValues = {
+    businessName: "",
+    contactName: "",
+    email: "",
+    phone: "",
+    website: "",
+    description: "",
+  };
+
+  const vendorForm = useForm<VendorFormValues>({
+    resolver: zodResolver(vendorFormSchema),
+    defaultValues: DEFAULT_VENDOR_FORM_VALUES,
+  });
+
+  const mapVendorToFormValues = (vendor: Vendor): VendorFormValues => ({
+    businessName: vendor.businessName ?? "",
+    contactName: vendor.contactName ?? "",
+    email: vendor.email ?? "",
+    phone: vendor.phone ?? "",
+    website: vendor.website ?? "",
+    description: vendor.description ?? "",
+  });
+
+  const resetDialogState = () => {
+    setEditingVendor(null);
+    vendorForm.reset(DEFAULT_VENDOR_FORM_VALUES);
+  };
+
+  const handleDialogOpenChange = (open: boolean) => {
+    setVendorDialogOpen(open);
+    if (!open) {
+      resetDialogState();
+    }
+  };
+
+  const openCreateDialog = () => {
+    resetDialogState();
+    setVendorDialogOpen(true);
+  };
+
+  const openEditDialog = (vendor: Vendor) => {
+    setEditingVendor(vendor);
+    vendorForm.reset(mapVendorToFormValues(vendor));
+    setVendorDialogOpen(true);
+  };
+
+  const buildVendorPayload = (values: VendorFormValues) => {
+    const nullable = (value: string) => (value ? value : null);
+    const normalizeWebsite = (value: string | null) => {
+      if (!value) return value;
+      return /^https?:\/\//i.test(value) ? value : `https://${value}`;
+    };
+
+    return {
+      businessName: values.businessName,
+      contactName: nullable(values.contactName),
+      email: nullable(values.email),
+      phone: nullable(values.phone),
+      website: normalizeWebsite(nullable(values.website)),
+      description: nullable(values.description),
+    };
+  };
+
   const createVendorMutation = useMutation({
-    mutationFn: async (data: { name: string; contactInfo?: string; projectId: string }) => {
+    mutationFn: async (data: InsertVendor) => {
       const response = await apiRequest("POST", "/api/vendors", data);
       return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "vendors"] });
-      setAddDialogOpen(false);
-      setVendorName("");
-      setVendorContactInfo("");
+      setVendorDialogOpen(false);
+      resetDialogState();
       toast({ title: "Vendor added successfully" });
     },
     onError: () => {
@@ -69,15 +159,51 @@ export default function VendorsPage() {
     },
   });
 
-  const handleCreateVendor = () => {
-    if (!currentProject || !vendorName) return;
-    
+  const updateVendorMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<InsertVendor> }) => {
+      const response = await apiRequest("PATCH", `/api/vendors/${id}`, data);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "vendors"] });
+      setVendorDialogOpen(false);
+      resetDialogState();
+      toast({ title: "Vendor updated successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to update vendor", variant: "destructive" });
+    },
+  });
+
+  const handleVendorSubmit = (values: VendorFormValues) => {
+    if (!user?.id) {
+      toast({ title: "User session missing", variant: "destructive" });
+      return;
+    }
+
+    if (!currentProject?.id) {
+      toast({ title: "Select a project before managing vendors", variant: "destructive" });
+      return;
+    }
+
+    const basePayload = buildVendorPayload(values);
+
+    if (editingVendor) {
+      updateVendorMutation.mutate({
+        id: editingVendor.id,
+        data: basePayload,
+      });
+      return;
+    }
+
     createVendorMutation.mutate({
-      name: vendorName,
-      contactInfo: vendorContactInfo,
+      ...basePayload,
+      userId: user.id,
       projectId: currentProject.id,
     });
   };
+
+  const isSaving = createVendorMutation.isPending || updateVendorMutation.isPending;
 
   if (loadingVendors) {
     return (
@@ -96,7 +222,7 @@ export default function VendorsPage() {
     <div className="p-6">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-bold" data-testid="text-page-title">Vendors</h1>
-        <Button onClick={() => setAddDialogOpen(true)} data-testid="button-add-vendor">
+        <Button onClick={openCreateDialog} data-testid="button-add-vendor">
           <Plus className="h-4 w-4 mr-2" />
           Add Vendor
         </Button>
@@ -112,38 +238,58 @@ export default function VendorsPage() {
                     <User className="h-5 w-5 text-muted-foreground" />
                     <CardTitle data-testid={`text-vendor-name-${vendor.id}`}>{vendor.businessName}</CardTitle>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => deleteVendorMutation.mutate(vendor.id)}
-                    data-testid={`button-delete-vendor-${vendor.id}`}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => openEditDialog(vendor)}
+                      data-testid={`button-edit-vendor-${vendor.id}`}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => deleteVendorMutation.mutate(vendor.id)}
+                      data-testid={`button-delete-vendor-${vendor.id}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </div>
               </CardHeader>
-              {(vendor.phone || vendor.email || vendor.website || vendor.contactName) && (
-                <CardContent>
-                  <div className="text-sm text-muted-foreground whitespace-pre-wrap" data-testid={`text-vendor-contact-${vendor.id}`}>
+              {(vendor.description ||
+                vendor.contactName ||
+                vendor.phone ||
+                vendor.email ||
+                vendor.website) && (
+                <CardContent className="space-y-3">
+                  {vendor.description && (
+                    <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+                      {vendor.description}
+                    </p>
+                  )}
+                  <div className="space-y-2 text-sm text-muted-foreground" data-testid={`text-vendor-contact-${vendor.id}`}>
                     {vendor.contactName && (
                       <div>
                         <span className="font-semibold">Contact:</span> {vendor.contactName}
                       </div>
                     )}
                     {vendor.phone && (
-                      <div>
-                        <Phone className="inline h-4 w-4 mr-1" />
+                      <div className="flex items-center gap-2">
+                        <Phone className="h-4 w-4" />
                         <span>{vendor.phone}</span>
                       </div>
                     )}
                     {vendor.email && (
-                      <div>
-                        <Mail className="inline h-4 w-4 mr-1" />
+                      <div className="flex items-center gap-2">
+                        <Mail className="h-4 w-4" />
                         <span>{vendor.email}</span>
                       </div>
                     )}
                     {vendor.website && (
-                      <div>
+                      <div className="flex items-center gap-2">
+                        <Globe className="h-4 w-4" />
                         <a href={vendor.website} target="_blank" rel="noopener noreferrer" className="underline">
                           {vendor.website}
                         </a>
@@ -161,42 +307,139 @@ export default function VendorsPage() {
         </div>
       )}
 
-      <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
+      <Dialog open={vendorDialogOpen} onOpenChange={handleDialogOpenChange}>
         <DialogContent data-testid="dialog-add-vendor">
           <DialogHeader>
-            <DialogTitle>Add New Vendor</DialogTitle>
-            <DialogDescription>Add a contractor or vendor to your project</DialogDescription>
+            <DialogTitle>{editingVendor ? "Edit Vendor" : "Add New Vendor"}</DialogTitle>
+            <DialogDescription>
+              {editingVendor
+                ? "Update the details for this contractor or vendor."
+                : "Add a contractor or vendor to your project."}
+            </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="vendor-name">Vendor Name</Label>
-              <Input
-                id="vendor-name"
-                value={vendorName}
-                onChange={(e) => setVendorName(e.target.value)}
-                placeholder="Enter vendor name"
-                data-testid="input-vendor-name"
-              />
-            </div>
-            <div>
-              <Label htmlFor="vendor-contact">Contact Information</Label>
-              <Textarea
-                id="vendor-contact"
-                value={vendorContactInfo}
-                onChange={(e) => setVendorContactInfo(e.target.value)}
-                placeholder="Phone, email, address, etc."
-                data-testid="input-vendor-contact"
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setAddDialogOpen(false)} data-testid="button-cancel-vendor">
-              Cancel
-            </Button>
-            <Button onClick={handleCreateVendor} disabled={!vendorName} data-testid="button-save-vendor">
-              Add Vendor
-            </Button>
-          </DialogFooter>
+          <Form {...vendorForm}>
+            <form onSubmit={vendorForm.handleSubmit(handleVendorSubmit)} className="space-y-6" data-testid="form-vendor">
+              <div className="space-y-6">
+                <div className="space-y-3">
+                  <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Company</h3>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <FormField
+                      control={vendorForm.control}
+                      name="businessName"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Business Name</FormLabel>
+                          <FormControl>
+                            <Input {...field} placeholder="Acme Construction" data-testid="input-vendor-businessName" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={vendorForm.control}
+                      name="contactName"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Primary Contact</FormLabel>
+                          <FormControl>
+                            <Input {...field} placeholder="Jane Smith" data-testid="input-vendor-contactName" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </div>
+
+                <Separator />
+
+                <div className="space-y-3">
+                  <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Contact Details</h3>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <FormField
+                      control={vendorForm.control}
+                      name="email"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Email</FormLabel>
+                          <FormControl>
+                            <Input {...field} type="email" placeholder="hello@acme.com" data-testid="input-vendor-email" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={vendorForm.control}
+                      name="phone"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Phone</FormLabel>
+                          <FormControl>
+                            <Input {...field} placeholder="(555) 123-4567" data-testid="input-vendor-phone" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={vendorForm.control}
+                      name="website"
+                      render={({ field }) => (
+                        <FormItem className="md:col-span-2">
+                          <FormLabel>Website</FormLabel>
+                          <FormControl>
+                            <Input {...field} placeholder="https://acme.com" data-testid="input-vendor-website" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </div>
+
+                <Separator />
+
+                <div className="space-y-3">
+                  <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Notes</h3>
+                  <FormField
+                    control={vendorForm.control}
+                    name="description"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Overview</FormLabel>
+                        <FormControl>
+                          <Textarea
+                            {...field}
+                            placeholder="Services offered, preferred contact hours, rates, etc."
+                            rows={4}
+                            data-testid="input-vendor-description"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => handleDialogOpenChange(false)}
+                  data-testid="button-cancel-vendor"
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isSaving} data-testid="button-save-vendor">
+                  {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  {editingVendor ? "Save Changes" : "Add Vendor"}
+                </Button>
+              </div>
+            </form>
+          </Form>
         </DialogContent>
       </Dialog>
     </div>
