@@ -319,6 +319,7 @@ CREATE TABLE IF NOT EXISTS project_invitations (
   id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
   project_id TEXT NOT NULL,
   email TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'viewer',
   token TEXT NOT NULL UNIQUE,
   status TEXT NOT NULL DEFAULT 'pending',
   invited_by TEXT NOT NULL,

@@ -12,7 +12,9 @@ const dbPath = path.join(tmpDir, "auth-integration.db");
 
 process.env.NODE_ENV = process.env.NODE_ENV ?? "test";
 process.env.DATABASE_URL = `file:${dbPath}`;
-process.env.BETTER_AUTH_URL = "http://127.0.0.1:4000";
+const TEST_BASE_URL = "http://127.0.0.1:4000";
+process.env.BASE_URL = TEST_BASE_URL;
+process.env.BETTER_AUTH_URL = process.env.BETTER_AUTH_URL ?? TEST_BASE_URL;
 process.env.AUTH_DEV_AUTOLOGIN = "false";
 process.env.DB_FORCE_RESEED = "false";
 process.env.R2_ENDPOINT = process.env.R2_ENDPOINT ?? "http://127.0.0.1:8333";
@@ -64,7 +66,7 @@ async function httpRequest<T = unknown>(
   body?: unknown,
 ): Promise<{ response: Response; json?: T }> {
   const headers: Record<string, string> = {
-    Origin: process.env.BETTER_AUTH_URL ?? "http://127.0.0.1:4000",
+    Origin: process.env.BASE_URL ?? TEST_BASE_URL,
   };
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";

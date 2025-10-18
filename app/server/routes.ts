@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { storage } from "./storage";
+import { sendProjectInvitationEmail } from "./email";
 import {
   setupAuth,
   isAuthenticated,
@@ -40,7 +41,8 @@ import {
   ideaVisibilityOverrides,
   taskVisibilityOverrides,
   publishedVersions,
-  type Project
+  type Project,
+  type User
 } from "@shared/drizzle-schema";
 import { db } from "./db";
 import { eq, and } from "drizzle-orm";
@@ -116,6 +118,23 @@ const publicStorageBase = (
 ).replace(/\/$/, "");
 
 const assetProxyBase = (process.env.ASSET_PROXY_BASE_URL ?? "").replace(/\/$/, "");
+
+function formatUserDisplayName(user: User): string {
+  const parts = [user.firstName, user.lastName]
+    .map((part) => (part ?? "").trim())
+    .filter((part) => part.length);
+
+  if (parts.length) {
+    return parts.join(" ");
+  }
+
+  const name = (user.name ?? "").trim();
+  if (name.length) {
+    return name;
+  }
+
+  return user.email;
+}
 
 function sanitizeFilename(name: string): string {
   return name
@@ -748,6 +767,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       
       const invitation = await storage.createProjectInvitation(data);
+      const inviter = await storage.getUser(userId);
+      if (project && inviter) {
+        const inviterName = formatUserDisplayName(inviter);
+        await sendProjectInvitationEmail({
+          to: invitation.email,
+          projectName: project.name,
+          inviterName,
+          role: invitation.role,
+          token: invitation.token,
+        });
+      }
+      
       res.json(invitation);
     } catch (error) {
       console.error("Error creating invitation:", error);
@@ -877,6 +908,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         expiresAt,
         status: 'pending'
       });
+      
+      const inviter = await storage.getUser(userId);
+      if (project && inviter) {
+        const inviterName = formatUserDisplayName(inviter);
+        await sendProjectInvitationEmail({
+          to: updated.email,
+          projectName: project.name,
+          inviterName,
+          role: updated.role,
+          token: updated.token,
+        });
+      }
       
       res.json(updated);
     } catch (error) {

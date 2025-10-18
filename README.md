@@ -92,7 +92,7 @@ See `template.env` for the full list. Key entries:
 - `DEFAULT_LIBSQL_URL` / `DATABASE_AUTH_TOKEN` – Optional fallbacks and auth token for Turso/libSQL.
 - `COCKROACH_URL` – Postgres connection string for CockroachDB.
 - `AUTH_JWT_SECRET` – Secure secret for BetterAuth token signing.
-- `BETTER_AUTH_URL` – Public base URL used by BetterAuth for redirects and callbacks (defaults to the API origin).
+- `BASE_URL` – Canonical application origin used for BetterAuth callbacks, email links, and client API calls (defaults to the API origin).
 - `BETTER_AUTH_BASE_PATH` – Path prefix where BetterAuth routes are mounted (defaults to `/api/auth`).
 - `USER_HEADER_NAME` / `TENANT_HEADER_NAME` – Request headers that identify the current user and tenant (defaults to `X-User-ID` / `X-Tenant-ID`).
 - `DEFAULT_USER_ID`, `DEFAULT_TENANT_ID`, `DEFAULT_USER_EMAIL` – Development fallbacks if headers are omitted.

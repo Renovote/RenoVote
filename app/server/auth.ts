@@ -21,11 +21,12 @@ const DEV_LOGOUT_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24;
 
 const AUTH_BASE_PATH = process.env.BETTER_AUTH_BASE_PATH ?? "/api/auth";
 const API_PORT = process.env.PORT ?? "5000";
-const DEFAULT_BASE_URL =
-  process.env.BETTER_AUTH_URL ??
+const BASE_URL_ENV =
+  process.env.BASE_URL ??
   process.env.APP_BASE_URL ??
-  process.env.VITE_API_BASE_URL ??
-  `http://localhost:${API_PORT}`;
+  process.env.BETTER_AUTH_URL ??
+  process.env.VITE_API_BASE_URL;
+const DEFAULT_BASE_URL = BASE_URL_ENV ?? `http://localhost:${API_PORT}`;
 const AUTH_SECRET =
   process.env.AUTH_JWT_SECRET ??
   process.env.BETTER_AUTH_SECRET ??

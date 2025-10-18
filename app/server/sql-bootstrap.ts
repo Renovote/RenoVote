@@ -31,6 +31,7 @@ async function applySchema() {
     "ALTER TABLE published_versions ADD COLUMN description TEXT",
     "ALTER TABLE users ADD COLUMN name TEXT NOT NULL DEFAULT 'User'",
     "ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE project_invitations ADD COLUMN role TEXT NOT NULL DEFAULT 'viewer'",
   ];
 
   const postgresAlterStatements = [
@@ -47,6 +48,7 @@ async function applySchema() {
     "ALTER TABLE published_versions ADD COLUMN IF NOT EXISTS description TEXT",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS name TEXT NOT NULL DEFAULT 'User'",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE",
+    "ALTER TABLE project_invitations ADD COLUMN IF NOT EXISTS role project_role NOT NULL DEFAULT 'viewer'",
   ];
 
   if (connections.libsql) {
@@ -69,6 +71,9 @@ async function applySchema() {
     await connections.libsql.execute(
       "UPDATE users SET name = COALESCE(name, 'User'), email_verified = COALESCE(email_verified, 0)",
     );
+    await connections.libsql.execute(
+      "UPDATE project_invitations SET role = COALESCE(role, 'viewer')",
+    );
   } else if (connections.pgPool) {
     for (const statement of statements) {
       await connections.pgPool.query(statement);
@@ -81,6 +86,9 @@ async function applySchema() {
     );
     await connections.pgPool.query(
       "UPDATE users SET name = COALESCE(name, 'User'), email_verified = COALESCE(email_verified, FALSE)",
+    );
+    await connections.pgPool.query(
+      "UPDATE project_invitations SET role = COALESCE(role, 'viewer')",
     );
   } else {
     throw new Error("Database connection not initialised.");
