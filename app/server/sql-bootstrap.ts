@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { db, connections } from "./db";
 import { seedDatabase } from "../sql/seed";
+import { seedSampleAssets } from "../sql/seed-assets";
 import { users } from "@shared/drizzle-schema";
 import { eq } from "drizzle-orm";
 
@@ -115,8 +116,12 @@ export async function bootstrapDatabase(
 
   const envForce = process.env.DB_FORCE_RESEED === "true";
   const force = options.forceSeed ?? envForce;
-  if (await shouldSeed(force)) {
+  const needsSeed = await shouldSeed(force);
+
+  if (needsSeed) {
     await seedDatabase({ force });
+  } else {
+    await seedSampleAssets({ force: false });
   }
 }
 

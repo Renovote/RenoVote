@@ -258,10 +258,7 @@ export async function seedSampleAssets(options: { force?: boolean } = {}) {
         );
         continue; // Already uploaded
       } catch (error) {
-        const message =
-          error instanceof Error ? error.message.toLowerCase() : String(error);
-        if (!message.includes("not found") && !message.includes("404")) {
-          // Different failure
+        if (!isNotFoundError(error)) {
           throw error;
         }
       }
