@@ -209,132 +209,140 @@ export function PhaseCard({
 
   return (
     <>
-      <Card 
-        className={`hover-elevate transition-all ${onClick ? 'cursor-pointer' : ''}`}
+      <Card
+        className={`hover-elevate transition-all ${onClick ? "cursor-pointer" : ""}`}
         onClick={onClick}
         data-testid={`card-phase-${id || title.toLowerCase().replace(/\s+/g, '-')}`}
       >
-        <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 pb-4">
-          <div className="flex-1 space-y-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <CardTitle className="text-xl">{title}</CardTitle>
-              {projectId && (
-                <Badge variant={isPublic ? "default" : "secondary"} className="gap-1" data-testid={`badge-phase-visibility-${id}`}>
-                  {isPublic ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
-                  {isPublic ? "Public" : "Private"}
-                </Badge>
+        <CardHeader className="pb-4">
+          <div className="flex flex-wrap gap-4">
+            <div className="flex-1 min-w-0 space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <CardTitle className="text-xl flex items-center gap-2">
+                  <span className="truncate">{title}</span>
+                </CardTitle>
+                <StatusBadge status={status} />
+                {projectId && (
+                  <Badge
+                    variant={isPublic ? "default" : "secondary"}
+                    className="gap-1"
+                    data-testid={`badge-phase-visibility-${id}`}
+                  >
+                    {isPublic ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
+                    {isPublic ? "Public" : "Private"}
+                  </Badge>
+                )}
+              </div>
+              {description && <p className="text-sm text-muted-foreground break-words">{description}</p>}
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {inPreviewMode && id && onEditPhase && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const phase: Phase = {
+                      id: id!,
+                      projectId: projectId!,
+                      name: title,
+                      description: description || null,
+                      status,
+                      progress,
+                      estimatedCost: estimatedCost.toString(),
+                      order: 0,
+                      startDate: null,
+                      endDate: null,
+                      isPublic,
+                      createdAt: new Date(),
+                      updatedAt: new Date(),
+                    };
+                    onEditPhase(phase, visibilityOverride);
+                  }}
+                  data-testid={`button-edit-visibility-${id}`}
+                >
+                  <Settings className="h-4 w-4" />
+                </Button>
+              )}
+              {id && projectId && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={(e) => e.stopPropagation()}
+                      data-testid="button-phase-menu"
+                    >
+                      <MoreVertical className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleEdit();
+                      }}
+                      data-testid="button-edit-phase"
+                    >
+                      <Edit className="h-4 w-4 mr-2" />
+                      Edit Phase
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowDeleteAlert(true);
+                      }}
+                      className="text-destructive focus:text-destructive"
+                      data-testid="button-delete-phase"
+                    >
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      Delete Phase
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               )}
             </div>
-            {description && (
-              <p className="text-sm text-muted-foreground">{description}</p>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <StatusBadge status={status} />
-            {inPreviewMode && id && onEditPhase && (
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  const phase: Phase = {
-                    id: id!,
-                    projectId: projectId!,
-                    name: title,
-                    description: description || null,
-                    status,
-                    progress,
-                    estimatedCost: estimatedCost.toString(),
-                    order: 0,
-                    startDate: null,
-                    endDate: null,
-                    isPublic,
-                    createdAt: new Date(),
-                    updatedAt: new Date(),
-                  };
-                  onEditPhase(phase, visibilityOverride);
-                }}
-                data-testid={`button-edit-visibility-${id}`}
-              >
-                <Settings className="h-4 w-4" />
-              </Button>
-            )}
-            {id && projectId && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    onClick={(e) => e.stopPropagation()}
-                    data-testid="button-phase-menu"
-                  >
-                    <MoreVertical className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem 
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleEdit();
-                    }}
-                    data-testid="button-edit-phase"
-                  >
-                    <Edit className="h-4 w-4 mr-2" />
-                    Edit Phase
-                  </DropdownMenuItem>
-                  <DropdownMenuItem 
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setShowDeleteAlert(true);
-                    }}
-                    className="text-destructive focus:text-destructive"
-                    data-testid="button-delete-phase"
-                  >
-                    <Trash2 className="h-4 w-4 mr-2" />
-                    Delete Phase
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
           </div>
         </CardHeader>
-      
-      <CardContent className="space-y-4">
-        {showProgress && (
-          <div>
-            <div className="flex justify-between text-sm mb-2">
-              <span className="text-muted-foreground">Progress</span>
-              <span className="font-semibold">{progress}%</span>
+
+        <CardContent className="space-y-4">
+          {showProgress && (
+            <div>
+              <div className="flex justify-between text-sm mb-2">
+                <span className="text-muted-foreground">Progress</span>
+                <span className="font-semibold">{progress}%</span>
+              </div>
+              <ProgressBar value={progress} />
             </div>
-            <ProgressBar value={progress} />
-          </div>
-        )}
-        
-        {showPrice && (
-          <div className={`flex items-center justify-between ${showProgress ? 'pt-2 border-t' : ''}`}>
-            <div className="flex items-center gap-2">
-              <DollarSign className="h-4 w-4 text-muted-foreground" />
+          )}
+
+          {showPrice && (
+            <div
+              className={`mt-2 grid gap-3 ${showProgress ? "pt-4 border-t" : ""} sm:flex sm:items-center sm:justify-between`}
+            >
+              <div className="flex items-center gap-2">
+                <DollarSign className="h-4 w-4 text-muted-foreground" />
+                <div className="text-sm">
+                  <span className="text-muted-foreground">Budget: </span>
+                  <span className="font-mono font-semibold" data-testid="text-estimated-cost">
+                    ${estimatedCost.toLocaleString()}
+                  </span>
+                </div>
+              </div>
+
               <div className="text-sm">
-                <span className="text-muted-foreground">Budget: </span>
-                <span className="font-mono font-semibold" data-testid="text-estimated-cost">
-                  ${estimatedCost.toLocaleString()}
+                <span className="text-muted-foreground">Spent: </span>
+                <span
+                  className={`font-mono font-semibold ${isOverBudget ? "text-destructive" : "text-chart-3"}`}
+                  data-testid="text-actual-cost"
+                >
+                  ${actualCost.toLocaleString()}
                 </span>
               </div>
             </div>
-            
-            <div className="text-sm">
-              <span className="text-muted-foreground">Spent: </span>
-              <span 
-                className={`font-mono font-semibold ${isOverBudget ? 'text-destructive' : 'text-chart-3'}`}
-                data-testid="text-actual-cost"
-              >
-                ${actualCost.toLocaleString()}
-              </span>
-            </div>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+          )}
+        </CardContent>
+      </Card>
 
     <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
       <DialogContent className="sm:max-w-[525px]">
