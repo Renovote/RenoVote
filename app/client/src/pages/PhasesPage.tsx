@@ -77,7 +77,7 @@ export default function PhasesPage() {
           <h2 className="text-xl font-semibold text-foreground">No phases yet</h2>
           <p data-testid="text-empty-state">Add your first phase to plan the renovation roadmap.</p>
           <div className="flex justify-center">
-            <AddPhaseDialog projectId={currentProject.id} />
+            <AddPhaseDialog projectId={currentProject.id} buttonVariant="default" />
           </div>
         </div>
       )}

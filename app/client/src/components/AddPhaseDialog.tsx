@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode, type ComponentProps } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -21,9 +21,17 @@ import type { InsertPhase } from "@shared/drizzle-schema";
 
 interface AddPhaseDialogProps {
   projectId?: string;
+  trigger?: ReactNode;
+  buttonVariant?: ComponentProps<typeof Button>["variant"];
+  buttonDataTestId?: string;
 }
 
-export function AddPhaseDialog({ projectId }: AddPhaseDialogProps) {
+export function AddPhaseDialog({
+  projectId,
+  trigger,
+  buttonVariant = "outline",
+  buttonDataTestId = "button-add-phase",
+}: AddPhaseDialogProps) {
   const [open, setOpen] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
@@ -89,10 +97,12 @@ export function AddPhaseDialog({ projectId }: AddPhaseDialogProps) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" data-testid="button-add-phase">
-          <Plus className="h-4 w-4 mr-2" />
-          Add Phase
-        </Button>
+        {trigger ?? (
+          <Button variant={buttonVariant} data-testid={buttonDataTestId}>
+            <Plus className="h-4 w-4 mr-2" />
+            Add Phase
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent className="sm:max-w-[525px]">
         <form onSubmit={handleSubmit}>
