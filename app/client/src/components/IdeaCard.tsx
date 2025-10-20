@@ -510,8 +510,55 @@ export function IdeaCard({
               +{imageUrls.length - 1} more
             </Badge>
           )}
+          <div className="absolute top-3 left-3 flex flex-wrap items-center gap-2">
+            {projectId && (
+              <>
+                <Badge variant={isPublic ? "default" : "secondary"} className="gap-1">
+                  {isPublic ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
+                  {isPublic ? "Public" : "Private"}
+                </Badge>
+                <StatusBadge status={status} />
+              </>
+            )}
+            {verified && (
+              <Badge variant="default" className="gap-1 bg-green-600 hover:bg-green-700">
+                <CheckCircle className="h-3 w-3" />
+                Verified
+              </Badge>
+            )}
+          </div>
           {projectId && (
-            <div className="absolute top-3 left-3 flex gap-2">
+            <div className="absolute top-3 right-3 flex gap-2">
+              {inPreviewMode && onEditIdea && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const idea: Idea = {
+                      id,
+                      projectId: projectId!,
+                      taskId: null,
+                      title,
+                      description,
+                      imageUrls,
+                      status,
+                      verified,
+                      estimatedCost: null,
+                      actualCost: actualCost?.toString() || null,
+                      isPublic,
+                      createdById: "",
+                      createdAt: new Date(),
+                      updatedAt: new Date(),
+                    };
+                    onEditIdea(idea, visibilityOverride);
+                  }}
+                  className="bg-background/80 hover:bg-background"
+                  data-testid={`gear-idea-${id}`}
+                >
+                  <Settings className="h-4 w-4" />
+                </Button>
+              )}
               <Button
                 variant="secondary"
                 size="icon"
@@ -532,51 +579,6 @@ export function IdeaCard({
               </Button>
             </div>
           )}
-          <div className="absolute top-3 right-3 flex gap-2">
-            {verified && (
-              <Badge variant="default" className="gap-1 bg-green-600 hover:bg-green-700">
-                <CheckCircle className="h-3 w-3" />
-                Verified
-              </Badge>
-            )}
-            {projectId && (
-              <Badge variant={isPublic ? "default" : "secondary"} className="gap-1">
-                {isPublic ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
-                {isPublic ? "Public" : "Private"}
-              </Badge>
-            )}
-            <StatusBadge status={status} />
-            {inPreviewMode && onEditIdea && (
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  const idea: Idea = {
-                    id,
-                    projectId: projectId!,
-                    taskId: null,
-                    title,
-                    description,
-                    imageUrls,
-                    status,
-                    verified,
-                    estimatedCost: null,
-                    actualCost: actualCost?.toString() || null,
-                    isPublic,
-                    createdById: "",
-                    createdAt: new Date(),
-                    updatedAt: new Date(),
-                  };
-                  onEditIdea(idea, visibilityOverride);
-                }}
-                className="bg-background/80 hover:bg-background"
-                data-testid={`gear-idea-${id}`}
-              >
-                <Settings className="h-4 w-4" />
-              </Button>
-            )}
-          </div>
         </div>
       
       <CardHeader className="pb-3">
