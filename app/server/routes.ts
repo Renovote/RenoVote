@@ -51,6 +51,7 @@ import multer from "multer";
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import axios from "axios";
 import * as cheerio from "cheerio";
+import { seedSampleProjectContent } from "./sampleProjectContent";
 
 const s3Client = new S3Client({
   region: "auto",
@@ -523,13 +524,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
           isDefault: true,
           isPublic: false,
         });
-        
+
         // Create default project for this address
-        await storage.createProject({
+        const newProject = await storage.createProject({
           addressId: newAddress.id,
           name: "Ice House Renovation",
           description: "Transform a historic ice house into a modern home",
           ownerId: userId,
+        });
+
+        await seedSampleProjectContent({
+          db,
+          projectId: newProject.id,
+          addressId: newAddress.id,
+          ownerUserId: userId,
         });
       }
       
