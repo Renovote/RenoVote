@@ -44,6 +44,7 @@ export default function IdeasPage() {
   });
 
   const floorplanRooms = floorplanSummary?.rooms ?? [];
+  const hasIdeas = Boolean(ideas && ideas.length > 0);
 
   useEffect(() => {
     const searchParams = new URLSearchParams(window.location.search);
@@ -77,7 +78,7 @@ export default function IdeasPage() {
           <h1 className="text-3xl font-bold">Renovation Ideas</h1>
           <p className="text-muted-foreground">Browse and vote on design concepts</p>
         </div>
-        {currentProject && <AddIdeaDialog projectId={currentProject.id} />}
+        {currentProject && hasIdeas && <AddIdeaDialog projectId={currentProject.id} />}
       </div>
 
       {loadingProjects ? (
@@ -188,7 +189,13 @@ export default function IdeasPage() {
           <Button variant="outline" className="mt-4" onClick={clearFilters}>Clear Filters</Button>
         </div>
       ) : currentProject ? (
-        <p className="text-muted-foreground">No ideas yet. Add one to get started!</p>
+        <div className="py-12 text-center space-y-4 text-muted-foreground">
+          <h2 className="text-xl font-semibold text-foreground">No ideas yet</h2>
+          <p>Share your first inspiration to kick off this project.</p>
+          <div className="flex justify-center">
+            <AddIdeaDialog projectId={currentProject.id} />
+          </div>
+        </div>
       ) : null}
         </>
       )}

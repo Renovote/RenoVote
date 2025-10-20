@@ -43,6 +43,19 @@ export default function TasksPage() {
   const { currentProject, isLoading: loadingProjects } = useProject();
   const { toast } = useToast();
 
+  const resetTaskForm = () => {
+    setEditingTask(null);
+    setTaskName("");
+    setTaskDescription("");
+    setTaskPhaseId("");
+    setTaskStatus("pending");
+    setTaskStartDate("");
+    setTaskEndDate("");
+    setSelectedIdeaIds([]);
+    setSelectedRoomIds([]);
+    setVendorId("");
+  };
+
   const { data: phases } = useQuery<Phase[]>({
     queryKey: ["/api/projects", currentProject?.id, "phases"],
     enabled: !!currentProject,
@@ -68,6 +81,8 @@ export default function TasksPage() {
     enabled: !!currentProject && addTaskDialogOpen,
   });
   const rooms = floorplanRoomSummary?.rooms ?? [];
+  const taskList = tasks ?? [];
+  const hasTasks = taskList.length > 0;
 
   const createTaskMutation = useMutation({
     mutationFn: async (data: { name: string; description: string; phaseId: string; projectId: string; status: string; startDate?: string; endDate?: string; ideaIds: string[] }) => {
@@ -89,14 +104,7 @@ export default function TasksPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "ideas"] });
       queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "verified-ideas"] });
       setAddTaskDialogOpen(false);
-      setEditingTask(null);
-      setTaskName("");
-      setTaskDescription("");
-      setTaskPhaseId("");
-      setTaskStatus("pending");
-      setTaskStartDate("");
-      setTaskEndDate("");
-      setSelectedIdeaIds([]);
+      resetTaskForm();
       toast({ title: "Task created successfully" });
     },
     onError: () => {
@@ -112,14 +120,7 @@ export default function TasksPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "tasks"] });
       setAddTaskDialogOpen(false);
-      setEditingTask(null);
-      setTaskName("");
-      setTaskDescription("");
-      setTaskPhaseId("");
-      setTaskStatus("pending");
-      setTaskStartDate("");
-      setTaskEndDate("");
-      setSelectedIdeaIds([]);
+      resetTaskForm();
       toast({ title: "Task updated successfully" });
     },
     onError: () => {
@@ -310,8 +311,14 @@ export default function TasksPage() {
     <div className="p-6">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-bold" data-testid="text-page-title">Tasks</h1>
-        {currentProject && (
-          <Button onClick={() => setAddTaskDialogOpen(true)} data-testid="button-add-task">
+        {currentProject && hasTasks && (
+          <Button
+            onClick={() => {
+              resetTaskForm();
+              setAddTaskDialogOpen(true);
+            }}
+            data-testid="button-add-task"
+          >
             <Plus className="h-4 w-4 mr-2" />
             Add Task
           </Button>
@@ -331,9 +338,9 @@ export default function TasksPage() {
             }
           />
         </div>
-      ) : tasks && tasks.length > 0 ? (
+      ) : hasTasks ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {tasks.map((task) => (
+          {taskList.map((task) => (
             <TaskCard 
               key={task.id} 
               task={task} 
@@ -344,8 +351,21 @@ export default function TasksPage() {
           ))}
         </div>
       ) : (
-        <div className="text-center py-12 text-muted-foreground">
-          <p data-testid="text-empty-state">No tasks yet. Add your first task to get started.</p>
+        <div className="py-12 text-center space-y-4 text-muted-foreground">
+          <h2 className="text-xl font-semibold text-foreground">No tasks yet</h2>
+          <p data-testid="text-empty-state">Break down the work by adding your first task.</p>
+          <div className="flex justify-center">
+            <Button
+              onClick={() => {
+                resetTaskForm();
+                setAddTaskDialogOpen(true);
+              }}
+              data-testid="button-add-first-task"
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Add Task
+            </Button>
+          </div>
         </div>
       )}
 
@@ -354,15 +374,7 @@ export default function TasksPage() {
           <Dialog open={addTaskDialogOpen} onOpenChange={(open) => {
             setAddTaskDialogOpen(open);
             if (!open) {
-              setEditingTask(null);
-              setTaskName("");
-              setTaskDescription("");
-              setTaskPhaseId("");
-              setTaskStatus("pending");
-              setTaskStartDate("");
-              setTaskEndDate("");
-              setSelectedIdeaIds([]);
-              setSelectedRoomIds([]);
+              resetTaskForm();
             }
           }}>
             <DialogContent data-testid="dialog-add-task">

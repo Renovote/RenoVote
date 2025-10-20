@@ -31,11 +31,14 @@ export default function PhasesPage() {
     );
   }
 
+  const phaseList = phases ?? [];
+  const hasPhases = phaseList.length > 0;
+
   return (
     <div className="p-6">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-bold" data-testid="text-page-title">Phases</h1>
-        {currentProject && <AddPhaseDialog projectId={currentProject.id} />}
+        {currentProject && hasPhases && <AddPhaseDialog projectId={currentProject.id} />}
       </div>
 
       {!currentProject ? (
@@ -51,9 +54,9 @@ export default function PhasesPage() {
             }
           />
         </div>
-      ) : phases && phases.length > 0 ? (
+      ) : hasPhases ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {phases.map((phase) => (
+          {phaseList.map((phase) => (
             <PhaseCard
               key={phase.id}
               id={phase.id}
@@ -70,8 +73,12 @@ export default function PhasesPage() {
           ))}
         </div>
       ) : (
-        <div className="text-center py-12 text-muted-foreground">
-          <p data-testid="text-empty-state">No phases yet. Add your first phase to get started.</p>
+        <div className="py-12 text-center space-y-4 text-muted-foreground">
+          <h2 className="text-xl font-semibold text-foreground">No phases yet</h2>
+          <p data-testid="text-empty-state">Add your first phase to plan the renovation roadmap.</p>
+          <div className="flex justify-center">
+            <AddPhaseDialog projectId={currentProject.id} />
+          </div>
         </div>
       )}
     </div>

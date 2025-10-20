@@ -209,14 +209,19 @@ export default function VendorsPage() {
     );
   }
 
+  const vendorList = vendors ?? [];
+  const hasVendors = vendorList.length > 0;
+
   return (
     <div className="p-6">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-bold" data-testid="text-page-title">Vendors</h1>
-        <Button onClick={openCreateDialog} data-testid="button-add-vendor" disabled={!currentProject}>
-          <Plus className="h-4 w-4 mr-2" />
-          Add Vendor
-        </Button>
+        {hasVendors && (
+          <Button onClick={openCreateDialog} data-testid="button-add-vendor" disabled={!currentProject}>
+            <Plus className="h-4 w-4 mr-2" />
+            Add Vendor
+          </Button>
+        )}
       </div>
 
       {!currentProject ? (
@@ -232,9 +237,9 @@ export default function VendorsPage() {
             }
           />
         </div>
-      ) : vendors && vendors.length > 0 ? (
+      ) : hasVendors ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {vendors.map((vendor) => (
+          {vendorList.map((vendor) => (
             <Card key={vendor.id} data-testid={`card-vendor-${vendor.id}`}>
               <CardHeader>
                 <div className="flex items-start justify-between">
@@ -306,8 +311,15 @@ export default function VendorsPage() {
           ))}
         </div>
       ) : (
-        <div className="text-center py-12 text-muted-foreground">
-          <p data-testid="text-empty-state">No vendors yet. Add your first vendor to get started.</p>
+        <div className="py-12 text-center space-y-4 text-muted-foreground">
+          <h2 className="text-xl font-semibold text-foreground">No vendors yet</h2>
+          <p data-testid="text-empty-state">Keep track of contractors by adding your first vendor.</p>
+          <div className="flex justify-center">
+            <Button onClick={openCreateDialog} data-testid="button-add-first-vendor" disabled={!currentProject}>
+              <Plus className="h-4 w-4 mr-2" />
+              Add Vendor
+            </Button>
+          </div>
         </div>
       )}
 
