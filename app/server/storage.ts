@@ -68,6 +68,7 @@ import {
   type InsertProjectMember,
   type ProjectInvitation,
   type InsertProjectInvitation,
+  type ProjectMemberWithUser,
 } from "@shared/drizzle-schema";
 import { db } from "./db";
 import { eq, and, desc, inArray, isNull, sql } from "drizzle-orm";
@@ -124,7 +125,7 @@ export interface IStorage {
 
   // Project member operations
   getProjectMember(projectId: string, userId: string): Promise<ProjectMember | undefined>;
-  getProjectMembers(projectId: string): Promise<ProjectMember[]>;
+  getProjectMembers(projectId: string): Promise<ProjectMemberWithUser[]>;
   getProjectsByMemberId(userId: string): Promise<Project[]>;
   createProjectMember(member: InsertProjectMember): Promise<ProjectMember>;
   updateProjectMemberRole(projectId: string, userId: string, role: 'owner' | 'manager' | 'collaborator' | 'viewer'): Promise<ProjectMember>;
@@ -457,8 +458,61 @@ export class DatabaseStorage implements IStorage {
     return member;
   }
 
-  async getProjectMembers(projectId: string): Promise<ProjectMember[]> {
-    return db.select().from(projectMembers).where(eq(projectMembers.projectId, projectId));
+  async getProjectMembers(projectId: string): Promise<ProjectMemberWithUser[]> {
+    const members = await db
+      .select()
+      .from(projectMembers)
+      .where(eq(projectMembers.projectId, projectId));
+
+    const project = await this.getProject(projectId);
+
+    const userIds = new Set<string>();
+    for (const member of members) {
+      userIds.add(member.userId);
+    }
+    if (project?.ownerId) {
+      userIds.add(project.ownerId);
+    }
+
+    const usersById: Map<string, Pick<User, "id" | "email" | "name" | "firstName" | "lastName" | "profileImageUrl">> =
+      new Map();
+
+    if (userIds.size > 0) {
+      const userRows = await db
+        .select({
+          id: users.id,
+          email: users.email,
+          name: users.name,
+          firstName: users.firstName,
+          lastName: users.lastName,
+          profileImageUrl: users.profileImageUrl,
+        })
+        .from(users)
+        .where(inArray(users.id, Array.from(userIds)));
+
+      for (const user of userRows) {
+        usersById.set(user.id, user);
+      }
+    }
+
+    const membersWithUser: ProjectMemberWithUser[] = members.map((member) => ({
+      ...member,
+      user: usersById.get(member.userId) ?? null,
+    }));
+
+    if (project && !membersWithUser.some((member) => member.userId === project.ownerId)) {
+      membersWithUser.unshift({
+        id: `owner-${project.ownerId}`,
+        projectId,
+        userId: project.ownerId,
+        role: "owner",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        user: usersById.get(project.ownerId) ?? null,
+      });
+    }
+
+    return membersWithUser;
   }
 
   async getProjectsByMemberId(userId: string): Promise<Project[]> {

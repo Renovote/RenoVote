@@ -589,6 +589,10 @@ export const insertProjectMemberSchema = createInsertSchema(projectMembers).omit
 export type InsertProjectMember = z.infer<typeof insertProjectMemberSchema>;
 export type ProjectMember = typeof projectMembers.$inferSelect;
 
+export interface ProjectMemberWithUser extends ProjectMember {
+  user: Pick<User, "id" | "email" | "name" | "firstName" | "lastName" | "profileImageUrl"> | null;
+}
+
 // Project Invitations
 export const projectInvitations = pgTable("project_invitations", {
   id: varchar("id").$defaultFn(generateId).primaryKey(),

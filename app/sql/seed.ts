@@ -59,6 +59,8 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
   const { force = false } = options;
   const defaultUserId = process.env.DEFAULT_USER_ID ?? "demo-user";
   const defaultEmail = process.env.DEFAULT_USER_EMAIL ?? "demo@example.com";
+  const collaboratorUserId = process.env.SEED_COLLABORATOR_ID ?? "demo-collaborator";
+  const collaboratorEmail = process.env.SEED_COLLABORATOR_EMAIL ?? "collaborator@example.com";
   const defaultTenant = process.env.DEFAULT_TENANT_ID ?? "demo-tenant";
   const seededAdminEmail = process.env.SEED_ADMIN_EMAIL ?? "admin@example.com";
   const seededAdminPassword =
@@ -99,6 +101,23 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
         })
         .where(eq(users.id, defaultUserId));
     }
+  }
+
+  // Seed collaborator user
+  const collaboratorUserArr = await (db as any).select().from(users).where(eq(users.id, collaboratorUserId));
+  const collaboratorUser = collaboratorUserArr[0];
+
+  if (!collaboratorUser) {
+    await (db as any).insert(users).values({
+      id: collaboratorUserId,
+      email: collaboratorEmail,
+      name: "Casey Collaborator",
+      emailVerified: true,
+      firstName: "Casey",
+      lastName: "Collaborator",
+      profileImageUrl: "",
+    });
+    console.log(`Seeded collaborator user ${collaboratorEmail} (${collaboratorUserId})`);
   }
 
   // Seed BetterAuth admin user with email/password credentials
@@ -216,29 +235,59 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
   }
 
   // Seed project member
-  const existingMembershipArr = await (db as any).select().from(projectMembers).where(eq(projectMembers.projectId, projectId));
-  const existingMembership = existingMembershipArr[0];
+  const existingMembershipArr = await (db as any)
+    .select()
+    .from(projectMembers)
+    .where(eq(projectMembers.projectId, projectId));
+  const hasOwnerMembership = existingMembershipArr.some((member: any) => member.userId === defaultUserId);
+  const hasCollaboratorMembership = existingMembershipArr.some((member: any) => member.userId === collaboratorUserId);
 
-  if (!existingMembership) {
+  if (!hasOwnerMembership) {
     await (db as any).insert(projectMembers).values({
       id: randomUUID(),
       projectId,
       userId: defaultUserId,
       role: "owner",
     });
+    console.log("Seeded owner membership for default user.");
+  }
+
+  if (!hasCollaboratorMembership) {
+    await (db as any).insert(projectMembers).values({
+      id: randomUUID(),
+      projectId,
+      userId: collaboratorUserId,
+      role: "collaborator",
+    });
+    console.log("Seeded collaborator membership for sample user.");
   }
 
   // Seed address membership
-  const existingAddressMembershipArr = await (db as any).select().from(addressMemberships).where(eq(addressMemberships.addressId, addressId));
-  const existingAddressMembership = existingAddressMembershipArr[0];
+  const existingAddressMembershipArr = await (db as any)
+    .select()
+    .from(addressMemberships)
+    .where(eq(addressMemberships.addressId, addressId));
+  const hasOwnerAddressMembership = existingAddressMembershipArr.some((member: any) => member.userId === defaultUserId);
+  const hasCollaboratorAddressMembership = existingAddressMembershipArr.some((member: any) => member.userId === collaboratorUserId);
 
-  if (!existingAddressMembership) {
+  if (!hasOwnerAddressMembership) {
     await (db as any).insert(addressMemberships).values({
       id: randomUUID(),
       addressId,
       userId: defaultUserId,
       role: "owner",
     });
+    console.log("Seeded owner address membership for default user.");
+  }
+
+  if (!hasCollaboratorAddressMembership) {
+    await (db as any).insert(addressMemberships).values({
+      id: randomUUID(),
+      addressId,
+      userId: collaboratorUserId,
+      role: "collaborator",
+    });
+    console.log("Seeded collaborator address membership for sample user.");
   }
 
   // Seed published version

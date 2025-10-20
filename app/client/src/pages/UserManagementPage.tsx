@@ -11,7 +11,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Users, Mail, Shield, Eye, FileEdit, Trash2, RefreshCw, X, UserPlus } from "lucide-react";
-import type { Project, ProjectMember, ProjectInvitation, User } from "@shared/drizzle-schema";
+import type { Project, ProjectMemberWithUser, ProjectInvitation, User } from "@shared/drizzle-schema";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";
 
 export default function UserManagementPage() {
@@ -42,24 +42,11 @@ export default function UserManagementPage() {
   const isOwner = selectedProject?.ownerId === currentUser?.id;
 
   // Fetch members
-  const { data: members = [], isLoading: isLoadingMembers } = useQuery<ProjectMember[]>({
+  const { data: members = [], isLoading: isLoadingMembers } = useQuery<ProjectMemberWithUser[]>({
     queryKey: ["/api/projects", selectedProjectId, "members"],
     enabled: !!selectedProjectId,
   });
-
-  // Add owner to members list if not already there
-  const allMembers = members || [];
-  const hasOwnerInMembers = allMembers.some(m => m.userId === selectedProject?.ownerId);
-  const displayMembers = selectedProject && !hasOwnerInMembers 
-    ? [{ 
-        id: `owner-${selectedProject.ownerId}`,
-        projectId: selectedProject.id, 
-        userId: selectedProject.ownerId, 
-        role: 'owner' as const,
-        invitedBy: selectedProject.ownerId,
-        joinedAt: new Date().toISOString()
-      }, ...allMembers]
-    : allMembers;
+  const displayMembers = members ?? [];
 
   // Fetch invitations
   const { data: invitations = [], isLoading: isLoadingInvitations } = useQuery<ProjectInvitation[]>({
@@ -164,6 +151,39 @@ export default function UserManagementPage() {
       case "collaborator": return <Users className="w-3 h-3" />;
       default: return <Eye className="w-3 h-3" />;
     }
+  };
+
+  const getMemberDisplayName = (member: ProjectMemberWithUser): string => {
+    const user = member.user;
+    if (user) {
+      const nameParts = [user.firstName?.trim(), user.lastName?.trim()].filter(Boolean);
+      if (nameParts.length) {
+        return nameParts.join(" ");
+      }
+      if (user.name?.trim()) {
+        return user.name.trim();
+      }
+      if (user.email?.trim()) {
+        return user.email.trim();
+      }
+    }
+    return member.userId;
+  };
+
+  const getMemberSecondaryText = (member: ProjectMemberWithUser, primary: string): string | undefined => {
+    const user = member.user;
+    const email = user?.email?.trim();
+    if (email && email !== primary) {
+      return email;
+    }
+    const displayName = user?.name?.trim();
+    if (displayName && displayName !== primary) {
+      return displayName;
+    }
+    if (member.userId !== primary) {
+      return member.userId;
+    }
+    return undefined;
   };
 
   const getStatusBadgeVariant = (status: string) => {
@@ -282,78 +302,95 @@ export default function UserManagementPage() {
               </div>
             ) : (
               <div className="space-y-3 max-h-[420px] overflow-auto pr-1">
-                {displayMembers.map((member) => (
-                  <div
-                    key={member.id}
-                    className="flex items-center justify-between gap-3 rounded-md border bg-background/60 p-3 shadow-sm"
-                    data-testid={`member-${member.userId}`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <Badge
-                        variant={getRoleBadgeVariant(member.role)}
-                        className="gap-1 shrink-0"
-                        data-testid={`badge-role-${member.userId}`}
-                      >
-                        {getRoleIcon(member.role)}
-                        {member.role}
-                      </Badge>
-                      <span
-                        className="font-medium truncate text-sm text-foreground/90 max-w-[240px] md:max-w-[280px]"
-                        data-testid={`text-member-id-${member.userId}`}
-                        title={member.userId}
-                      >
-                        {member.userId}
-                      </span>
-                    </div>
-                    {isOwner && member.userId !== currentUser?.id && (
-                      <div className="flex items-center gap-2 shrink-0">
-                        <Select
-                          value={member.role}
-                          onValueChange={(role) => updateRoleMutation.mutate({ userId: member.userId, role })}
-                          disabled={updateRoleMutation.isPending}
+                {displayMembers.map((member) => {
+                  const primaryName = getMemberDisplayName(member);
+                  const secondaryText = getMemberSecondaryText(member, primaryName);
+                  const titleText = secondaryText ? `${primaryName} • ${secondaryText}` : primaryName;
+
+                  return (
+                    <div
+                      key={member.id}
+                      className="flex items-center justify-between gap-3 rounded-md border bg-background/60 p-3 shadow-sm"
+                      data-testid={`member-${member.userId}`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <Badge
+                          variant={getRoleBadgeVariant(member.role)}
+                          className="gap-1 shrink-0"
+                          data-testid={`badge-role-${member.userId}`}
                         >
-                          <SelectTrigger className="w-32" data-testid={`select-change-role-${member.userId}`}>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent className="max-h-[220px]">
-                            <SelectItem value="viewer">Viewer</SelectItem>
-                            <SelectItem value="collaborator">Collaborator</SelectItem>
-                            <SelectItem value="manager">Manager</SelectItem>
-                            <SelectItem value="owner">Owner</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              data-testid={`button-remove-member-${member.userId}`}
+                          {getRoleIcon(member.role)}
+                          {member.role}
+                        </Badge>
+                        <div className="min-w-0 flex flex-col">
+                          <span
+                            className="font-medium truncate text-sm text-foreground/90 max-w-[240px] md:max-w-[280px]"
+                            data-testid={`text-member-id-${member.userId}`}
+                            title={titleText}
+                          >
+                            {primaryName}
+                          </span>
+                          {secondaryText && (
+                            <span
+                              className="text-xs text-muted-foreground truncate max-w-[240px] md:max-w-[280px]"
+                              title={secondaryText}
+                              data-testid={`text-member-secondary-${member.userId}`}
                             >
-                              <Trash2 className="w-4 h-4 text-destructive" />
-                            </Button>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>Remove Member</AlertDialogTitle>
-                              <AlertDialogDescription>
-                                Are you sure you want to remove this member from the project? They will lose access immediately.
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel data-testid={`button-cancel-remove-${member.userId}`}>Cancel</AlertDialogCancel>
-                              <AlertDialogAction
-                                onClick={() => removeMemberMutation.mutate(member.userId)}
-                                data-testid={`button-confirm-remove-${member.userId}`}
-                              >
-                                Remove
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
+                              {secondaryText}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                    )}
-                  </div>
-                ))}
+                      {isOwner && member.userId !== currentUser?.id && (
+                        <div className="flex items-center gap-2 shrink-0">
+                          <Select
+                            value={member.role}
+                            onValueChange={(role) => updateRoleMutation.mutate({ userId: member.userId, role })}
+                            disabled={updateRoleMutation.isPending}
+                          >
+                            <SelectTrigger className="w-32" data-testid={`select-change-role-${member.userId}`}>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className="max-h-[220px]">
+                              <SelectItem value="viewer">Viewer</SelectItem>
+                              <SelectItem value="collaborator">Collaborator</SelectItem>
+                              <SelectItem value="manager">Manager</SelectItem>
+                              <SelectItem value="owner">Owner</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                data-testid={`button-remove-member-${member.userId}`}
+                              >
+                                <Trash2 className="w-4 h-4 text-destructive" />
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>Remove Member</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  Are you sure you want to remove this member from the project? They will lose access immediately.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel data-testid={`button-cancel-remove-${member.userId}`}>Cancel</AlertDialogCancel>
+                                <AlertDialogAction
+                                  onClick={() => removeMemberMutation.mutate(member.userId)}
+                                  data-testid={`button-confirm-remove-${member.userId}`}
+                                >
+                                  Remove
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </CardContent>
