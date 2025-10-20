@@ -42,52 +42,16 @@ import { MapPin, Plus, Pencil, Trash2, Star, Globe, Lock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import type { SubmitHandler } from "react-hook-form";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAddress } from "@/contexts/AddressContext";
-
-const addressFormSchema = z.object({
-  name: z.string().trim().min(1, "Name is required"),
-  street: z.string().trim().min(1, "Street is required"),
-  city: z.string().trim().min(1, "City is required"),
-  state: z
-    .string()
-    .optional()
-    .transform((value) => value?.trim() ?? ""),
-  zipCode: z
-    .string()
-    .optional()
-    .transform((value) => value?.trim() ?? ""),
-  country: z.string().trim().min(1, "Country is required"),
-  isPublic: z.coerce.boolean(),
-  isDefault: z.coerce.boolean(),
-});
-
-type AddressFormValues = z.infer<typeof addressFormSchema>;
-
-const EMPTY_FORM_VALUES: AddressFormValues = {
-  name: "",
-  street: "",
-  city: "",
-  state: "",
-  zipCode: "",
-  country: "United States",
-  isDefault: false,
-  isPublic: false,
-};
-
-const mapAddressToFormValues = (address: Address): AddressFormValues => ({
-  name: address.name ?? "",
-  street: address.street ?? "",
-  city: address.city ?? "",
-  state: address.state ?? "",
-  zipCode: address.zipCode ?? "",
-  country: address.country ?? "United States",
-  isDefault: Boolean(address.isDefault),
-  isPublic: Boolean(address.isPublic),
-});
+import type { SubmitHandler } from "react-hook-form";
+import {
+  addressFormSchema,
+  EMPTY_FORM_VALUES,
+  mapAddressToFormValues,
+  type AddressFormValues,
+} from "@/components/profile/addressForm";
 
 interface AddressesCardProps {
   user: User;
