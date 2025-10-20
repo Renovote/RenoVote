@@ -1,24 +1,14 @@
 import { CostBreakdown } from "@/components/CostBreakdown";
 import { useQuery } from "@tanstack/react-query";
-import { useAuth } from "@/hooks/useAuth";
-import { useAddress } from "@/contexts/AddressContext";
-import type { Project, Phase, Idea } from "@shared/drizzle-schema";
+import type { Phase, Idea } from "@shared/drizzle-schema";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CreateProjectDialog } from "@/components/CreateProjectDialog";
+import { Button } from "@/components/ui/button";
+import { Plus } from "lucide-react";
+import { useProject } from "@/contexts/ProjectContext";
 
 export default function BudgetPage() {
-  const { user } = useAuth();
-  const { currentAddressId } = useAddress();
-
-  const projectsQueryKey = currentAddressId 
-    ? [`/api/projects?addressId=${currentAddressId}`] 
-    : ["/api/projects"];
-
-  const { data: projects } = useQuery<Project[]>({
-    queryKey: projectsQueryKey,
-    enabled: !!user,
-  });
-
-  const currentProject = projects?.[0];
+  const { currentProject, isLoading: loadingProjects } = useProject();
 
   const { data: phases, isLoading: loadingPhases } = useQuery<Phase[]>({
     queryKey: ["/api/projects", currentProject?.id, "phases"],
@@ -38,7 +28,24 @@ export default function BudgetPage() {
       </div>
       
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {loadingPhases ? (
+        {loadingProjects ? (
+          <>
+            <Skeleton className="h-64 w-full rounded-lg" />
+            <Skeleton className="h-64 w-full rounded-lg" />
+          </>
+        ) : !currentProject ? (
+          <div className="text-muted-foreground">
+            <p className="mb-4">Create a project to analyze its budget.</p>
+            <CreateProjectDialog
+              trigger={
+                <Button data-testid="button-create-first-project">
+                  <Plus className="h-4 w-4 mr-2" />
+                  Create Your First Project
+                </Button>
+              }
+            />
+          </div>
+        ) : loadingPhases ? (
           <>
             <Skeleton className="h-64 w-full rounded-lg" />
             <Skeleton className="h-64 w-full rounded-lg" />

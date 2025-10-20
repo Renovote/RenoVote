@@ -1,25 +1,13 @@
 import { FloorplanViewer } from "@/components/FloorplanViewer";
-import { useQuery } from "@tanstack/react-query";
-import { useAuth } from "@/hooks/useAuth";
-import { useAddress } from "@/contexts/AddressContext";
-import type { Project } from "@shared/drizzle-schema";
+import { useProject } from "@/contexts/ProjectContext";
 import { useLocation } from "wouter";
+import { CreateProjectDialog } from "@/components/CreateProjectDialog";
+import { Button } from "@/components/ui/button";
+import { Plus } from "lucide-react";
 
 export default function FloorplanPage() {
-  const { user } = useAuth();
-  const { currentAddressId } = useAddress();
+  const { projects, currentProject, isLoading } = useProject();
   const [, navigate] = useLocation();
-
-  const projectsQueryKey = currentAddressId 
-    ? [`/api/projects?addressId=${currentAddressId}`] 
-    : ["/api/projects"];
-
-  const { data: projects } = useQuery<Project[]>({
-    queryKey: projectsQueryKey,
-    enabled: !!user,
-  });
-
-  const currentProject = projects?.[0];
 
   const handleRoomClick = (room: string) => {
     navigate(`/ideas?room=${encodeURIComponent(room)}`);
@@ -31,7 +19,29 @@ export default function FloorplanPage() {
         <h1 className="text-3xl font-bold">Interactive Floorplan</h1>
         <p className="text-muted-foreground">Click room markers to filter ideas by room</p>
       </div>
-      <FloorplanViewer projectId={currentProject?.id} onRoomClick={handleRoomClick} />
+      {isLoading && !projects ? (
+        <p className="text-sm text-muted-foreground">Loading projects…</p>
+      ) : projects && projects.length > 0 ? null : (
+        <p className="text-sm text-muted-foreground">
+          Create a project to upload a floorplan for this address.
+        </p>
+      )}
+      {!currentProject ? (
+        <div className="text-center py-12 text-muted-foreground">
+          <h2 className="text-xl font-semibold mb-2">No Project Found</h2>
+          <p className="mb-4">Create a project to manage floorplans for this address.</p>
+          <CreateProjectDialog
+            trigger={
+              <Button data-testid="button-create-first-project">
+                <Plus className="h-4 w-4 mr-2" />
+                Create Your First Project
+              </Button>
+            }
+          />
+        </div>
+      ) : (
+        <FloorplanViewer projectId={currentProject?.id} onRoomClick={handleRoomClick} />
+      )}
     </div>
   );
 }

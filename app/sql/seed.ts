@@ -16,6 +16,7 @@ import {
   taskRooms,
   tasks,
   floorplanRooms,
+  floorplanAssets,
   costItems,
   phases,
   authSessions,
@@ -135,6 +136,8 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
 
   let addressId = existingAddress?.id ?? randomUUID();
 
+  const demoFloorplanUrl = "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1200&q=80";
+
   if (!existingAddress) {
     await (db as any).insert(addresses).values({
       id: addressId,
@@ -147,10 +150,17 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
       country: "United States",
       isDefault: true,
       isPublic: false,
+      floorplanUrl: demoFloorplanUrl,
     });
     console.log("Seeded default address for demo user.");
   } else {
     addressId = existingAddress.id;
+    if (!existingAddress.floorplanUrl) {
+      await (db as any)
+        .update(addresses)
+        .set({ floorplanUrl: demoFloorplanUrl, updatedAt: new Date() })
+        .where(eq(addresses.id, addressId));
+    }
   }
 
   // Seed project
@@ -166,11 +176,43 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
       name: "Sample Renovation Project",
       description: "Starter project seeded for local development",
       ownerId: defaultUserId,
+      useAddressFloorplan: true,
+      isDefault: true,
       isPublic: true,
     });
     console.log("Seeded sample project.");
   } else {
     projectId = existingProject.id;
+    if (existingProject.useAddressFloorplan === null || typeof existingProject.useAddressFloorplan === "undefined") {
+      await (db as any)
+        .update(projects)
+        .set({ useAddressFloorplan: true, updatedAt: new Date() })
+        .where(eq(projects.id, projectId));
+    }
+    if (!existingProject.isDefault) {
+      await (db as any)
+        .update(projects)
+        .set({ isDefault: true, updatedAt: new Date() })
+        .where(eq(projects.id, projectId));
+    }
+  }
+
+  // Seed floorplan asset for the address
+  const existingAssetArr = await (db as any)
+    .select()
+    .from(floorplanAssets)
+    .where(eq(floorplanAssets.addressId, addressId));
+
+  if (!existingAssetArr.length) {
+    await (db as any).insert(floorplanAssets).values({
+      id: randomUUID(),
+      addressId,
+      projectId,
+      uploadedBy: defaultUserId,
+      label: "Sample Floorplan",
+      url: demoFloorplanUrl,
+    });
+    console.log("Seeded sample floorplan asset.");
   }
 
   // Seed project member

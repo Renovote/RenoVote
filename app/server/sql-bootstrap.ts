@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { db, connections } from "./db";
 import { seedDatabase } from "../sql/seed";
 import { seedSampleAssets } from "../sql/seed-assets";
-import { users } from "@shared/drizzle-schema";
+import { users, projects } from "@shared/drizzle-schema";
 import { eq } from "drizzle-orm";
 
 async function applySchema() {
@@ -32,6 +32,13 @@ async function applySchema() {
     "ALTER TABLE users ADD COLUMN name TEXT NOT NULL DEFAULT 'User'",
     "ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE project_invitations ADD COLUMN role TEXT NOT NULL DEFAULT 'viewer'",
+    "ALTER TABLE addresses ADD COLUMN floorplan_url TEXT",
+    "ALTER TABLE projects ADD COLUMN use_address_floorplan INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE projects ADD COLUMN is_default INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE floorplan_rooms ADD COLUMN address_id TEXT",
+    "ALTER TABLE floorplan_rooms ADD COLUMN x REAL",
+    "ALTER TABLE floorplan_rooms ADD COLUMN y REAL",
+    "ALTER TABLE floorplan_rooms ADD COLUMN polygon TEXT",
   ];
 
   const postgresAlterStatements = [
@@ -49,6 +56,13 @@ async function applySchema() {
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS name TEXT NOT NULL DEFAULT 'User'",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE",
     "ALTER TABLE project_invitations ADD COLUMN IF NOT EXISTS role project_role NOT NULL DEFAULT 'viewer'",
+    "ALTER TABLE addresses ADD COLUMN IF NOT EXISTS floorplan_url TEXT",
+    "ALTER TABLE projects ADD COLUMN IF NOT EXISTS use_address_floorplan BOOLEAN NOT NULL DEFAULT TRUE",
+    "ALTER TABLE projects ADD COLUMN IF NOT EXISTS is_default BOOLEAN NOT NULL DEFAULT FALSE",
+    "ALTER TABLE floorplan_rooms ADD COLUMN IF NOT EXISTS address_id TEXT",
+    "ALTER TABLE floorplan_rooms ADD COLUMN IF NOT EXISTS x DOUBLE PRECISION",
+    "ALTER TABLE floorplan_rooms ADD COLUMN IF NOT EXISTS y DOUBLE PRECISION",
+    "ALTER TABLE floorplan_rooms ADD COLUMN IF NOT EXISTS polygon TEXT",
   ];
 
   if (connections.libsql) {
@@ -74,6 +88,19 @@ async function applySchema() {
     await connections.libsql.execute(
       "UPDATE project_invitations SET role = COALESCE(role, 'viewer')",
     );
+    await connections.libsql.execute(
+      "UPDATE projects SET use_address_floorplan = COALESCE(use_address_floorplan, 1)",
+    );
+    await connections.libsql.execute(
+      `UPDATE floorplan_rooms
+       SET address_id = (
+         SELECT address_id FROM projects WHERE projects.id = floorplan_rooms.project_id
+       )
+       WHERE address_id IS NULL`,
+    );
+    await connections.libsql.execute(
+      "UPDATE floorplan_rooms SET x = COALESCE(x, 0), y = COALESCE(y, 0)",
+    );
   } else if (connections.pgPool) {
     for (const statement of statements) {
       await connections.pgPool.query(statement);
@@ -90,8 +117,55 @@ async function applySchema() {
     await connections.pgPool.query(
       "UPDATE project_invitations SET role = COALESCE(role, 'viewer')",
     );
+    await connections.pgPool.query(
+      "UPDATE projects SET use_address_floorplan = COALESCE(use_address_floorplan, TRUE)",
+    );
+    await connections.pgPool.query(
+      `UPDATE floorplan_rooms
+       SET address_id = projects.address_id
+       FROM projects
+       WHERE floorplan_rooms.project_id = projects.id
+         AND floorplan_rooms.address_id IS NULL`,
+    );
+    await connections.pgPool.query(
+      "UPDATE floorplan_rooms SET x = COALESCE(x, 0), y = COALESCE(y, 0)",
+    );
   } else {
     throw new Error("Database connection not initialised.");
+  }
+
+  const projectRows = await db
+    .select({
+      id: projects.id,
+      addressId: projects.addressId,
+      isDefault: projects.isDefault,
+      createdAt: projects.createdAt,
+    })
+    .from(projects);
+
+  const groupedProjects = new Map<string, typeof projectRows>();
+  for (const row of projectRows) {
+    const group = groupedProjects.get(row.addressId) ?? [];
+    group.push(row);
+    groupedProjects.set(row.addressId, group);
+  }
+
+  for (const [addressId, groupRows] of groupedProjects) {
+    if (groupRows.some((row) => row.isDefault)) {
+      continue;
+    }
+    const sorted = groupRows.sort((a, b) => {
+      const aTime = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const bTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      return aTime - bTime;
+    });
+    const first = sorted[0];
+    if (first) {
+      await db
+        .update(projects)
+        .set({ isDefault: true, updatedAt: new Date() })
+        .where(eq(projects.id, first.id));
+    }
   }
 }
 

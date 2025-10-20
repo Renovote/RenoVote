@@ -68,6 +68,7 @@ CREATE TABLE IF NOT EXISTS addresses (
   country TEXT NOT NULL DEFAULT 'United States',
   is_default INTEGER NOT NULL DEFAULT 0,
   is_public INTEGER NOT NULL DEFAULT 0,
+  floorplan_url TEXT,
   created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -93,6 +94,8 @@ CREATE TABLE IF NOT EXISTS projects (
   description TEXT,
   owner_id TEXT NOT NULL,
   floorplan_url TEXT,
+  use_address_floorplan INTEGER NOT NULL DEFAULT 1,
+  is_default INTEGER NOT NULL DEFAULT 0,
   is_public INTEGER NOT NULL DEFAULT 0,
   created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
@@ -158,18 +161,21 @@ CREATE INDEX IF NOT EXISTS idx_tasks_phase_id ON tasks(phase_id);
 
 CREATE TABLE IF NOT EXISTS floorplan_rooms (
   id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
-  project_id TEXT NOT NULL,
+  address_id TEXT NOT NULL,
+  project_id TEXT,
   name TEXT NOT NULL,
-  color TEXT DEFAULT '#3b82f6',
+  x REAL NOT NULL,
+  y REAL NOT NULL,
   polygon TEXT,
-  area REAL,
-  floor INTEGER DEFAULT 1,
+  color TEXT DEFAULT '#3b82f6',
   phase_id TEXT,
   created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+  FOREIGN KEY (address_id) REFERENCES addresses(id) ON DELETE CASCADE,
   FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
   FOREIGN KEY (phase_id) REFERENCES phases(id) ON DELETE SET NULL
 );
 CREATE INDEX IF NOT EXISTS idx_floorplan_rooms_project_id ON floorplan_rooms(project_id);
+CREATE INDEX IF NOT EXISTS idx_floorplan_rooms_address_id ON floorplan_rooms(address_id);
 
 CREATE TABLE IF NOT EXISTS task_rooms (
   id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
@@ -198,6 +204,20 @@ CREATE TABLE IF NOT EXISTS task_costs (
   FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_task_costs_task_id ON task_costs(task_id);
+
+CREATE TABLE IF NOT EXISTS floorplan_assets (
+  id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+  address_id TEXT NOT NULL,
+  project_id TEXT,
+  uploaded_by TEXT,
+  label TEXT,
+  url TEXT NOT NULL,
+  created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+  FOREIGN KEY (address_id) REFERENCES addresses(id) ON DELETE CASCADE,
+  FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL,
+  FOREIGN KEY (uploaded_by) REFERENCES users(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_floorplan_assets_address_id ON floorplan_assets(address_id);
 
 CREATE TABLE IF NOT EXISTS ideas (
   id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),

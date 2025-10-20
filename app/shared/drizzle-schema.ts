@@ -64,6 +64,7 @@ export const addresses = pgTable("addresses", {
   country: varchar("country", { length: 100 }).notNull().default("United States"),
   isDefault: boolean("is_default").notNull().default(false),
   isPublic: boolean("is_public").notNull().default(false),
+  floorplanUrl: text("floorplan_url"),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 });
@@ -179,6 +180,8 @@ export const projects = pgTable("projects", {
   description: text("description"),
   ownerId: varchar("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   floorplanUrl: text("floorplan_url"),
+  useAddressFloorplan: boolean("use_address_floorplan").notNull().default(true),
+  isDefault: boolean("is_default").notNull().default(false),
   isPublic: boolean("is_public").notNull().default(false),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
@@ -380,7 +383,8 @@ export type Vote = typeof votes.$inferSelect;
 // Floorplan Rooms
 export const floorplanRooms = pgTable("floorplan_rooms", {
   id: varchar("id").$defaultFn(generateId).primaryKey(),
-  projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+  addressId: varchar("address_id").notNull().references(() => addresses.id, { onDelete: "cascade" }),
+  projectId: varchar("project_id").references(() => projects.id, { onDelete: "cascade" }),
   name: varchar("name", { length: 255 }).notNull(),
   x: decimal("x", { precision: 5, scale: 2 }).notNull(),
   y: decimal("y", { precision: 5, scale: 2 }).notNull(),
@@ -397,6 +401,25 @@ export const insertFloorplanRoomSchema = createInsertSchema(floorplanRooms).omit
 
 export type InsertFloorplanRoom = z.infer<typeof insertFloorplanRoomSchema>;
 export type FloorplanRoom = typeof floorplanRooms.$inferSelect;
+
+// Floorplan Assets
+export const floorplanAssets = pgTable("floorplan_assets", {
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
+  addressId: varchar("address_id").notNull().references(() => addresses.id, { onDelete: "cascade" }),
+  projectId: varchar("project_id").references(() => projects.id, { onDelete: "set null" }),
+  uploadedBy: varchar("uploaded_by").references(() => users.id, { onDelete: "set null" }),
+  label: varchar("label", { length: 255 }),
+  url: text("url").notNull(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const insertFloorplanAssetSchema = createInsertSchema(floorplanAssets).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertFloorplanAsset = z.infer<typeof insertFloorplanAssetSchema>;
+export type FloorplanAsset = typeof floorplanAssets.$inferSelect;
 
 // Cost Items
 export const costItems = pgTable("cost_items", {

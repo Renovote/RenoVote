@@ -1,10 +1,14 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import type { Project } from "@shared/drizzle-schema";
-import { Loader2 } from "lucide-react";
+import { Loader2, Star } from "lucide-react";
+import { useProject } from "@/contexts/ProjectContext";
 
 interface ProjectsManagementPanelProps {
   addressId: string;
@@ -12,6 +16,8 @@ interface ProjectsManagementPanelProps {
 
 export function ProjectsManagementPanel({ addressId }: ProjectsManagementPanelProps) {
   const { toast } = useToast();
+  const { setDefaultProject } = useProject();
+  const [settingDefaultId, setSettingDefaultId] = useState<string | null>(null);
 
   const { data: projects, isLoading } = useQuery<Project[]>({
     queryKey: [`/api/projects?addressId=${addressId}`],
@@ -37,6 +43,24 @@ export function ProjectsManagementPanel({ addressId }: ProjectsManagementPanelPr
         title: "Failed to update project",
         variant: "destructive",
       });
+    }
+  };
+
+  const handleSetDefault = async (projectId: string) => {
+    try {
+      setSettingDefaultId(projectId);
+      await setDefaultProject(projectId);
+      queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/projects?addressId=${addressId}`] });
+      toast({ title: "Default project updated" });
+    } catch (error) {
+      toast({
+        title: "Failed to set default project",
+        description: error instanceof Error ? error.message : undefined,
+        variant: "destructive",
+      });
+    } finally {
+      setSettingDefaultId(null);
     }
   };
 
@@ -82,9 +106,26 @@ export function ProjectsManagementPanel({ addressId }: ProjectsManagementPanelPr
                   {project.description}
                 </p>
               )}
+              {project.isDefault && (
+                <Badge variant="secondary" className="mt-2">
+                  Default
+                </Badge>
+              )}
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              <Button
+                size="icon"
+                variant="ghost"
+                onClick={() => handleSetDefault(project.id)}
+                disabled={project.isDefault || settingDefaultId === project.id}
+                data-testid={`button-set-default-project-${project.id}`}
+              >
+                <Star
+                  className="h-4 w-4"
+                  fill={project.isDefault ? "currentColor" : "transparent"}
+                />
+              </Button>
               <Label
                 htmlFor={`public-toggle-${project.id}`}
                 className="text-sm text-muted-foreground cursor-pointer"

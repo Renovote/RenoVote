@@ -4,7 +4,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { useAddress } from "@/contexts/AddressContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Plus, Edit2, Trash2, Eye, EyeOff } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Plus, Edit2, Trash2, Eye, EyeOff, Star } from "lucide-react";
 import type { Project } from "@shared/drizzle-schema";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import {
@@ -21,6 +22,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useProject } from "@/contexts/ProjectContext";
 
 export default function ProjectsPage() {
   const { user } = useAuth();
@@ -28,6 +30,7 @@ export default function ProjectsPage() {
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
+  const { setDefaultProject } = useProject();
 
   // Fetch projects for the selected address
   const projectsQueryKey = currentAddressId 
@@ -40,17 +43,21 @@ export default function ProjectsPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data: { name: string; description: string; isPublic: boolean }) => {
+    mutationFn: async (data: { name: string; description: string; isPublic: boolean; isDefault: boolean }) => {
       if (!currentAddressId) throw new Error("No address selected");
-      return apiRequest("POST", `/api/projects`, {
+      const response = await apiRequest("POST", `/api/projects`, {
         addressId: currentAddressId,
         ownerId: user!.id,
         ...data,
       });
+      return response.json() as Promise<Project>;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: projectsQueryKey });
+    onSuccess: async (project) => {
+      await queryClient.invalidateQueries({ queryKey: projectsQueryKey });
       setDialogOpen(false);
+      if (project.isDefault) {
+        await setDefaultProject(project.id);
+      }
       toast({
         title: "Success",
         description: "Project created successfully",
@@ -66,17 +73,22 @@ export default function ProjectsPage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: async (data: { id: string; name: string; description: string; isPublic: boolean }) => {
-      return apiRequest("PATCH", `/api/projects/${data.id}`, {
+    mutationFn: async (data: { id: string; name: string; description: string; isPublic: boolean; isDefault: boolean }) => {
+      const response = await apiRequest("PATCH", `/api/projects/${data.id}`, {
         name: data.name,
         description: data.description,
         isPublic: data.isPublic,
+        isDefault: data.isDefault,
       });
+      return response.json() as Promise<Project>;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: projectsQueryKey });
+    onSuccess: async (project) => {
+      await queryClient.invalidateQueries({ queryKey: projectsQueryKey });
       setDialogOpen(false);
       setEditingProject(null);
+      if (project.isDefault) {
+        await setDefaultProject(project.id);
+      }
       toast({
         title: "Success",
         description: "Project updated successfully",
@@ -118,6 +130,7 @@ export default function ProjectsPage() {
       name: formData.get("name") as string,
       description: formData.get("description") as string,
       isPublic: formData.get("isPublic") === "on",
+      isDefault: formData.get("isDefault") === "on",
     };
 
     if (editingProject) {
@@ -135,6 +148,20 @@ export default function ProjectsPage() {
   const handleDelete = (projectId: string) => {
     if (confirm("Are you sure you want to delete this project? This will also delete all associated phases, tasks, and ideas.")) {
       deleteMutation.mutate(projectId);
+    }
+  };
+
+  const handleSetDefault = async (projectId: string) => {
+    try {
+      await setDefaultProject(projectId);
+      queryClient.invalidateQueries({ queryKey: projectsQueryKey });
+      toast({ title: "Default project updated" });
+    } catch (error) {
+      toast({
+        title: "Failed to set default project",
+        description: error instanceof Error ? error.message : undefined,
+        variant: "destructive",
+      });
     }
   };
 
@@ -200,10 +227,19 @@ export default function ProjectsPage() {
                 <Switch
                   id="isPublic"
                   name="isPublic"
-                  defaultChecked={editingProject?.isPublic}
+                  defaultChecked={editingProject?.isPublic ?? false}
                   data-testid="switch-project-public"
                 />
                 <Label htmlFor="isPublic">Make this project publicly visible</Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <Switch
+                  id="isDefault"
+                  name="isDefault"
+                  defaultChecked={editingProject?.isDefault ?? false}
+                  data-testid="switch-project-default"
+                />
+                <Label htmlFor="isDefault">Set as default for this address</Label>
               </div>
               <div className="flex justify-end gap-2">
                 <Button
@@ -242,8 +278,23 @@ export default function ProjectsPage() {
             <Card key={project.id} className="hover-elevate" data-testid={`card-project-${project.id}`}>
               <CardHeader>
                 <div className="flex items-start justify-between">
-                  <CardTitle className="text-xl">{project.name}</CardTitle>
-                  <div className="flex items-center gap-1">
+                  <div className="space-y-1">
+                    <CardTitle className="text-xl">{project.name}</CardTitle>
+                    {project.isDefault && <Badge variant="secondary">Default</Badge>}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => handleSetDefault(project.id)}
+                      disabled={project.isDefault}
+                      data-testid={`button-set-default-${project.id}`}
+                    >
+                      <Star
+                        className="h-4 w-4"
+                        fill={project.isDefault ? "currentColor" : "transparent"}
+                      />
+                    </Button>
                     {project.isPublic ? (
                       <Eye className="h-4 w-4 text-muted-foreground" data-testid={`icon-public-${project.id}`} />
                     ) : (

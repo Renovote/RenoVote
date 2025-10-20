@@ -41,6 +41,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { resolveAssetUrl } from "@/lib/assetUrls";
 import { useToast } from "@/hooks/use-toast";
 import type { Phase, FloorplanRoom, Task } from "@shared/drizzle-schema";
+import type { FloorplanSummary } from "@/types/floorplan";
 
 interface IdeaCardProps {
   id: string;
@@ -127,7 +128,7 @@ export function IdeaCard({
     enabled: !!projectId && showEditDialog,
   });
 
-  const { data: floorplanRooms, isLoading: isRoomsLoading } = useQuery<FloorplanRoom[]>({
+  const { data: floorplanSummary, isLoading: isRoomsLoading } = useQuery<FloorplanSummary>({
     queryKey: ["/api/projects", projectId, "floorplan-rooms"],
     queryFn: async () => {
       const response = await fetch(`/api/projects/${projectId}/floorplan-rooms`, {
@@ -138,6 +139,7 @@ export function IdeaCard({
     },
     enabled: !!projectId && showEditDialog,
   });
+  const floorplanRooms = floorplanSummary?.rooms ?? [];
 
   const { data: parentPhase } = useQuery<Phase | null>({
     queryKey: ["/api/phases", phaseId],
@@ -302,16 +304,25 @@ export function IdeaCard({
 
   const addRoomMutation = useMutation({
     mutationFn: async (name: string) => {
+      const addressId = floorplanSummary?.addressId;
+      if (!addressId) throw new Error("Missing address context");
+
+      const payload: Record<string, unknown> = {
+        addressId,
+        name,
+        x: "50",
+        y: "50",
+      };
+
+      if (floorplanSummary?.scope === "project" && projectId) {
+        payload.projectId = projectId;
+      }
+
       const response = await fetch("/api/floorplan-rooms", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          projectId,
-          name,
-          x: "50",
-          y: "50",
-        }),
+        body: JSON.stringify(payload),
       });
       if (!response.ok) throw new Error("Failed to add room");
       return response.json();

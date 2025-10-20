@@ -3,9 +3,9 @@ import { AddIdeaDialog } from "@/components/AddIdeaDialog";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
-import { useAddress } from "@/contexts/AddressContext";
 import { useLocation } from "wouter";
-import type { Project, Phase, Idea, FloorplanRoom } from "@shared/drizzle-schema";
+import type { Phase, Idea } from "@shared/drizzle-schema";
+import type { FloorplanSummary } from "@/types/floorplan";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -19,24 +19,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useProject } from "@/contexts/ProjectContext";
 
 export default function IdeasPage() {
   const [location] = useLocation();
   const [selectedRoom, setSelectedRoom] = useState<string | null>(null);
   const [selectedPhase, setSelectedPhase] = useState<string | null>(null);
   const { user } = useAuth();
-  const { currentAddressId } = useAddress();
-
-  const projectsQueryKey = currentAddressId 
-    ? [`/api/projects?addressId=${currentAddressId}`] 
-    : ["/api/projects"];
-
-  const { data: projects } = useQuery<Project[]>({
-    queryKey: projectsQueryKey,
-    enabled: !!user,
-  });
-
-  const currentProject = projects?.[0];
+  const { currentProject, isLoading: loadingProjects } = useProject();
 
   const { data: phases } = useQuery<Phase[]>({
     queryKey: ["/api/projects", currentProject?.id, "phases"],
@@ -48,10 +38,12 @@ export default function IdeasPage() {
     enabled: !!currentProject,
   });
 
-  const { data: floorplanRooms } = useQuery<FloorplanRoom[]>({
+  const { data: floorplanSummary } = useQuery<FloorplanSummary>({
     queryKey: ["/api/projects", currentProject?.id, "floorplan-rooms"],
     enabled: !!currentProject,
   });
+
+  const floorplanRooms = floorplanSummary?.rooms ?? [];
 
   useEffect(() => {
     const searchParams = new URLSearchParams(window.location.search);
@@ -88,7 +80,13 @@ export default function IdeasPage() {
         {currentProject && <AddIdeaDialog projectId={currentProject.id} />}
       </div>
 
-      {!currentProject ? (
+      {loadingProjects ? (
+        <div className="columns-1 md:columns-2 lg:columns-3 xl:columns-4 gap-4">
+          <Skeleton className="h-64 w-full rounded-lg mb-4" />
+          <Skeleton className="h-64 w-full rounded-lg mb-4" />
+          <Skeleton className="h-64 w-full rounded-lg mb-4" />
+        </div>
+      ) : !currentProject ? (
         <div className="text-center py-12 text-muted-foreground">
           <h2 className="text-xl font-semibold mb-2">No Project Found</h2>
           <p className="mb-4">Create your first renovation project to get started!</p>
@@ -148,13 +146,13 @@ export default function IdeasPage() {
         )}
       </div>
 
-      {loadingIdeas ? (
+      {currentProject && loadingIdeas ? (
         <div className="columns-1 md:columns-2 lg:columns-3 xl:columns-4 gap-4">
           <Skeleton className="h-64 w-full rounded-lg mb-4" />
           <Skeleton className="h-64 w-full rounded-lg mb-4" />
           <Skeleton className="h-64 w-full rounded-lg mb-4" />
         </div>
-      ) : filteredIdeas && filteredIdeas.length > 0 ? (
+      ) : currentProject && filteredIdeas && filteredIdeas.length > 0 ? (
         <div className="columns-1 md:columns-2 lg:columns-3 xl:columns-4 gap-4">
           {filteredIdeas.map((idea) => {
             const status = idea.status === "completed" ? "completed" 
@@ -184,14 +182,14 @@ export default function IdeasPage() {
             );
           })}
         </div>
-      ) : selectedRoom || selectedPhase ? (
+      ) : currentProject && (selectedRoom || selectedPhase) ? (
         <div className="text-center p-8">
           <p className="text-muted-foreground">No ideas match the selected filters.</p>
           <Button variant="outline" className="mt-4" onClick={clearFilters}>Clear Filters</Button>
         </div>
-      ) : (
+      ) : currentProject ? (
         <p className="text-muted-foreground">No ideas yet. Add one to get started!</p>
-      )}
+      ) : null}
         </>
       )}
     </div>

@@ -26,6 +26,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import type { FloorplanRoom, Task } from "@shared/drizzle-schema";
+import type { FloorplanSummary } from "@/types/floorplan";
 
 interface AddIdeaDialogProps {
   projectId?: string;
@@ -53,7 +54,7 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
-  const { data: rooms, isLoading: isRoomsLoading } = useQuery<FloorplanRoom[]>({
+  const { data: floorplanSummary, isLoading: isRoomsLoading } = useQuery<FloorplanSummary>({
     queryKey: ["/api/projects", projectId, "floorplan-rooms"],
     queryFn: async () => {
       const response = await fetch(`/api/projects/${projectId}/floorplan-rooms`, {
@@ -64,6 +65,7 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
     },
     enabled: !!projectId,
   });
+  const rooms = floorplanSummary?.rooms ?? [];
 
   const { data: tasks } = useQuery<Task[]>({
     queryKey: ["/api/projects", projectId, "tasks"],
@@ -172,16 +174,25 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
 
   const addRoomMutation = useMutation({
     mutationFn: async (name: string) => {
+      const addressId = floorplanSummary?.addressId;
+      if (!addressId) throw new Error("Missing address context");
+
+      const payload: Record<string, unknown> = {
+        addressId,
+        name,
+        x: "50",
+        y: "50",
+      };
+
+      if (floorplanSummary?.scope === "project" && projectId) {
+        payload.projectId = projectId;
+      }
+
       const response = await fetch("/api/floorplan-rooms", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          projectId,
-          name,
-          x: "50",
-          y: "50",
-        }),
+        body: JSON.stringify(payload),
       });
       if (!response.ok) throw new Error("Failed to add room");
       return response.json();

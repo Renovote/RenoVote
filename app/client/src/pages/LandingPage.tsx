@@ -17,6 +17,7 @@ import type {
   CostItem,
   Task
 } from "@shared/drizzle-schema";
+import type { FloorplanSummary } from "@/types/floorplan";
 import { getSampleAssetUrl } from "@/lib/sampleAssets";
 import { usePreviewMode } from "@/contexts/PreviewModeContext";
 import { Settings, Home, LayoutDashboard, Calendar, CheckSquare, Lightbulb, Users, DollarSign, Receipt } from "lucide-react";
@@ -83,7 +84,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
     retry: false,
   });
 
-  const { data: floorplanRooms } = useQuery<FloorplanRoom[]>({
+  const { data: floorplanData } = useQuery<FloorplanSummary | FloorplanRoom[]>({
     queryKey: projectId
       ? (inPreviewMode ? ["/api/projects", projectId, "floorplan-rooms"] : ["/api/showcase", projectId, "floorplan-rooms"])
       : [],
@@ -100,6 +101,9 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
     enabled: !!projectId,
     retry: false,
   });
+  const floorplanRooms = Array.isArray(floorplanData)
+    ? floorplanData
+    : floorplanData?.rooms ?? [];
 
   const { data: publicProject } = useQuery<Project>({
     queryKey: projectId

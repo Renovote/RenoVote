@@ -1,28 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
-import { useAddress } from "@/contexts/AddressContext";
 import { PhaseCard } from "@/components/PhaseCard";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Plus } from "lucide-react";
-import type { Project, Phase } from "@shared/drizzle-schema";
+import type { Phase } from "@shared/drizzle-schema";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";
 import { AddPhaseDialog } from "@/components/AddPhaseDialog";
+import { useProject } from "@/contexts/ProjectContext";
 
 export default function PhasesPage() {
   const { user } = useAuth();
-  const { currentAddressId } = useAddress();
-
-  const projectsQueryKey = currentAddressId 
-    ? [`/api/projects?addressId=${currentAddressId}`] 
-    : ["/api/projects"];
-
-  const { data: projects, isLoading: loadingProjects } = useQuery<Project[]>({
-    queryKey: projectsQueryKey,
-    enabled: !!user,
-  });
-
-  const currentProject = projects?.[0];
+  const { currentProject, isLoading: loadingProjects } = useProject();
 
   const { data: phases, isLoading: loadingPhases } = useQuery<Phase[]>({
     queryKey: ["/api/projects", currentProject?.id, "phases"],

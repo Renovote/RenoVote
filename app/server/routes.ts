@@ -188,6 +188,16 @@ const upload = multer({ storage: multer.memoryStorage() });
 
 type AuthRequest = AuthenticatedRequest;
 
+const updateFloorplanRoomSchema = insertFloorplanRoomSchema
+  .pick({
+    name: true,
+    x: true,
+    y: true,
+    polygon: true,
+    color: true,
+  })
+  .partial();
+
 export async function registerRoutes(app: Express): Promise<Server> {
   const authContext = await auth.$context;
   const sessionTokenCookieName = authContext.authCookies.sessionToken.name;
@@ -626,6 +636,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error setting default address:", error);
       res.status(500).json({ message: "Failed to set default address" });
+    }
+  });
+
+  app.get("/api/addresses/:addressId/floorplans", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const { addressId } = req.params;
+      const address = await storage.getAddress(addressId);
+      if (!address) {
+        return res.status(404).json({ message: "Address not found" });
+      }
+
+      const assets = await storage.getFloorplanAssetsByAddress(addressId);
+      res.json(assets);
+    } catch (error) {
+      console.error("Error fetching floorplan assets:", error);
+      res.status(500).json({ message: "Failed to fetch floorplan assets" });
     }
   });
 
@@ -1135,11 +1161,78 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/projects/:id", isAuthenticated, async (req: AuthenticatedRequest, res) => {
     try {
-      const project = await storage.updateProject(req.params.id, req.body);
-      res.json(project);
+      const project = await storage.getProject(req.params.id);
+      if (!project) {
+        return res.status(404).json({ message: "Project not found" });
+      }
+
+      const {
+        floorplanScope,
+        setAsAddressDefault,
+        floorplanUrl,
+        useAddressFloorplan,
+        ...projectUpdates
+      } = req.body as Record<string, unknown>;
+
+      const updates: Record<string, unknown> = { ...projectUpdates };
+
+      let addressFloorplanUrlToApply: string | null = null;
+
+      if (typeof floorplanScope === "string" && typeof floorplanUrl === "string") {
+        if (floorplanScope === "project") {
+          updates.floorplanUrl = floorplanUrl;
+          updates.useAddressFloorplan = false;
+        } else if (floorplanScope === "address") {
+          updates.useAddressFloorplan = true;
+          addressFloorplanUrlToApply = floorplanUrl;
+        }
+      } else {
+        if (typeof floorplanUrl === "string") {
+          updates.floorplanUrl = floorplanUrl;
+        }
+        if (floorplanUrl === null) {
+          updates.floorplanUrl = null;
+        }
+      }
+
+      if (typeof useAddressFloorplan === "boolean") {
+        updates.useAddressFloorplan = useAddressFloorplan;
+      }
+
+      if (setAsAddressDefault && typeof floorplanUrl === "string") {
+        addressFloorplanUrlToApply = floorplanUrl;
+      }
+
+      const updatedProject = await storage.updateProject(req.params.id, updates);
+
+      if (addressFloorplanUrlToApply !== null) {
+        await storage.updateAddress(project.addressId, { floorplanUrl: addressFloorplanUrlToApply });
+      }
+
+      res.json(updatedProject);
     } catch (error) {
       console.error("Error updating project:", error);
       res.status(400).json({ message: "Failed to update project" });
+    }
+  });
+
+  app.post("/api/projects/:id/set-default", isAuthenticated, async (req: AuthenticatedRequest, res) => {
+    try {
+      const project = await storage.getProject(req.params.id);
+      if (!project) {
+        return res.status(404).json({ message: "Project not found" });
+      }
+
+      const userId = req.user!.claims.sub;
+      if (project.ownerId !== userId) {
+        return res.status(403).json({ message: "Unauthorized to update this project" });
+      }
+
+      await storage.setDefaultProject(project.addressId, project.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error setting default project:", error);
+      res.status(400).json({ message: "Failed to set default project" });
     }
   });
 
@@ -1823,8 +1916,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.set('Expires', '0');
       
       const { projectId } = req.params;
-      const rooms = await storage.getFloorplanRoomsByProjectId(projectId);
-      res.json(rooms);
+      const project = await storage.getProject(projectId);
+      if (!project) {
+        return res.status(404).json({ message: "Project not found" });
+      }
+
+      const address = await storage.getAddress(project.addressId);
+      if (!address) {
+        return res.status(404).json({ message: "Address not found" });
+      }
+
+      const [addressRooms, projectRooms] = await Promise.all([
+        storage.getAddressFloorplanRooms(project.addressId),
+        storage.getFloorplanRoomsByProjectId(project.id),
+      ]);
+
+      const useAddressRooms =
+        project.useAddressFloorplan || (projectRooms.length === 0 && addressRooms.length > 0);
+
+      res.json(useAddressRooms ? addressRooms : projectRooms);
     } catch (error) {
       console.error("Error fetching showcase floorplan rooms:", error);
       res.status(500).json({ message: "Failed to fetch floorplan rooms" });
@@ -2412,8 +2522,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Floorplan room routes
   app.get("/api/projects/:projectId/floorplan-rooms", async (req, res) => {
     try {
-      const rooms = await storage.getFloorplanRoomsByProjectId(req.params.projectId);
-      res.json(rooms);
+      const project = await storage.getProject(req.params.projectId);
+      if (!project) {
+        return res.status(404).json({ message: "Project not found" });
+      }
+
+      const address = await storage.getAddress(project.addressId);
+      if (!address) {
+        return res.status(404).json({ message: "Address not found" });
+      }
+
+      const [addressRooms, projectRooms] = await Promise.all([
+        storage.getAddressFloorplanRooms(project.addressId),
+        storage.getFloorplanRoomsByProjectId(project.id),
+      ]);
+
+      const scope = project.useAddressFloorplan ? "address" : "project";
+
+      const rooms = scope === "address" ? addressRooms : projectRooms;
+      const effectiveFloorplanUrl =
+        scope === "address" ? address.floorplanUrl ?? null : project.floorplanUrl;
+
+      res.json({
+        scope,
+        rooms,
+        useAddressFloorplan: project.useAddressFloorplan,
+        addressId: project.addressId,
+        projectId: project.id,
+        addressFloorplanUrl: address.floorplanUrl ?? null,
+        projectFloorplanUrl: project.floorplanUrl,
+        effectiveFloorplanUrl,
+        addressRoomCount: addressRooms.length,
+        projectRoomCount: projectRooms.length,
+      });
     } catch (error) {
       console.error("Error fetching floorplan rooms:", error);
       res.status(500).json({ message: "Failed to fetch floorplan rooms" });
@@ -2423,7 +2564,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/floorplan-rooms", isAuthenticated, async (req, res) => {
     try {
       const data = insertFloorplanRoomSchema.parse(req.body);
-      const room = await storage.createFloorplanRoom(data);
+
+      const address = await storage.getAddress(data.addressId);
+      if (!address) {
+        return res.status(404).json({ message: "Address not found" });
+      }
+
+      if (data.projectId) {
+        const project = await storage.getProject(data.projectId);
+        if (!project) {
+          return res.status(404).json({ message: "Project not found" });
+        }
+        if (project.addressId !== data.addressId) {
+          return res.status(400).json({ message: "Project does not belong to provided address" });
+        }
+      }
+
+      const room = await storage.createFloorplanRoom({
+        ...data,
+        projectId: data.projectId ?? null,
+      });
       res.json(room);
     } catch (error) {
       console.error("Error creating floorplan room:", error);
@@ -2433,7 +2593,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/floorplan-rooms/:id", isAuthenticated, async (req, res) => {
     try {
-      const data = insertFloorplanRoomSchema.partial().parse(req.body);
+      const data = updateFloorplanRoomSchema.parse(req.body);
       const room = await storage.updateFloorplanRoom(req.params.id, data);
       res.json(room);
     } catch (error) {
@@ -2484,15 +2644,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.delete("/api/floorplan-assets/:id", isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteFloorplanAsset(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting floorplan asset:", error);
+      res.status(500).json({ message: "Failed to delete floorplan asset" });
+    }
+  });
+
   // Upload floorplan image
-  app.post("/api/upload/floorplan", isAuthenticated, upload.single("floorplan"), async (req, res) => {
+  app.post("/api/upload/floorplan", isAuthenticated, upload.single("floorplan"), async (req: AuthRequest, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ message: "No file uploaded" });
       }
 
+      const addressId = (req.body.addressId as string | undefined)?.trim();
+      if (!addressId) {
+        return res.status(400).json({ message: "addressId is required" });
+      }
+
+      const address = await storage.getAddress(addressId);
+      if (!address) {
+        return res.status(404).json({ message: "Address not found" });
+      }
+
       const { url } = await uploadToObjectStorage("floorplans", req.file);
-      res.json({ url });
+
+      const label = (req.body.label as string | undefined)?.trim() || null;
+      const projectId = (req.body.projectId as string | undefined)?.trim() || null;
+
+      const asset = await storage.createFloorplanAsset({
+        addressId,
+        projectId: projectId && projectId.length ? projectId : undefined,
+        uploadedBy: req.user?.claims.sub,
+        label: label && label.length ? label : undefined,
+        url,
+      });
+
+      res.json({ url, asset });
     } catch (error) {
       console.error("Error uploading floorplan:", error);
       res.status(500).json({ message: "Failed to upload floorplan" });

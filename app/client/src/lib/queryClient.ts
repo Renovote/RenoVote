@@ -29,8 +29,18 @@ export const getQueryFn: <T>(options: {
 }) => QueryFunction<T> =
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey }) => {
-    const res = await fetch(queryKey.join("/") as string, {
+    const rawUrl = queryKey.join("/") as string;
+    const urlWithCacheBuster = rawUrl.includes("?")
+      ? `${rawUrl}&ts=${Date.now()}`
+      : `${rawUrl}?ts=${Date.now()}`;
+
+    const res = await fetch(urlWithCacheBuster, {
       credentials: "include",
+      cache: "no-store",
+      headers: {
+        "Cache-Control": "no-cache",
+        Pragma: "no-cache",
+      },
     });
 
     if (unauthorizedBehavior === "returnNull" && res.status === 401) {

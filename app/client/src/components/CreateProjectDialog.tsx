@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { useAddress } from "@/contexts/AddressContext";
+import { useProject } from "@/contexts/ProjectContext";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,6 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import type { Project } from "@shared/drizzle-schema";
 
 interface CreateProjectDialogProps {
   trigger?: React.ReactNode;
@@ -27,6 +29,7 @@ interface CreateProjectDialogProps {
 export function CreateProjectDialog({ trigger, open: controlledOpen, onOpenChange }: CreateProjectDialogProps) {
   const { user } = useAuth();
   const { currentAddressId } = useAddress();
+  const { setCurrentProjectId } = useProject();
   const { toast } = useToast();
   const [internalOpen, setInternalOpen] = useState(false);
 
@@ -41,16 +44,18 @@ export function CreateProjectDialog({ trigger, open: controlledOpen, onOpenChang
   const createMutation = useMutation({
     mutationFn: async (data: { name: string; description: string; isPublic: boolean }) => {
       if (!currentAddressId) throw new Error("No address selected");
-      return apiRequest("POST", `/api/projects`, {
+      const response = await apiRequest("POST", `/api/projects`, {
         addressId: currentAddressId,
         ownerId: user!.id,
         ...data,
       });
+      return (await response.json()) as Project;
     },
-    onSuccess: () => {
+    onSuccess: (project: Project) => {
       queryClient.invalidateQueries({ queryKey: projectsQueryKey });
       queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
       setDialogOpen(false);
+      setCurrentProjectId(project.id);
       toast({
         title: "Success",
         description: "Project created successfully",

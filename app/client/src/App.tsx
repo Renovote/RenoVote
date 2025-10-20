@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/useAuth";
 import { AddressProvider } from "@/contexts/AddressContext";
+import { ProjectProvider, useProject } from "@/contexts/ProjectContext";
 import HomePage from "@/pages/HomePage";
 import LandingPage from "@/pages/LandingPage";
 import LoginPage from "@/pages/LoginPage";
@@ -36,6 +37,7 @@ import {
 } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AddressSwitcher } from "@/components/AddressSwitcher";
+import { ProjectSwitcher } from "@/components/ProjectSwitcher";
 import { GlobalLoader } from "@/components/GlobalLoader";
 import { LayoutDashboard, Layers, CheckSquare, Users, LogOut, UserCircle, Settings, Map, Lightbulb, DollarSign, Folder, Eye, History, Upload, ClipboardList } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -45,7 +47,7 @@ import { SettingsPanel } from "@/components/SettingsPanel";
 import { ProjectsManagementPanel } from "@/components/ProjectsManagementPanel";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useQuery } from "@tanstack/react-query";
-import type { Project, ProjectVisibilitySettings } from "@shared/drizzle-schema";
+import type { ProjectVisibilitySettings } from "@shared/drizzle-schema";
 import { useAddress } from "@/contexts/AddressContext";
 import { useState } from "react";
 
@@ -130,16 +132,7 @@ function PreviewHeaderControls() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [projectsManagementOpen, setProjectsManagementOpen] = useState(false);
   const { currentAddressId } = useAddress();
-  
-  const projectsQueryKey = currentAddressId 
-    ? [`/api/projects?addressId=${currentAddressId}`] 
-    : ["/api/projects"];
-  
-  const { data: projects } = useQuery<Project[]>({
-    queryKey: projectsQueryKey,
-  });
-
-  const currentProject = projects?.[0];
+  const { currentProject } = useProject();
   
   const { data: visibilitySettings } = useQuery<ProjectVisibilitySettings>({
     queryKey: ["/api/projects", currentProject?.id, "visibility-settings"],
@@ -251,14 +244,20 @@ function Router() {
 
   return (
     <AddressProvider>
-      <SidebarProvider style={sidebarStyle as React.CSSProperties}>
-        <div className="flex h-screen w-full">
-          <AppSidebar />
+      <ProjectProvider>
+        <SidebarProvider style={sidebarStyle as React.CSSProperties}>
+          <div className="flex h-screen w-full">
+            <AppSidebar />
           <div className="flex flex-col flex-1">
             <header className="flex items-center justify-between p-2 border-b gap-4">
               <SidebarTrigger data-testid="button-sidebar-toggle" />
               <div className="flex-1 flex justify-center">
-                {showAddressSwitcher && <AddressSwitcher />}
+                {showAddressSwitcher && (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <AddressSwitcher />
+                    <ProjectSwitcher />
+                  </div>
+                )}
               </div>
               <div className="flex items-center gap-2">
                 {isPreviewPage && <PreviewHeaderControls />}
@@ -285,7 +284,8 @@ function Router() {
             </main>
           </div>
         </div>
-      </SidebarProvider>
+        </SidebarProvider>
+      </ProjectProvider>
     </AddressProvider>
   );
 }

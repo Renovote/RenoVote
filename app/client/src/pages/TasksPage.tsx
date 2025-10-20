@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
-import { useAddress } from "@/contexts/AddressContext";
+import { useProject } from "@/contexts/ProjectContext";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,7 +16,8 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { resolveAssetUrl } from "@/lib/assetUrls";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import type { Project, Phase, Task, TaskCost, Idea } from "@shared/drizzle-schema";
+import type { Phase, Task, TaskCost, Idea } from "@shared/drizzle-schema";
+import type { FloorplanSummary } from "@/types/floorplan";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";
 import { Checkbox } from "@/components/ui/checkbox";
 
@@ -39,19 +40,8 @@ export default function TasksPage() {
   const [receiptFiles, setReceiptFiles] = useState<File[]>([]);
   const [vendorId, setVendorId] = useState("");
   const { user } = useAuth();
-  const { currentAddressId } = useAddress();
+  const { currentProject, isLoading: loadingProjects } = useProject();
   const { toast } = useToast();
-
-  const projectsQueryKey = currentAddressId 
-    ? [`/api/projects?addressId=${currentAddressId}`] 
-    : ["/api/projects"];
-
-  const { data: projects } = useQuery<Project[]>({
-    queryKey: projectsQueryKey,
-    enabled: !!user,
-  });
-
-  const currentProject = projects?.[0];
 
   const { data: phases } = useQuery<Phase[]>({
     queryKey: ["/api/projects", currentProject?.id, "phases"],
@@ -73,10 +63,11 @@ export default function TasksPage() {
     enabled: !!currentProject,
   });
 
-  const { data: rooms } = useQuery<any[]>({
+  const { data: floorplanRoomSummary } = useQuery<FloorplanSummary>({
     queryKey: ["/api/projects", currentProject?.id, "floorplan-rooms"],
     enabled: !!currentProject && addTaskDialogOpen,
   });
+  const rooms = floorplanRoomSummary?.rooms ?? [];
 
   const createTaskMutation = useMutation({
     mutationFn: async (data: { name: string; description: string; phaseId: string; projectId: string; status: string; startDate?: string; endDate?: string; ideaIds: string[] }) => {
@@ -288,6 +279,19 @@ export default function TasksPage() {
 
     createCostMutation.mutate(formData);
   };
+
+  if (loadingProjects) {
+    return (
+      <div className="p-6 space-y-4">
+        <Skeleton className="h-8 w-32" />
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-64" />
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   if (loadingTasks) {
     return (

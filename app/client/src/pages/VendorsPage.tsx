@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
-import { useAddress } from "@/contexts/AddressContext";
+import { useProject } from "@/contexts/ProjectContext";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,25 +23,15 @@ import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import type { InsertVendor, Project, Vendor } from "@shared/drizzle-schema";
+import type { InsertVendor, Vendor } from "@shared/drizzle-schema";
+import { CreateProjectDialog } from "@/components/CreateProjectDialog";
 
 export default function VendorsPage() {
   const [vendorDialogOpen, setVendorDialogOpen] = useState(false);
   const [editingVendor, setEditingVendor] = useState<Vendor | null>(null);
   const { user } = useAuth();
-  const { currentAddressId } = useAddress();
+  const { currentProject, isLoading: loadingProjects } = useProject();
   const { toast } = useToast();
-
-  const projectsQueryKey = currentAddressId 
-    ? [`/api/projects?addressId=${currentAddressId}`] 
-    : ["/api/projects"];
-
-  const { data: projects } = useQuery<Project[]>({
-    queryKey: projectsQueryKey,
-    enabled: !!user,
-  });
-
-  const currentProject = projects?.[0];
 
   const { data: vendors, isLoading: loadingVendors } = useQuery<Vendor[]>({
     queryKey: ["/api/projects", currentProject?.id, "vendors"],
@@ -102,6 +92,7 @@ export default function VendorsPage() {
   };
 
   const openCreateDialog = () => {
+    if (!currentProject) return;
     resetDialogState();
     setVendorDialogOpen(true);
   };
@@ -205,7 +196,7 @@ export default function VendorsPage() {
 
   const isSaving = createVendorMutation.isPending || updateVendorMutation.isPending;
 
-  if (loadingVendors) {
+  if (loadingProjects || (currentProject && loadingVendors)) {
     return (
       <div className="p-6 space-y-4">
         <Skeleton className="h-8 w-32" />
@@ -222,13 +213,26 @@ export default function VendorsPage() {
     <div className="p-6">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-bold" data-testid="text-page-title">Vendors</h1>
-        <Button onClick={openCreateDialog} data-testid="button-add-vendor">
+        <Button onClick={openCreateDialog} data-testid="button-add-vendor" disabled={!currentProject}>
           <Plus className="h-4 w-4 mr-2" />
           Add Vendor
         </Button>
       </div>
 
-      {vendors && vendors.length > 0 ? (
+      {!currentProject ? (
+        <div className="text-center py-12 text-muted-foreground">
+          <h2 className="text-xl font-semibold mb-2">No Project Found</h2>
+          <p className="mb-4">Create your first renovation project to add vendors.</p>
+          <CreateProjectDialog
+            trigger={
+              <Button data-testid="button-create-first-project">
+                <Plus className="h-4 w-4 mr-2" />
+                Create Your First Project
+              </Button>
+            }
+          />
+        </div>
+      ) : vendors && vendors.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {vendors.map((vendor) => (
             <Card key={vendor.id} data-testid={`card-vendor-${vendor.id}`}>

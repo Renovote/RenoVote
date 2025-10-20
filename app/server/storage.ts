@@ -7,6 +7,7 @@ import {
   ideas,
   votes,
   floorplanRooms,
+  floorplanAssets,
   costItems,
   projectVisibilitySettings,
   phaseVisibilityOverrides,
@@ -37,6 +38,8 @@ import {
   type InsertVote,
   type FloorplanRoom,
   type InsertFloorplanRoom,
+  type FloorplanAsset,
+  type InsertFloorplanAsset,
   type CostItem,
   type InsertCostItem,
   type ProjectVisibilitySettings,
@@ -67,7 +70,7 @@ import {
   type InsertProjectInvitation,
 } from "@shared/drizzle-schema";
 import { db } from "./db";
-import { eq, and, desc, inArray } from "drizzle-orm";
+import { eq, and, desc, inArray, isNull, sql } from "drizzle-orm";
 
 function computeDisplayName(
   input: Partial<UpsertUser>,
@@ -144,6 +147,7 @@ export interface IStorage {
   createProject(project: InsertProject): Promise<Project>;
   updateProject(id: string, project: Partial<InsertProject>): Promise<Project>;
   deleteProject(id: string): Promise<void>;
+  setDefaultProject(addressId: string, projectId: string): Promise<void>;
 
   // Phase operations
   getPhase(id: string): Promise<Phase | undefined>;
@@ -202,9 +206,17 @@ export interface IStorage {
 
   // Floorplan room operations
   getFloorplanRoomsByProjectId(projectId: string): Promise<FloorplanRoom[]>;
+  getAddressFloorplanRooms(addressId: string): Promise<FloorplanRoom[]>;
+  deleteFloorplanRoomsByProjectId(projectId: string): Promise<void>;
+  cloneAddressFloorplanRoomsToProject(addressId: string, projectId: string): Promise<void>;
   createFloorplanRoom(room: InsertFloorplanRoom): Promise<FloorplanRoom>;
   updateFloorplanRoom(id: string, room: Partial<InsertFloorplanRoom>): Promise<FloorplanRoom>;
   deleteFloorplanRoom(id: string): Promise<void>;
+
+  // Floorplan asset operations
+  getFloorplanAssetsByAddress(addressId: string): Promise<FloorplanAsset[]>;
+  createFloorplanAsset(asset: InsertFloorplanAsset): Promise<FloorplanAsset>;
+  deleteFloorplanAsset(id: string): Promise<void>;
 
   // Cost item operations
   getCostItemsByPhaseId(phaseId: string): Promise<CostItem[]>;
@@ -403,6 +415,7 @@ export class DatabaseStorage implements IStorage {
         country: addresses.country,
         isDefault: addresses.isDefault,
         isPublic: addresses.isPublic,
+        floorplanUrl: addresses.floorplanUrl,
         createdAt: addresses.createdAt,
         updatedAt: addresses.updatedAt,
       })
@@ -549,11 +562,19 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getProjectsByOwnerId(ownerId: string): Promise<Project[]> {
-    return db.select().from(projects).where(eq(projects.ownerId, ownerId));
+    return db
+      .select()
+      .from(projects)
+      .where(eq(projects.ownerId, ownerId))
+      .orderBy(desc(projects.isDefault), desc(projects.createdAt));
   }
 
   async getProjectsByAddressId(addressId: string): Promise<Project[]> {
-    return db.select().from(projects).where(eq(projects.addressId, addressId));
+    return db
+      .select()
+      .from(projects)
+      .where(eq(projects.addressId, addressId))
+      .orderBy(desc(projects.isDefault), desc(projects.createdAt));
   }
 
   async getAllUserProjects(userId: string): Promise<Project[]> {
@@ -581,25 +602,84 @@ export class DatabaseStorage implements IStorage {
     return db
       .select()
       .from(projects)
-      .where(inArray(projects.addressId, allAddressIds));
+      .where(inArray(projects.addressId, allAddressIds))
+      .orderBy(desc(projects.isDefault), desc(projects.createdAt));
   }
 
   async createProject(projectData: InsertProject): Promise<Project> {
-    const [project] = await db.insert(projects).values(projectData).returning();
+    const shouldRequestDefault = Boolean(projectData.isDefault);
+    const [project] = await db
+      .insert(projects)
+      .values({ ...projectData, isDefault: Boolean(projectData.isDefault) })
+      .returning();
+
+    if (shouldRequestDefault) {
+      await this.setDefaultProject(project.addressId, project.id);
+      return { ...project, isDefault: true };
+    }
+
+    const existingDefault = await db
+      .select({ count: sql<number>`COUNT(*)`.as("count") })
+      .from(projects)
+      .where(and(eq(projects.addressId, project.addressId), eq(projects.isDefault, true)));
+
+    if (!existingDefault[0] || existingDefault[0].count === 0) {
+      await this.setDefaultProject(project.addressId, project.id);
+      return { ...project, isDefault: true };
+    }
+
     return project;
   }
 
   async updateProject(id: string, projectData: Partial<InsertProject>): Promise<Project> {
+    const { isDefault, ...rest } = projectData;
     const [project] = await db
       .update(projects)
-      .set({ ...projectData, updatedAt: new Date() })
+      .set({ ...rest, updatedAt: new Date() })
       .where(eq(projects.id, id))
       .returning();
+
+    if (isDefault) {
+      await this.setDefaultProject(project.addressId, project.id);
+      project.isDefault = true;
+    }
     return project;
   }
 
   async deleteProject(id: string): Promise<void> {
+    const project = await this.getProject(id);
+    if (!project) {
+      return;
+    }
+
     await db.delete(projects).where(eq(projects.id, id));
+
+    if (project.isDefault) {
+      const [nextProject] = await db
+        .select()
+        .from(projects)
+        .where(eq(projects.addressId, project.addressId))
+        .orderBy(desc(projects.isDefault), desc(projects.createdAt))
+        .limit(1);
+
+      if (nextProject) {
+        await this.setDefaultProject(nextProject.addressId, nextProject.id);
+      }
+    }
+  }
+
+  async setDefaultProject(addressId: string, projectId: string): Promise<void> {
+    await db.transaction(async (tx) => {
+      await tx
+        .update(projects)
+        .set({ isDefault: false, updatedAt: new Date() })
+        .where(eq(projects.addressId, addressId));
+
+      await tx
+        .update(projects)
+        .set({ isDefault: true, updatedAt: new Date() })
+        .where(eq(projects.id, projectId));
+    });
   }
 
   // Phase operations
@@ -829,8 +909,43 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(floorplanRooms).where(eq(floorplanRooms.projectId, projectId));
   }
 
+  async getAddressFloorplanRooms(addressId: string): Promise<FloorplanRoom[]> {
+    return db
+      .select()
+      .from(floorplanRooms)
+      .where(and(eq(floorplanRooms.addressId, addressId), isNull(floorplanRooms.projectId)));
+  }
+
+  async deleteFloorplanRoomsByProjectId(projectId: string): Promise<void> {
+    await db.delete(floorplanRooms).where(eq(floorplanRooms.projectId, projectId));
+  }
+
+  async cloneAddressFloorplanRoomsToProject(addressId: string, projectId: string): Promise<void> {
+    const rooms = await this.getAddressFloorplanRooms(addressId);
+    if (!rooms.length) {
+      return;
+    }
+
+    await db
+      .insert(floorplanRooms)
+      .values(
+        rooms.map((room) => ({
+          addressId,
+          projectId,
+          name: room.name,
+          x: room.x,
+          y: room.y,
+          polygon: room.polygon,
+          color: room.color,
+        })),
+      );
+  }
+
   async createFloorplanRoom(roomData: InsertFloorplanRoom): Promise<FloorplanRoom> {
-    const [room] = await db.insert(floorplanRooms).values(roomData).returning();
+    const [room] = await db
+      .insert(floorplanRooms)
+      .values({ ...roomData, projectId: roomData.projectId ?? null })
+      .returning();
     return room;
   }
 
@@ -845,6 +960,23 @@ export class DatabaseStorage implements IStorage {
 
   async deleteFloorplanRoom(id: string): Promise<void> {
     await db.delete(floorplanRooms).where(eq(floorplanRooms.id, id));
+  }
+
+  async getFloorplanAssetsByAddress(addressId: string): Promise<FloorplanAsset[]> {
+    return db
+      .select()
+      .from(floorplanAssets)
+      .where(eq(floorplanAssets.addressId, addressId))
+      .orderBy(desc(floorplanAssets.createdAt));
+  }
+
+  async createFloorplanAsset(assetData: InsertFloorplanAsset): Promise<FloorplanAsset> {
+    const [asset] = await db.insert(floorplanAssets).values(assetData).returning();
+    return asset;
+  }
+
+  async deleteFloorplanAsset(id: string): Promise<void> {
+    await db.delete(floorplanAssets).where(eq(floorplanAssets.id, id));
   }
 
   // Cost item operations
