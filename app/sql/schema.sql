@@ -181,6 +181,7 @@ CREATE TABLE IF NOT EXISTS task_rooms (
   id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
   task_id TEXT NOT NULL,
   room_id TEXT NOT NULL,
+  created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE,
   FOREIGN KEY (room_id) REFERENCES floorplan_rooms(id) ON DELETE CASCADE
 );
@@ -188,8 +189,9 @@ CREATE TABLE IF NOT EXISTS task_rooms (
 CREATE TABLE IF NOT EXISTS task_photos (
   id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
   task_id TEXT NOT NULL,
-  url TEXT NOT NULL,
+  photo_url TEXT NOT NULL,
   caption TEXT,
+  "order" INTEGER NOT NULL DEFAULT 0,
   created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE
 );
@@ -197,13 +199,18 @@ CREATE TABLE IF NOT EXISTS task_photos (
 CREATE TABLE IF NOT EXISTS task_costs (
   id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
   task_id TEXT NOT NULL,
-  description TEXT,
   amount REAL NOT NULL DEFAULT 0,
+  description TEXT,
   paid_date TEXT,
   receipt_urls TEXT,
-  FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE
+  vendor_id TEXT,
+  created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+  updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+  FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE,
+  FOREIGN KEY (vendor_id) REFERENCES vendors(id) ON DELETE SET NULL
 );
 CREATE INDEX IF NOT EXISTS idx_task_costs_task_id ON task_costs(task_id);
+CREATE INDEX IF NOT EXISTS idx_task_costs_vendor_id ON task_costs(vendor_id);
 
 CREATE TABLE IF NOT EXISTS floorplan_assets (
   id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
@@ -226,9 +233,12 @@ CREATE TABLE IF NOT EXISTS ideas (
   title TEXT NOT NULL,
   description TEXT,
   status TEXT NOT NULL DEFAULT 'pending',
+  image_urls TEXT,
   estimated_cost REAL NOT NULL DEFAULT 0,
+  actual_cost REAL DEFAULT 0,
   created_by_id TEXT NOT NULL,
   verified INTEGER NOT NULL DEFAULT 0,
+  is_public INTEGER NOT NULL DEFAULT 0,
   created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
@@ -254,8 +264,10 @@ CREATE TABLE IF NOT EXISTS cost_items (
   phase_id TEXT NOT NULL,
   category TEXT NOT NULL,
   description TEXT,
-  amount REAL NOT NULL DEFAULT 0,
+  estimated_cost REAL NOT NULL DEFAULT 0,
+  actual_cost REAL DEFAULT 0,
   created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+  updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   FOREIGN KEY (phase_id) REFERENCES phases(id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_cost_items_phase_id ON cost_items(phase_id);
@@ -354,6 +366,7 @@ CREATE TABLE IF NOT EXISTS idea_vendors (
   id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
   idea_id TEXT NOT NULL,
   vendor_id TEXT NOT NULL,
+  created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   FOREIGN KEY (idea_id) REFERENCES ideas(id) ON DELETE CASCADE,
   FOREIGN KEY (vendor_id) REFERENCES vendors(id) ON DELETE CASCADE,
   UNIQUE (idea_id, vendor_id)
