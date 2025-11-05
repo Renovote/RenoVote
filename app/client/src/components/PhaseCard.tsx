@@ -3,11 +3,12 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { StatusBadge, type Status } from "./StatusBadge";
+import { CostBreakdown } from "./CostBreakdown";
 import { ProgressBar } from "./ProgressBar";
 import { MoreVertical, DollarSign, Trash2, Edit, Globe, Lock, Settings } from "lucide-react";
 import { usePreviewMode } from "@/contexts/PreviewModeContext";
 import { useQuery } from "@tanstack/react-query";
-import type { Phase, PhaseVisibilityOverride, Idea } from "@shared/drizzle-schema";
+import type { Phase, PhaseVisibilityOverride, Idea, CostItem } from "@shared/drizzle-schema";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -78,11 +79,11 @@ export function PhaseCard({
     enabled: !!id,
   });
   
-  const actualCost = phaseIdeas?.reduce((sum, idea) => sum + Number(idea.actualCost || 0), 0) || 0;
-  const isOverBudget = actualCost > estimatedCost;
+  const ideaActualCost = phaseIdeas?.reduce((sum, idea) => sum + Number(idea.actualCost || 0), 0) || 0;
   const [showDeleteAlert, setShowDeleteAlert] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showBulkPublicAlert, setShowBulkPublicAlert] = useState(false);
+  const [showBudgetDialog, setShowBudgetDialog] = useState(false);
   const [formData, setFormData] = useState({
     name: title,
     description: description || "",
@@ -99,6 +100,26 @@ export function PhaseCard({
     enabled: !!id && inPreviewMode,
   });
 
+  const { data: costItems, isLoading: loadingCostItems } = useQuery<CostItem[]>({
+    queryKey: ["/api/phases", id, "cost-items"],
+    enabled: Boolean(showBudgetDialog && id),
+  });
+
+  const costBreakdownItems =
+    costItems?.map((item) => ({
+      category: item.category,
+      estimated: Number(item.estimatedCost ?? 0),
+      actual: Number(item.actualCost ?? 0),
+      receiptUrls: item.receiptUrls ?? [],
+      description: item.description ?? undefined,
+    })) ?? [];
+
+  const detailedEstimatedTotal = costBreakdownItems.reduce((sum, item) => sum + item.estimated, 0);
+  const detailedActualTotal = costBreakdownItems.reduce((sum, item) => sum + item.actual, 0);
+
+  const displayEstimated = costBreakdownItems.length > 0 ? detailedEstimatedTotal : Number(estimatedCost);
+  const displayActual = costBreakdownItems.length > 0 ? detailedActualTotal : ideaActualCost;
+  const isOverBudget = displayActual > displayEstimated;
 
   const deletePhaseMutation = useMutation({
     mutationFn: async () => {
@@ -325,24 +346,60 @@ export function PhaseCard({
                 <div className="text-sm">
                   <span className="text-muted-foreground">Budget: </span>
                   <span className="font-mono font-semibold" data-testid="text-estimated-cost">
-                    ${estimatedCost.toLocaleString()}
+                    ${displayEstimated.toLocaleString()}
                   </span>
                 </div>
               </div>
 
-              <div className="text-sm">
-                <span className="text-muted-foreground">Spent: </span>
-                <span
-                  className={`font-mono font-semibold ${isOverBudget ? "text-destructive" : "text-chart-3"}`}
-                  data-testid="text-actual-cost"
-                >
-                  ${actualCost.toLocaleString()}
+              <div className="flex flex-col items-start sm:items-end gap-1 text-sm">
+                <span>
+                  <span className="text-muted-foreground">Spent: </span>
+                  <span
+                    className={`font-mono font-semibold ${isOverBudget ? "text-destructive" : "text-chart-3"}`}
+                    data-testid="text-actual-cost"
+                  >
+                    ${displayActual.toLocaleString()}
+                  </span>
                 </span>
+                {id && (
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="px-0"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowBudgetDialog(true);
+                    }}
+                    data-testid={`button-phase-budget-${id}`}
+                  >
+                    View breakdown
+                  </Button>
+                )}
               </div>
             </div>
           )}
         </CardContent>
-      </Card>
+    </Card>
+
+    <Dialog open={showBudgetDialog} onOpenChange={setShowBudgetDialog}>
+      <DialogContent className="sm:max-w-[520px]">
+        <DialogHeader>
+          <DialogTitle>Budget Breakdown</DialogTitle>
+          <DialogDescription>
+            View detailed estimated and actual costs for {title}.
+          </DialogDescription>
+        </DialogHeader>
+          {loadingCostItems ? (
+            <div className="py-6 text-sm text-muted-foreground">Loading cost items…</div>
+          ) : costBreakdownItems.length > 0 ? (
+            <CostBreakdown items={costBreakdownItems} title={title} showReceipts />
+          ) : (
+            <div className="py-6 text-sm text-muted-foreground">
+              No detailed cost items recorded for this phase yet.
+            </div>
+          )}
+      </DialogContent>
+    </Dialog>
 
     <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
       <DialogContent className="sm:max-w-[525px]">
