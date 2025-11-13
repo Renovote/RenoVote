@@ -1,0 +1,12 @@
+# Client layer quick reference
+- Vite + React 18 SPA bootstrapped from `src/main.tsx`; global providers (React Query, auth, address/project context, tooltips) are composed in `src/App.tsx`.
+- Routing uses Wouter (`<Switch>/<Route>`) with sidebar navigation defined alongside page components; ensure new routes update the `menuItems` array.
+- Data fetching is centralised through `src/lib/queryClient.ts`, which defines `apiRequest`, a cache-busting `getQueryFn`, and a shared `QueryClient` instance.
+- Authentication state lives in `src/hooks/useAuth.ts`; it queries `/api/session/status` then `/api/auth/user`, and exposes `logout` that clears related caches.
+- Context providers:
+  - `contexts/AddressContext.tsx` loads addresses and picks a default/current address.
+  - `contexts/ProjectContext.tsx` queries projects scoped to the selected address, persists the active project to `localStorage`, and exposes mutators like `setDefaultProject`.
+  - `contexts/PreviewModeContext.tsx` flags whether the UI is rendering a public preview.
+- UI building blocks are under `src/components/`. Shadcn-derived primitives live in `components/ui`, while feature composites (dashboards, dialogs, floorplan viewer, etc.) sit alongside.
+- Page-level containers live in `src/pages`. Each page mostly orchestrates context/query data and composes shared components, keeping heavy business logic in hooks/components.
+- Shared types are imported from `@shared/drizzle-schema` via the Vite alias `@` (set in `tsconfig.json` / `vite.config.ts`).
