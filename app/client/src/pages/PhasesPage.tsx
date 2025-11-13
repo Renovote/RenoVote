@@ -8,10 +8,13 @@ import type { Phase } from "@shared/drizzle-schema";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";
 import { AddPhaseDialog } from "@/components/AddPhaseDialog";
 import { useProject } from "@/contexts/ProjectContext";
+import { PageChecklist } from "@/components/PageChecklist";
+import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 
 export default function PhasesPage() {
   const { user } = useAuth();
   const { currentProject, isLoading: loadingProjects } = useProject();
+  const checklist = PAGE_CHECKLISTS.PhasesPage;
 
   const { data: phases, isLoading: loadingPhases } = useQuery<Phase[]>({
     queryKey: ["/api/projects", currentProject?.id, "phases"],
@@ -36,6 +39,12 @@ export default function PhasesPage() {
 
   return (
     <div className="p-6">
+      <PageChecklist
+        intent={checklist.intent}
+        items={checklist.todos}
+        todoTitle={checklist.title}
+        className={checklist.className}
+      />
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-bold" data-testid="text-page-title">Phases</h1>
         {currentProject && hasPhases && <AddPhaseDialog projectId={currentProject.id} />}

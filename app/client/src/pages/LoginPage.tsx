@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Loader2, LogIn } from "lucide-react";
+import { PageChecklist } from "@/components/PageChecklist";
+import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 
 interface AuthPayload {
   email: string;
@@ -19,6 +21,7 @@ export default function LoginPage(): JSX.Element {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [location] = useLocation();
+  const checklist = PAGE_CHECKLISTS.LoginPage;
 
   const { redirectTo, projectId } = useMemo(() => {
     const [, search = ""] = location.split("?");
@@ -63,81 +66,89 @@ export default function LoginPage(): JSX.Element {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-muted/40 px-4">
-      <Card className="w-full max-w-md shadow-lg border">
-        <CardHeader className="space-y-2">
-          <CardTitle className="text-2xl font-semibold text-center">
-            Welcome Back
-          </CardTitle>
-          <CardDescription className="text-center">
-            Sign in with the email address that received your project invitation.
-          </CardDescription>
-        </CardHeader>
+    <div className="min-h-screen flex items-center justify-center bg-muted/40 px-4 py-10">
+      <div className="w-full max-w-md space-y-6">
+        <PageChecklist
+          intent={checklist.intent}
+          items={checklist.todos}
+          todoTitle={checklist.title}
+          className={checklist.className}
+        />
+        <Card className="w-full shadow-lg border">
+          <CardHeader className="space-y-2">
+            <CardTitle className="text-2xl font-semibold text-center">
+              Welcome Back
+            </CardTitle>
+            <CardDescription className="text-center">
+              Sign in with the email address that received your project invitation.
+            </CardDescription>
+          </CardHeader>
 
-        <CardContent>
-          <form className="space-y-4" onSubmit={handleSubmit}>
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="you@example.com"
-                required
-                disabled={mutation.isPending}
-              />
-            </div>
+          <CardContent>
+            <form className="space-y-4" onSubmit={handleSubmit}>
+              <div className="space-y-2">
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="you@example.com"
+                  required
+                  disabled={mutation.isPending}
+                />
+              </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="••••••••"
-                required
-                disabled={mutation.isPending}
-                minLength={8}
-              />
-            </div>
+              <div className="space-y-2">
+                <Label htmlFor="password">Password</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder="••••••••"
+                  required
+                  disabled={mutation.isPending}
+                  minLength={8}
+                />
+              </div>
 
-            {mutation.isError && (
-              <Alert variant="destructive">
-                <AlertDescription>
-                  {(mutation.error as Error)?.message ??
-                    "Something went wrong. Please try again."}
-                </AlertDescription>
-              </Alert>
-            )}
-
-            <Button
-              type="submit"
-              className="w-full gap-2"
-              disabled={mutation.isPending}
-            >
-              {mutation.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <LogIn className="h-4 w-4" />
+              {mutation.isError && (
+                <Alert variant="destructive">
+                  <AlertDescription>
+                    {(mutation.error as Error)?.message ??
+                      "Something went wrong. Please try again."}
+                  </AlertDescription>
+                </Alert>
               )}
-              Sign In
-            </Button>
-          </form>
-        </CardContent>
 
-        <CardFooter className="flex flex-col gap-4 text-sm text-muted-foreground">
-          <p className="text-center">
-            Need access? Ask a project owner to send you an invitation email.
-          </p>
-          <p className="text-center text-xs text-muted-foreground/80">
-            By continuing, you agree to our terms of service and privacy policy.
-          </p>
-        </CardFooter>
-      </Card>
+              <Button
+                type="submit"
+                className="w-full gap-2"
+                disabled={mutation.isPending}
+              >
+                {mutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <LogIn className="h-4 w-4" />
+                )}
+                Sign In
+              </Button>
+            </form>
+          </CardContent>
+
+          <CardFooter className="flex flex-col gap-4 text-sm text-muted-foreground">
+            <p className="text-center">
+              Need access? Ask a project owner to send you an invitation email.
+            </p>
+            <p className="text-center text-xs text-muted-foreground/80">
+              By continuing, you agree to our terms of service and privacy policy.
+            </p>
+          </CardFooter>
+        </Card>
+      </div>
     </div>
   );
 }

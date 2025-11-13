@@ -1,10 +1,19 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { AlertCircle } from "lucide-react";
+import { PageChecklist } from "@/components/PageChecklist";
+import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 
 export default function NotFound() {
+  const checklist = PAGE_CHECKLISTS.NotFound;
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-gray-50">
-      <Card className="w-full max-w-md mx-4">
+    <div className="min-h-screen w-full flex flex-col items-center justify-center bg-gray-50 px-4 py-10 gap-6">
+      <PageChecklist
+        intent={checklist.intent}
+        items={checklist.todos}
+        todoTitle={checklist.title}
+        className={checklist.className}
+      />
+      <Card className="w-full max-w-md">
         <CardContent className="pt-6">
           <div className="flex mb-4 gap-2">
             <AlertCircle className="h-8 w-8 text-red-500" />

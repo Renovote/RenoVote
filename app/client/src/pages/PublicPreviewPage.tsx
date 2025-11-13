@@ -11,11 +11,14 @@ import { useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { ProjectsManagementPanel } from "@/components/ProjectsManagementPanel";
 import { ensureArray } from "@/lib/utils";
+import { PageChecklist } from "@/components/PageChecklist";
+import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 
 export default function PublicPreviewPage() {
   const { user } = useAuth();
   const { currentAddressId } = useAddress();
   const [projectsManagementOpen, setProjectsManagementOpen] = useState(false);
+  const checklist = PAGE_CHECKLISTS.PublicPreviewPage;
 
   const projectsQueryKey = currentAddressId 
     ? [`/api/projects?addressId=${currentAddressId}`] 
@@ -43,8 +46,16 @@ export default function PublicPreviewPage() {
 
   if (loadingProjects || !user) {
     return (
-      <div className="flex h-full w-full items-center justify-center p-6">
-        <Skeleton className="h-32 w-32 rounded-lg" />
+      <div className="p-6 space-y-6">
+        <PageChecklist
+          intent={checklist.intent}
+          items={checklist.todos}
+          todoTitle={checklist.title}
+          className={checklist.className}
+        />
+        <div className="flex h-full w-full items-center justify-center">
+          <Skeleton className="h-32 w-32 rounded-lg" />
+        </div>
       </div>
     );
   }
@@ -52,6 +63,12 @@ export default function PublicPreviewPage() {
   if (!currentAddressId) {
     return (
       <div className="p-6 bg-background">
+        <PageChecklist
+          intent={checklist.intent}
+          items={checklist.todos}
+          todoTitle={checklist.title}
+          className={checklist.className}
+        />
         <div className="text-center py-12 text-muted-foreground">
           <h2 className="text-xl font-semibold mb-2">No Address Selected</h2>
           <p>Please select an address to preview the public showcase.</p>
@@ -63,6 +80,12 @@ export default function PublicPreviewPage() {
   if (projectList.length === 0) {
     return (
       <div className="p-6 bg-background">
+        <PageChecklist
+          intent={checklist.intent}
+          items={checklist.todos}
+          todoTitle={checklist.title}
+          className={checklist.className}
+        />
         <div className="text-center py-12 text-muted-foreground">
           <h2 className="text-xl font-semibold mb-2">No Project Found</h2>
           <p className="mb-4">Create your first renovation project to get started!</p>
@@ -82,6 +105,14 @@ export default function PublicPreviewPage() {
   if (!hasPublicProjects) {
     return (
       <div className="relative h-full w-full">
+        <div className="absolute left-1/2 top-4 z-50 w-full max-w-3xl -translate-x-1/2">
+          <PageChecklist
+            intent={checklist.intent}
+            items={checklist.todos}
+            todoTitle={checklist.title}
+            className={checklist.className}
+          />
+        </div>
         {/* Grayed out preview in background */}
         <div className="absolute inset-0 opacity-20 pointer-events-none">
           <PublishPreviewOverlay projectId={projectList[0].id} phases={ensureArray(phases)} ideas={ensureArray(ideas)} />
@@ -128,7 +159,13 @@ export default function PublicPreviewPage() {
   }
 
   return (
-    <div className="h-full w-full">
+    <div className="h-full w-full space-y-6 p-6">
+      <PageChecklist
+        intent={checklist.intent}
+        items={checklist.todos}
+        todoTitle={checklist.title}
+        className={checklist.className}
+      />
       <PublishPreviewOverlay projectId={currentProject.id} phases={ensureArray(phases)} ideas={ensureArray(ideas)} />
     </div>
   );

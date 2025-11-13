@@ -20,6 +20,8 @@ import type { Phase, Task, TaskCost, Idea } from "@shared/drizzle-schema";
 import type { FloorplanSummary } from "@/types/floorplan";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";
 import { Checkbox } from "@/components/ui/checkbox";
+import { PageChecklist } from "@/components/PageChecklist";
+import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 
 export default function TasksPage() {
   const [addTaskDialogOpen, setAddTaskDialogOpen] = useState(false);
@@ -83,6 +85,7 @@ export default function TasksPage() {
   const rooms = floorplanRoomSummary?.rooms ?? [];
   const taskList = tasks ?? [];
   const hasTasks = taskList.length > 0;
+  const checklist = PAGE_CHECKLISTS.TasksPage;
 
   const createTaskMutation = useMutation({
     mutationFn: async (data: { name: string; description: string; phaseId: string; projectId: string; status: string; startDate?: string; endDate?: string; ideaIds: string[] }) => {
@@ -283,12 +286,20 @@ export default function TasksPage() {
 
   if (loadingProjects) {
     return (
-      <div className="p-6 space-y-4">
-        <Skeleton className="h-8 w-32" />
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-64" />
-          ))}
+      <div className="p-6 space-y-6">
+        <PageChecklist
+          intent={checklist.intent}
+          items={checklist.todos}
+          todoTitle={checklist.title}
+          className={checklist.className}
+        />
+        <div className="space-y-4">
+          <Skeleton className="h-8 w-32" />
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {[1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-64" />
+            ))}
+          </div>
         </div>
       </div>
     );
@@ -296,19 +307,33 @@ export default function TasksPage() {
 
   if (loadingTasks) {
     return (
-      <div className="p-6 space-y-4">
-        <Skeleton className="h-8 w-32" />
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-64" />
-          ))}
+      <div className="p-6 space-y-6">
+        <PageChecklist
+          intent={checklist.intent}
+          items={checklist.todos}
+          todoTitle={checklist.title}
+          className={checklist.className}
+        />
+        <div className="space-y-4">
+          <Skeleton className="h-8 w-32" />
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {[1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-64" />
+            ))}
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="p-6">
+    <div className="p-6 space-y-6">
+      <PageChecklist
+        intent={checklist.intent}
+        items={checklist.todos}
+        todoTitle={checklist.title}
+        className={checklist.className}
+      />
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-bold" data-testid="text-page-title">Tasks</h1>
         {currentProject && hasTasks && (

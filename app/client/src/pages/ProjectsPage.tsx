@@ -23,6 +23,8 @@ import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useProject } from "@/contexts/ProjectContext";
+import { PageChecklist } from "@/components/PageChecklist";
+import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 
 export default function ProjectsPage() {
   const { user } = useAuth();
@@ -31,6 +33,7 @@ export default function ProjectsPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const { setDefaultProject } = useProject();
+  const checklist = PAGE_CHECKLISTS.ProjectsPage;
 
   // Fetch projects for the selected address
   const projectsQueryKey = currentAddressId 
@@ -178,6 +181,12 @@ export default function ProjectsPage() {
 
   return (
     <div className="p-6 bg-background space-y-6">
+      <PageChecklist
+        intent={checklist.intent}
+        items={checklist.todos}
+        todoTitle={checklist.title}
+        className={checklist.className}
+      />
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold">Projects</h1>

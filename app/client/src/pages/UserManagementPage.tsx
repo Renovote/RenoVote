@@ -13,6 +13,8 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Users, Mail, Shield, Eye, FileEdit, Trash2, RefreshCw, X, UserPlus } from "lucide-react";
 import type { Project, ProjectMemberWithUser, ProjectInvitation, User } from "@shared/drizzle-schema";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";
+import { PageChecklist } from "@/components/PageChecklist";
+import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 
 export default function UserManagementPage() {
   const { toast } = useToast();
@@ -20,6 +22,7 @@ export default function UserManagementPage() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<"viewer" | "collaborator" | "manager" | "owner">("viewer");
   const [isInviteDialogOpen, setIsInviteDialogOpen] = useState(false);
+  const checklist = PAGE_CHECKLISTS.UserManagementPage;
 
   // Fetch current user
   const { data: currentUser } = useQuery<User>({
@@ -198,14 +201,20 @@ export default function UserManagementPage() {
 
   if (!selectedProjectId || !selectedProject) {
     return (
-      <div className="flex items-center justify-center h-full">
+      <div className="flex h-full flex-col items-center justify-center gap-6 p-6">
+        <PageChecklist
+          intent={checklist.intent}
+          items={checklist.todos}
+          todoTitle={checklist.title}
+          className={checklist.className}
+        />
         <Card>
           <CardHeader>
             <CardTitle>No Project Found</CardTitle>
             <CardDescription className="mb-4">Create your first renovation project to get started!</CardDescription>
           </CardHeader>
           <CardContent className="flex justify-center">
-            <CreateProjectDialog 
+            <CreateProjectDialog
               trigger={
                 <Button data-testid="button-create-first-project">
                   <UserPlus className="h-4 w-4 mr-2" />
@@ -221,6 +230,12 @@ export default function UserManagementPage() {
 
   return (
     <div className="flex flex-col gap-6 p-6" data-testid="page-user-management">
+      <PageChecklist
+        intent={checklist.intent}
+        items={checklist.todos}
+        todoTitle={checklist.title}
+        className={checklist.className}
+      />
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold">User Management</h1>

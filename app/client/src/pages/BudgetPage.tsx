@@ -15,12 +15,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { ensureArray, normalizeCostItems, toNumberOrZero } from "@/lib/utils";
+import { CostBreakdown } from "@/components/CostBreakdown";
+import { PageChecklist } from "@/components/PageChecklist";
+import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 
 export default function BudgetPage() {
   const { currentProject, isLoading: loadingProjects } = useProject();
   const [selectedPhase, setSelectedPhase] = useState<Phase | null>(null);
+  const checklist = PAGE_CHECKLISTS.BudgetPage;
 
   const { data: phases, isLoading: loadingPhases } = useQuery<Phase[]>({
     queryKey: ["/api/projects", currentProject?.id, "phases"],
@@ -51,6 +54,12 @@ export default function BudgetPage() {
 
   return (
     <div className="p-6 bg-background space-y-6">
+      <PageChecklist
+        intent={checklist.intent}
+        items={checklist.todos}
+        todoTitle={checklist.title}
+        className={checklist.className}
+      />
       <div>
         <h1 className="text-3xl font-bold">Budget Analysis</h1>
         <p className="text-muted-foreground">Track costs across all phases</p>

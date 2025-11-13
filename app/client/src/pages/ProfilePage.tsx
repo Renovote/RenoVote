@@ -14,6 +14,8 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Pencil } from "lucide-react";
 import { z } from "zod";
 import { AddressesCard } from "@/components/profile/AddressesCard";
+import { PageChecklist } from "@/components/PageChecklist";
+import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 
 const userUpdateSchema = z.object({
   firstName: z.string().min(1, "First name is required"),
@@ -24,6 +26,7 @@ export default function ProfilePage() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [editingUser, setEditingUser] = useState(false);
+  const checklist = PAGE_CHECKLISTS.ProfilePage;
 
   const userForm = useForm<z.infer<typeof userUpdateSchema>>({
     resolver: zodResolver(userUpdateSchema),
@@ -61,6 +64,12 @@ export default function ProfilePage() {
   return (
     <div className="container mx-auto p-6 max-w-4xl">
       <div className="space-y-6">
+        <PageChecklist
+          intent={checklist.intent}
+          items={checklist.todos}
+          todoTitle={checklist.title}
+          className={checklist.className}
+        />
         <Card>
           <CardHeader>
             <CardTitle>Profile Information</CardTitle>
