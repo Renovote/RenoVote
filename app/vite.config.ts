@@ -42,6 +42,9 @@ export default defineConfig({
       "@": path.resolve(rootDir, "client", "src"),
       "@shared": path.resolve(rootDir, "shared"),
     },
-    environmentMatchGlobs: [["tests/**", "jsdom"]],
+    environmentMatchGlobs: [
+      ["client/tests/**", "jsdom"],
+      ["tests/**", "jsdom"],
+    ],
   },
 });
