@@ -10,6 +10,7 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { SAMPLE_ASSETS } from "@shared/sample-assets";
+import { resolveObjectStorageConfig } from "../shared/objectStorageConfig";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const assetsRoot = path.resolve(__dirname);
@@ -123,27 +124,25 @@ async function waitForObjectStorage(
 }
 
 function buildS3Client() {
-  const endpoint = process.env.R2_ENDPOINT ?? process.env.SEAWEEDFS_S3_ENDPOINT;
-  const accessKeyId =
-    process.env.R2_ACCESS_KEY_ID ?? process.env.SEAWEEDFS_ACCESS_KEY;
-  const secretAccessKey =
-    process.env.R2_SECRET_ACCESS_KEY ?? process.env.SEAWEEDFS_SECRET_KEY;
-  const region = process.env.SEAWEEDFS_REGION ?? "us-east-1";
+  const config = resolveObjectStorageConfig();
 
-  if (!endpoint || !accessKeyId || !secretAccessKey) {
+  if (!config.endpoint) {
     throw new Error(
-      "Missing object storage configuration. Ensure R2_* or SEAWEEDFS_* environment variables are set.",
+      "Missing object storage endpoint. Ensure R2_ENDPOINT, SEAWEEDFS_S3_ENDPOINT, or OBJECT_STORAGE_ENDPOINT is set.",
+    );
+  }
+
+  if (!config.credentials) {
+    throw new Error(
+      "Missing object storage credentials. Provide access and secret keys directly or embed them in the connection string.",
     );
   }
 
   return new S3Client({
-    endpoint,
-    region,
+    endpoint: config.endpoint,
+    region: config.region,
     forcePathStyle: true,
-    credentials: {
-      accessKeyId,
-      secretAccessKey,
-    },
+    credentials: config.credentials,
   });
 }
 
