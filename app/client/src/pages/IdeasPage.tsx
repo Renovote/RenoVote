@@ -1,11 +1,11 @@
-import { IdeaCard } from "@/components/IdeaCard";
-import { AddIdeaDialog } from "@/components/AddIdeaDialog";
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useAuth } from "@/hooks/useAuth";
 import { useLocation } from "wouter";
 import type { Phase, Idea } from "@shared/drizzle-schema";
 import type { FloorplanSummary } from "@/types/floorplan";
+import { IdeaCard } from "@/components/IdeaCard";
+import { AddIdeaDialog } from "@/components/AddIdeaDialog";
+import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";

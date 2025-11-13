@@ -34,4 +34,14 @@ export default defineConfig({
   ssr: {
     noExternal: ["better-auth"],
   },
+  test: {
+    globals: true,
+    setupFiles: [path.resolve(rootDir, "client", "tests", "setup.ts")],
+    css: true,
+    alias: {
+      "@": path.resolve(rootDir, "client", "src"),
+      "@shared": path.resolve(rootDir, "shared"),
+    },
+    environmentMatchGlobs: [["tests/**", "jsdom"]],
+  },
 });
