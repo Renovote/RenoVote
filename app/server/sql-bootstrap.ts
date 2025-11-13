@@ -7,6 +7,400 @@ import { seedSampleAssets } from "../sql/seed-assets";
 import { users, projects } from "@shared/drizzle-schema";
 import { eq } from "drizzle-orm";
 
+const TRUE_STRINGS = new Set(["1", "true", "yes", "on"]);
+const FALSE_STRINGS = new Set(["0", "false", "no", "off"]);
+
+function coerceBoolean(value: unknown, fallback: boolean): boolean {
+  if (typeof value === "boolean") {
+    return value;
+  }
+  if (typeof value === "number") {
+    return value !== 0;
+  }
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    if (TRUE_STRINGS.has(normalized)) {
+      return true;
+    }
+    if (FALSE_STRINGS.has(normalized)) {
+      return false;
+    }
+  }
+  return fallback;
+}
+
+function coerceNullableBoolean(value: unknown): boolean | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  return coerceBoolean(value, false);
+}
+
+function toSqliteBool(value: boolean | null): number | null {
+  if (value === null) {
+    return null;
+  }
+  return value ? 1 : 0;
+}
+
+function parseJsonObject(raw: unknown): Record<string, unknown> {
+  if (typeof raw !== "string") {
+    return {};
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object") {
+      return parsed as Record<string, unknown>;
+    }
+    return {};
+  } catch {
+    return {};
+  }
+}
+
+async function sqliteTableHasColumn(table: string, column: string): Promise<boolean> {
+  if (!connections.libsql) {
+    return false;
+  }
+  const result = await connections.libsql.execute(`PRAGMA table_info('${table}')`);
+  return result.rows.some((row: Record<string, unknown>) => row?.name === column);
+}
+
+async function runSqliteTransaction(handler: () => Promise<void>): Promise<void> {
+  if (!connections.libsql) {
+    return;
+  }
+
+  const isNoTransactionError = (error: unknown): boolean => {
+    const message = (error as Error | undefined)?.message ?? "";
+    return /no transaction/i.test(message);
+  };
+
+  let began = false;
+  try {
+    await connections.libsql.execute("BEGIN");
+    began = true;
+  } catch (error) {
+    // If BEGIN fails because a transaction is already active, rethrow.
+    if (!isNoTransactionError(error)) {
+      throw error;
+    }
+  }
+
+  try {
+    await handler();
+    if (began) {
+      try {
+        await connections.libsql.execute("COMMIT");
+        began = false;
+      } catch (commitError) {
+        if (!isNoTransactionError(commitError)) {
+          throw commitError;
+        }
+      }
+    }
+  } catch (error) {
+    if (began) {
+      try {
+        await connections.libsql.execute("ROLLBACK");
+      } catch (rollbackError) {
+        if (!isNoTransactionError(rollbackError)) {
+          throw rollbackError;
+        }
+      }
+    }
+    throw error;
+  }
+}
+
+async function migrateSqliteProjectVisibilitySettings(): Promise<void> {
+  if (!connections.libsql) {
+    return;
+  }
+  const hasColumn = await sqliteTableHasColumn("project_visibility_settings", "default_new_items_public");
+  if (hasColumn) {
+    return;
+  }
+
+  await runSqliteTransaction(async () => {
+    await connections.libsql!.execute(
+      "ALTER TABLE project_visibility_settings RENAME TO project_visibility_settings__old",
+    );
+    await connections.libsql!.execute(`
+      CREATE TABLE project_visibility_settings (
+        id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+        project_id TEXT NOT NULL UNIQUE,
+        default_new_items_public INTEGER NOT NULL DEFAULT 0,
+        show_prices_public INTEGER NOT NULL DEFAULT 1,
+        show_progress_public INTEGER NOT NULL DEFAULT 1,
+        show_dates_public INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+        updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+      )
+    `);
+
+    const existing = await connections.libsql!.execute(
+      "SELECT id, project_id, visibility_settings, created_at, updated_at FROM project_visibility_settings__old",
+    );
+
+    for (const row of existing.rows as Array<Record<string, unknown>>) {
+      const settings = parseJsonObject(row["visibility_settings"]);
+      const createdAt = row["created_at"] ?? new Date().toISOString();
+      const updatedAt = row["updated_at"] ?? createdAt;
+      await connections.libsql!.execute({
+        sql: `INSERT INTO project_visibility_settings
+          (id, project_id, default_new_items_public, show_prices_public, show_progress_public, show_dates_public, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          row["id"],
+          row["project_id"],
+          toSqliteBool(coerceBoolean(settings["defaultNewItemsPublic"], false)),
+          toSqliteBool(coerceBoolean(settings["showPricesPublic"] ?? settings["showPrices"], true)),
+          toSqliteBool(coerceBoolean(settings["showProgressPublic"] ?? settings["showProgress"], true)),
+          toSqliteBool(coerceBoolean(settings["showDatesPublic"] ?? settings["showDates"], true)),
+          createdAt,
+          updatedAt,
+        ],
+      });
+    }
+
+    await connections.libsql!.execute("DROP TABLE project_visibility_settings__old");
+  });
+}
+
+async function migrateSqliteVisibilityOverrides(): Promise<void> {
+  if (!connections.libsql) {
+    return;
+  }
+
+  const migratePhase = async () => {
+    const hasColumn = await sqliteTableHasColumn("phase_visibility_overrides", "show_price");
+    if (hasColumn) {
+      return;
+    }
+    await runSqliteTransaction(async () => {
+      await connections.libsql!.execute("ALTER TABLE phase_visibility_overrides RENAME TO phase_visibility_overrides__old");
+      await connections.libsql!.execute(`
+        CREATE TABLE phase_visibility_overrides (
+          id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+          phase_id TEXT NOT NULL UNIQUE,
+          show_price INTEGER,
+          show_progress INTEGER,
+          show_dates INTEGER,
+          created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+          updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+          FOREIGN KEY (phase_id) REFERENCES phases(id) ON DELETE CASCADE
+        )
+      `);
+      const existing = await connections.libsql!.execute(
+        "SELECT id, phase_id, phase_overrides, created_at, updated_at FROM phase_visibility_overrides__old",
+      );
+      for (const row of existing.rows as Array<Record<string, unknown>>) {
+        const overrides = parseJsonObject(row["phase_overrides"]);
+        const createdAt = row["created_at"] ?? new Date().toISOString();
+        const updatedAt = row["updated_at"] ?? createdAt;
+        await connections.libsql!.execute({
+          sql: `INSERT INTO phase_visibility_overrides
+            (id, phase_id, show_price, show_progress, show_dates, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          args: [
+            row["id"],
+            row["phase_id"],
+            toSqliteBool(coerceNullableBoolean(overrides["showPrice"] ?? overrides["show_price"])),
+            toSqliteBool(coerceNullableBoolean(overrides["showProgress"] ?? overrides["show_progress"])),
+            toSqliteBool(coerceNullableBoolean(overrides["showDates"] ?? overrides["show_dates"])),
+            createdAt,
+            updatedAt,
+          ],
+        });
+      }
+      await connections.libsql!.execute("DROP TABLE phase_visibility_overrides__old");
+    });
+  };
+
+  const migrateTask = async () => {
+    const hasColumn = await sqliteTableHasColumn("task_visibility_overrides", "show_price");
+    if (hasColumn) {
+      return;
+    }
+    await runSqliteTransaction(async () => {
+      await connections.libsql!.execute("ALTER TABLE task_visibility_overrides RENAME TO task_visibility_overrides__old");
+      await connections.libsql!.execute(`
+        CREATE TABLE task_visibility_overrides (
+          id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+          task_id TEXT NOT NULL UNIQUE,
+          show_price INTEGER,
+          show_progress INTEGER,
+          show_dates INTEGER,
+          created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+          updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+          FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE
+        )
+      `);
+      const existing = await connections.libsql!.execute(
+        "SELECT id, task_id, task_overrides, created_at, updated_at FROM task_visibility_overrides__old",
+      );
+      for (const row of existing.rows as Array<Record<string, unknown>>) {
+        const overrides = parseJsonObject(row["task_overrides"]);
+        const createdAt = row["created_at"] ?? new Date().toISOString();
+        const updatedAt = row["updated_at"] ?? createdAt;
+        await connections.libsql!.execute({
+          sql: `INSERT INTO task_visibility_overrides
+            (id, task_id, show_price, show_progress, show_dates, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          args: [
+            row["id"],
+            row["task_id"],
+            toSqliteBool(coerceNullableBoolean(overrides["showPrice"] ?? overrides["show_price"])),
+            toSqliteBool(coerceNullableBoolean(overrides["showProgress"] ?? overrides["show_progress"])),
+            toSqliteBool(coerceNullableBoolean(overrides["showDates"] ?? overrides["show_dates"])),
+            createdAt,
+            updatedAt,
+          ],
+        });
+      }
+      await connections.libsql!.execute("DROP TABLE task_visibility_overrides__old");
+    });
+  };
+
+  const migrateIdea = async () => {
+    const hasColumn = await sqliteTableHasColumn("idea_visibility_overrides", "show_price");
+    if (hasColumn) {
+      return;
+    }
+    await runSqliteTransaction(async () => {
+      await connections.libsql!.execute("ALTER TABLE idea_visibility_overrides RENAME TO idea_visibility_overrides__old");
+      await connections.libsql!.execute(`
+        CREATE TABLE idea_visibility_overrides (
+          id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+          idea_id TEXT NOT NULL UNIQUE,
+          show_price INTEGER,
+          created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+          updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+          FOREIGN KEY (idea_id) REFERENCES ideas(id) ON DELETE CASCADE
+        )
+      `);
+      const existing = await connections.libsql!.execute(
+        "SELECT id, idea_id, idea_overrides, created_at, updated_at FROM idea_visibility_overrides__old",
+      );
+      for (const row of existing.rows as Array<Record<string, unknown>>) {
+        const overrides = parseJsonObject(row["idea_overrides"]);
+        const createdAt = row["created_at"] ?? new Date().toISOString();
+        const updatedAt = row["updated_at"] ?? createdAt;
+        await connections.libsql!.execute({
+          sql: `INSERT INTO idea_visibility_overrides
+            (id, idea_id, show_price, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?)`,
+          args: [
+            row["id"],
+            row["idea_id"],
+            toSqliteBool(coerceNullableBoolean(overrides["showPrice"] ?? overrides["show_price"])),
+            createdAt,
+            updatedAt,
+          ],
+        });
+      }
+      await connections.libsql!.execute("DROP TABLE idea_visibility_overrides__old");
+    });
+  };
+
+  await migratePhase();
+  await migrateTask();
+  await migrateIdea();
+}
+
+function isMissingColumnError(error: unknown, column: string): boolean {
+  const message = (error as Error | undefined)?.message?.toLowerCase() ?? "";
+  return message.includes(`column "${column.toLowerCase()}" does not exist`);
+}
+
+async function migratePostgresVisibilityTables(): Promise<void> {
+  if (!connections.pgPool) {
+    return;
+  }
+
+  await connections.pgPool.query(`
+    ALTER TABLE project_visibility_settings
+      ADD COLUMN IF NOT EXISTS default_new_items_public BOOLEAN NOT NULL DEFAULT FALSE,
+      ADD COLUMN IF NOT EXISTS show_prices_public BOOLEAN NOT NULL DEFAULT TRUE,
+      ADD COLUMN IF NOT EXISTS show_progress_public BOOLEAN NOT NULL DEFAULT TRUE,
+      ADD COLUMN IF NOT EXISTS show_dates_public BOOLEAN NOT NULL DEFAULT TRUE
+  `);
+
+  try {
+    await connections.pgPool.query(`
+      UPDATE project_visibility_settings
+      SET
+        default_new_items_public = COALESCE((visibility_settings::jsonb ->> 'defaultNewItemsPublic')::BOOLEAN, default_new_items_public),
+        show_prices_public = COALESCE((visibility_settings::jsonb ->> 'showPricesPublic')::BOOLEAN, show_prices_public),
+        show_progress_public = COALESCE((visibility_settings::jsonb ->> 'showProgressPublic')::BOOLEAN, show_progress_public),
+        show_dates_public = COALESCE((visibility_settings::jsonb ->> 'showDatesPublic')::BOOLEAN, show_dates_public)
+      WHERE visibility_settings IS NOT NULL
+    `);
+    await connections.pgPool.query("ALTER TABLE project_visibility_settings DROP COLUMN IF EXISTS visibility_settings");
+  } catch (error) {
+    if (!isMissingColumnError(error, "visibility_settings")) {
+      throw error;
+    }
+  }
+
+  const overrideTables = [
+    {
+      name: "phase_visibility_overrides",
+      legacy: "phase_overrides",
+      steps: [
+        { column: "show_price", key: "showPrice" },
+        { column: "show_progress", key: "showProgress" },
+        { column: "show_dates", key: "showDates" },
+      ],
+    },
+    {
+      name: "task_visibility_overrides",
+      legacy: "task_overrides",
+      steps: [
+        { column: "show_price", key: "showPrice" },
+        { column: "show_progress", key: "showProgress" },
+        { column: "show_dates", key: "showDates" },
+      ],
+    },
+    {
+      name: "idea_visibility_overrides",
+      legacy: "idea_overrides",
+      steps: [{ column: "show_price", key: "showPrice" }],
+    },
+  ] as const;
+
+  for (const table of overrideTables) {
+    const columnSql = table.steps
+      .map((step) => `ADD COLUMN IF NOT EXISTS ${step.column} BOOLEAN`)
+      .join(",\n        ");
+    await connections.pgPool.query(`
+      ALTER TABLE ${table.name}
+        ${columnSql}
+    `);
+    try {
+      const setClauses = table.steps
+        .map(
+          (step) =>
+            `${step.column} = COALESCE((${table.legacy}::jsonb ->> '${step.key}')::BOOLEAN, ${step.column})`,
+        )
+        .join(",\n        ");
+      await connections.pgPool.query(`
+        UPDATE ${table.name}
+        SET
+          ${setClauses}
+        WHERE ${table.legacy} IS NOT NULL
+      `);
+      await connections.pgPool.query(`ALTER TABLE ${table.name} DROP COLUMN IF EXISTS ${table.legacy}`);
+    } catch (error) {
+      if (!isMissingColumnError(error, table.legacy)) {
+        throw error;
+      }
+    }
+  }
+}
+
 async function applySchema() {
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const schemaPath = path.resolve(__dirname, "../sql/schema.sql");
@@ -79,6 +473,8 @@ async function applySchema() {
         }
       }
     }
+    await migrateSqliteProjectVisibilitySettings();
+    await migrateSqliteVisibilityOverrides();
     await connections.libsql.execute(
       "UPDATE published_versions SET phases = COALESCE(phases, '[]'), tasks = COALESCE(tasks, '[]'), ideas = COALESCE(ideas, '[]'), visibility_settings = COALESCE(visibility_settings, '{}'), phase_overrides = COALESCE(phase_overrides, '{}'), task_overrides = COALESCE(task_overrides, '{}'), idea_overrides = COALESCE(idea_overrides, '{}'), is_snapshot = COALESCE(is_snapshot, 0), is_latest_published = COALESCE(is_latest_published, 0), version_number = COALESCE(version_number, 1)",
     );
@@ -108,6 +504,7 @@ async function applySchema() {
     for (const alter of postgresAlterStatements) {
       await connections.pgPool.query(alter);
     }
+    await migratePostgresVisibilityTables();
     await connections.pgPool.query(
       "UPDATE published_versions SET phases = COALESCE(phases, '[]'::jsonb), tasks = COALESCE(tasks, '[]'::jsonb), ideas = COALESCE(ideas, '[]'::jsonb), visibility_settings = COALESCE(visibility_settings, '{}'::jsonb), phase_overrides = COALESCE(phase_overrides, '{}'::jsonb), task_overrides = COALESCE(task_overrides, '{}'::jsonb), idea_overrides = COALESCE(idea_overrides, '{}'::jsonb), is_snapshot = COALESCE(is_snapshot, FALSE), is_latest_published = COALESCE(is_latest_published, FALSE), version_number = COALESCE(version_number, 1)",
     );

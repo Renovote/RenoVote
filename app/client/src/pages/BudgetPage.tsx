@@ -16,7 +16,6 @@ import {
 } from "@/components/ui/dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ensureArray, normalizeCostItems, toNumberOrZero } from "@/lib/utils";
-import { CostBreakdown } from "@/components/CostBreakdown";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 
