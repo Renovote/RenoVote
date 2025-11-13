@@ -347,12 +347,14 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
     <div className="min-h-screen bg-background">
       <PublicHeader projectId={projectId} />
 
-      <PageChecklist
-        intent={checklist.intent}
-        items={checklist.todos}
-        todoTitle={checklist.title}
-        className={checklist.className}
-      />
+      {inPreviewMode && (
+        <PageChecklist
+          intent={checklist.intent}
+          items={checklist.todos}
+          todoTitle={checklist.title}
+          className={checklist.className}
+        />
+      )}
 
       {/* Hero Section */}
       <section className="relative h-[60vh] flex items-center justify-center overflow-hidden mt-16">
