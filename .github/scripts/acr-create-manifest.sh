@@ -1,5 +1,5 @@
 #!/bin/sh
-set -euo pipefail
+set -eu
 
 if command -v apk >/dev/null 2>&1; then
   apk add --no-cache docker-cli >/dev/null
