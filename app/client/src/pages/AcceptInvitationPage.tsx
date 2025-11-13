@@ -38,7 +38,8 @@ export default function AcceptInvitationPage(): JSX.Element {
 
   const token = useMemo(() => {
     const [, search = ""] = location.split("?");
-    const params = new URLSearchParams(search);
+    const querySource = search || window.location.search.replace(/^\?/, "");
+    const params = new URLSearchParams(querySource);
     return params.get("token") ?? "";
   }, [location]);
 

@@ -20,6 +20,7 @@ import {
   type User,
   type Vendor,
 } from "@shared/drizzle-schema";
+import type { FloorplanAsset, FloorplanSummary } from "@/types/floorplan";
 import { getSampleAssetUrl } from "./sampleAssets";
 
 interface TestInvitationDetails {
@@ -65,6 +66,7 @@ interface MutableTestData {
   ideaVendors: IdeaVendor[];
   vendors: Vendor[];
   floorplanRooms: FloorplanRoom[];
+  floorplanAssets: FloorplanAsset[];
   visibilitySettings: ProjectVisibilitySettings[];
   phaseOverrides: PhaseVisibilityOverride[];
   ideaOverrides: IdeaVisibilityOverride[];
@@ -390,6 +392,27 @@ const sampleFloorplanRooms: FloorplanRoom[] = [
     color: "#a855f7",
     phaseId: finishingPhaseId,
     createdAt: baseDate,
+  },
+];
+
+const sampleFloorplanAssets: FloorplanAsset[] = [
+  {
+    id: "asset-loft-shared",
+    addressId,
+    projectId: null,
+    uploadedBy: demoUser.id,
+    label: "Heritage Loft Shared Plan",
+    url: getSampleAssetUrl("floorplanLoft"),
+    createdAt: baseDate.toISOString(),
+  },
+  {
+    id: "asset-loft-kitchen",
+    addressId,
+    projectId: heritageProjectId,
+    uploadedBy: demoUser.id,
+    label: "Kitchen Renovation Layout",
+    url: getSampleAssetUrl("floorplanLoft"),
+    createdAt: baseDate.toISOString(),
   },
 ];
 
@@ -726,6 +749,7 @@ const initialState: MutableTestData = {
   ideaVendors: sampleIdeaVendors,
   vendors: sampleVendors,
   floorplanRooms: sampleFloorplanRooms,
+  floorplanAssets: sampleFloorplanAssets,
   visibilitySettings: sampleVisibilitySettings,
   phaseOverrides: samplePhaseOverrides,
   ideaOverrides: sampleIdeaOverrides,
@@ -752,6 +776,28 @@ function ensureVisibilitySettings(projectId: string): ProjectVisibilitySettings 
     mutableState.visibilitySettings.push(settings);
   }
   return settings;
+}
+
+function buildFloorplanSummary(project: Project): FloorplanSummary {
+  const address = mutableState.addresses.find((item) => item.id === project.addressId);
+  const projectRooms = mutableState.floorplanRooms.filter((room) => room.projectId === project.id);
+  const addressRooms = mutableState.floorplanRooms.filter((room) => room.addressId === project.addressId);
+  const resolvedRooms = project.useAddressFloorplan ? addressRooms : projectRooms;
+
+  return {
+    scope: project.useAddressFloorplan ? "address" : "project",
+    rooms: resolvedRooms,
+    useAddressFloorplan: project.useAddressFloorplan,
+    addressId: project.addressId,
+    projectId: project.id,
+    addressFloorplanUrl: address?.floorplanUrl ?? null,
+    projectFloorplanUrl: project.floorplanUrl ?? null,
+    effectiveFloorplanUrl: project.useAddressFloorplan
+      ? address?.floorplanUrl ?? null
+      : project.floorplanUrl ?? address?.floorplanUrl ?? null,
+    addressRoomCount: addressRooms.length,
+    projectRoomCount: projectRooms.length,
+  } satisfies FloorplanSummary;
 }
 
 function jsonResponse(body: unknown, init?: ResponseInit): Response {
@@ -847,6 +893,11 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
 
     if (!address) {
       return notFoundResponse("Address not found");
+    }
+
+    if (method === "GET" && suffix === "/floorplans") {
+      const assets = mutableState.floorplanAssets.filter((asset) => asset.addressId === addressId);
+      return jsonResponse(serialize(assets));
     }
 
     if (method === "PATCH" && suffix === "") {
@@ -1025,10 +1076,9 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
     }
 
     if (method === "GET" && suffix === "/floorplan-rooms") {
-      const rooms = mutableState.floorplanRooms.filter(
-        (room) => room.projectId === projectId,
-      );
-      return jsonResponse(serialize(rooms));
+      const project = getProject(projectId);
+      if (!project) return notFoundResponse("Project not found");
+      return jsonResponse(serialize(buildFloorplanSummary(project)));
     }
 
     if (method === "GET" && suffix === "/visibility-settings") {
@@ -1264,6 +1314,65 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
           mutableState.projectMembers.splice(index, 1);
         }
         return noContentResponse();
+      }
+    }
+  }
+
+  const showcaseMatch = pathname.match(/^\/api\/showcase\/([^/]+)(.*)$/);
+  if (showcaseMatch) {
+    const projectId = showcaseMatch[1];
+    const suffix = showcaseMatch[2] ?? "";
+    const project = getProject(projectId);
+
+    if (!project || !project.isPublic) {
+      return notFoundResponse("Project not found");
+    }
+
+    if (method === "GET") {
+      const resourcePath = suffix.replace(/^\/+/, "");
+
+      if (!resourcePath) {
+        return jsonResponse(serialize(project));
+      }
+
+      const [resource] = resourcePath.split("/");
+
+      if (resource === "phases") {
+        const phases = mutableState.phases.filter(
+          (phase) => phase.projectId === projectId && phase.isPublic,
+        );
+        return jsonResponse(serialize(phases));
+      }
+
+      if (resource === "ideas") {
+        const ideas = mutableState.ideas
+          .filter((idea) => idea.projectId === projectId && idea.isPublic)
+          .map((idea) => ({
+            ...idea,
+            votes: mutableState.ideaVotes.find((vote) => vote.ideaId === idea.id)?.total ?? 0,
+          }));
+        return jsonResponse(serialize(ideas));
+      }
+
+      if (resource === "tasks") {
+        const tasks = mutableState.tasks.filter(
+          (task) => task.projectId === projectId && task.isPublic,
+        );
+        return jsonResponse(serialize(tasks));
+      }
+
+      if (resource === "cost-items") {
+        const publicPhaseIds = new Set(
+          mutableState.phases
+            .filter((phase) => phase.projectId === projectId && phase.isPublic)
+            .map((phase) => phase.id),
+        );
+        const costItems = mutableState.costItems.filter((item) => publicPhaseIds.has(item.phaseId));
+        return jsonResponse(serialize(costItems));
+      }
+
+      if (resource === "floorplan-rooms") {
+        return jsonResponse(serialize(buildFloorplanSummary(project)));
       }
     }
   }
@@ -1540,28 +1649,6 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
         mutableState.vendors.splice(index, 1);
       }
       return noContentResponse();
-    }
-  }
-
-  const showcaseMatch = pathname.match(/^\/api\/showcase\/([^/]+)\/([^/]+)/);
-  if (showcaseMatch) {
-    const projectId = showcaseMatch[1];
-    const resource = showcaseMatch[2];
-    if (resource === "phases") {
-      const phases = mutableState.phases.filter((phase) => phase.projectId === projectId && phase.isPublic);
-      return jsonResponse(serialize(phases));
-    }
-    if (resource === "ideas") {
-      const ideas = mutableState.ideas.filter((idea) => idea.projectId === projectId && idea.isPublic);
-      const enriched = ideas.map((idea) => ({
-        ...idea,
-        votes: mutableState.ideaVotes.find((vote) => vote.ideaId === idea.id)?.total ?? 0,
-      }));
-      return jsonResponse(serialize(enriched));
-    }
-    if (resource === "floorplan-rooms") {
-      const rooms = mutableState.floorplanRooms.filter((room) => room.projectId === projectId);
-      return jsonResponse(serialize(rooms));
     }
   }
 

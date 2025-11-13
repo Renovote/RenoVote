@@ -44,7 +44,7 @@ export function PublishPreviewOverlay({ projectId, phases, ideas }: PublishPrevi
             onEditIdea: handleEditIdea,
           }}
         >
-          <LandingPage />
+          <LandingPage projectId={projectId} />
         </PreviewModeContext.Provider>
       </div>
 
