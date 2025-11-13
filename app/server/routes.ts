@@ -12,6 +12,7 @@ import {
   auth,
   markDevFallbackDisabled,
 } from "./auth";
+import { resolveObjectStorageConfig } from "../shared/objectStorageConfig";
 import { fromNodeHeaders } from "better-auth/node";
 import { randomBytes } from "crypto";
 import { 
@@ -53,14 +54,25 @@ import axios from "axios";
 import * as cheerio from "cheerio";
 import { seedSampleProjectContent } from "./sampleProjectContent";
 
+const objectStorageConfig = resolveObjectStorageConfig();
+
+if (!objectStorageConfig.endpoint) {
+  throw new Error(
+    "Object storage endpoint is not configured. Set R2_ENDPOINT, SEAWEEDFS_S3_ENDPOINT, or OBJECT_STORAGE_ENDPOINT.",
+  );
+}
+
+if (!objectStorageConfig.credentials) {
+  throw new Error(
+    "Object storage credentials are not configured. Set the appropriate access and secret keys.",
+  );
+}
+
 const s3Client = new S3Client({
-  region: "auto",
-  endpoint: process.env.R2_ENDPOINT,
-  credentials: {
-    accessKeyId: process.env.R2_ACCESS_KEY_ID!,
-    secretAccessKey: process.env.R2_SECRET_ACCESS_KEY!,
-  },
+  endpoint: objectStorageConfig.endpoint,
+  region: objectStorageConfig.region,
   forcePathStyle: true,
+  credentials: objectStorageConfig.credentials,
 });
 
 const moduleDir = path.dirname(fileURLToPath(import.meta.url));
@@ -115,7 +127,10 @@ const objectStoragePrefix = (
   .replace(/\/+$/, "");
 
 const publicStorageBase = (
-  process.env.R2_PUBLIC_URL ?? process.env.SEAWEEDFS_S3_ENDPOINT ?? ""
+  process.env.R2_PUBLIC_URL ??
+  process.env.SEAWEEDFS_PUBLIC_URL ??
+  objectStorageConfig.endpoint ??
+  ""
 ).replace(/\/$/, "");
 
 const assetProxyBase = (process.env.ASSET_PROXY_BASE_URL ?? "").replace(/\/$/, "");
