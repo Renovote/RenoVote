@@ -24,6 +24,41 @@ export const SAMPLE_ASSETS = {
     relativePath: "generated_images/idea-living-room.png",
     contentType: "image/png",
   },
+  floorplanLoft: {
+    objectKey: "floorplans/heritage-loft.png",
+    relativePath: "generated_images/floorplan-heritage-loft.png",
+    contentType: "image/png",
+  },
+  taskLayoutSketch: {
+    objectKey: "tasks/layout-sketch.png",
+    relativePath: "generated_images/task-layout-sketch.png",
+    contentType: "image/png",
+  },
+  taskElectrical: {
+    objectKey: "tasks/electrical-progress.png",
+    relativePath: "generated_images/task-electrical-progress.png",
+    contentType: "image/png",
+  },
+  ideaBacksplash: {
+    objectKey: "ideas/backsplash.png",
+    relativePath: "generated_images/idea-backsplash.png",
+    contentType: "image/png",
+  },
+  ideaBanquette: {
+    objectKey: "ideas/banquette.png",
+    relativePath: "generated_images/idea-banquette.png",
+    contentType: "image/png",
+  },
+  vendorArtisanLogo: {
+    objectKey: "vendors/artisan-logo.png",
+    relativePath: "generated_images/vendor-artisan-logo.png",
+    contentType: "image/png",
+  },
+  vendorLightingLogo: {
+    objectKey: "vendors/lighting-logo.png",
+    relativePath: "generated_images/vendor-lighting-logo.png",
+    contentType: "image/png",
+  },
 } as const;
 
 export type SampleAssetKey = keyof typeof SAMPLE_ASSETS;

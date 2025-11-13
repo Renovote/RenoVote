@@ -4,6 +4,7 @@ import type { Project } from "@shared/drizzle-schema";
 import { useAuth } from "@/hooks/useAuth";
 import { useAddress } from "@/contexts/AddressContext";
 import { apiRequest } from "@/lib/queryClient";
+import { isTestModeEnabled } from "@/lib/testMode";
 
 interface ProjectContextValue {
   projects: Project[] | undefined;
@@ -13,6 +14,7 @@ interface ProjectContextValue {
   setCurrentProjectId: (projectId: string | null) => void;
   refetchProjects: () => void;
   setDefaultProject: (projectId: string) => Promise<void>;
+  isTestMode: boolean;
 }
 
 const ProjectContext = createContext<ProjectContextValue | undefined>(undefined);
@@ -29,6 +31,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const { currentAddressId } = useAddress();
   const { user } = useAuth();
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const testMode = isTestModeEnabled();
 
   const projectsQueryKey = currentAddressId
     ? [`/api/projects?addressId=${currentAddressId}`]
@@ -121,6 +124,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       await refetch();
       setCurrentProjectId(projectId);
     },
+    isTestMode: testMode,
   };
 
   return <ProjectContext.Provider value={value}>{children}</ProjectContext.Provider>;

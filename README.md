@@ -84,6 +84,17 @@ bun run dev
 
 Ensure `sqld` and SeaweedFS are running locally, or adjust `.env` to target external services.
 
+## Fixture-driven onboarding (TEST_MODE)
+
+You can explore the RenovateHub experience without provisioning databases or storage by enabling the fixture-powered test mode.
+
+1. Export `TEST_MODE=true` (and optionally `VITE_TEST_MODE=true` for the Vite client) before starting the server. Alternatively, append `?testMode=1` to any app URL to opt in per-session.
+2. Start the stack as usual (`docker compose up --build` or `bun run dev`). The server skips database bootstrapping while test mode is active.
+3. Navigate to `http://localhost:5000/login?testMode=1` and sign in with any email/password pair—the client short-circuits API calls to deterministic fixtures that hydrate addresses, projects, phases, tasks, ideas, and vendors.
+4. Sample imagery is served from `/assets/...` using the entries defined in `shared/sample-assets.ts`, so the UI renders with predictable thumbnails and diagrams.
+
+When the browser console logs `RenoVote running in TEST_MODE`, you are using the stubbed data pipeline. Remove the query parameter or unset `TEST_MODE` to return to the full backend experience.
+
 ## Environment Variables
 
 See `template.env` for the full list. Key entries:

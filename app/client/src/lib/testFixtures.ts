@@ -1,0 +1,1599 @@
+import {
+  type Address,
+  type CostItem,
+  type DraftSnapshot,
+  type FloorplanRoom,
+  type Idea,
+  type IdeaVisibilityOverride,
+  type IdeaVendor,
+  type Phase,
+  type PhaseVisibilityOverride,
+  type Project,
+  type ProjectInvitation,
+  type ProjectMemberWithUser,
+  type ProjectVisibilitySettings,
+  type PublishedVersion,
+  type Task,
+  type TaskCost,
+  type TaskPhoto,
+  type TaskRoom,
+  type User,
+  type Vendor,
+} from "@shared/drizzle-schema";
+import { getSampleAssetUrl } from "./sampleAssets";
+
+interface TestInvitationDetails {
+  token: string;
+  email: string;
+  role: string;
+  projectId: string;
+  projectName: string;
+  expiresAt: string;
+  invitedBy: string | null;
+}
+
+interface TestVoteSummary {
+  ideaId: string;
+  total: number;
+}
+
+interface TestPublicProject {
+  id: string;
+  name: string;
+  description: string | null;
+  ownerId: string;
+  ownerFirstName: string | null;
+  ownerLastName: string | null;
+  publishedAt: string;
+}
+
+interface MutableTestData {
+  user: User;
+  addresses: Address[];
+  projects: Project[];
+  projectMembers: ProjectMemberWithUser[];
+  invitations: ProjectInvitation[];
+  invitationDetails: TestInvitationDetails[];
+  phases: Phase[];
+  costItems: CostItem[];
+  tasks: Task[];
+  taskRooms: TaskRoom[];
+  taskPhotos: TaskPhoto[];
+  taskCosts: TaskCost[];
+  ideas: Idea[];
+  ideaVotes: TestVoteSummary[];
+  ideaVendors: IdeaVendor[];
+  vendors: Vendor[];
+  floorplanRooms: FloorplanRoom[];
+  visibilitySettings: ProjectVisibilitySettings[];
+  phaseOverrides: PhaseVisibilityOverride[];
+  ideaOverrides: IdeaVisibilityOverride[];
+  publishedVersions: PublishedVersion[];
+  draftSnapshots: DraftSnapshot[];
+  publicProjects: TestPublicProject[];
+}
+
+function daysFrom(base: Date, offset: number): Date {
+  const clone = new Date(base);
+  clone.setDate(clone.getDate() + offset);
+  return clone;
+}
+
+function isoFrom(base: Date, offset: number): string {
+  return daysFrom(base, offset).toISOString();
+}
+
+const baseDate = new Date("2024-02-01T15:30:00.000Z");
+
+function generateId(prefix: string): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return `${prefix}-${crypto.randomUUID()}`;
+  }
+  return `${prefix}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+const demoUser: User = {
+  id: "user-demo-001",
+  email: "avery.stone@example.com",
+  name: "Avery Stone",
+  firstName: "Avery",
+  lastName: "Stone",
+  emailVerified: true,
+  profileImageUrl: null,
+  createdAt: baseDate,
+  updatedAt: baseDate,
+};
+
+const addressId = "addr-heritage-loft";
+const secondAddressId = "addr-lake-house";
+
+const sampleAddresses: Address[] = [
+  {
+    id: addressId,
+    userId: demoUser.id,
+    name: "Heritage Loft",
+    street: "1207 NW Glisan St",
+    city: "Portland",
+    state: "OR",
+    zipCode: "97209",
+    country: "United States",
+    isDefault: true,
+    isPublic: true,
+    floorplanUrl: getSampleAssetUrl("floorplanLoft"),
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+  {
+    id: secondAddressId,
+    userId: demoUser.id,
+    name: "Lake Cottage",
+    street: "88 Shoreline Ave",
+    city: "Sandpoint",
+    state: "ID",
+    zipCode: "83864",
+    country: "United States",
+    isDefault: false,
+    isPublic: false,
+    floorplanUrl: null,
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+];
+
+const heritageProjectId = "proj-heritage-kitchen";
+const loftRefreshProjectId = "proj-heritage-refresh";
+const cottageProjectId = "proj-cottage-exterior";
+
+const sampleProjects: Project[] = [
+  {
+    id: heritageProjectId,
+    addressId,
+    ownerId: demoUser.id,
+    name: "Historic Loft Kitchen",
+    description: "Transform the loft kitchen with warm oak cabinetry and brass fixtures.",
+    floorplanUrl: null,
+    useAddressFloorplan: true,
+    isDefault: true,
+    isPublic: true,
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+  {
+    id: loftRefreshProjectId,
+    addressId,
+    ownerId: demoUser.id,
+    name: "Loft Lighting Refresh",
+    description: "Layered lighting plan to highlight exposed brick and new artwork.",
+    floorplanUrl: null,
+    useAddressFloorplan: true,
+    isDefault: false,
+    isPublic: false,
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+  {
+    id: cottageProjectId,
+    addressId: secondAddressId,
+    ownerId: demoUser.id,
+    name: "Lake Cottage Exterior",
+    description: "Upgrade siding, windows, and outdoor living zones for the cottage.",
+    floorplanUrl: null,
+    useAddressFloorplan: true,
+    isDefault: true,
+    isPublic: false,
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+];
+
+const planningPhaseId = "phase-planning";
+const roughInPhaseId = "phase-rough-in";
+const finishingPhaseId = "phase-finishing";
+
+const samplePhases: Phase[] = [
+  {
+    id: planningPhaseId,
+    projectId: heritageProjectId,
+    name: "Planning & Design",
+    description: "Define concept palette and finalize cabinet elevations.",
+    status: "in_progress",
+    progress: 55,
+    estimatedCost: "25000",
+    order: 1,
+    startDate: daysFrom(baseDate, -45),
+    endDate: daysFrom(baseDate, -7),
+    isPublic: true,
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+  {
+    id: roughInPhaseId,
+    projectId: heritageProjectId,
+    name: "Structural & Rough-In",
+    description: "Address electrical and plumbing updates before finishes.",
+    status: "in_progress",
+    progress: 40,
+    estimatedCost: "48000",
+    order: 2,
+    startDate: daysFrom(baseDate, -6),
+    endDate: daysFrom(baseDate, 28),
+    isPublic: true,
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+  {
+    id: finishingPhaseId,
+    projectId: heritageProjectId,
+    name: "Finishing & Styling",
+    description: "Install cabinetry, lighting, and custom banquette seating.",
+    status: "pending",
+    progress: 0,
+    estimatedCost: "32000",
+    order: 3,
+    startDate: daysFrom(baseDate, 29),
+    endDate: daysFrom(baseDate, 60),
+    isPublic: false,
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+];
+
+const sampleCostItems: CostItem[] = [
+  {
+    id: "cost-architect",
+    phaseId: planningPhaseId,
+    category: "Architectural Fees",
+    description: "Concept drawings and layout iterations",
+    estimatedCost: "12000",
+    actualCost: "9500",
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+  {
+    id: "cost-electrical",
+    phaseId: roughInPhaseId,
+    category: "Electrical",
+    description: "Upgrade wiring and add task lighting circuits",
+    estimatedCost: "8500",
+    actualCost: "0",
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+  {
+    id: "cost-cabinetry",
+    phaseId: finishingPhaseId,
+    category: "Cabinetry",
+    description: "Custom quarter-sawn oak cabinetry",
+    estimatedCost: "18000",
+    actualCost: "0",
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+];
+
+const draftingTaskId = "task-drafting";
+const finishesTaskId = "task-finishes";
+const electricalTaskId = "task-electrical";
+const paintingTaskId = "task-painting";
+
+const sampleTasks: Task[] = [
+  {
+    id: draftingTaskId,
+    projectId: heritageProjectId,
+    phaseId: planningPhaseId,
+    name: "Measure and Draft Layout",
+    description: "Capture existing conditions and draft the new floorplan.",
+    status: "completed",
+    progress: 100,
+    startDate: daysFrom(baseDate, -50),
+    endDate: daysFrom(baseDate, -42),
+    isPublic: true,
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+  {
+    id: finishesTaskId,
+    projectId: heritageProjectId,
+    phaseId: planningPhaseId,
+    name: "Select Finish Materials",
+    description: "Source cabinetry, tile, and countertop samples.",
+    status: "in_progress",
+    progress: 60,
+    startDate: daysFrom(baseDate, -30),
+    endDate: daysFrom(baseDate, -5),
+    isPublic: true,
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+  {
+    id: electricalTaskId,
+    projectId: heritageProjectId,
+    phaseId: roughInPhaseId,
+    name: "Install Electrical Rough-In",
+    description: "Add recessed lighting and relocate appliance circuits.",
+    status: "in_progress",
+    progress: 35,
+    startDate: daysFrom(baseDate, -4),
+    endDate: daysFrom(baseDate, 10),
+    isPublic: false,
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+  {
+    id: paintingTaskId,
+    projectId: heritageProjectId,
+    phaseId: finishingPhaseId,
+    name: "Paint Accent Walls",
+    description: "Prime surfaces and apply the approved color palette.",
+    status: "pending",
+    progress: 0,
+    startDate: daysFrom(baseDate, 32),
+    endDate: daysFrom(baseDate, 45),
+    isPublic: false,
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+];
+
+const kitchenIslandRoomId = "room-kitchen-island";
+const pantryRoomId = "room-pantry";
+const diningNookRoomId = "room-dining-nook";
+
+const sampleFloorplanRooms: FloorplanRoom[] = [
+  {
+    id: kitchenIslandRoomId,
+    addressId,
+    projectId: heritageProjectId,
+    name: "Kitchen Core",
+    x: "28.4",
+    y: "36.2",
+    polygon: [
+      { x: 22, y: 30 },
+      { x: 36, y: 30 },
+      { x: 36, y: 42 },
+      { x: 22, y: 42 },
+    ],
+    color: "#f97316",
+    phaseId: roughInPhaseId,
+    createdAt: baseDate,
+  },
+  {
+    id: pantryRoomId,
+    addressId,
+    projectId: heritageProjectId,
+    name: "Hidden Pantry",
+    x: "18.2",
+    y: "28.9",
+    polygon: [
+      { x: 14, y: 24 },
+      { x: 22, y: 24 },
+      { x: 22, y: 32 },
+      { x: 14, y: 32 },
+    ],
+    color: "#22d3ee",
+    phaseId: planningPhaseId,
+    createdAt: baseDate,
+  },
+  {
+    id: diningNookRoomId,
+    addressId,
+    projectId: heritageProjectId,
+    name: "Dining Nook",
+    x: "40.5",
+    y: "30.4",
+    polygon: [
+      { x: 38, y: 24 },
+      { x: 46, y: 24 },
+      { x: 46, y: 34 },
+      { x: 38, y: 34 },
+    ],
+    color: "#a855f7",
+    phaseId: finishingPhaseId,
+    createdAt: baseDate,
+  },
+];
+
+const sampleTaskRooms: TaskRoom[] = [
+  {
+    id: "taskroom-drafting-core",
+    taskId: draftingTaskId,
+    roomId: kitchenIslandRoomId,
+    createdAt: baseDate,
+  },
+  {
+    id: "taskroom-finishes-pantry",
+    taskId: finishesTaskId,
+    roomId: pantryRoomId,
+    createdAt: baseDate,
+  },
+  {
+    id: "taskroom-electrical-core",
+    taskId: electricalTaskId,
+    roomId: kitchenIslandRoomId,
+    createdAt: baseDate,
+  },
+];
+
+const sampleTaskPhotos: TaskPhoto[] = [
+  {
+    id: "photo-layout-sketch",
+    taskId: draftingTaskId,
+    photoUrl: getSampleAssetUrl("taskLayoutSketch"),
+    caption: "Initial layout sketch exploring the island proportions.",
+    order: 1,
+    createdAt: baseDate,
+  },
+  {
+    id: "photo-electrical",
+    taskId: electricalTaskId,
+    photoUrl: getSampleAssetUrl("taskElectrical"),
+    caption: "Electricians rerouting circuits behind the brick wall.",
+    order: 1,
+    createdAt: baseDate,
+  },
+];
+
+const sampleTaskCosts: TaskCost[] = [
+  {
+    id: "taskcost-drafting",
+    taskId: draftingTaskId,
+    amount: "1200",
+    description: "As-built measurements and CAD drafting",
+    receiptUrls: [],
+    vendorId: null,
+    paidDate: daysFrom(baseDate, -48),
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+  {
+    id: "taskcost-electricians",
+    taskId: electricalTaskId,
+    amount: "6400",
+    description: "Electrical contractors rough-in labor",
+    receiptUrls: [],
+    vendorId: null,
+    paidDate: daysFrom(baseDate, 2),
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+];
+
+const kitchenIdeaId = "idea-kitchen-oak";
+const backsplashIdeaId = "idea-backsplash";
+const banquetteIdeaId = "idea-banquette";
+
+const sampleIdeas: Idea[] = [
+  {
+    id: kitchenIdeaId,
+    projectId: heritageProjectId,
+    taskId: finishesTaskId,
+    title: "Oak Cabinetry with Brass Rails",
+    description: "Custom oak cabinetry with integrated brass shelving for cookbooks.",
+    imageUrls: [getSampleAssetUrl("ideaKitchen")],
+    status: "approved",
+    verified: true,
+    estimatedCost: "18000",
+    actualCost: "0",
+    isPublic: true,
+    createdById: demoUser.id,
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+  {
+    id: backsplashIdeaId,
+    projectId: heritageProjectId,
+    taskId: finishesTaskId,
+    title: "Handmade Tile Backsplash",
+    description: "Emerald zellige tiles with staggered layout behind the range.",
+    imageUrls: [getSampleAssetUrl("ideaBacksplash")],
+    status: "in_review",
+    verified: false,
+    estimatedCost: "3200",
+    actualCost: "0",
+    isPublic: true,
+    createdById: demoUser.id,
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+  {
+    id: banquetteIdeaId,
+    projectId: heritageProjectId,
+    taskId: paintingTaskId,
+    title: "Channel-Tufted Banquette",
+    description: "Custom leather banquette wrapping the dining nook.",
+    imageUrls: [getSampleAssetUrl("ideaBanquette")],
+    status: "pending",
+    verified: false,
+    estimatedCost: "7200",
+    actualCost: "0",
+    isPublic: false,
+    createdById: demoUser.id,
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+];
+
+const sampleIdeaVotes: TestVoteSummary[] = [
+  { ideaId: kitchenIdeaId, total: 18 },
+  { ideaId: backsplashIdeaId, total: 9 },
+  { ideaId: banquetteIdeaId, total: 3 },
+];
+
+const artisanVendorId = "vendor-artisan";
+const lightingVendorId = "vendor-lighting";
+
+const sampleVendors: Vendor[] = [
+  {
+    id: artisanVendorId,
+    userId: demoUser.id,
+    projectId: heritageProjectId,
+    businessName: "Artisan Millwork Co.",
+    contactName: "Nora Patel",
+    email: "hello@artisanmillwork.co",
+    phone: "503-555-1070",
+    website: "https://artisanmillwork.example.com",
+    logoUrl: getSampleAssetUrl("vendorArtisanLogo"),
+    description: "Custom cabinetry and millwork specialists for heritage homes.",
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+  {
+    id: lightingVendorId,
+    userId: demoUser.id,
+    projectId: heritageProjectId,
+    businessName: "Beam & Glow Lighting",
+    contactName: "Marco Alvarez",
+    email: "projects@beamandglow.co",
+    phone: "503-555-8822",
+    website: "https://beamandglow.example.com",
+    logoUrl: getSampleAssetUrl("vendorLightingLogo"),
+    description: "Lighting designers crafting layered lighting schemes for modern lofts.",
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+];
+
+const sampleIdeaVendors: IdeaVendor[] = [
+  {
+    id: "ideavendor-artisan",
+    ideaId: kitchenIdeaId,
+    vendorId: artisanVendorId,
+    createdAt: baseDate,
+  },
+];
+
+const sampleVisibilitySettings: ProjectVisibilitySettings[] = [
+  {
+    id: "vis-heritage",
+    projectId: heritageProjectId,
+    defaultNewItemsPublic: true,
+    showPricesPublic: true,
+    showProgressPublic: true,
+    showDatesPublic: true,
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+];
+
+const samplePhaseOverrides: PhaseVisibilityOverride[] = [
+  {
+    id: "phaseoverride-finishing",
+    phaseId: finishingPhaseId,
+    showPrice: false,
+    showProgress: true,
+    showDates: false,
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+];
+
+const sampleIdeaOverrides: IdeaVisibilityOverride[] = [
+  {
+    id: "ideaoverride-banquette",
+    ideaId: banquetteIdeaId,
+    showPrice: false,
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+];
+
+const sampleProjectMembers: ProjectMemberWithUser[] = [
+  {
+    id: "member-owner",
+    projectId: heritageProjectId,
+    userId: demoUser.id,
+    role: "owner",
+    createdAt: baseDate,
+    updatedAt: baseDate,
+    user: {
+      id: demoUser.id,
+      email: demoUser.email,
+      name: demoUser.name,
+      firstName: demoUser.firstName,
+      lastName: demoUser.lastName,
+      profileImageUrl: demoUser.profileImageUrl,
+    },
+  },
+  {
+    id: "member-collaborator",
+    projectId: heritageProjectId,
+    userId: "user-collab-01",
+    role: "editor",
+    createdAt: baseDate,
+    updatedAt: baseDate,
+    user: {
+      id: "user-collab-01",
+      email: "collab@studioform.com",
+      name: "Jordan Lee",
+      firstName: "Jordan",
+      lastName: "Lee",
+      profileImageUrl: null,
+    },
+  },
+];
+
+const sampleInvitations: ProjectInvitation[] = [
+  {
+    id: "invite-viewer",
+    projectId: heritageProjectId,
+    email: "viewer@example.com",
+    role: "viewer",
+    status: "pending",
+    token: "invite-token-001",
+    invitedBy: demoUser.id,
+    expiresAt: daysFrom(baseDate, 14),
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+];
+
+const sampleInvitationDetails: TestInvitationDetails[] = [
+  {
+    token: "invite-token-001",
+    email: "viewer@example.com",
+    role: "Viewer",
+    projectId: heritageProjectId,
+    projectName: "Historic Loft Kitchen",
+    expiresAt: isoFrom(baseDate, 14),
+    invitedBy: demoUser.name,
+  },
+];
+
+const samplePublishedVersions: PublishedVersion[] = [
+  {
+    id: "pub-v1",
+    projectId: heritageProjectId,
+    versionNumber: 1,
+    isSnapshot: false,
+    isLatestPublished: true,
+    label: "Launch Showcase",
+    phases: samplePhases.filter((phase) => phase.isPublic),
+    tasks: sampleTasks.filter((task) => task.isPublic),
+    ideas: sampleIdeas.filter((idea) => idea.isPublic),
+    visibilitySettings: sampleVisibilitySettings[0],
+    phaseOverrides: samplePhaseOverrides,
+    taskOverrides: [],
+    ideaOverrides: sampleIdeaOverrides,
+    publishedBy: demoUser.id,
+    description: "Initial public share of the heritage loft renovation.",
+    createdAt: daysFrom(baseDate, -1),
+  },
+];
+
+const sampleDraftSnapshots: DraftSnapshot[] = [
+  {
+    id: "draft-v1",
+    projectId: heritageProjectId,
+    name: "Material Board",
+    description: "Captured selections before final procurement.",
+    savedBy: demoUser.id,
+    snapshot: {
+      phases: samplePhases,
+      ideas: sampleIdeas,
+      visibilitySettings: sampleVisibilitySettings[0],
+    },
+    createdAt: daysFrom(baseDate, -3),
+  },
+];
+
+const samplePublicProjects: TestPublicProject[] = [
+  {
+    id: heritageProjectId,
+    name: "Historic Loft Kitchen",
+    description: sampleProjects[0].description,
+    ownerId: demoUser.id,
+    ownerFirstName: demoUser.firstName,
+    ownerLastName: demoUser.lastName,
+    publishedAt: isoFrom(baseDate, -1),
+  },
+];
+
+const initialState: MutableTestData = {
+  user: demoUser,
+  addresses: sampleAddresses,
+  projects: sampleProjects,
+  projectMembers: sampleProjectMembers,
+  invitations: sampleInvitations,
+  invitationDetails: sampleInvitationDetails,
+  phases: samplePhases,
+  costItems: sampleCostItems,
+  tasks: sampleTasks,
+  taskRooms: sampleTaskRooms,
+  taskPhotos: sampleTaskPhotos,
+  taskCosts: sampleTaskCosts,
+  ideas: sampleIdeas,
+  ideaVotes: sampleIdeaVotes,
+  ideaVendors: sampleIdeaVendors,
+  vendors: sampleVendors,
+  floorplanRooms: sampleFloorplanRooms,
+  visibilitySettings: sampleVisibilitySettings,
+  phaseOverrides: samplePhaseOverrides,
+  ideaOverrides: sampleIdeaOverrides,
+  publishedVersions: samplePublishedVersions,
+  draftSnapshots: sampleDraftSnapshots,
+  publicProjects: samplePublicProjects,
+};
+
+const mutableState: MutableTestData = JSON.parse(JSON.stringify(initialState));
+
+function ensureVisibilitySettings(projectId: string): ProjectVisibilitySettings {
+  let settings = mutableState.visibilitySettings.find((item) => item.projectId === projectId);
+  if (!settings) {
+    settings = {
+      id: generateId("visibility"),
+      projectId,
+      defaultNewItemsPublic: true,
+      showPricesPublic: true,
+      showProgressPublic: true,
+      showDatesPublic: true,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    } as ProjectVisibilitySettings;
+    mutableState.visibilitySettings.push(settings);
+  }
+  return settings;
+}
+
+function jsonResponse(body: unknown, init?: ResponseInit): Response {
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+    ...init,
+  });
+}
+
+function noContentResponse(status = 204): Response {
+  return new Response(null, { status });
+}
+
+function notFoundResponse(message: string): Response {
+  return jsonResponse({ message }, { status: 404 });
+}
+
+function getProject(projectId: string): Project | undefined {
+  return mutableState.projects.find((project) => project.id === projectId);
+}
+
+function serialize<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value));
+}
+
+interface TestRequest {
+  method: string;
+  url: URL;
+  payload?: unknown;
+}
+
+export function handleTestRequest({ method, url, payload }: TestRequest): Response | null {
+  const pathname = url.pathname;
+  const searchParams = url.searchParams;
+
+  if (method === "GET" && pathname === "/api/session/status") {
+    return jsonResponse({ authenticated: true });
+  }
+
+  if (method === "GET" && pathname === "/api/auth/user") {
+    return jsonResponse(serialize(mutableState.user));
+  }
+
+  if (method === "POST" && pathname === "/api/auth/sign-out") {
+    return noContentResponse();
+  }
+
+  if (method === "GET" && pathname === "/api/addresses") {
+    return jsonResponse(serialize(mutableState.addresses));
+  }
+
+  if (method === "PATCH" && pathname === "/api/auth/user") {
+    const body = (payload ?? {}) as Record<string, any>;
+    Object.assign(mutableState.user, body, { updatedAt: new Date().toISOString() });
+    return jsonResponse(serialize(mutableState.user));
+  }
+
+  if (method === "POST" && pathname === "/api/addresses") {
+    const body = (payload ?? {}) as Record<string, any>;
+    const addressId = generateId("addr");
+    const address = {
+      id: addressId,
+      userId: body.userId ?? mutableState.user.id,
+      name: body.name ?? "New Address",
+      street: body.street ?? "",
+      city: body.city ?? "",
+      state: body.state ?? "",
+      zipCode: body.zipCode ?? "",
+      country: body.country ?? "United States",
+      isDefault: Boolean(body.isDefault),
+      isPublic: Boolean(body.isPublic ?? false),
+      floorplanUrl: body.floorplanUrl ?? getSampleAssetUrl("floorplanLoft"),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    } satisfies Partial<Address> as Address;
+
+    if (address.isDefault) {
+      mutableState.addresses.forEach((existing) => {
+        existing.isDefault = false;
+      });
+    }
+
+    mutableState.addresses.push(address);
+    return jsonResponse(serialize(address));
+  }
+
+  const addressMatch = pathname.match(/^\/api\/addresses\/([^/]+)(.*)$/);
+  if (addressMatch) {
+    const addressId = addressMatch[1];
+    const suffix = addressMatch[2];
+    const address = mutableState.addresses.find((item) => item.id === addressId);
+
+    if (!address) {
+      return notFoundResponse("Address not found");
+    }
+
+    if (method === "PATCH" && suffix === "") {
+      const body = (payload ?? {}) as Record<string, any>;
+      Object.assign(address, body, { updatedAt: new Date().toISOString() });
+      if (typeof body.isDefault === "boolean" && body.isDefault) {
+        mutableState.addresses.forEach((item) => {
+          item.isDefault = item.id === addressId;
+        });
+      }
+      return jsonResponse(serialize(address));
+    }
+
+    if (method === "DELETE" && suffix === "") {
+      const index = mutableState.addresses.findIndex((item) => item.id === addressId);
+      if (index !== -1) {
+        mutableState.addresses.splice(index, 1);
+      }
+      return noContentResponse();
+    }
+
+    if (method === "POST" && suffix === "/set-default") {
+      mutableState.addresses.forEach((item) => {
+        item.isDefault = item.id === addressId;
+      });
+      return noContentResponse();
+    }
+  }
+
+  if (method === "GET" && pathname === "/api/projects") {
+    const addressIdParam = searchParams.get("addressId");
+    let projects = mutableState.projects;
+    if (addressIdParam) {
+      projects = projects.filter((project) => project.addressId === addressIdParam);
+    }
+    return jsonResponse(serialize(projects));
+  }
+
+  if (method === "POST" && pathname === "/api/projects") {
+    const body = (payload ?? {}) as Record<string, any>;
+    const id = `proj-${Math.random().toString(36).slice(2, 10)}`;
+    const project: Project = {
+      id,
+      addressId: body.addressId,
+      ownerId: body.ownerId ?? mutableState.user.id,
+      name: body.name ?? "Untitled Project",
+      description: body.description ?? null,
+      floorplanUrl: null,
+      useAddressFloorplan: true,
+      isDefault: Boolean(body.isDefault),
+      isPublic: Boolean(body.isPublic),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    if (project.isDefault) {
+      mutableState.projects.forEach((p) => {
+        if (p.addressId === project.addressId) {
+          p.isDefault = false;
+        }
+      });
+    }
+    mutableState.projects.push(project);
+    if (project.isPublic) {
+      mutableState.publicProjects.push({
+        id: project.id,
+        name: project.name,
+        description: project.description,
+        ownerId: project.ownerId,
+        ownerFirstName: mutableState.user.firstName,
+        ownerLastName: mutableState.user.lastName,
+        publishedAt: new Date().toISOString(),
+      });
+    }
+    return jsonResponse(serialize(project));
+  }
+
+  const projectIdMatch = pathname.match(/^\/api\/projects\/([^/]+)(.*)$/);
+  if (projectIdMatch) {
+    const projectId = projectIdMatch[1];
+    const suffix = projectIdMatch[2];
+
+    if (method === "GET" && suffix === "") {
+      const project = getProject(projectId);
+      if (!project) return notFoundResponse("Project not found");
+      return jsonResponse(serialize(project));
+    }
+
+    if (method === "PATCH" && suffix === "") {
+      const project = getProject(projectId);
+      if (!project) return notFoundResponse("Project not found");
+      const body = (payload ?? {}) as Record<string, any>;
+      project.name = body.name ?? project.name;
+      project.description = body.description ?? project.description;
+      const nextPublic = body.isPublic ?? project.isPublic;
+      if (typeof body.isDefault === "boolean" && body.isDefault) {
+        mutableState.projects.forEach((p) => {
+          if (p.addressId === project.addressId) {
+            p.isDefault = false;
+          }
+        });
+        project.isDefault = true;
+      }
+      project.isPublic = nextPublic;
+      project.updatedAt = new Date();
+
+      const publicIndex = mutableState.publicProjects.findIndex((item) => item.id === project.id);
+      if (project.isPublic) {
+        const payloadProject = {
+          id: project.id,
+          name: project.name,
+          description: project.description,
+          ownerId: project.ownerId,
+          ownerFirstName: mutableState.user.firstName,
+          ownerLastName: mutableState.user.lastName,
+          publishedAt:
+            mutableState.publicProjects[publicIndex]?.publishedAt ?? new Date().toISOString(),
+        };
+        if (publicIndex === -1) {
+          mutableState.publicProjects.push(payloadProject);
+        } else {
+          mutableState.publicProjects[publicIndex] = payloadProject;
+        }
+      } else if (publicIndex !== -1) {
+        mutableState.publicProjects.splice(publicIndex, 1);
+      }
+      return jsonResponse(serialize(project));
+    }
+
+    if (method === "DELETE" && suffix === "") {
+      const index = mutableState.projects.findIndex((project) => project.id === projectId);
+      if (index === -1) return notFoundResponse("Project not found");
+      mutableState.projects.splice(index, 1);
+      return noContentResponse();
+    }
+
+    if (method === "POST" && suffix === "/set-default") {
+      const project = getProject(projectId);
+      if (!project) return notFoundResponse("Project not found");
+      mutableState.projects.forEach((p) => {
+        if (p.addressId === project.addressId) {
+          p.isDefault = p.id === projectId;
+        }
+      });
+      return noContentResponse();
+    }
+
+    if (method === "GET" && suffix === "/phases") {
+      const phases = mutableState.phases.filter((phase) => phase.projectId === projectId);
+      return jsonResponse(serialize(phases));
+    }
+
+    if (method === "GET" && suffix === "/ideas") {
+      const ideas = mutableState.ideas.filter((idea) => idea.projectId === projectId);
+      const enriched = ideas.map((idea) => ({
+        ...idea,
+        votes: mutableState.ideaVotes.find((vote) => vote.ideaId === idea.id)?.total ?? 0,
+      }));
+      return jsonResponse(serialize(enriched));
+    }
+
+    if (method === "GET" && suffix === "/verified-ideas") {
+      const ideas = mutableState.ideas.filter(
+        (idea) => idea.projectId === projectId && idea.verified,
+      );
+      return jsonResponse(serialize(ideas));
+    }
+
+    if (method === "GET" && suffix === "/tasks") {
+      const tasks = mutableState.tasks.filter((task) => task.projectId === projectId);
+      return jsonResponse(serialize(tasks));
+    }
+
+    if (method === "GET" && suffix === "/vendors") {
+      const vendors = mutableState.vendors.filter((vendor) => vendor.projectId === projectId);
+      return jsonResponse(serialize(vendors));
+    }
+
+    if (method === "GET" && suffix === "/floorplan-rooms") {
+      const rooms = mutableState.floorplanRooms.filter(
+        (room) => room.projectId === projectId,
+      );
+      return jsonResponse(serialize(rooms));
+    }
+
+    if (method === "GET" && suffix === "/visibility-settings") {
+      const settings = mutableState.visibilitySettings.find(
+        (setting) => setting.projectId === projectId,
+      );
+      if (!settings) return notFoundResponse("Visibility settings not found");
+      return jsonResponse(serialize(settings));
+    }
+
+    if (method === "PUT" && suffix === "/visibility-settings") {
+      const body = (payload ?? {}) as Record<string, any>;
+      const settings = ensureVisibilitySettings(projectId);
+      Object.assign(settings, body, { updatedAt: new Date().toISOString() });
+      return jsonResponse(serialize(settings));
+    }
+
+    if (method === "GET" && suffix === "/phase-visibility-overrides") {
+      const overrides = mutableState.phaseOverrides.filter((override) => {
+        const phase = mutableState.phases.find((p) => p.id === override.phaseId);
+        return phase?.projectId === projectId;
+      });
+      return jsonResponse(serialize(overrides));
+    }
+
+    if (method === "GET" && suffix === "/idea-visibility-overrides") {
+      const overrides = mutableState.ideaOverrides.filter((override) => {
+        const idea = mutableState.ideas.find((i) => i.id === override.ideaId);
+        return idea?.projectId === projectId;
+      });
+      return jsonResponse(serialize(overrides));
+    }
+
+    if (method === "GET" && suffix === "/published-versions") {
+      const versions = mutableState.publishedVersions.filter(
+        (version) => version.projectId === projectId,
+      );
+      return jsonResponse(serialize(versions));
+    }
+
+    if (method === "GET" && suffix === "/published-versions/latest") {
+      const versions = mutableState.publishedVersions
+        .filter((version) => version.projectId === projectId)
+        .sort((a, b) => b.versionNumber - a.versionNumber);
+      const latest = versions[0];
+      if (!latest) return notFoundResponse("No published versions yet");
+      return jsonResponse(serialize(latest));
+    }
+
+    if (method === "GET" && suffix === "/changes-summary") {
+      const phases = mutableState.phases
+        .filter((phase) => phase.projectId === projectId && phase.isPublic)
+        .map((phase) => ({
+          type: "phase" as const,
+          action: "added" as const,
+          id: phase.id,
+          name: phase.name,
+          item: phase,
+        }));
+      const ideas = mutableState.ideas
+        .filter((idea) => idea.projectId === projectId && idea.isPublic)
+        .map((idea) => ({
+          type: "idea" as const,
+          action: "added" as const,
+          id: idea.id,
+          name: idea.title,
+          item: idea,
+        }));
+      return jsonResponse({
+        isFirstPublish: true,
+        changes: serialize([...phases, ...ideas]),
+        totalChanges: phases.length + ideas.length,
+      });
+    }
+
+    if (method === "GET" && suffix === "/draft-snapshots") {
+      const drafts = mutableState.draftSnapshots.filter(
+        (draft) => draft.projectId === projectId,
+      );
+      return jsonResponse(serialize(drafts));
+    }
+
+    if (method === "POST" && suffix === "/publish") {
+      const body = (payload ?? {}) as Record<string, any>;
+      const existingVersions = mutableState.publishedVersions.filter(
+        (version) => version.projectId === projectId,
+      );
+      const nextVersionNumber =
+        existingVersions.reduce((max, version) => Math.max(max, version.versionNumber), 0) + 1;
+      existingVersions.forEach((version) => {
+        version.isLatestPublished = false;
+      });
+      const visibilitySettings = ensureVisibilitySettings(projectId);
+      const version: PublishedVersion = {
+        id: generateId("pub"),
+        projectId,
+        versionNumber: nextVersionNumber,
+        isSnapshot: false,
+        isLatestPublished: true,
+        label: body.label ?? body.description ?? `Version ${nextVersionNumber}`,
+        phases: mutableState.phases.filter((phase) => phase.projectId === projectId),
+        tasks: mutableState.tasks.filter((task) => task.projectId === projectId),
+        ideas: mutableState.ideas.filter((idea) => idea.projectId === projectId),
+        visibilitySettings,
+        phaseOverrides: mutableState.phaseOverrides.filter((override) => {
+          const phase = mutableState.phases.find((item) => item.id === override.phaseId);
+          return phase?.projectId === projectId;
+        }),
+        taskOverrides: [],
+        ideaOverrides: mutableState.ideaOverrides.filter((override) => {
+          const idea = mutableState.ideas.find((item) => item.id === override.ideaId);
+          return idea?.projectId === projectId;
+        }),
+        publishedBy: mutableState.user.id,
+        description: body.description ?? null,
+        createdAt: new Date().toISOString(),
+      } as PublishedVersion;
+      mutableState.publishedVersions.push(version);
+      return jsonResponse(serialize(version));
+    }
+
+    if (method === "POST" && suffix === "/snapshot") {
+      const body = (payload ?? {}) as Record<string, any>;
+      const visibilitySettings = ensureVisibilitySettings(projectId);
+      const snapshot: DraftSnapshot = {
+        id: generateId("draft"),
+        projectId,
+        name: body.name ?? `Snapshot ${new Date().toLocaleString()}`,
+        description: body.description ?? null,
+        savedBy: mutableState.user.id,
+        snapshot: {
+          phases: mutableState.phases.filter((phase) => phase.projectId === projectId),
+          ideas: mutableState.ideas.filter((idea) => idea.projectId === projectId),
+          visibilitySettings,
+        },
+        createdAt: new Date().toISOString(),
+      } as DraftSnapshot;
+      mutableState.draftSnapshots.push(snapshot);
+      return jsonResponse(serialize(snapshot));
+    }
+
+    const rollbackMatch = suffix.match(/^\/rollback\/(.+)$/);
+    if (method === "POST" && rollbackMatch) {
+      const versionId = rollbackMatch[1];
+      mutableState.publishedVersions
+        .filter((version) => version.projectId === projectId)
+        .forEach((version) => {
+          version.isLatestPublished = version.id === versionId;
+        });
+      return jsonResponse({ success: true });
+    }
+
+    if (method === "GET" && suffix === "/members") {
+      const members = mutableState.projectMembers.filter(
+        (member) => member.projectId === projectId,
+      );
+      return jsonResponse(serialize(members));
+    }
+
+    if (method === "GET" && suffix === "/invitations") {
+      const invitations = mutableState.invitations.filter(
+        (invitation) => invitation.projectId === projectId,
+      );
+      return jsonResponse(serialize(invitations));
+    }
+
+    if (method === "POST" && suffix === "/invitations") {
+      const body = (payload ?? {}) as Record<string, any>;
+      const invitation: ProjectInvitation = {
+        id: generateId("invite"),
+        projectId,
+        email: body.email ?? "guest@example.com",
+        role: body.role ?? "viewer",
+        status: "pending",
+        token: generateId("token"),
+        invitedBy: mutableState.user.id,
+        expiresAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      } as ProjectInvitation;
+      mutableState.invitations.push(invitation);
+      return jsonResponse(serialize(invitation));
+    }
+
+    const invitationSegment = suffix.match(/^\/invitations\/([^/]+)(.*)$/);
+    if (invitationSegment) {
+      const invitationId = invitationSegment[1];
+      const invitationSuffix = invitationSegment[2];
+      const invitation = mutableState.invitations.find((item) => item.id === invitationId);
+      if (!invitation) {
+        return notFoundResponse("Invitation not found");
+      }
+
+      if (method === "DELETE" && invitationSuffix === "") {
+        const index = mutableState.invitations.findIndex((item) => item.id === invitationId);
+        if (index !== -1) {
+          mutableState.invitations.splice(index, 1);
+        }
+        return noContentResponse();
+      }
+
+      if (method === "POST" && invitationSuffix === "/resend") {
+        invitation.updatedAt = new Date().toISOString();
+        return jsonResponse({ success: true });
+      }
+    }
+
+    const memberSegment = suffix.match(/^\/members\/([^/]+)(.*)$/);
+    if (memberSegment) {
+      const memberUserId = memberSegment[1];
+      const memberSuffix = memberSegment[2];
+      const member = mutableState.projectMembers.find(
+        (item) => item.projectId === projectId && item.userId === memberUserId,
+      );
+      if (!member) {
+        return notFoundResponse("Member not found");
+      }
+
+      if (method === "PATCH" && memberSuffix === "/role") {
+        const body = (payload ?? {}) as { role?: string };
+        if (body.role) {
+          member.role = body.role;
+        }
+        member.updatedAt = new Date().toISOString();
+        return jsonResponse(serialize(member));
+      }
+
+      if (method === "DELETE" && memberSuffix === "") {
+        const index = mutableState.projectMembers.findIndex(
+          (item) => item.projectId === projectId && item.userId === memberUserId,
+        );
+        if (index !== -1) {
+          mutableState.projectMembers.splice(index, 1);
+        }
+        return noContentResponse();
+      }
+    }
+  }
+
+  if (method === "POST" && pathname === "/api/phases") {
+    const body = (payload ?? {}) as Record<string, any>;
+    const phaseId = generateId("phase");
+    const phase: Phase = {
+      id: phaseId,
+      projectId: body.projectId,
+      name: body.name ?? "New Phase",
+      description: body.description ?? null,
+      status: body.status ?? "pending",
+      progress: body.progress ?? 0,
+      estimatedCost: body.estimatedCost ?? "0",
+      order:
+        body.order ??
+        mutableState.phases.filter((existing) => existing.projectId === body.projectId).length + 1,
+      startDate: body.startDate ?? null,
+      endDate: body.endDate ?? null,
+      isPublic: Boolean(body.isPublic ?? false),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    } as Phase;
+    mutableState.phases.push(phase);
+    return jsonResponse(serialize(phase));
+  }
+
+  const phaseMatch = pathname.match(/^\/api\/phases\/([^/]+)(.*)$/);
+  if (phaseMatch) {
+    const phaseId = phaseMatch[1];
+    const suffix = phaseMatch[2];
+    const phase = mutableState.phases.find((item) => item.id === phaseId) ?? null;
+
+    if (method === "PATCH" && suffix === "") {
+      if (!phase) return notFoundResponse("Phase not found");
+      const body = (payload ?? {}) as Record<string, any>;
+      Object.assign(phase, body, { updatedAt: new Date().toISOString() });
+      return jsonResponse(serialize(phase));
+    }
+
+    if (method === "PATCH" && suffix === "/visibility") {
+      if (!phase) return notFoundResponse("Phase not found");
+      const body = (payload ?? {}) as { isPublic?: boolean };
+      if (typeof body.isPublic === "boolean") {
+        phase.isPublic = body.isPublic;
+      }
+      phase.updatedAt = new Date().toISOString();
+      return jsonResponse(serialize(phase));
+    }
+
+    if (method === "DELETE" && suffix === "") {
+      const index = mutableState.phases.findIndex((item) => item.id === phaseId);
+      if (index !== -1) {
+        mutableState.phases.splice(index, 1);
+        mutableState.costItems = mutableState.costItems.filter((item) => item.phaseId !== phaseId);
+        mutableState.tasks = mutableState.tasks.filter((task) => task.phaseId !== phaseId);
+      }
+      return noContentResponse();
+    }
+
+    if (method === "POST" && suffix === "/ideas/bulk-visibility") {
+      const body = (payload ?? {}) as Record<string, any>;
+      const isPublic = Boolean(body.isPublic);
+      mutableState.tasks
+        .filter((task) => task.phaseId === phaseId)
+        .forEach((task) => {
+          mutableState.ideas
+            .filter((idea) => idea.taskId === task.id)
+            .forEach((idea) => {
+              idea.isPublic = isPublic;
+            });
+        });
+      return jsonResponse({ success: true });
+    }
+
+    if (method === "GET" && suffix === "/tasks") {
+      const tasks = mutableState.tasks.filter((task) => task.phaseId === phaseId);
+      return jsonResponse(serialize(tasks));
+    }
+    if (method === "GET" && suffix === "/ideas") {
+      const ideas = mutableState.ideas.filter((idea) => idea.taskId && idea.projectId);
+      const filtered = ideas.filter((idea) => {
+        const task = mutableState.tasks.find((t) => t.id === idea.taskId);
+        return task?.phaseId === phaseId;
+      });
+      return jsonResponse(serialize(filtered));
+    }
+    if (method === "GET" && suffix === "/cost-items") {
+      const items = mutableState.costItems.filter((item) => item.phaseId === phaseId);
+      return jsonResponse(serialize(items));
+    }
+    if (method === "GET" && suffix === "/visibility-override") {
+      const override = mutableState.phaseOverrides.find((o) => o.phaseId === phaseId) ?? null;
+      return jsonResponse(serialize(override));
+    }
+  }
+
+  if (method === "POST" && pathname === "/api/tasks") {
+    const body = (payload ?? {}) as Record<string, any>;
+    const taskId = generateId("task");
+    const task: Task = {
+      id: taskId,
+      projectId: body.projectId,
+      phaseId: body.phaseId,
+      name: body.name ?? "New Task",
+      description: body.description ?? null,
+      status: body.status ?? "pending",
+      progress: body.progress ?? 0,
+      startDate: body.startDate ?? null,
+      endDate: body.endDate ?? null,
+      isPublic: Boolean(body.isPublic ?? false),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    } as Task;
+    mutableState.tasks.push(task);
+    return jsonResponse(serialize(task));
+  }
+
+  const taskMatch = pathname.match(/^\/api\/tasks\/([^/]+)/);
+  if (taskMatch) {
+    const taskId = taskMatch[1];
+    const task = mutableState.tasks.find((t) => t.id === taskId);
+    if (!task) {
+      return notFoundResponse("Task not found");
+    }
+
+    if (method === "GET" && pathname === `/api/tasks/${taskId}`) {
+      return jsonResponse(serialize(task));
+    }
+
+    if (method === "PATCH" && pathname === `/api/tasks/${taskId}`) {
+      const body = (payload ?? {}) as Record<string, any>;
+      Object.assign(task, body, { updatedAt: new Date().toISOString() });
+      return jsonResponse(serialize(task));
+    }
+
+    if (method === "GET" && pathname.endsWith("/rooms")) {
+      const rooms = mutableState.taskRooms
+        .filter((assignment) => assignment.taskId === taskId)
+        .map((assignment) => {
+          const room = mutableState.floorplanRooms.find((r) => r.id === assignment.roomId);
+          return room;
+        })
+        .filter(Boolean);
+      return jsonResponse(serialize(rooms));
+    }
+
+    if (method === "GET" && pathname.endsWith("/photos")) {
+      const photos = mutableState.taskPhotos.filter((photo) => photo.taskId === taskId);
+      return jsonResponse(serialize(photos));
+    }
+
+    if (method === "GET" && pathname.endsWith("/costs")) {
+      const costs = mutableState.taskCosts.filter((cost) => cost.taskId === taskId);
+      return jsonResponse(serialize(costs));
+    }
+
+    if (method === "GET" && pathname.endsWith("/ideas")) {
+      const ideas = mutableState.ideas.filter((idea) => idea.taskId === taskId);
+      const enriched = ideas.map((idea) => ({
+        ...idea,
+        votes: mutableState.ideaVotes.find((vote) => vote.ideaId === idea.id)?.total ?? 0,
+      }));
+      return jsonResponse(serialize(enriched));
+    }
+  }
+
+  const ideaMatch = pathname.match(/^\/api\/ideas\/([^/]+)(.*)$/);
+  if (ideaMatch) {
+    const ideaId = ideaMatch[1];
+    const suffix = ideaMatch[2];
+    const idea = mutableState.ideas.find((item) => item.id === ideaId) ?? null;
+
+    if (method === "PATCH" && suffix === "") {
+      if (!idea) return notFoundResponse("Idea not found");
+      const body = (payload ?? {}) as Record<string, any>;
+      Object.assign(idea, body, { updatedAt: new Date().toISOString() });
+      return jsonResponse(serialize(idea));
+    }
+
+    if (method === "PATCH" && suffix === "/visibility") {
+      if (!idea) return notFoundResponse("Idea not found");
+      const body = (payload ?? {}) as { isPublic?: boolean };
+      if (typeof body.isPublic === "boolean") {
+        idea.isPublic = body.isPublic;
+      }
+      idea.updatedAt = new Date().toISOString();
+      return jsonResponse(serialize(idea));
+    }
+
+    if (method === "DELETE" && suffix === "") {
+      const index = mutableState.ideas.findIndex((item) => item.id === ideaId);
+      if (index !== -1) {
+        mutableState.ideas.splice(index, 1);
+        mutableState.ideaVotes = mutableState.ideaVotes.filter((vote) => vote.ideaId !== ideaId);
+      }
+      return noContentResponse();
+    }
+
+    if (method === "GET" && suffix === "/visibility-override") {
+      const override = mutableState.ideaOverrides.find((o) => o.ideaId === ideaId) ?? null;
+      return jsonResponse(serialize(override));
+    }
+  }
+
+  if (method === "GET" && pathname === "/api/public-projects") {
+    return jsonResponse(serialize(mutableState.publicProjects));
+  }
+
+  if (method === "POST" && pathname === "/api/votes") {
+    const body = (payload ?? {}) as { ideaId?: string; value?: number };
+    if (!body.ideaId) {
+      return jsonResponse({ success: false, message: "Missing ideaId" }, { status: 400 });
+    }
+    const value = Number(body.value ?? 0);
+    let entry = mutableState.ideaVotes.find((vote) => vote.ideaId === body.ideaId);
+    if (!entry) {
+      entry = { ideaId: body.ideaId, total: 0 };
+      mutableState.ideaVotes.push(entry);
+    }
+    entry.total += value;
+    return jsonResponse({ success: true, total: entry.total });
+  }
+
+  const voteMatch = pathname.match(/^\/api\/votes\/([^/]+)$/);
+  if (voteMatch && method === "DELETE") {
+    const ideaId = voteMatch[1];
+    const entry = mutableState.ideaVotes.find((vote) => vote.ideaId === ideaId);
+    if (entry) {
+      entry.total = Math.max(0, entry.total - 1);
+    }
+    return noContentResponse();
+  }
+
+  if (method === "POST" && pathname === "/api/vendors") {
+    const body = (payload ?? {}) as Record<string, any>;
+    const vendorId = generateId("vendor");
+    const vendor: Vendor = {
+      id: vendorId,
+      userId: body.userId ?? mutableState.user.id,
+      projectId: body.projectId,
+      businessName: body.businessName ?? "New Vendor",
+      contactName: body.contactName ?? null,
+      email: body.email ?? null,
+      phone: body.phone ?? null,
+      website: body.website ?? null,
+      logoUrl: body.logoUrl ?? getSampleAssetUrl("vendorArtisanLogo"),
+      description: body.description ?? null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    } as Vendor;
+    mutableState.vendors.push(vendor);
+    return jsonResponse(serialize(vendor));
+  }
+
+  const vendorMatch = pathname.match(/^\/api\/vendors\/([^/]+)$/);
+  if (vendorMatch) {
+    const vendorId = vendorMatch[1];
+    const vendor = mutableState.vendors.find((item) => item.id === vendorId);
+    if (!vendor) {
+      return notFoundResponse("Vendor not found");
+    }
+
+    if (method === "PATCH" && pathname === `/api/vendors/${vendorId}`) {
+      const body = (payload ?? {}) as Record<string, any>;
+      Object.assign(vendor, body, { updatedAt: new Date().toISOString() });
+      return jsonResponse(serialize(vendor));
+    }
+
+    if (method === "DELETE" && pathname === `/api/vendors/${vendorId}`) {
+      const index = mutableState.vendors.findIndex((item) => item.id === vendorId);
+      if (index !== -1) {
+        mutableState.vendors.splice(index, 1);
+      }
+      return noContentResponse();
+    }
+  }
+
+  const showcaseMatch = pathname.match(/^\/api\/showcase\/([^/]+)\/([^/]+)/);
+  if (showcaseMatch) {
+    const projectId = showcaseMatch[1];
+    const resource = showcaseMatch[2];
+    if (resource === "phases") {
+      const phases = mutableState.phases.filter((phase) => phase.projectId === projectId && phase.isPublic);
+      return jsonResponse(serialize(phases));
+    }
+    if (resource === "ideas") {
+      const ideas = mutableState.ideas.filter((idea) => idea.projectId === projectId && idea.isPublic);
+      const enriched = ideas.map((idea) => ({
+        ...idea,
+        votes: mutableState.ideaVotes.find((vote) => vote.ideaId === idea.id)?.total ?? 0,
+      }));
+      return jsonResponse(serialize(enriched));
+    }
+    if (resource === "floorplan-rooms") {
+      const rooms = mutableState.floorplanRooms.filter((room) => room.projectId === projectId);
+      return jsonResponse(serialize(rooms));
+    }
+  }
+
+  if (method === "GET" && pathname === "/api/public/invitations") {
+    return jsonResponse([]);
+  }
+
+  const invitationMatch = pathname.match(/^\/api\/public\/invitations\/([^/]+)(.*)$/);
+  if (invitationMatch) {
+    const token = invitationMatch[1];
+    const suffix = invitationMatch[2];
+    const details = mutableState.invitationDetails.find((detail) => detail.token === token);
+    if (method === "GET" && suffix === "") {
+      if (details == null) return notFoundResponse("Invitation not found");
+      return jsonResponse(serialize(details));
+    }
+    if (method === "POST" && suffix === "/signup") {
+      if (details == null) return notFoundResponse("Invitation not found");
+      return jsonResponse({ success: true });
+    }
+  }
+
+  if (method === "POST" && pathname === "/api/auth/sign-in/email") {
+    return jsonResponse({ authenticated: true });
+  }
+
+  if (method !== "GET") {
+    if (method === "DELETE") {
+      return noContentResponse();
+    }
+    return jsonResponse({ success: true });
+  }
+
+  return null;
+}

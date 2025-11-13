@@ -13,6 +13,32 @@ import {
   ideaVendors,
 } from "@shared/drizzle-schema";
 import { eq, inArray } from "drizzle-orm";
+import {
+  SAMPLE_ASSETS,
+  buildSampleAssetUrl,
+  type SampleAssetKey,
+} from "@shared/sample-assets";
+
+function resolveSampleAsset(key: SampleAssetKey): string {
+  const rawBase = (process.env.VITE_PUBLIC_ASSET_BASE_URL ?? process.env.R2_PUBLIC_URL ?? "").replace(/\/$/, "");
+  const rawPrefix = (
+    process.env.VITE_PUBLIC_ASSET_PREFIX ?? process.env.PRIVATE_OBJECT_DIR ?? ""
+  )
+    .replace(/^\/+/, "")
+    .replace(/\/+$/, "");
+
+  if (rawBase) {
+    return buildSampleAssetUrl(key, rawBase, rawPrefix || undefined);
+  }
+
+  const asset = SAMPLE_ASSETS[key];
+  const segments = [rawPrefix, asset.objectKey].filter(Boolean);
+  const joined = segments.join("/");
+  if (joined) {
+    return `/assets/${joined}`.replace(/\/{2,}/g, "/");
+  }
+  return `/assets/${asset.objectKey}`;
+}
 
 interface SeedSampleProjectOptions {
   db: any;
@@ -332,13 +358,13 @@ export async function seedSampleProjectContent({
   const taskPhotoSamples = [
     {
       taskName: "Install Electrical Rough-In",
-      photoUrl: "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=900&q=80",
+      photoUrl: resolveSampleAsset("taskElectrical"),
       caption: "Fresh wiring installed ahead of inspections",
       order: 1,
     },
     {
       taskName: "Paint Accent Walls",
-      photoUrl: "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=900&q=80",
+      photoUrl: resolveSampleAsset("taskLayoutSketch"),
       caption: "Color samples taped for final approval",
       order: 1,
     },
@@ -390,6 +416,7 @@ export async function seedSampleProjectContent({
       website: "https://vendor.example.com",
       description: "Demo vendor for seeded project",
       userId: ownerUserId,
+      logoUrl: resolveSampleAsset("vendorArtisanLogo"),
     },
     {
       businessName: "BrightSpark Electric",
@@ -399,6 +426,7 @@ export async function seedSampleProjectContent({
       website: "https://brightspark.example.com",
       description: "Licensed electricians specializing in remodels",
       userId: collaboratorId,
+      logoUrl: resolveSampleAsset("vendorLightingLogo"),
     },
   ];
 
@@ -414,7 +442,7 @@ export async function seedSampleProjectContent({
       email: sample.email,
       phone: sample.phone,
       website: sample.website,
-      logoUrl: "",
+      logoUrl: sample.logoUrl ?? "",
       description: sample.description,
     });
     vendorMap.set(sample.businessName, vendorId);
@@ -426,7 +454,7 @@ export async function seedSampleProjectContent({
       amount: "4200",
       description: "Electrical materials and licensed labor",
       receiptUrls: [
-        "https://images.unsplash.com/photo-1523413229983-6c96830705be?auto=format&fit=crop&w=900&q=80",
+        resolveSampleAsset("taskElectrical"),
       ],
       vendorName: "BrightSpark Electric",
       paidDaysFromNow: -2,
@@ -485,7 +513,7 @@ export async function seedSampleProjectContent({
       estimatedCost: "4500",
       actualCost: "4200",
       imageUrls: [
-        "https://images.unsplash.com/photo-1505691723518-36a5ac3be353?auto=format&fit=crop&w=900&q=80",
+        resolveSampleAsset("ideaKitchen"),
       ],
       taskName: "Select Finish Materials",
       isPublic: true,
@@ -498,7 +526,7 @@ export async function seedSampleProjectContent({
       estimatedCost: "6800",
       actualCost: "0",
       imageUrls: [
-        "https://images.unsplash.com/photo-1493663284031-b7e3aefcae8e?auto=format&fit=crop&w=900&q=80",
+        resolveSampleAsset("ideaBacksplash"),
       ],
       taskName: "Install Electrical Rough-In",
       isPublic: true,

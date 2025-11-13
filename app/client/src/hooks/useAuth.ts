@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest, getQueryFn, queryClient } from "@/lib/queryClient";
+import { isTestModeEnabled } from "@/lib/testMode";
 import type { User } from "@shared/drizzle-schema";
 
 interface AuthStatusResponse {
@@ -7,6 +8,7 @@ interface AuthStatusResponse {
 }
 
 export function useAuth() {
+  const testMode = isTestModeEnabled();
   const { data: status, isLoading: statusLoading } = useQuery<AuthStatusResponse>({
     queryKey: ["/api/session/status"],
     retry: false,
@@ -26,7 +28,9 @@ export function useAuth() {
   });
 
   const logout = async () => {
-    await fetch("/api/auth/sign-out", { method: "POST" });
+    if (!testMode) {
+      await fetch("/api/auth/sign-out", { method: "POST" });
+    }
     queryClient.removeQueries({ queryKey: ["/api/session/status"] });
     queryClient.removeQueries({ queryKey: ["/api/auth/user"] });
     queryClient.removeQueries({ queryKey: ["/api/projects"] });
@@ -43,5 +47,6 @@ export function useAuth() {
     isLoading,
     isAuthenticated,
     logout,
+    isTestMode: testMode,
   };
 }
