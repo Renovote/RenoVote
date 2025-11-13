@@ -19,6 +19,64 @@ function buildAssetPath(key: string): string {
   return assetProxyBase ? `${assetProxyBase}${basePath}` : basePath;
 }
 
+function tryResolveStorageUrl(value: string): string | null {
+  if (storageBucket) {
+    if (value.startsWith(`/${storageBucket}/`)) {
+      const key = value.slice(storageBucket.length + 2);
+      return buildAssetPath(key);
+    }
+
+    if (storageBase) {
+      const bucketBasePrefix = `${storageBase}/${storageBucket}/`;
+      if (value.startsWith(bucketBasePrefix)) {
+        const key = value.slice(bucketBasePrefix.length);
+        return buildAssetPath(key);
+      }
+    }
+  }
+
+  if (storageBase) {
+    const basePrefix = `${storageBase}/`;
+    if (value.startsWith(basePrefix)) {
+      const remainder = value.slice(basePrefix.length);
+      const slashIndex = remainder.indexOf("/");
+      if (slashIndex !== -1) {
+        const key = remainder.slice(slashIndex + 1);
+        if (key) {
+          return buildAssetPath(key);
+        }
+      }
+    }
+  }
+
+  if (value.startsWith("/")) {
+    const trimmed = value.replace(/^\/+/, "");
+    const slashIndex = trimmed.indexOf("/");
+    if (slashIndex !== -1) {
+      const key = trimmed.slice(slashIndex + 1);
+      if (key) {
+        return buildAssetPath(key);
+      }
+    }
+  }
+
+  return null;
+}
+
+function tryResolveAssetBase(value: string): string | null {
+  if (!assetBase) {
+    return null;
+  }
+
+  const assetBasePrefix = `${assetBase}/`;
+  if (value.startsWith(assetBasePrefix)) {
+    const key = value.slice(assetBasePrefix.length);
+    return buildAssetPath(key);
+  }
+
+  return null;
+}
+
 export function buildAssetUrlFromKey(key: string): string {
   return buildAssetPath(key);
 }
@@ -26,6 +84,16 @@ export function buildAssetUrlFromKey(key: string): string {
 export function resolveAssetUrl(url: string | null | undefined): string {
   if (!url) {
     return "";
+  }
+
+  const storageResolved = tryResolveStorageUrl(url);
+  if (storageResolved) {
+    return storageResolved;
+  }
+
+  const assetBaseResolved = tryResolveAssetBase(url);
+  if (assetBaseResolved) {
+    return assetBaseResolved;
   }
 
   if (absoluteUrlPattern.test(url) || url.startsWith("data:")) {
@@ -42,19 +110,6 @@ export function resolveAssetUrl(url: string | null | undefined): string {
   if (url.startsWith("/assets/")) {
     const key = url.slice("/assets/".length);
     return buildAssetPath(key);
-  }
-
-  if (storageBucket && url.startsWith(`/${storageBucket}/`)) {
-    const key = url.slice(storageBucket.length + 2);
-    return buildAssetPath(key);
-  }
-
-  if (storageBase && storageBucket) {
-    const bucketBasePrefix = `${storageBase}/${storageBucket}/`;
-    if (url.startsWith(bucketBasePrefix)) {
-      const key = url.slice(bucketBasePrefix.length);
-      return buildAssetPath(key);
-    }
   }
 
   if (url.startsWith("/")) {

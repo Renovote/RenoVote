@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAddress } from "@/contexts/AddressContext";
 import { getSampleAssetUrl } from "@/lib/sampleAssets";
+import { resolveAssetUrl } from "@/lib/assetUrls";
 import type { FloorplanRoom, Project } from "@shared/drizzle-schema";
 import type { FloorplanSummary, FloorplanAsset } from "@/types/floorplan";
 
@@ -22,6 +23,14 @@ export interface FloorplanViewModel {
   scopeDescription: string;
 }
 
+const normalizeAssetUrl = (value: string | null | undefined): string | null => {
+  if (!value) {
+    return null;
+  }
+  const resolved = resolveAssetUrl(value);
+  return resolved || null;
+};
+
 export function useFloorplanData(projectId?: string): FloorplanViewModel {
   const { currentAddress } = useAddress();
 
@@ -41,17 +50,20 @@ export function useFloorplanData(projectId?: string): FloorplanViewModel {
       summary?.scope ?? (project?.useAddressFloorplan ? "address" : "project");
     const addressId = summary?.addressId ?? project?.addressId ?? currentAddress?.id ?? null;
     const isUsingAddressFloorplan = project?.useAddressFloorplan ?? false;
-    const projectOverrideFloorplanUrl = !isUsingAddressFloorplan
+    const rawProjectOverrideUrl = !isUsingAddressFloorplan
       ? summary?.projectFloorplanUrl ?? project?.floorplanUrl ?? null
       : summary?.projectFloorplanUrl ?? null;
-    const addressDefaultFloorplanUrl =
+    const projectOverrideFloorplanUrl = normalizeAssetUrl(rawProjectOverrideUrl);
+    const rawAddressDefaultUrl =
       summary?.addressFloorplanUrl ?? currentAddress?.floorplanUrl ?? null;
-    const effectiveFloorplanUrl =
+    const addressDefaultFloorplanUrl = normalizeAssetUrl(rawAddressDefaultUrl);
+    const rawEffectiveUrl =
       summary?.effectiveFloorplanUrl ??
       (project?.useAddressFloorplan
         ? currentAddress?.floorplanUrl ?? null
         : project?.floorplanUrl ?? currentAddress?.floorplanUrl ?? null) ??
       getSampleAssetUrl("floorplanBlueprint");
+    const effectiveFloorplanUrl = normalizeAssetUrl(rawEffectiveUrl) ?? getSampleAssetUrl("floorplanBlueprint");
     const scopeLabel = floorplanScope === "address" ? "Address Default" : "Project Override";
     const scopeDescription =
       floorplanScope === "address"
@@ -99,7 +111,14 @@ export function useFloorplanAssets(addressId: string | null) {
       if (!response.ok) {
         throw new Error("Failed to fetch floorplan assets");
       }
-      return response.json();
+      const assets: FloorplanAsset[] = await response.json();
+      return assets.map((asset) => {
+        const resolvedUrl = normalizeAssetUrl(asset.url) ?? asset.url;
+        return {
+          ...asset,
+          url: resolvedUrl,
+        };
+      });
     },
   });
 
