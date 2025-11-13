@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";
 import { useProject } from "@/contexts/ProjectContext";
+import { ensureArray, safeAverage, toNumberOrZero } from "@/lib/utils";
 
 export default function ProjectDashboard() {
   const { user } = useAuth();
@@ -26,14 +27,17 @@ export default function ProjectDashboard() {
     enabled: !!currentProject,
   });
 
-  const completedPhases = phases?.filter((p) => p.status === "completed").length || 0;
-  const totalPhases = phases?.length || 0;
-  const activeIdeas = ideas?.filter((i) => i.status !== "completed").length || 0;
-  
-  const totalEstimated = phases?.reduce((sum, p) => sum + Number(p.estimatedCost), 0) || 0;
-  const totalProgress = phases?.length 
-    ? Math.round(phases.reduce((sum, p) => sum + p.progress, 0) / phases.length)
-    : 0;
+  const phaseList = ensureArray(phases);
+  const ideaList = ensureArray(ideas);
+
+  const completedPhases = phaseList.filter((phase) => phase?.status === "completed").length;
+  const totalPhases = phaseList.length;
+  const activeIdeas = ideaList.filter((idea) => idea?.status !== "completed").length;
+
+  const totalEstimated = phaseList.reduce((sum, phase) => sum + toNumberOrZero((phase as any)?.estimatedCost), 0);
+  const totalProgress = Math.round(
+    safeAverage(phaseList.map((phase) => toNumberOrZero((phase as any)?.progress))),
+  );
 
   if (loadingProjects || !user) {
     return (
@@ -102,16 +106,16 @@ export default function ProjectDashboard() {
               <h2 className="text-xl font-semibold">Active Phases</h2>
               {loadingPhases ? (
                 <Skeleton className="h-32 w-full rounded-lg" />
-              ) : phases && phases.length > 0 ? (
-                phases.slice(0, 3).map((phase) => (
+              ) : phaseList.length > 0 ? (
+                phaseList.slice(0, 3).map((phase) => (
                   <PhaseCard
                     key={phase.id}
                     id={phase.id}
                     projectId={currentProject.id}
-                    title={phase.name}
+                    title={phase.name ?? "Phase"}
                     status={phase.status === "completed" ? "completed" : "in-progress"}
-                    progress={phase.progress}
-                    estimatedCost={Number(phase.estimatedCost)}
+                    progress={toNumberOrZero((phase as any)?.progress)}
+                    estimatedCost={toNumberOrZero((phase as any)?.estimatedCost)}
                     startDate={phase.startDate ? new Date(phase.startDate).toISOString() : null}
                     endDate={phase.endDate ? new Date(phase.endDate).toISOString() : null}
                     isPublic={phase.isPublic}
@@ -123,14 +127,17 @@ export default function ProjectDashboard() {
               )}
             </div>
 
-            {phases && phases.length > 0 && (
+            {phaseList.length > 0 && (
               <CostBreakdown
-                items={phases.map((phase) => {
-                  const phaseIdeas = ideas?.filter(idea => (idea as any).phaseId === phase.id) || [];
-                  const phaseActual = phaseIdeas.reduce((sum, idea) => sum + Number((idea as any).actualCost || 0), 0);
+                items={phaseList.map((phase) => {
+                  const phaseIdeas = ideaList.filter((idea) => (idea as any)?.phaseId === phase.id);
+                  const phaseActual = phaseIdeas.reduce(
+                    (sum, idea) => sum + toNumberOrZero((idea as any)?.actualCost),
+                    0,
+                  );
                   return {
-                    category: phase.name,
-                    estimated: Number(phase.estimatedCost),
+                    category: phase.name ?? "Phase",
+                    estimated: toNumberOrZero((phase as any)?.estimatedCost),
                     actual: phaseActual,
                   };
                 })}

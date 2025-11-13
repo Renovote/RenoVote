@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { normalizeCostItems } from "@/lib/utils";
 
 interface CostItem {
   category: string;
@@ -12,14 +13,15 @@ interface CostItem {
 }
 
 interface CostBreakdownProps {
-  items: CostItem[];
+  items?: CostItem[];
   title?: string;
   showReceipts?: boolean;
 }
 
-export function CostBreakdown({ items, title = "Cost Breakdown", showReceipts = false }: CostBreakdownProps) {
-  const totalEstimated = items.reduce((sum, item) => sum + item.estimated, 0);
-  const totalActual = items.reduce((sum, item) => sum + item.actual, 0);
+export function CostBreakdown({ items = [], title = "Cost Breakdown", showReceipts = false }: CostBreakdownProps) {
+  const normalizedItems = normalizeCostItems(items);
+  const totalEstimated = normalizedItems.reduce((sum, item) => sum + item.estimated, 0);
+  const totalActual = normalizedItems.reduce((sum, item) => sum + item.actual, 0);
   const percentageSpent = totalEstimated === 0 ? 0 : (totalActual / totalEstimated) * 100;
 
   return (
@@ -30,14 +32,11 @@ export function CostBreakdown({ items, title = "Cost Breakdown", showReceipts = 
       <CardContent className="space-y-4">
         <ScrollArea className={showReceipts ? "max-h-64 pr-3" : undefined}>
           <div className="space-y-3">
-            {items.map((item, index) => {
+            {normalizedItems.map((item, index) => {
               const hasEstimate = item.estimated > 0;
               const isOverBudget = hasEstimate ? item.actual > item.estimated : item.actual > 0;
               const itemPercentage = hasEstimate ? (item.actual / item.estimated) * 100 : 0;
-              const receipts =
-                Array.isArray(item.receiptUrls) && item.receiptUrls.length > 0
-                  ? item.receiptUrls.filter(Boolean)
-                  : [];
+              const receipts = item.receiptUrls ?? [];
 
               return (
                 <div

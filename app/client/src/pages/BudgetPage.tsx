@@ -1,6 +1,6 @@
 import { CostBreakdown } from "@/components/CostBreakdown";
 import { useMemo, useState } from "react";
-import { useQuery, useQueries } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import type { Phase, Idea, CostItem, Task, TaskCost } from "@shared/drizzle-schema";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";
@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { ensureArray, normalizeCostItems, toNumberOrZero } from "@/lib/utils";
 
 export default function BudgetPage() {
   const { currentProject, isLoading: loadingProjects } = useProject();
@@ -36,15 +37,17 @@ export default function BudgetPage() {
     enabled: Boolean(selectedPhase?.id),
   });
 
+  const phaseList = ensureArray(phases);
+  const ideaList = ensureArray(ideas);
+  const costItemList = ensureArray(costItems);
+
   const detailedBreakdown = useMemo(() => {
-    return (
-      costItems?.map((item) => ({
-        category: item.category,
-        estimated: Number(item.estimatedCost ?? 0),
-        actual: Number(item.actualCost ?? 0),
-      })) ?? []
-    );
-  }, [costItems]);
+    return normalizeCostItems(costItemList).map((item) => ({
+      category: item.category,
+      estimated: item.estimated,
+      actual: item.actual,
+    }));
+  }, [costItemList]);
 
   return (
     <div className="p-6 bg-background space-y-6">
@@ -76,19 +79,22 @@ export default function BudgetPage() {
             <Skeleton className="h-64 w-full rounded-lg" />
             <Skeleton className="h-64 w-full rounded-lg" />
           </>
-        ) : phases && phases.length > 0 ? (
-          phases.slice(0, 4).map((phase) => {
-            const phaseIdeas = ideas?.filter(idea => (idea as any).phaseId === phase.id) || [];
-            const phaseActual = phaseIdeas.reduce((sum, idea) => sum + Number((idea as any).actualCost || 0), 0);
+        ) : phaseList.length > 0 ? (
+          phaseList.slice(0, 4).map((phase) => {
+            const phaseIdeas = ideaList.filter((idea) => (idea as any)?.phaseId === phase.id);
+            const phaseActual = phaseIdeas.reduce(
+              (sum, idea) => sum + toNumberOrZero((idea as any)?.actualCost),
+              0,
+            );
             return (
               <div key={phase.id} className="space-y-3">
                 <CostBreakdown
-                  title={phase.name}
+                  title={phase.name ?? "Phase"}
                   items={[
                     {
                       category: "Estimated",
-                      estimated: Number(phase.estimatedCost),
-                      actual: Number(phase.estimatedCost),
+                      estimated: toNumberOrZero((phase as any)?.estimatedCost),
+                      actual: toNumberOrZero((phase as any)?.estimatedCost),
                     },
                     {
                       category: "Actual",
@@ -126,7 +132,7 @@ export default function BudgetPage() {
           {loadingCostItems ? (
             <div className="py-6 text-sm text-muted-foreground">Loading cost items…</div>
           ) : selectedPhase && detailedBreakdown.length > 0 ? (
-            <CostBreakdown title={selectedPhase.name} items={detailedBreakdown} showReceipts />
+            <CostBreakdown title={selectedPhase.name ?? "Phase"} items={detailedBreakdown} showReceipts />
           ) : (
             <div className="py-6 text-sm text-muted-foreground">
               No detailed cost items recorded for this phase yet.

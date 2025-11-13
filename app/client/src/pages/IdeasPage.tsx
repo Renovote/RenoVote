@@ -20,6 +20,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useProject } from "@/contexts/ProjectContext";
+import { ensureArray, safeVotes, toNumberOrZero } from "@/lib/utils";
 
 export default function IdeasPage() {
   const [location] = useLocation();
@@ -43,8 +44,10 @@ export default function IdeasPage() {
     enabled: !!currentProject,
   });
 
-  const floorplanRooms = floorplanSummary?.rooms ?? [];
-  const hasIdeas = Boolean(ideas && ideas.length > 0);
+  const phaseList = ensureArray(phases);
+  const ideaList = ensureArray(ideas);
+  const floorplanRooms = ensureArray(floorplanSummary?.rooms ?? []);
+  const hasIdeas = ideaList.length > 0;
 
   useEffect(() => {
     const searchParams = new URLSearchParams(window.location.search);
@@ -56,7 +59,7 @@ export default function IdeasPage() {
     }
   }, [location]);
 
-  const filteredIdeas = ideas?.filter((idea) => {
+  const filteredIdeas = ideaList.filter((idea) => {
     if (selectedRoom && !(idea as any).rooms?.includes(selectedRoom)) return false;
     if (selectedPhase && (idea as any).phaseId !== selectedPhase) return false;
     return true;
@@ -114,7 +117,7 @@ export default function IdeasPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="_all">All Phases</SelectItem>
-              {phases?.map((phase) => (
+              {phaseList.map((phase) => (
                 <SelectItem key={phase.id} value={phase.id}>
                   {phase.name}
                 </SelectItem>
@@ -131,7 +134,7 @@ export default function IdeasPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="_all">All Rooms</SelectItem>
-              {floorplanRooms?.map((room) => (
+              {floorplanRooms.map((room) => (
                 <SelectItem key={room.id} value={room.name}>
                   {room.name}
                 </SelectItem>
@@ -153,13 +156,14 @@ export default function IdeasPage() {
           <Skeleton className="h-64 w-full rounded-lg mb-4" />
           <Skeleton className="h-64 w-full rounded-lg mb-4" />
         </div>
-      ) : currentProject && filteredIdeas && filteredIdeas.length > 0 ? (
+      ) : currentProject && filteredIdeas.length > 0 ? (
         <div className="columns-1 md:columns-2 lg:columns-3 xl:columns-4 gap-4">
           {filteredIdeas.map((idea) => {
-            const status = idea.status === "completed" ? "completed" 
-              : idea.status === "approved" ? "approved" 
+            const status = idea.status === "completed" ? "completed"
+              : idea.status === "approved" ? "approved"
               : idea.status === "rejected" ? "rejected"
               : "pending";
+            const actualCost = toNumberOrZero((idea as any)?.actualCost);
             return (
               <IdeaCard
                 key={idea.id}
@@ -171,11 +175,11 @@ export default function IdeasPage() {
                 description={idea.description || ""}
                 imageUrls={idea.imageUrls || null}
                 status={status}
-                votes={idea.votes}
-                actualCost={Number((idea as any).actualCost || 0)}
+                votes={safeVotes(idea.votes)}
+                actualCost={actualCost > 0 ? actualCost : undefined}
                 startDate={(idea as any).startDate ? new Date((idea as any).startDate).toISOString() : null}
                 endDate={(idea as any).endDate ? new Date((idea as any).endDate).toISOString() : null}
-                rooms={(idea as any).rooms || []}
+                rooms={ensureArray<string>((idea as any).rooms)}
                 isPublic={idea.isPublic}
                 verified={(idea as any).verified || false}
                 onRoomClick={handleRoomClick}
