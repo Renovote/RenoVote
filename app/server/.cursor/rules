@@ -1,0 +1,12 @@
+# Server layer quick reference
+- `index.ts` boots the Express app, installs JSON parsing/logging, mounts API routes via `registerRoutes`, and enables Vite middleware only in development.
+- `routes.ts` is the main HTTP surface. It wires auth guards, CRUD endpoints backed by Drizzle models, file uploads to R2/SeaweedFS via the AWS S3 client, invitation emails, and public preview publishing.
+- `auth.ts` configures Better Auth with Drizzle adapters, seeds default demo credentials, and exposes helpers like `isAuthenticated` and `markDevFallbackDisabled`.
+- `db.ts` chooses between libSQL and Postgres connections based on `DATABASE_URL`, exporting a Drizzle client plus connection handles for bootstrap scripts.
+- `storage.ts` centralises data access patterns (addresses, projects, phases, ideas, tasks, vendors, visibility overrides, etc.) as async methods that operate on the Drizzle schema.
+- `sql-bootstrap.ts` executes `sql/schema.sql`, runs `sql/seed.ts` + `seed-assets.ts`, and backfills derived columns (e.g. published version flags, default projects).
+- Auxiliary modules:
+  - `email.ts` and `email/` wrap Resend templates for invitations.
+  - `vite.ts` serves the built client in production and attaches dev middleware when `NODE_ENV=development`.
+  - `types/` holds REST payload schemas shared between router and client.
+  - `sampleProjectContent.ts` seeds demo data for new tenants when requested.
