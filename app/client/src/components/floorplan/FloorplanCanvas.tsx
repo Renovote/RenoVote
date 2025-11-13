@@ -1,5 +1,6 @@
 import { useMemo, useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 import { ZoomIn, ZoomOut, Maximize2 } from "lucide-react";
 import type { FloorplanRoom } from "@shared/drizzle-schema";
@@ -25,6 +26,7 @@ interface FloorplanCanvasProps {
     event: React.MouseEvent<SVGPolygonElement | SVGCircleElement, MouseEvent>,
     room: FloorplanRoom,
   ) => void;
+  className?: string;
 }
 
 interface Point {
@@ -43,13 +45,15 @@ export function FloorplanCanvas({
   imageRef,
   svgRef,
   onRoomPolygonClick,
+  className,
 }: FloorplanCanvasProps) {
   const resolvedImage = useMemo(() => floorplanUrl ?? "", [floorplanUrl]);
   const aspectRatio = useImageAspectRatio(resolvedImage);
   const containerHeight = useResponsiveContainerHeight(imageRef, aspectRatio);
+  const showPlaceholder = !resolvedImage;
 
   return (
-    <div>
+    <div className={cn("flex h-full flex-col gap-4", className)}>
       {drawingTool?.controlPanel}
       {redrawingTool?.controlPanel}
 
@@ -80,7 +84,7 @@ export function FloorplanCanvas({
       >
         {({ zoomIn, zoomOut, resetTransform, centerView }) => (
           <>
-            <div className="mb-4 flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="icon" onClick={() => zoomOut()} data-testid="button-zoom-out">
                 <ZoomOut className="h-4 w-4" />
               </Button>
@@ -108,12 +112,12 @@ export function FloorplanCanvas({
 
             <div
               ref={imageRef}
-              className="relative w-full touch-none overflow-hidden rounded-lg bg-muted"
+              className="relative w-full flex-1 touch-none overflow-hidden rounded-xl bg-muted"
               style={{
                 width: "100%",
                 height: containerHeight,
                 minHeight: 320,
-                maxHeight: "90vh",
+                maxHeight: "100%",
                 cursor: currentZoom > 1 ? "grab" : "default",
               }}
             >
@@ -196,6 +200,14 @@ export function FloorplanCanvas({
                 {drawingTool?.overlay}
                 {redrawingTool?.overlay}
               </TransformComponent>
+              {showPlaceholder && (
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background/60 p-6 text-center">
+                  <h3 className="text-sm font-semibold text-foreground">Upload a floorplan to get started</h3>
+                  <p className="max-w-xs text-xs text-muted-foreground">
+                    Add an image or PDF, then draw rooms directly on top to label your floorplan.
+                  </p>
+                </div>
+              )}
             </div>
           </>
         )}
@@ -248,7 +260,7 @@ function useResponsiveContainerHeight(
     const MIN_HEIGHT = 320;
     const observer = new ResizeObserver(([entry]) => {
       const width = entry.contentRect.width;
-      const viewportLimit = window.innerHeight * 0.9;
+      const viewportLimit = Math.max(MIN_HEIGHT, window.innerHeight - 220);
       const desired = ratio > 0 ? width / ratio : width;
       const clamped = Math.max(MIN_HEIGHT, Math.min(desired, viewportLimit));
       setHeight(clamped);

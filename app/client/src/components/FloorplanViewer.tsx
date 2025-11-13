@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -27,7 +26,6 @@ interface Point {
 
 export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps) {
   const {
-    project,
     resolvedRooms,
     floorplanScope,
     addressId,
@@ -471,8 +469,11 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
   const floorplanUrl = effectiveFloorplanUrl;
 
   return (
-    <Card data-testid="card-floorplan">
-      <CardHeader>
+    <section
+      className="flex h-full flex-1 flex-col overflow-hidden rounded-2xl border bg-card shadow-sm"
+      data-testid="card-floorplan"
+    >
+      <div className="border-b px-6 py-5">
         <FloorplanHeader
           scopeLabel={scopeLabel}
           scopeDescription={scopeDescription}
@@ -487,27 +488,44 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
           canUpload={Boolean(addressId)}
           canAddRoom={Boolean(projectId && addressId && !addRoomMutation.isPending)}
         />
-      </CardHeader>
-      <CardContent>
-        <p className="mb-4 text-sm text-muted-foreground">
-          {floorplanScope === "address"
-            ? "Changes here update the shared floorplan for this address."
-            : `This project overrides the shared floorplan. (${addressRoomCount} shared rooms available as reference.)`}
-        </p>
-        <FloorplanCanvas
-          floorplanUrl={floorplanUrl}
-          rooms={resolvedRooms}
-          selectedRoom={selectedRoom}
-          drawingTool={drawingTool}
-          redrawingTool={redrawingTool}
-          currentZoom={currentZoom}
-          onZoomChange={setCurrentZoom}
-          imageRef={imageRef}
-          svgRef={svgRef}
-          onRoomPolygonClick={handleRoomPolygonClick}
-        />
-        <RoomList rooms={resolvedRooms} onEdit={handleEditRoom} onDelete={handleDeleteRoom} />
-      </CardContent>
+      </div>
+      <div className="flex flex-1 flex-col gap-6 overflow-hidden px-6 py-6 lg:flex-row">
+        <div className="flex flex-1 flex-col overflow-hidden">
+          <p className="mb-4 text-sm text-muted-foreground">
+            {floorplanScope === "address"
+              ? "Changes here update the shared floorplan for this address."
+              : `This project overrides the shared floorplan. (${addressRoomCount} shared rooms available as reference.)`}
+          </p>
+          <FloorplanCanvas
+            className="flex-1"
+            floorplanUrl={floorplanUrl}
+            rooms={resolvedRooms}
+            selectedRoom={selectedRoom}
+            drawingTool={drawingTool}
+            redrawingTool={redrawingTool}
+            currentZoom={currentZoom}
+            onZoomChange={setCurrentZoom}
+            imageRef={imageRef}
+            svgRef={svgRef}
+            onRoomPolygonClick={handleRoomPolygonClick}
+          />
+        </div>
+        <aside className="flex w-full flex-col gap-4 rounded-xl border bg-background/60 p-4 lg:w-80 lg:shrink-0 lg:overflow-y-auto">
+          <div>
+            <h3 className="text-sm font-semibold">Rooms</h3>
+            <p className="text-xs text-muted-foreground">
+              Select a room to edit or delete, or start drawing a new one.
+            </p>
+          </div>
+          <RoomList
+            rooms={resolvedRooms}
+            onEdit={handleEditRoom}
+            onDelete={handleDeleteRoom}
+            className="flex-1 overflow-y-auto"
+            emptyMessage="No rooms have been drawn yet. Use Add Room to start mapping your floorplan."
+          />
+        </aside>
+      </div>
 
       <FloorplanSwitchDialog
         open={switchDialogOpen}
@@ -573,6 +591,6 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
         onOpenChange={setDeleteDialogOpen}
         onConfirm={handleConfirmDelete}
       />
-    </Card>
+    </section>
   );
 }
