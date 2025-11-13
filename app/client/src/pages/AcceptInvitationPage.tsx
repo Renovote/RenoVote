@@ -15,6 +15,8 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Loader2, ShieldCheck } from "lucide-react";
+import { PageChecklist } from "@/components/PageChecklist";
+import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 
 interface InvitationDetailsResponse {
   email: string;
@@ -35,6 +37,7 @@ export default function AcceptInvitationPage(): JSX.Element {
   const [location] = useLocation();
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
+  const checklist = PAGE_CHECKLISTS.AcceptInvitationPage;
 
   const token = useMemo(() => {
     const [, search = ""] = location.split("?");
@@ -82,17 +85,25 @@ export default function AcceptInvitationPage(): JSX.Element {
 
   if (!token) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-muted/40 px-4">
-        <Card className="w-full max-w-md shadow-lg border">
-          <CardHeader>
-            <CardTitle className="text-2xl font-semibold text-center">
-              Invitation Required
-            </CardTitle>
-            <CardDescription className="text-center">
-              Your invitation link is missing a token. Please use the full link from your email.
-            </CardDescription>
-          </CardHeader>
-        </Card>
+      <div className="min-h-screen flex items-center justify-center bg-muted/40 px-4 py-10">
+        <div className="w-full max-w-lg space-y-6">
+          <PageChecklist
+            intent={checklist.intent}
+            items={checklist.todos}
+            todoTitle={checklist.title}
+            className={checklist.className}
+          />
+          <Card className="w-full shadow-lg border">
+            <CardHeader>
+              <CardTitle className="text-2xl font-semibold text-center">
+                Invitation Required
+              </CardTitle>
+              <CardDescription className="text-center">
+                Your invitation link is missing a token. Please use the full link from your email.
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        </div>
       </div>
     );
   }
@@ -101,8 +112,15 @@ export default function AcceptInvitationPage(): JSX.Element {
   const showForm = !invitationQuery.isLoading && !invitationQuery.isError && invitation;
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-muted/40 px-4">
-      <Card className="w-full max-w-lg shadow-lg border">
+    <div className="min-h-screen flex items-center justify-center bg-muted/40 px-4 py-10">
+      <div className="w-full max-w-lg space-y-6">
+        <PageChecklist
+          intent={checklist.intent}
+          items={checklist.todos}
+          todoTitle={checklist.title}
+          className={checklist.className}
+        />
+        <Card className="w-full shadow-lg border">
         <CardHeader className="space-y-2">
           <div className="flex items-center justify-center">
             <ShieldCheck className="h-10 w-10 text-primary" />
@@ -215,7 +233,8 @@ export default function AcceptInvitationPage(): JSX.Element {
             </Button>
           </p>
         </CardFooter>
-      </Card>
+        </Card>
+      </div>
     </div>
   );
 }

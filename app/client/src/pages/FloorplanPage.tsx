@@ -4,10 +4,13 @@ import { useLocation } from "wouter";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
+import { PageChecklist } from "@/components/PageChecklist";
+import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 
 export default function FloorplanPage() {
   const { projects, currentProject, isLoading } = useProject();
   const [, navigate] = useLocation();
+  const checklist = PAGE_CHECKLISTS.FloorplanPage;
 
   const handleRoomClick = (room: string) => {
     navigate(`/ideas?room=${encodeURIComponent(room)}`);
@@ -15,6 +18,12 @@ export default function FloorplanPage() {
 
   return (
     <div className="p-6 bg-background space-y-6">
+      <PageChecklist
+        intent={checklist.intent}
+        items={checklist.todos}
+        todoTitle={checklist.title}
+        className={checklist.className}
+      />
       <div>
         <h1 className="text-3xl font-bold">Interactive Floorplan</h1>
         <p className="text-muted-foreground">Click room markers to filter ideas by room</p>

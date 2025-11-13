@@ -22,6 +22,8 @@ import { getSampleAssetUrl } from "@/lib/sampleAssets";
 import { usePreviewMode } from "@/contexts/PreviewModeContext";
 import { Settings, Home, LayoutDashboard, Calendar, CheckSquare, Lightbulb, Users, DollarSign, Receipt } from "lucide-react";
 import { ensureArray, normalizeCostItems, safeAverage, safeVotes, toNumberOrZero } from "@/lib/utils";
+import { PageChecklist } from "@/components/PageChecklist";
+import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 
 type IdeaSection = "before" | "current" | "planned";
 
@@ -339,11 +341,21 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
   const beforeIdeas = filteredIdeas.filter(idea => idea.status === "completed");
   const currentIdeas = filteredIdeas.filter(idea => idea.status === "in-progress");
   const plannedIdeas = filteredIdeas.filter(idea => idea.status === "pending");
+  const checklist = PAGE_CHECKLISTS.LandingPage;
 
   return (
     <div className="min-h-screen bg-background">
       <PublicHeader projectId={projectId} />
-      
+
+      {inPreviewMode && (
+        <PageChecklist
+          intent={checklist.intent}
+          items={checklist.todos}
+          todoTitle={checklist.title}
+          className={checklist.className}
+        />
+      )}
+
       {/* Hero Section */}
       <section className="relative h-[60vh] flex items-center justify-center overflow-hidden mt-16">
         <div 

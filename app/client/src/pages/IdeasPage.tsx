@@ -21,6 +21,8 @@ import {
 } from "@/components/ui/select";
 import { useProject } from "@/contexts/ProjectContext";
 import { ensureArray, safeVotes, toNumberOrZero } from "@/lib/utils";
+import { PageChecklist } from "@/components/PageChecklist";
+import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 
 export default function IdeasPage() {
   const [location] = useLocation();
@@ -28,6 +30,7 @@ export default function IdeasPage() {
   const [selectedPhase, setSelectedPhase] = useState<string | null>(null);
   const { user } = useAuth();
   const { currentProject, isLoading: loadingProjects } = useProject();
+  const checklist = PAGE_CHECKLISTS.IdeasPage;
 
   const { data: phases } = useQuery<Phase[]>({
     queryKey: ["/api/projects", currentProject?.id, "phases"],
@@ -76,6 +79,12 @@ export default function IdeasPage() {
 
   return (
     <div className="p-6 bg-background space-y-6">
+      <PageChecklist
+        intent={checklist.intent}
+        items={checklist.todos}
+        todoTitle={checklist.title}
+        className={checklist.className}
+      />
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold">Renovation Ideas</h1>

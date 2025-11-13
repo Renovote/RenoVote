@@ -4,6 +4,8 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from "@/components/ui/button";
 import { LogIn, ExternalLink } from "lucide-react";
 import { Link } from "wouter";
+import { PageChecklist } from "@/components/PageChecklist";
+import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 
 interface PublicProject {
   id: string;
@@ -22,6 +24,8 @@ export default function HomePage() {
     queryKey: ["/api/public-projects"],
   });
 
+  const checklist = PAGE_CHECKLISTS.HomePage;
+
   const handleLogin = () => {
     navigate("/login");
   };
@@ -34,7 +38,7 @@ export default function HomePage() {
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold text-foreground">RenovateHub</h1>
           </div>
-          <Button 
+          <Button
             onClick={handleLogin}
             data-testid="button-login"
             className="gap-2"
@@ -44,6 +48,13 @@ export default function HomePage() {
           </Button>
         </div>
       </header>
+
+      <PageChecklist
+        intent={checklist.intent}
+        items={checklist.todos}
+        todoTitle={checklist.title}
+        className={checklist.className}
+      />
 
       {/* Hero Section */}
       <section className="py-20 px-6 text-center bg-gradient-to-b from-muted/50 to-background">
