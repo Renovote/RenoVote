@@ -10,6 +10,7 @@ import { CreateProjectDialog } from "@/components/CreateProjectDialog";
 import { useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { ProjectsManagementPanel } from "@/components/ProjectsManagementPanel";
+import { ensureArray } from "@/lib/utils";
 
 export default function PublicPreviewPage() {
   const { user } = useAuth();
@@ -25,7 +26,8 @@ export default function PublicPreviewPage() {
     enabled: !!user,
   });
 
-  const publicProjects = projects?.filter(p => p.isPublic) || [];
+  const projectList = ensureArray(projects);
+  const publicProjects = projectList.filter((project) => project?.isPublic);
   const hasPublicProjects = publicProjects.length > 0;
   const currentProject = publicProjects[0];
 
@@ -58,7 +60,7 @@ export default function PublicPreviewPage() {
     );
   }
 
-  if (!projects || projects.length === 0) {
+  if (projectList.length === 0) {
     return (
       <div className="p-6 bg-background">
         <div className="text-center py-12 text-muted-foreground">
@@ -82,7 +84,7 @@ export default function PublicPreviewPage() {
       <div className="relative h-full w-full">
         {/* Grayed out preview in background */}
         <div className="absolute inset-0 opacity-20 pointer-events-none">
-          <PublishPreviewOverlay projectId={projects[0].id} phases={phases} ideas={ideas as Idea[]} />
+          <PublishPreviewOverlay projectId={projectList[0].id} phases={ensureArray(phases)} ideas={ensureArray(ideas)} />
         </div>
 
         {/* Overlay message */}
@@ -127,7 +129,7 @@ export default function PublicPreviewPage() {
 
   return (
     <div className="h-full w-full">
-      <PublishPreviewOverlay projectId={currentProject.id} phases={phases} ideas={ideas as Idea[]} />
+      <PublishPreviewOverlay projectId={currentProject.id} phases={ensureArray(phases)} ideas={ensureArray(ideas)} />
     </div>
   );
 }

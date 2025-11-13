@@ -40,6 +40,7 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { ensureArray, normalizeCostItems, toNumberOrZero } from "@/lib/utils";
 
 interface PhaseCardProps {
   id?: string;
@@ -78,8 +79,9 @@ export function PhaseCard({
     queryKey: [`/api/phases/${id}/ideas`],
     enabled: !!id,
   });
-  
-  const ideaActualCost = phaseIdeas?.reduce((sum, idea) => sum + Number(idea.actualCost || 0), 0) || 0;
+
+  const ideaList = ensureArray(phaseIdeas);
+  const ideaActualCost = ideaList.reduce((sum, idea) => sum + toNumberOrZero(idea.actualCost), 0);
   const [showDeleteAlert, setShowDeleteAlert] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showBulkPublicAlert, setShowBulkPublicAlert] = useState(false);
@@ -105,19 +107,12 @@ export function PhaseCard({
     enabled: Boolean(showBudgetDialog && id),
   });
 
-  const costBreakdownItems =
-    costItems?.map((item) => ({
-      category: item.category,
-      estimated: Number(item.estimatedCost ?? 0),
-      actual: Number(item.actualCost ?? 0),
-      receiptUrls: item.receiptUrls ?? [],
-      description: item.description ?? undefined,
-    })) ?? [];
+  const costBreakdownItems = normalizeCostItems(costItems ?? []);
 
   const detailedEstimatedTotal = costBreakdownItems.reduce((sum, item) => sum + item.estimated, 0);
   const detailedActualTotal = costBreakdownItems.reduce((sum, item) => sum + item.actual, 0);
 
-  const displayEstimated = costBreakdownItems.length > 0 ? detailedEstimatedTotal : Number(estimatedCost);
+  const displayEstimated = costBreakdownItems.length > 0 ? detailedEstimatedTotal : toNumberOrZero(estimatedCost);
   const displayActual = costBreakdownItems.length > 0 ? detailedActualTotal : ideaActualCost;
   const isOverBudget = displayActual > displayEstimated;
 
@@ -208,7 +203,7 @@ export function PhaseCard({
     
     // Check if we're marking the phase as public (and it wasn't public before)
     const isMarkingPublic = !isPublic && formData.isPublic;
-    const hasIdeas = phaseIdeas && phaseIdeas.length > 0;
+    const hasIdeas = ideaList.length > 0;
     
     if (isMarkingPublic && hasIdeas) {
       // Show confirmation dialog for bulk updating ideas
@@ -528,7 +523,7 @@ export function PhaseCard({
         <AlertDialogHeader>
           <AlertDialogTitle>Make Ideas Public?</AlertDialogTitle>
           <AlertDialogDescription>
-            This phase has {phaseIdeas?.length} idea{phaseIdeas?.length !== 1 ? 's' : ''} assigned to it. Would you like to make all of them public as well?
+            This phase has {ideaList.length} idea{ideaList.length !== 1 ? 's' : ''} assigned to it. Would you like to make all of them public as well?
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

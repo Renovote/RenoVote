@@ -21,6 +21,7 @@ import type { FloorplanSummary } from "@/types/floorplan";
 import { getSampleAssetUrl } from "@/lib/sampleAssets";
 import { usePreviewMode } from "@/contexts/PreviewModeContext";
 import { Settings, Home, LayoutDashboard, Calendar, CheckSquare, Lightbulb, Users, DollarSign, Receipt } from "lucide-react";
+import { ensureArray, normalizeCostItems, safeAverage, safeVotes, toNumberOrZero } from "@/lib/utils";
 
 type IdeaSection = "before" | "current" | "planned";
 
@@ -102,8 +103,8 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
     retry: false,
   });
   const floorplanRooms = Array.isArray(floorplanData)
-    ? floorplanData
-    : floorplanData?.rooms ?? [];
+    ? ensureArray(floorplanData)
+    : ensureArray((floorplanData as FloorplanSummary | undefined)?.rooms);
 
   const { data: publicProject } = useQuery<Project>({
     queryKey: projectId
@@ -159,6 +160,12 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
     retry: false,
   });
 
+  const phasesList = ensureArray(phases);
+  const ideasList = ensureArray(ideas);
+  const costItemsList = ensureArray(publicCosts);
+  const tasksList = ensureArray(publicTasks);
+  const normalizedPublicCostItems = normalizeCostItems(costItemsList);
+
   // Fetch global visibility settings in preview mode
   const { data: globalSettings } = useQuery<ProjectVisibilitySettings>({
     queryKey: ["/api/projects", projectId, "visibility-settings"],
@@ -189,24 +196,24 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
 
   // Filter to only public items in preview mode (to match what public page shows)
   const publicPhases = useMemo(() => {
-    if (!phases) return [];
+    if (phasesList.length === 0) return [];
     if (inPreviewMode) {
       // In preview mode, only show public items to match what public page will show
-      return phases.filter(p => p.isPublic);
+      return phasesList.filter((phase) => phase?.isPublic);
     }
     // In actual public mode, backend already filtered to public only
-    return phases;
-  }, [phases, inPreviewMode]);
+    return phasesList;
+  }, [phasesList, inPreviewMode]);
 
   const publicIdeas = useMemo(() => {
-    if (!ideas) return [];
+    if (ideasList.length === 0) return [];
     if (inPreviewMode) {
       // In preview mode, only show public items to match what public page will show
-      return ideas.filter(i => i.isPublic);
+      return ideasList.filter((idea) => idea?.isPublic);
     }
     // In actual public mode, backend already filtered to public only
-    return ideas;
-  }, [ideas, inPreviewMode]);
+    return ideasList;
+  }, [ideasList, inPreviewMode]);
 
   // Helper function to get effective visibility settings for an item
   const getEffectiveVisibility = (
@@ -245,9 +252,9 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
 
   // Sort timeline phases by start date
   const sortedPhases = useMemo(() => {
-    if (!publicPhases) return [];
+    if (publicPhases.length === 0) return [];
     return [...publicPhases]
-      .filter(p => p.startDate && p.endDate) // Only show phases with dates
+      .filter((phase) => phase?.startDate && phase?.endDate) // Only show phases with dates
       .sort((a, b) => {
         const dateA = a.startDate ? new Date(a.startDate).getTime() : 0;
         const dateB = b.startDate ? new Date(b.startDate).getTime() : 0;
@@ -315,21 +322,18 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
   // Calculate cumulative budget up to selected date
   const cumulativeBudget = useMemo(() => {
     return sortedPhases
-      .filter(p => p.endDate && new Date(p.endDate) <= timelineDate)
-      .reduce((sum, p) => sum + Number(p.estimatedCost), 0);
+      .filter((phase) => phase?.endDate && new Date(phase.endDate) <= timelineDate)
+      .reduce((sum, phase) => sum + toNumberOrZero((phase as any)?.estimatedCost), 0);
   }, [sortedPhases, timelineDate]);
 
   // Calculate total budget from phases
   const totalBudget = useMemo(() => {
-    if (!sortedPhases) return 0;
-    return sortedPhases.reduce((sum, p) => sum + Number(p.estimatedCost), 0);
+    if (sortedPhases.length === 0) return 0;
+    return sortedPhases.reduce((sum, phase) => sum + toNumberOrZero((phase as any)?.estimatedCost), 0);
   }, [sortedPhases]);
 
   // Filter ideas (no room filtering since ideas don't have rooms in schema)
-  const filteredIdeas = useMemo(() => {
-    if (!publicIdeas) return [];
-    return publicIdeas;
-  }, [publicIdeas]);
+  const filteredIdeas = useMemo(() => publicIdeas, [publicIdeas]);
 
   // Organize ideas by status
   const beforeIdeas = filteredIdeas.filter(idea => idea.status === "completed");
@@ -378,16 +382,16 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
               <div className="space-y-2">
                 <div className="text-2xl font-bold">{publicProject?.name || "Renovation"}</div>
                 <p className="text-sm text-muted-foreground line-clamp-2">{publicProject?.description || "Transform your space"}</p>
-                {globalSettings?.showProgressPublic && sortedPhases && sortedPhases.length > 0 && (
+                {globalSettings?.showProgressPublic && sortedPhases.length > 0 && (
                   <div className="mt-4">
                     <div className="flex items-center justify-between text-sm mb-1">
                       <span className="text-muted-foreground">Progress</span>
-                      <span className="font-medium">{Math.round(sortedPhases.reduce((sum, p) => sum + p.progress, 0) / sortedPhases.length)}%</span>
+                      <span className="font-medium">{Math.round(safeAverage(sortedPhases.map((phase) => (phase as any)?.progress)))}%</span>
                     </div>
                     <div className="h-2 bg-muted rounded-full overflow-hidden">
-                      <div 
+                      <div
                         className="h-full bg-primary transition-all"
-                        style={{ width: `${Math.round(sortedPhases.reduce((sum, p) => sum + p.progress, 0) / sortedPhases.length)}%` }}
+                        style={{ width: `${Math.round(safeAverage(sortedPhases.map((phase) => (phase as any)?.progress)))}%` }}
                       />
                     </div>
                   </div>
@@ -406,9 +410,9 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
             </CardHeader>
             <CardContent>
               <div className="space-y-2">
-                <div className="text-2xl font-bold">{floorplanRooms?.length || 0} Rooms</div>
+                <div className="text-2xl font-bold">{floorplanRooms.length} Rooms</div>
                 <p className="text-sm text-muted-foreground">Interactive floor plan with room-based filtering</p>
-                {floorplanRooms && floorplanRooms.length > 0 && (
+                {floorplanRooms.length > 0 && (
                   <div className="flex flex-wrap gap-1 mt-3">
                     {floorplanRooms.slice(0, 3).map((room) => (
                       <Badge key={room.id} variant="secondary" className="text-xs">
@@ -436,9 +440,9 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
             </CardHeader>
             <CardContent>
               <div className="space-y-2">
-                <div className="text-2xl font-bold">{sortedPhases?.length || 0} Phases</div>
+                <div className="text-2xl font-bold">{sortedPhases.length} Phases</div>
                 <p className="text-sm text-muted-foreground">Timeline and milestones</p>
-                {sortedPhases && sortedPhases.length > 0 && (
+                {sortedPhases.length > 0 && (
                   <div className="mt-3 space-y-1">
                     {sortedPhases.slice(0, 2).map((phase, index) => (
                       <div key={phase.id} className="flex items-center gap-2">
@@ -465,12 +469,12 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
             </CardHeader>
             <CardContent>
               <div className="space-y-2">
-                <div className="text-2xl font-bold">{publicTasks?.length || 0} Tasks</div>
+                <div className="text-2xl font-bold">{tasksList.length} Tasks</div>
                 <p className="text-sm text-muted-foreground">Project action items</p>
-                {publicTasks && publicTasks.length > 0 && (
+                {tasksList.length > 0 && (
                   <div className="mt-3">
                     <div className="text-xs text-muted-foreground">
-                      {publicTasks.filter(t => t.status === 'completed').length} completed
+                      {tasksList.filter((task) => task?.status === "completed").length} completed
                     </div>
                   </div>
                 )}
@@ -488,9 +492,9 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
             </CardHeader>
             <CardContent>
               <div className="space-y-2">
-                <div className="text-2xl font-bold">{publicIdeas?.length || 0} Ideas</div>
+                <div className="text-2xl font-bold">{publicIdeas.length} Ideas</div>
                 <p className="text-sm text-muted-foreground">Design concepts and changes</p>
-                {publicIdeas && publicIdeas.length > 0 && (
+                {publicIdeas.length > 0 && (
                   <div className="mt-3 text-xs text-muted-foreground space-y-1">
                     <div>{beforeIdeas.length} completed</div>
                     <div>{currentIdeas.length} in progress</div>
@@ -533,9 +537,9 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
                       ${totalBudget.toLocaleString()}
                     </div>
                     <p className="text-sm text-muted-foreground">Total estimated cost</p>
-                    {publicCosts && publicCosts.length > 0 && (
+                    {normalizedPublicCostItems.length > 0 && (
                       <div className="mt-3 text-xs text-muted-foreground">
-                        {publicCosts.length} line items
+                        {normalizedPublicCostItems.length} line items
                       </div>
                     )}
                   </>
@@ -559,11 +563,13 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
             </CardHeader>
             <CardContent>
               <div className="space-y-2">
-                <div className="text-2xl font-bold">{publicCosts?.length || 0} Items</div>
+                <div className="text-2xl font-bold">{normalizedPublicCostItems.length} Items</div>
                 <p className="text-sm text-muted-foreground">Tracked expenses</p>
-                {publicCosts && publicCosts.length > 0 && globalSettings?.showPricesPublic && (
+                {normalizedPublicCostItems.length > 0 && globalSettings?.showPricesPublic && (
                   <div className="mt-3 text-xs text-muted-foreground">
-                    ${publicCosts.reduce((sum, c) => sum + Number(c.actualCost || c.estimatedCost), 0).toLocaleString()} total
+                    ${normalizedPublicCostItems
+                      .reduce((sum, item) => sum + (item.actual > 0 ? item.actual : item.estimated), 0)
+                      .toLocaleString()} total
                   </div>
                 )}
               </div>
@@ -583,15 +589,15 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
           <CardContent className="p-6">
             <div className="relative w-full" style={{ paddingBottom: "56.25%" }}>
               <div className="absolute inset-0 bg-gradient-to-br from-muted/40 to-muted/20 border-2 border-muted-foreground/20 rounded-lg flex items-center justify-center">
-                {(!floorplanRooms || floorplanRooms.length === 0) && (
+                {floorplanRooms.length === 0 && (
                   <div className="text-muted-foreground text-sm">
                     Floorplan rooms will appear here
                   </div>
                 )}
-                {floorplanRooms && floorplanRooms.map((room) => {
+                {floorplanRooms.map((room) => {
                     const isSelected = selectedRooms.includes(room.name);
-                    const x = parseFloat(room.x);
-                    const y = parseFloat(room.y);
+                    const x = toNumberOrZero((room as any)?.x);
+                    const y = toNumberOrZero((room as any)?.y);
                     
                     return (
                       <button
@@ -750,7 +756,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
                         {/* Phase label below bar */}
                         {getEffectiveVisibility(phase.id, 'phase').showPrice && (
                           <div className="mt-1 text-xs text-center text-muted-foreground">
-                            ${Number(phase.estimatedCost).toLocaleString()}
+                            ${toNumberOrZero((phase as any)?.estimatedCost).toLocaleString()}
                           </div>
                         )}
                       </div>
@@ -767,7 +773,9 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
                   <div className="text-right">
                     <div className="text-sm text-muted-foreground">Total Project Budget</div>
                     <div className="text-xl font-semibold">
-                      ${sortedPhases.reduce((sum, p) => sum + Number(p.estimatedCost), 0).toLocaleString()}
+                      ${sortedPhases
+                        .reduce((sum, phase) => sum + toNumberOrZero((phase as any)?.estimatedCost), 0)
+                        .toLocaleString()}
                     </div>
                   </div>
                 </div>
@@ -823,6 +831,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {beforeIdeas.map((idea) => {
                     const visibility = getEffectiveVisibility(idea.id, 'idea');
+                    const actualCost = toNumberOrZero((idea as any)?.actualCost);
                     return (
                       <IdeaCard
                         key={idea.id}
@@ -831,8 +840,8 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
                         description={idea.description || ""}
                         imageUrls={idea.imageUrls || null}
                         status="completed"
-                        votes={idea.votes}
-                        actualCost={idea.actualCost ? Number(idea.actualCost) : undefined}
+                        votes={safeVotes(idea.votes)}
+                        actualCost={actualCost > 0 ? actualCost : undefined}
                         showPrice={visibility.showPrice}
                       />
                     );
@@ -861,6 +870,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {currentIdeas.map((idea) => {
                     const visibility = getEffectiveVisibility(idea.id, 'idea');
+                    const actualCost = toNumberOrZero((idea as any)?.actualCost);
                     return (
                       <IdeaCard
                         key={idea.id}
@@ -869,8 +879,8 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
                         description={idea.description || ""}
                         imageUrls={idea.imageUrls || null}
                         status="in-progress"
-                        votes={idea.votes}
-                        actualCost={idea.actualCost ? Number(idea.actualCost) : undefined}
+                        votes={safeVotes(idea.votes)}
+                        actualCost={actualCost > 0 ? actualCost : undefined}
                         showPrice={visibility.showPrice}
                       />
                     );
@@ -899,6 +909,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {plannedIdeas.map((idea) => {
                     const visibility = getEffectiveVisibility(idea.id, 'idea');
+                    const actualCost = toNumberOrZero((idea as any)?.actualCost);
                     return (
                       <IdeaCard
                         key={idea.id}
@@ -907,8 +918,8 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
                         description={idea.description || ""}
                         imageUrls={idea.imageUrls || null}
                         status="pending"
-                        votes={idea.votes}
-                        actualCost={idea.actualCost ? Number(idea.actualCost) : undefined}
+                        votes={safeVotes(idea.votes)}
+                        actualCost={actualCost > 0 ? actualCost : undefined}
                         showPrice={visibility.showPrice}
                       />
                     );
