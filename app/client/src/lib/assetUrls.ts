@@ -15,8 +15,17 @@ const absoluteUrlPattern = /^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//;
 
 function buildAssetPath(key: string): string {
   const normalizedKey = key.replace(/^\/+/, "");
-  const basePath = `/assets/${normalizedKey}`;
-  return assetProxyBase ? `${assetProxyBase}${basePath}` : basePath;
+
+  if (assetProxyBase) {
+    const basePath = `/assets/${normalizedKey}`;
+    return `${assetProxyBase}${basePath}`;
+  }
+
+  if (assetBase) {
+    return `${assetBase}/${normalizedKey}`;
+  }
+
+  return `/assets/${normalizedKey}`;
 }
 
 function tryResolveStorageUrl(value: string): string | null {
