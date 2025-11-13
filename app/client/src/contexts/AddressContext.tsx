@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Address } from "@shared/drizzle-schema";
+import { isTestModeEnabled } from "@/lib/testMode";
 
 interface AddressContextType {
   currentAddressId: string | null;
@@ -8,12 +9,14 @@ interface AddressContextType {
   currentAddress: Address | undefined;
   addresses: Address[] | undefined;
   isLoading: boolean;
+  isTestMode: boolean;
 }
 
 const AddressContext = createContext<AddressContextType | undefined>(undefined);
 
 export function AddressProvider({ children }: { children: ReactNode }) {
   const [currentAddressId, setCurrentAddressId] = useState<string | null>(null);
+  const testMode = isTestModeEnabled();
 
   const { data: addresses, isLoading } = useQuery<Address[]>({
     queryKey: ["/api/addresses"],
@@ -40,6 +43,7 @@ export function AddressProvider({ children }: { children: ReactNode }) {
         currentAddress,
         addresses,
         isLoading,
+        isTestMode: testMode,
       }}
     >
       {children}

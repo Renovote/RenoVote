@@ -1,4 +1,54 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
+import { isTestModeEnabled } from "./testMode";
+import { handleTestRequest } from "./testFixtures";
+
+const TEST_MODE_ACTIVE = isTestModeEnabled();
+
+const reportedMissingFixtures = new Set<string>();
+
+function normalizeUrl(raw: string): URL {
+  const base = typeof window !== "undefined" ? window.location.origin : "http://localhost";
+  const absolute = /^https?:/i.test(raw)
+    ? raw
+    : raw.startsWith("/")
+      ? raw
+      : `/${raw}`;
+  const parsed = new URL(absolute, base);
+  parsed.searchParams.delete("ts");
+  return parsed;
+}
+
+function maybeHandleTestModeRequest(
+  method: string,
+  rawUrl: string,
+  payload?: unknown,
+): Response | null {
+  if (!TEST_MODE_ACTIVE) {
+    return null;
+  }
+
+  try {
+    const parsedUrl = normalizeUrl(rawUrl);
+    const response = handleTestRequest({ method, url: parsedUrl, payload });
+    if (!response) {
+      if (import.meta.env.DEV) {
+        const key = `${method.toUpperCase()} ${parsedUrl.pathname}`;
+        if (!reportedMissingFixtures.has(key)) {
+          // eslint-disable-next-line no-console -- surfaced intentionally in test mode
+          console.warn(`[TEST_MODE] Missing fixture for ${key}`);
+          reportedMissingFixtures.add(key);
+        }
+      }
+    }
+    return response;
+  } catch (error) {
+    if (import.meta.env.DEV) {
+      // eslint-disable-next-line no-console -- surfaced intentionally in test mode
+      console.error("[TEST_MODE] Failed to handle fixture request", method, rawUrl, error);
+    }
+    return null;
+  }
+}
 
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
@@ -12,6 +62,14 @@ export async function apiRequest(
   url: string,
   data?: unknown | undefined,
 ): Promise<Response> {
+  const testModeResponse = maybeHandleTestModeRequest(method, url, data);
+  if (testModeResponse) {
+    if (!testModeResponse.ok) {
+      await throwIfResNotOk(testModeResponse);
+    }
+    return testModeResponse;
+  }
+
   const res = await fetch(url, {
     method,
     headers: data ? { "Content-Type": "application/json" } : {},
@@ -33,6 +91,15 @@ export const getQueryFn: <T>(options: {
     const urlWithCacheBuster = rawUrl.includes("?")
       ? `${rawUrl}&ts=${Date.now()}`
       : `${rawUrl}?ts=${Date.now()}`;
+
+    const testModeResponse = maybeHandleTestModeRequest("GET", rawUrl);
+    if (testModeResponse) {
+      if (unauthorizedBehavior === "returnNull" && testModeResponse.status === 401) {
+        return null as T;
+      }
+      await throwIfResNotOk(testModeResponse);
+      return (await testModeResponse.json()) as T;
+    }
 
     const res = await fetch(urlWithCacheBuster, {
       credentials: "include",
