@@ -1,3 +1,4 @@
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { StatsCard } from "@/components/StatsCard";
 import { PhaseCard } from "@/components/PhaseCard";
 import { CostBreakdown } from "@/components/CostBreakdown";
@@ -11,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";
 import { useProject } from "@/contexts/ProjectContext";
-import { ensureArray, safeAverage, toNumberOrZero } from "@/lib/utils";
+import { cn, ensureArray, safeAverage, toNumberOrZero } from "@/lib/utils";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 
@@ -42,6 +43,46 @@ export default function ProjectDashboard() {
     safeAverage(phaseList.map((phase) => toNumberOrZero((phase as any)?.progress))),
   );
 
+  const layoutContainerRef = useRef<HTMLDivElement>(null);
+  const overviewTextRef = useRef<HTMLDivElement>(null);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const [useStackedLayout, setUseStackedLayout] = useState(false);
+
+  const updateLayoutMode = useCallback(() => {
+    const containerWidth = layoutContainerRef.current?.clientWidth ?? 0;
+    const textWidth = overviewTextRef.current?.scrollWidth ?? 0;
+    const actionsWidth = actionsRef.current?.scrollWidth ?? 0;
+
+    // gap-3 translates to 0.75rem which is 12px at the default root size
+    const horizontalGap = 12;
+    const shouldStack = textWidth + actionsWidth + horizontalGap > containerWidth;
+
+    setUseStackedLayout((previous) => (previous === shouldStack ? previous : shouldStack));
+  }, []);
+
+  useLayoutEffect(() => {
+    if (typeof window === "undefined" || typeof ResizeObserver === "undefined") {
+      return;
+    }
+
+    const observer = new ResizeObserver(() => {
+      updateLayoutMode();
+    });
+
+    const observedElements = [layoutContainerRef.current, overviewTextRef.current, actionsRef.current].filter(
+      (element): element is Element => Boolean(element),
+    );
+
+    if (observedElements.length === 0) {
+      return;
+    }
+
+    observedElements.forEach((element) => observer.observe(element));
+    updateLayoutMode();
+
+    return () => observer.disconnect();
+  }, [updateLayoutMode]);
+
   if (loadingProjects || !user) {
     return (
       <div className="flex h-full w-full items-center justify-center p-6">
@@ -58,19 +99,31 @@ export default function ProjectDashboard() {
         todoTitle={checklist.title}
         className={checklist.className}
       />
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
-        <div className="space-y-1 min-w-0">
+      <div
+        ref={layoutContainerRef}
+        className={cn(
+          "grid gap-3 items-start",
+          useStackedLayout ? "grid-cols-1" : "grid-cols-[auto_minmax(0,1fr)] sm:grid-cols-[minmax(0,1fr)_auto]",
+        )}
+      >
+        <div ref={overviewTextRef} className="space-y-1 min-w-0">
           <h1 className="text-3xl font-bold whitespace-nowrap">Project Overview</h1>
           <p className="text-muted-foreground">Track your renovation progress</p>
         </div>
         {currentProject && (
-          <div className="flex flex-col sm:flex-row w-full sm:w-auto gap-2">
+          <div
+            ref={actionsRef}
+            className={cn(
+              "grid gap-2",
+              useStackedLayout ? "w-full grid-cols-1" : "sm:grid-cols-2 sm:auto-cols-fr sm:justify-items-end",
+            )}
+          >
             <AddPhaseDialog
               projectId={currentProject.id}
               trigger={
                 <Button
                   variant="outline"
-                  className="w-full sm:w-auto min-w-[140px]"
+                  className="w-full sm:w-auto min-w-[120px] sm:min-w-[140px]"
                   data-testid="button-add-phase"
                 >
                   <Plus className="h-4 w-4 mr-2" />
@@ -81,7 +134,7 @@ export default function ProjectDashboard() {
             <AddIdeaDialog
               projectId={currentProject.id}
               trigger={
-                <Button className="w-full sm:w-auto min-w-[140px]" data-testid="button-add-idea">
+                <Button className="w-full sm:w-auto min-w-[120px] sm:min-w-[140px]" data-testid="button-add-idea">
                   <Plus className="h-4 w-4 mr-2" />
                   Add Idea
                 </Button>
