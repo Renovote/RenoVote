@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Plus, Upload, X } from "lucide-react";
-import { useState, useRef } from "react";
+import { useState, useRef, type ReactNode, type ComponentProps } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -30,9 +30,11 @@ import type { FloorplanSummary } from "@/types/floorplan";
 
 interface AddIdeaDialogProps {
   projectId?: string;
+  trigger?: ReactNode;
+  buttonProps?: ComponentProps<typeof Button>;
 }
 
-export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
+export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialogProps) {
   const [open, setOpen] = useState(false);
   const [addRoomDialogOpen, setAddRoomDialogOpen] = useState(false);
   const [formData, setFormData] = useState({
@@ -305,10 +307,12 @@ export function AddIdeaDialog({ projectId }: AddIdeaDialogProps) {
     <>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger asChild>
-          <Button data-testid="button-add-idea">
-            <Plus className="h-4 w-4 mr-2" />
-            Add Idea
-          </Button>
+          {trigger ?? (
+            <Button data-testid="button-add-idea" {...buttonProps}>
+              <Plus className="h-4 w-4 mr-2" />
+              Add Idea
+            </Button>
+          )}
         </DialogTrigger>
         <DialogContent className="sm:max-w-[525px]">
           <form onSubmit={handleSubmit}>

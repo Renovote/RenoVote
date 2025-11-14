@@ -58,15 +58,35 @@ export default function ProjectDashboard() {
         todoTitle={checklist.title}
         className={checklist.className}
       />
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">Project Overview</h1>
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+        <div className="space-y-1 min-w-0">
+          <h1 className="text-3xl font-bold whitespace-nowrap">Project Overview</h1>
           <p className="text-muted-foreground">Track your renovation progress</p>
         </div>
         {currentProject && (
-          <div className="flex gap-2">
-            <AddPhaseDialog projectId={currentProject.id} />
-            <AddIdeaDialog projectId={currentProject.id} />
+          <div className="flex flex-col sm:flex-row w-full sm:w-auto gap-2">
+            <AddPhaseDialog
+              projectId={currentProject.id}
+              trigger={
+                <Button
+                  variant="outline"
+                  className="w-full sm:w-auto min-w-[140px]"
+                  data-testid="button-add-phase"
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Phase
+                </Button>
+              }
+            />
+            <AddIdeaDialog
+              projectId={currentProject.id}
+              trigger={
+                <Button className="w-full sm:w-auto min-w-[140px]" data-testid="button-add-idea">
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Idea
+                </Button>
+              }
+            />
           </div>
         )}
       </div>

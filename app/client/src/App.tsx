@@ -253,9 +253,13 @@ function Router() {
               <SidebarTrigger data-testid="button-sidebar-toggle" />
               <div className="flex-1 flex justify-center">
                 {showAddressSwitcher && (
-                  <div className="flex flex-wrap items-center gap-3">
-                    <AddressSwitcher />
-                    <ProjectSwitcher />
+                  <div className="flex items-center gap-3 flex-nowrap max-w-full overflow-hidden">
+                    <div className="shrink-0">
+                      <AddressSwitcher />
+                    </div>
+                    <div className="shrink-0">
+                      <ProjectSwitcher />
+                    </div>
                   </div>
                 )}
               </div>
