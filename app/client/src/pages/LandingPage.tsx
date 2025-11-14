@@ -364,7 +364,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
         />
         <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/40 to-black/60" />
         
-        <div className="relative z-10 max-w-5xl mx-auto px-6 text-center text-white">
+        <div className="relative z-10 max-w-5xl mx-auto px-4 text-center text-white sm:px-6">
           <h1 className="text-5xl md:text-6xl font-bold mb-4 leading-tight">
             Ice House Renovation
           </h1>
@@ -375,7 +375,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
       </section>
 
       {/* Project Overview Cards */}
-      <section className="max-w-7xl mx-auto px-6 py-12">
+      <section className="max-w-7xl mx-auto px-4 py-12 sm:px-6">
         <div className="mb-8">
           <h2 className="text-3xl font-bold mb-2">Project Overview</h2>
           <p className="text-muted-foreground">Explore all aspects of this renovation</p>
@@ -591,14 +591,14 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
       </section>
 
       {/* Interactive Floorplan */}
-      <section className="max-w-7xl mx-auto px-6 py-12">
+      <section className="max-w-7xl mx-auto px-4 py-12 sm:px-6">
         <div className="mb-8">
           <h2 className="text-3xl font-bold mb-2">Explore by Room</h2>
           <p className="text-muted-foreground">Click on rooms to filter ideas by location</p>
         </div>
 
         <Card className="overflow-hidden">
-          <CardContent className="p-6">
+          <CardContent className="p-4 sm:p-6">
             <div className="relative w-full" style={{ paddingBottom: "56.25%" }}>
               <div className="absolute inset-0 bg-gradient-to-br from-muted/40 to-muted/20 border-2 border-muted-foreground/20 rounded-lg flex items-center justify-center">
                 {floorplanRooms.length === 0 && (
@@ -661,7 +661,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
 
       {/* Project Timeline Scrubber */}
       {sortedPhases && sortedPhases.length > 0 && (
-        <section className="max-w-7xl mx-auto px-6 py-12">
+        <section className="max-w-7xl mx-auto px-4 py-12 sm:px-6">
           <div className="mb-8">
             <h2 className="text-3xl font-bold mb-2">Project Timeline</h2>
             <p className="text-muted-foreground">
@@ -670,7 +670,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
           </div>
 
           <Card>
-            <CardContent className="p-8">
+            <CardContent className="p-4 sm:p-6 lg:p-8">
               <div className="space-y-6">
                 {/* Timeline scrubber control */}
                 <div className="space-y-3">
@@ -702,8 +702,8 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
                 </div>
 
                 {/* Horizontal phase bars */}
-                <div className="relative min-h-[300px] border rounded-lg p-6 bg-muted/30">
-                  <div className="absolute left-6 right-6 top-1/2 h-0.5 bg-muted-foreground/20" />
+                <div className="relative min-h-[300px] border rounded-lg p-4 bg-muted/30 sm:p-6">
+                  <div className="absolute left-4 right-4 top-1/2 h-0.5 bg-muted-foreground/20 sm:left-6 sm:right-6" />
                   
                   {sortedPhases.map((phase, index) => {
                     if (!phase.startDate || !phase.endDate) return null;
@@ -777,7 +777,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
                 </div>
 
                 {/* Budget summary */}
-                <div className="flex items-center justify-between p-4 bg-muted/30 rounded-lg">
+                <div className="flex items-center justify-between rounded-lg bg-muted/30 p-3 sm:p-4">
                   <div>
                     <div className="text-sm text-muted-foreground">Cumulative Budget (up to selected date)</div>
                     <div className="text-2xl font-bold">${cumulativeBudget.toLocaleString()}</div>
@@ -798,7 +798,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
       )}
 
       {/* Before, Current, Planned Ideas */}
-      <section className="max-w-7xl mx-auto px-6 pb-16">
+      <section className="max-w-7xl mx-auto px-4 pb-16 sm:px-6">
         <div className="mb-8 flex items-center justify-between">
           <div>
             <h2 className="text-3xl font-bold mb-2">Renovation Ideas</h2>

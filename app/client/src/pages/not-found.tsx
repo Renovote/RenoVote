@@ -6,7 +6,7 @@ import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 export default function NotFound() {
   const checklist = PAGE_CHECKLISTS.NotFound;
   return (
-    <div className="min-h-screen w-full flex flex-col items-center justify-center bg-gray-50 px-4 py-10 gap-6">
+    <div className="min-h-screen w-full flex flex-col items-center justify-center bg-gray-50 px-3 py-10 gap-6 sm:px-4">
       <PageChecklist
         intent={checklist.intent}
         items={checklist.todos}

@@ -44,14 +44,14 @@ export default function ProjectDashboard() {
 
   if (loadingProjects || !user) {
     return (
-      <div className="flex h-full w-full items-center justify-center p-6">
+      <div className="flex h-full w-full items-center justify-center px-4 py-6 sm:px-6">
         <Skeleton className="h-32 w-32 rounded-lg" />
       </div>
     );
   }
 
   return (
-    <div className="p-6 bg-background space-y-6">
+    <div className="bg-background space-y-6 px-3 py-6 sm:px-6">
       <PageChecklist
         intent={checklist.intent}
         items={checklist.todos}
@@ -92,7 +92,7 @@ export default function ProjectDashboard() {
       </div>
 
       {!currentProject ? (
-        <div className="text-center py-12 text-muted-foreground">
+        <div className="text-center px-3 py-12 text-muted-foreground sm:px-6">
           <h2 className="text-xl font-semibold mb-2">No Project Found</h2>
           <p className="mb-4">Create your first renovation project to get started!</p>
           <CreateProjectDialog 
