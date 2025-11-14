@@ -46,7 +46,7 @@ import {
   type Project,
   type User
 } from "@shared/drizzle-schema";
-import { db } from "./db";
+import { connections, db } from "./db";
 import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import multer from "multer";
@@ -65,6 +65,7 @@ import {
 } from "./rbac";
 
 const objectStorageConfig = resolveObjectStorageConfig();
+const serverStartedAt = new Date();
 
 if (!objectStorageConfig.endpoint) {
   throw new Error(
@@ -462,6 +463,61 @@ export async function registerRoutes(app: Express): Promise<Server> {
       },
       session: authReq.session ?? null,
     });
+  });
+
+  app.get("/api/status/health", async (_req, res) => {
+    try {
+      if (connections.libsql) {
+        await connections.libsql.execute("select 1");
+      } else if (connections.pgPool) {
+        await connections.pgPool.query("select 1");
+      }
+
+      res.json({
+        status: "ok",
+        timestamp: new Date().toISOString(),
+        uptimeSeconds: Math.floor((Date.now() - serverStartedAt.getTime()) / 1000),
+        checks: {
+          database: { status: "ok" },
+        },
+      });
+    } catch (error) {
+      console.error("Health check failed:", error);
+      const message =
+        error instanceof Error ? error.message : "Unable to reach backing services";
+      res.status(503).json({
+        status: "error",
+        message,
+        timestamp: new Date().toISOString(),
+      });
+    }
+  });
+
+  app.post("/api/navigation-reports", isAuthenticated, async (req: AuthRequest, res) => {
+    const schema = z.object({
+      path: z.string().min(1, "Missing source path"),
+      destination: z.string().min(1, "Missing intended destination").optional(),
+      note: z.string().max(2000).optional(),
+      email: z.string().email().optional(),
+    });
+
+    try {
+      const payload = schema.parse(req.body ?? {});
+
+      console.info("Navigation issue reported", {
+        reporterId: req.user?.id ?? req.user?.claims?.sub ?? "unknown",
+        ...payload,
+      });
+
+      res.status(202).json({ status: "received" });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ message: "Invalid report payload" });
+        return;
+      }
+      console.error("Failed to capture navigation issue:", error);
+      res.status(500).json({ message: "Failed to capture report" });
+    }
   });
 
   app.get("/assets/*", async (req, res) => {
@@ -1316,6 +1372,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error accepting invitation:", error);
       res.status(500).json({ message: "Failed to accept invitation" });
+    }
+  });
+
+  app.post("/api/public/invitations/:token/resend", async (req, res) => {
+    try {
+      const token = (req.params.token ?? "").trim();
+      if (!token) {
+        return res.status(400).json({ message: "Invitation token is required" });
+      }
+
+      const invitation = await storage.getProjectInvitationByToken(token);
+      if (!invitation) {
+        return res.status(404).json({ message: "Invitation not found" });
+      }
+
+      const project = await storage.getProject(invitation.projectId);
+      if (!project) {
+        return res.status(404).json({ message: "Project not found" });
+      }
+
+      const inviter = await storage.getUser(invitation.invitedBy);
+
+      const newToken = randomBytes(32).toString("hex");
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 7);
+
+      const updated = await storage.updateProjectInvitation(invitation.id, {
+        token: newToken,
+        expiresAt,
+        status: "pending",
+      });
+
+      if (project && inviter) {
+        await sendProjectInvitationEmail({
+          to: updated.email,
+          projectName: project.name,
+          inviterName: formatUserDisplayName(inviter),
+          role: updated.role,
+          token: updated.token,
+        });
+      }
+
+      res.json({
+        success: true,
+        expiresAt: updated.expiresAt,
+      });
+    } catch (error) {
+      console.error("Error resending public invitation:", error);
+      res.status(500).json({ message: "Failed to resend invitation" });
     }
   });
 
@@ -2269,10 +2374,195 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/projects/:projectId/budget-summary", async (req, res) => {
+    try {
+      const projectId = req.params.projectId;
+      const [phases, tasks, vendors] = await Promise.all([
+        storage.getPhasesByProjectId(projectId),
+        storage.getTasksByProjectId(projectId),
+        storage.getVendorsByProjectId(projectId),
+      ]);
+
+      const [costItemsByPhaseEntries, taskCostsByTaskEntries] = await Promise.all([
+        Promise.all(
+          phases.map(async (phase) => ({
+            phaseId: phase.id,
+            items: await storage.getCostItemsByPhaseId(phase.id),
+          })),
+        ),
+        Promise.all(
+          tasks.map(async (task) => ({
+            taskId: task.id,
+            costs: await storage.getTaskCosts(task.id),
+          })),
+        ),
+      ]);
+
+      const costItemsByPhase = new Map<string, typeof costItemsByPhaseEntries[number]["items"]>();
+      for (const entry of costItemsByPhaseEntries) {
+        costItemsByPhase.set(entry.phaseId, entry.items);
+      }
+
+      const taskCostsByTaskId = new Map<string, typeof taskCostsByTaskEntries[number]["costs"]>();
+      for (const entry of taskCostsByTaskEntries) {
+        taskCostsByTaskId.set(entry.taskId, entry.costs);
+      }
+
+      const tasksById = new Map(tasks.map((task) => [task.id, task] as const));
+      const vendorsById = new Map(vendors.map((vendor) => [vendor.id, vendor] as const));
+      const allCategories = new Set<string>();
+
+      const toAmount = (value: unknown): number => {
+        if (value == null) return 0;
+        if (typeof value === "number") {
+          return Number.isFinite(value) ? value : 0;
+        }
+        const parsed = Number(value);
+        return Number.isFinite(parsed) ? parsed : 0;
+      };
+
+      const toIsoString = (value: unknown): string | null => {
+        if (!value) return null;
+        if (value instanceof Date) {
+          return Number.isNaN(value.getTime()) ? null : value.toISOString();
+        }
+        const parsed = new Date(value as string);
+        return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+      };
+
+      const buildSparkline = (entries: Array<{ amount: number; occurredOn: string | null }>) => {
+        const sorted = [...entries].sort((a, b) => {
+          const left = a.occurredOn ?? "";
+          const right = b.occurredOn ?? "";
+          if (left === right) return 0;
+          return left < right ? -1 : 1;
+        });
+        let running = 0;
+        return sorted.map((entry) => {
+          running += entry.amount;
+          return { date: entry.occurredOn, total: running };
+        });
+      };
+
+      const phaseSummaries = phases.map((phase) => {
+        const phaseCostItems = costItemsByPhase.get(phase.id) ?? [];
+        const phaseTasks = tasks.filter((task) => task.phaseId === phase.id);
+        const phaseTaskCosts = phaseTasks.flatMap((task) => taskCostsByTaskId.get(task.id) ?? []);
+
+        const ledger = [] as Array<{
+          id: string;
+          type: "costItem" | "taskCost";
+          label: string;
+          category: string;
+          description: string | null;
+          amount: number;
+          estimated: number | null;
+          occurredOn: string | null;
+          taskId?: string | null;
+          taskName?: string | null;
+          vendorId?: string | null;
+          vendorName?: string | null;
+        }>;
+
+        let costItemEstimatedTotal = 0;
+        let costItemActualTotal = 0;
+
+        for (const item of phaseCostItems) {
+          const estimated = toAmount(item.estimatedCost);
+          const actual = toAmount(item.actualCost);
+          costItemEstimatedTotal += estimated;
+          costItemActualTotal += actual;
+          allCategories.add(item.category);
+          ledger.push({
+            id: item.id,
+            type: "costItem",
+            label: item.category,
+            category: item.category,
+            description: item.description ?? null,
+            amount: actual,
+            estimated,
+            occurredOn: toIsoString(item.updatedAt ?? item.createdAt ?? null),
+          });
+        }
+
+        let taskActualTotal = 0;
+
+        for (const cost of phaseTaskCosts) {
+          const amount = toAmount(cost.amount);
+          taskActualTotal += amount;
+          const task = tasksById.get(cost.taskId);
+          const vendor = cost.vendorId ? vendorsById.get(cost.vendorId) : undefined;
+          ledger.push({
+            id: cost.id,
+            type: "taskCost",
+            label: task?.name ?? "Task Cost",
+            category: task?.name ?? "Task Cost",
+            description: cost.description ?? null,
+            amount,
+            estimated: null,
+            occurredOn: toIsoString(cost.paidDate ?? cost.createdAt ?? null),
+            taskId: cost.taskId,
+            taskName: task?.name ?? null,
+            vendorId: cost.vendorId ?? null,
+            vendorName: vendor?.businessName ?? vendor?.contactName ?? null,
+          });
+        }
+
+        const phaseEstimate = toAmount((phase as any)?.estimatedCost ?? 0);
+        const estimatedTotal = phaseEstimate + costItemEstimatedTotal;
+        const actualTotal = costItemActualTotal + taskActualTotal;
+        const variance = actualTotal - estimatedTotal;
+
+        const sparkline = buildSparkline(
+          ledger.map((entry) => ({ amount: entry.amount, occurredOn: entry.occurredOn })),
+        );
+
+        return {
+          id: phase.id,
+          name: phase.name ?? "Phase",
+          progress: typeof (phase as any)?.progress === "number" ? (phase as any)?.progress : null,
+          order: typeof (phase as any)?.order === "number" ? (phase as any)?.order : null,
+          totals: {
+            actual: actualTotal,
+            estimated: estimatedTotal,
+            variance,
+            costItemActual: costItemActualTotal,
+            taskActual: taskActualTotal,
+            phaseEstimate,
+          },
+          categories: Array.from(new Set(phaseCostItems.map((item) => item.category))),
+          ledger,
+          sparkline,
+        };
+      });
+
+      phaseSummaries.sort((a, b) => {
+        const left = a.order ?? 0;
+        const right = b.order ?? 0;
+        if (left === right) return a.name.localeCompare(b.name);
+        return left - right;
+      });
+
+      res.json({
+        projectId,
+        generatedAt: new Date().toISOString(),
+        vendors: vendors.map((vendor) => ({
+          id: vendor.id,
+          name: vendor.businessName ?? vendor.contactName ?? vendor.email ?? "Vendor",
+        })),
+        categories: Array.from(allCategories),
+        phases: phaseSummaries,
+      });
+    } catch (error) {
+      console.error("Error building budget summary:", error);
+      res.status(500).json({ message: "Failed to build budget summary" });
+    }
+  });
+
   app.post("/api/phases", isAuthenticated, async (req, res) => {
     try {
       const data = insertPhaseSchema.parse(req.body);
-      
+
       if (data.isPublic === undefined && data.projectId) {
         const visibilitySettings = await storage.getVisibilitySettings(data.projectId);
         if (visibilitySettings) {
