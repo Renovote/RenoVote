@@ -27,6 +27,7 @@ import { db } from "../server/db";
 import { auth } from "../server/auth";
 import { seedSampleAssets } from "./seed-assets";
 import { seedSampleProjectContent } from "../server/sampleProjectContent";
+import { buildAddressScope, buildProjectScope } from "../server/rbac";
 
 export async function wipeSeedData() {
   const tables = [
@@ -255,6 +256,7 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
       projectId,
       userId: defaultUserId,
       role: "owner",
+      scope: buildProjectScope(projectId),
     });
     console.log("Seeded owner membership for default user.");
   }
@@ -265,6 +267,7 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
       projectId,
       userId: collaboratorUserId,
       role: "collaborator",
+      scope: buildProjectScope(projectId),
     });
     console.log("Seeded collaborator membership for sample user.");
   }
@@ -283,6 +286,7 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
       addressId,
       userId: defaultUserId,
       role: "owner",
+      scope: buildAddressScope(addressId),
     });
     console.log("Seeded owner address membership for default user.");
   }
@@ -293,6 +297,7 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
       addressId,
       userId: collaboratorUserId,
       role: "collaborator",
+      scope: buildAddressScope(addressId),
     });
     console.log("Seeded collaborator address membership for sample user.");
   }
@@ -324,6 +329,7 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
       status: "pending",
       token: randomUUID(),
       invitedBy: defaultUserId,
+      scope: buildProjectScope(projectId),
       expiresAt: daysFromNow(14),
     });
     console.log(`Seeded pending invitation for ${pendingInviteEmail}.`);
