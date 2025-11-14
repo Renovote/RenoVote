@@ -13,6 +13,7 @@ import {
   markDevFallbackDisabled,
 } from "./auth";
 import { resolveObjectStorageConfig } from "../shared/objectStorageConfig";
+import { isRealStorageEnabled } from "./config/objectStorage";
 import { fromNodeHeaders } from "better-auth/node";
 import { randomBytes } from "crypto";
 import { 
@@ -134,6 +135,7 @@ const publicStorageBase = (
 ).replace(/\/$/, "");
 
 const assetProxyBase = (process.env.ASSET_PROXY_BASE_URL ?? "").replace(/\/$/, "");
+const debugStorage = /^(1|true|yes|on)$/i.test(process.env.DEBUG_OBJECT_STORAGE ?? "");
 const AUTH_BASE_PATH = process.env.BETTER_AUTH_BASE_PATH ?? "/api/auth";
 const invitationSignupSchema = z.object({
   name: z.string().min(1).max(120),
@@ -173,8 +175,10 @@ function buildObjectKey(folder: string, originalName: string): string {
 }
 
 function buildServedObjectUrl(key: string): string {
-  if (assetProxyBase) {
-    return `${assetProxyBase}/assets/${key}`;
+  const forceProxy = isRealStorageEnabled;
+  if (assetProxyBase || forceProxy) {
+    const basePath = `/assets/${key}`;
+    return assetProxyBase ? `${assetProxyBase}${basePath}` : basePath;
   }
   if (publicStorageBase) {
     return `${publicStorageBase}/${getObjectStorageBucket()}/${key}`;
@@ -188,6 +192,11 @@ async function uploadToObjectStorage(
 ): Promise<{ key: string; url: string }> {
   const key = buildObjectKey(folder, file.originalname);
   const bucket = getObjectStorageBucket();
+  if (debugStorage) {
+    console.info(
+      `[storage] uploading file=${file.originalname} size=${file.size} bucket=${bucket} key=${key}`,
+    );
+  }
   await s3Client.send(
     new PutObjectCommand({
       Bucket: bucket,
@@ -456,6 +465,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     try {
       const bucket = getObjectStorageBucket();
+      if (debugStorage) {
+        console.info(`[storage] streaming bucket=${bucket} key=${key}`);
+      }
       const object = await s3Client.send(
         new GetObjectCommand({
           Bucket: bucket,

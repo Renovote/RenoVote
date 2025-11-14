@@ -1,3 +1,4 @@
+import "../server/config/objectStorage";
 import { fileURLToPath } from "node:url";
 import { readFile, writeFile, access } from "node:fs/promises";
 import path from "node:path";

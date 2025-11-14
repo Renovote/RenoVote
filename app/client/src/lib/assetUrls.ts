@@ -10,41 +10,47 @@ const storageBucket = storageBucketRaw.replace(/^\/+/, "").replace(/\/+$/, "");
 const assetProxyBaseRaw =
   (import.meta.env.VITE_ASSET_PROXY_BASE_URL as string | undefined) ?? "";
 const assetProxyBase = assetProxyBaseRaw.replace(/\/$/, "");
+const realStorageEnabled =
+  (import.meta.env.VITE_REAL_STORAGE_ENABLED as string | undefined)?.toLowerCase() === "true";
 
 const absoluteUrlPattern = /^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//;
 
 function buildAssetPath(key: string): string {
   const normalizedKey = key.replace(/^\/+/, "");
 
-  if (assetProxyBase) {
+  if (realStorageEnabled) {
     const basePath = `/assets/${normalizedKey}`;
-    return `${assetProxyBase}${basePath}`;
+    return assetProxyBase ? `${assetProxyBase}${basePath}` : basePath;
   }
 
   if (assetBase) {
     return `${assetBase}/${normalizedKey}`;
   }
 
-  return `/assets/${normalizedKey}`;
+  if (storageBase && storageBucket) {
+    return `${storageBase}/${storageBucket}/${normalizedKey}`;
+  }
+
+  return normalizedKey;
 }
 
 function tryResolveStorageUrl(value: string): string | null {
-  if (storageBucket) {
-    if (value.startsWith(`/${storageBucket}/`)) {
-      const key = value.slice(storageBucket.length + 2);
-      return buildAssetPath(key);
-    }
+  if (!realStorageEnabled || !storageBucket) {
+    return null;
+  }
 
-    if (storageBase) {
-      const bucketBasePrefix = `${storageBase}/${storageBucket}/`;
-      if (value.startsWith(bucketBasePrefix)) {
-        const key = value.slice(bucketBasePrefix.length);
-        return buildAssetPath(key);
-      }
-    }
+  if (value.startsWith(`/${storageBucket}/`)) {
+    const key = value.slice(storageBucket.length + 2);
+    return buildAssetPath(key);
   }
 
   if (storageBase) {
+    const bucketBasePrefix = `${storageBase}/${storageBucket}/`;
+    if (value.startsWith(bucketBasePrefix)) {
+      const key = value.slice(bucketBasePrefix.length);
+      return buildAssetPath(key);
+    }
+
     const basePrefix = `${storageBase}/`;
     if (value.startsWith(basePrefix)) {
       const remainder = value.slice(basePrefix.length);
@@ -73,7 +79,7 @@ function tryResolveStorageUrl(value: string): string | null {
 }
 
 function tryResolveAssetBase(value: string): string | null {
-  if (!assetBase) {
+  if (!realStorageEnabled || !assetBase) {
     return null;
   }
 
@@ -95,14 +101,26 @@ export function resolveAssetUrl(url: string | null | undefined): string {
     return "";
   }
 
-  const storageResolved = tryResolveStorageUrl(url);
-  if (storageResolved) {
-    return storageResolved;
-  }
+  if (realStorageEnabled) {
+    const storageResolved = tryResolveStorageUrl(url);
+    if (storageResolved) {
+      return storageResolved;
+    }
 
-  const assetBaseResolved = tryResolveAssetBase(url);
-  if (assetBaseResolved) {
-    return assetBaseResolved;
+    const assetBaseResolved = tryResolveAssetBase(url);
+    if (assetBaseResolved) {
+      return assetBaseResolved;
+    }
+
+    if (url.startsWith("/assets/")) {
+      const key = url.slice("/assets/".length);
+      return buildAssetPath(key);
+    }
+
+    if (url.startsWith("/")) {
+      const key = url.replace(/^\/+/, "");
+      return buildAssetPath(key);
+    }
   }
 
   if (absoluteUrlPattern.test(url) || url.startsWith("data:")) {
@@ -116,14 +134,13 @@ export function resolveAssetUrl(url: string | null | undefined): string {
     return `https:${url}`;
   }
 
-  if (url.startsWith("/assets/")) {
-    const key = url.slice("/assets/".length);
-    return buildAssetPath(key);
-  }
-
-  if (url.startsWith("/")) {
-    const key = url.replace(/^\/+/, "");
-    return buildAssetPath(key);
+  if (!realStorageEnabled) {
+    if (assetBase && url.startsWith("/")) {
+      return `${assetBase}${url}`;
+    }
+    if (!assetBase && url.startsWith("/")) {
+      return url;
+    }
   }
 
   const normalized = url.replace(/^\/+/, "");

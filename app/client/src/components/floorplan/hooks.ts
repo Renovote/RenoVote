@@ -23,6 +23,9 @@ export interface FloorplanViewModel {
   scopeDescription: string;
 }
 
+const realStorageEnabled =
+  (import.meta.env.VITE_REAL_STORAGE_ENABLED as string | undefined)?.toLowerCase() === "true";
+
 const normalizeAssetUrl = (value: string | null | undefined): string | null => {
   if (!value) {
     return null;
@@ -62,8 +65,10 @@ export function useFloorplanData(projectId?: string): FloorplanViewModel {
       (project?.useAddressFloorplan
         ? currentAddress?.floorplanUrl ?? null
         : project?.floorplanUrl ?? currentAddress?.floorplanUrl ?? null) ??
-      getSampleAssetUrl("floorplanBlueprint");
-    const effectiveFloorplanUrl = normalizeAssetUrl(rawEffectiveUrl) ?? getSampleAssetUrl("floorplanBlueprint");
+      null;
+    const effectiveFloorplanUrl =
+      normalizeAssetUrl(rawEffectiveUrl) ||
+      (realStorageEnabled ? null : getSampleAssetUrl("floorplanBlueprint"));
     const scopeLabel = floorplanScope === "address" ? "Address Default" : "Project Override";
     const scopeDescription =
       floorplanScope === "address"
