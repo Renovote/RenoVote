@@ -2,6 +2,7 @@ import {
   users,
   addresses,
   addressMemberships,
+  addressInvitations,
   projects,
   phases,
   ideas,
@@ -28,6 +29,8 @@ import {
   type InsertAddress,
   type AddressMembership,
   type InsertAddressMembership,
+  type AddressInvitation,
+  type InsertAddressInvitation,
   type Project,
   type InsertProject,
   type Phase,
@@ -72,6 +75,7 @@ import {
 } from "@shared/drizzle-schema";
 import { db } from "./db";
 import { eq, and, desc, inArray, isNull, sql } from "drizzle-orm";
+import { buildAddressScope, buildProjectScope } from "./rbac";
 
 function computeDisplayName(
   input: Partial<UpsertUser>,
@@ -100,6 +104,11 @@ function computeDisplayName(
   return fallback.length ? fallback : undefined;
 }
 
+type AddressMembershipInput = Omit<InsertAddressMembership, "scope"> & { scope?: string };
+type ProjectMemberInput = Omit<InsertProjectMember, "scope"> & { scope?: string };
+type ProjectInvitationInput = Omit<InsertProjectInvitation, "scope"> & { scope?: string };
+type AddressInvitationInput = Omit<InsertAddressInvitation, "scope"> & { scope?: string };
+
 export interface IStorage {
   // User operations (required for Replit Auth)
   getUser(id: string): Promise<User | undefined>;
@@ -119,7 +128,7 @@ export interface IStorage {
   getAddressMembership(addressId: string, userId: string): Promise<AddressMembership | undefined>;
   getAddressMemberships(addressId: string): Promise<AddressMembership[]>;
   getAddressesByMemberId(userId: string): Promise<Address[]>;
-  createAddressMembership(membership: InsertAddressMembership): Promise<AddressMembership>;
+  createAddressMembership(membership: AddressMembershipInput): Promise<AddressMembership>;
   updateAddressMembershipRole(addressId: string, userId: string, role: 'owner' | 'manager' | 'collaborator' | 'viewer'): Promise<AddressMembership>;
   deleteAddressMembership(addressId: string, userId: string): Promise<void>;
 
@@ -127,7 +136,7 @@ export interface IStorage {
   getProjectMember(projectId: string, userId: string): Promise<ProjectMember | undefined>;
   getProjectMembers(projectId: string): Promise<ProjectMemberWithUser[]>;
   getProjectsByMemberId(userId: string): Promise<Project[]>;
-  createProjectMember(member: InsertProjectMember): Promise<ProjectMember>;
+  createProjectMember(member: ProjectMemberInput): Promise<ProjectMember>;
   updateProjectMemberRole(projectId: string, userId: string, role: 'owner' | 'manager' | 'collaborator' | 'viewer'): Promise<ProjectMember>;
   deleteProjectMember(projectId: string, userId: string): Promise<void>;
 
@@ -136,9 +145,17 @@ export interface IStorage {
   getProjectInvitationByToken(token: string): Promise<ProjectInvitation | undefined>;
   getProjectInvitations(projectId: string): Promise<ProjectInvitation[]>;
   getPendingInvitationsByEmail(email: string): Promise<ProjectInvitation[]>;
-  createProjectInvitation(invitation: InsertProjectInvitation): Promise<ProjectInvitation>;
+  createProjectInvitation(invitation: ProjectInvitationInput): Promise<ProjectInvitation>;
   updateProjectInvitation(id: string, invitation: Partial<InsertProjectInvitation>): Promise<ProjectInvitation>;
   deleteProjectInvitation(id: string): Promise<void>;
+
+  // Address invitation operations
+  getAddressInvitation(id: string): Promise<AddressInvitation | undefined>;
+  getAddressInvitationByToken(token: string): Promise<AddressInvitation | undefined>;
+  getAddressInvitations(addressId: string): Promise<AddressInvitation[]>;
+  createAddressInvitation(invitation: AddressInvitationInput): Promise<AddressInvitation>;
+  updateAddressInvitation(id: string, invitation: Partial<InsertAddressInvitation>): Promise<AddressInvitation>;
+  deleteAddressInvitation(id: string): Promise<void>;
 
   // Project operations
   getProject(id: string): Promise<Project | undefined>;
@@ -426,8 +443,13 @@ export class DatabaseStorage implements IStorage {
     return results;
   }
 
-  async createAddressMembership(membership: InsertAddressMembership): Promise<AddressMembership> {
-    const [created] = await db.insert(addressMemberships).values(membership).returning();
+  async createAddressMembership(membership: AddressMembershipInput): Promise<AddressMembership> {
+    const insertValues: InsertAddressMembership = {
+      ...membership,
+      scope: membership.scope ?? buildAddressScope(membership.addressId),
+    };
+
+    const [created] = await db.insert(addressMemberships).values(insertValues).returning();
     return created;
   }
 
@@ -447,6 +469,57 @@ export class DatabaseStorage implements IStorage {
     await db
       .delete(addressMemberships)
       .where(and(eq(addressMemberships.addressId, addressId), eq(addressMemberships.userId, userId)));
+  }
+
+  // Address invitation operations
+  async getAddressInvitation(id: string): Promise<AddressInvitation | undefined> {
+    const [invitation] = await db
+      .select()
+      .from(addressInvitations)
+      .where(eq(addressInvitations.id, id));
+    return invitation;
+  }
+
+  async getAddressInvitationByToken(token: string): Promise<AddressInvitation | undefined> {
+    const [invitation] = await db
+      .select()
+      .from(addressInvitations)
+      .where(eq(addressInvitations.token, token));
+    return invitation;
+  }
+
+  async getAddressInvitations(addressId: string): Promise<AddressInvitation[]> {
+    return db
+      .select()
+      .from(addressInvitations)
+      .where(eq(addressInvitations.addressId, addressId))
+      .orderBy(desc(addressInvitations.createdAt));
+  }
+
+  async createAddressInvitation(invitationData: AddressInvitationInput): Promise<AddressInvitation> {
+    const insertValues: InsertAddressInvitation = {
+      ...invitationData,
+      scope: invitationData.scope ?? buildAddressScope(invitationData.addressId),
+    };
+
+    const [invitation] = await db.insert(addressInvitations).values(insertValues).returning();
+    return invitation;
+  }
+
+  async updateAddressInvitation(
+    id: string,
+    invitationData: Partial<InsertAddressInvitation>,
+  ): Promise<AddressInvitation> {
+    const [invitation] = await db
+      .update(addressInvitations)
+      .set({ ...invitationData, updatedAt: new Date() })
+      .where(eq(addressInvitations.id, id))
+      .returning();
+    return invitation;
+  }
+
+  async deleteAddressInvitation(id: string): Promise<void> {
+    await db.delete(addressInvitations).where(eq(addressInvitations.id, id));
   }
 
   // Project member operations
@@ -530,8 +603,13 @@ export class DatabaseStorage implements IStorage {
       .where(inArray(projects.id, projectIds));
   }
 
-  async createProjectMember(memberData: InsertProjectMember): Promise<ProjectMember> {
-    const [member] = await db.insert(projectMembers).values(memberData).returning();
+  async createProjectMember(memberData: ProjectMemberInput): Promise<ProjectMember> {
+    const insertValues: InsertProjectMember = {
+      ...memberData,
+      scope: memberData.scope ?? buildProjectScope(memberData.projectId),
+    };
+
+    const [member] = await db.insert(projectMembers).values(insertValues).returning();
     return member;
   }
 
@@ -588,8 +666,13 @@ export class DatabaseStorage implements IStorage {
       ));
   }
 
-  async createProjectInvitation(invitationData: InsertProjectInvitation): Promise<ProjectInvitation> {
-    const [invitation] = await db.insert(projectInvitations).values(invitationData).returning();
+  async createProjectInvitation(invitationData: ProjectInvitationInput): Promise<ProjectInvitation> {
+    const insertValues: InsertProjectInvitation = {
+      ...invitationData,
+      scope: invitationData.scope ?? buildProjectScope(invitationData.projectId),
+    };
+
+    const [invitation] = await db.insert(projectInvitations).values(insertValues).returning();
     return invitation;
   }
 

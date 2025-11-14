@@ -84,6 +84,7 @@ export const addressMemberships = pgTable("address_memberships", {
   addressId: varchar("address_id").notNull().references(() => addresses.id, { onDelete: "cascade" }),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   role: projectRoleEnum("role").notNull().default('viewer'),
+  scope: varchar("scope", { length: 255 }).notNull(),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [
@@ -98,6 +99,29 @@ export const insertAddressMembershipSchema = createInsertSchema(addressMembershi
 
 export type InsertAddressMembership = z.infer<typeof insertAddressMembershipSchema>;
 export type AddressMembership = typeof addressMemberships.$inferSelect;
+
+export const addressInvitations = pgTable("address_invitations", {
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
+  addressId: varchar("address_id").notNull().references(() => addresses.id, { onDelete: "cascade" }),
+  email: varchar("email", { length: 255 }).notNull(),
+  role: projectRoleEnum("role").notNull().default('viewer'),
+  status: invitationStatusEnum("status").notNull().default('pending'),
+  token: varchar("token", { length: 255 }).notNull().unique(),
+  invitedBy: varchar("invited_by").notNull().references(() => users.id, { onDelete: "cascade" }),
+  scope: varchar("scope", { length: 255 }).notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const insertAddressInvitationSchema = createInsertSchema(addressInvitations).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertAddressInvitation = z.infer<typeof insertAddressInvitationSchema>;
+export type AddressInvitation = typeof addressInvitations.$inferSelect;
 
 export const authSessions = pgTable(
   "auth_sessions",
@@ -574,6 +598,7 @@ export const projectMembers = pgTable("project_members", {
   projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   role: projectRoleEnum("role").notNull().default('viewer'),
+  scope: varchar("scope", { length: 255 }).notNull(),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [
@@ -602,6 +627,7 @@ export const projectInvitations = pgTable("project_invitations", {
   status: invitationStatusEnum("status").notNull().default('pending'),
   token: varchar("token", { length: 255 }).notNull().unique(),
   invitedBy: varchar("invited_by").notNull().references(() => users.id, { onDelete: "cascade" }),
+  scope: varchar("scope", { length: 255 }).notNull(),
   expiresAt: timestamp("expires_at").notNull(),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
