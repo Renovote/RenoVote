@@ -413,6 +413,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           projectId: invitation.projectId,
           userId: createdUser.id,
           role: invitation.role,
+          scope: invitation.scope,
         });
       } catch (membershipError) {
         console.warn("Failed to create project membership for invitation signup:", membershipError);
