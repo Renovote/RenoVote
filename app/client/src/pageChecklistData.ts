@@ -17,31 +17,31 @@ export const PAGE_CHECKLISTS: Record<string, PageChecklistEntry> = {
         id: "accept-invite-expiry-guard",
         label:
           "Prevent signup when the invitation's expiresAt timestamp has passed, swap the form for an animated expired-state card, and offer a CTA that triggers a resend invitation mutation.",
-        completed: false,
+        completed: true,
       },
       {
         id: "accept-invite-expiry-banner",
         label:
           "Display the invitation's expiration date with a live countdown ticker and subtle pulse animation so invitees understand the remaining time at a glance.",
-        completed: false,
+        completed: true,
       },
       {
         id: "accept-invite-password-confirm",
         label:
           "Add a confirm-password field paired with an inline strength meter that progressively reveals requirements and uses color feedback as the user types.",
-        completed: false,
+        completed: true,
       },
       {
         id: "accept-invite-progress-tracker",
         label:
           "Introduce a two-step progress tracker that highlights invite verification first and account creation second so the flow feels guided and dynamic.",
-        completed: false,
+        completed: true,
       },
       {
         id: "accept-invite-project-context",
         label:
           "Render an animated project summary card (logo, address, collaborator count) sourced from the invite payload to reassure users that they are joining the correct workspace.",
-        completed: false,
+        completed: true,
       },
     ],
   },
@@ -55,31 +55,31 @@ export const PAGE_CHECKLISTS: Record<string, PageChecklistEntry> = {
         id: "budget-include-task-costs",
         label:
           "Incorporate task-level cost records into the aggregation pipeline, update the UI totals with animated count-up transitions, and highlight discrepancies with colored badges.",
-        completed: false,
+        completed: true,
       },
       {
         id: "budget-show-all-phases",
         label:
           "Replace the hard-coded slice to four phases with a horizontally scrollable carousel that previews each phase's spend trajectory using responsive sparkline charts.",
-        completed: false,
+        completed: true,
       },
       {
         id: "budget-error-state",
         label:
           "Surface an error or retry UI that combines an alert banner with a retry button and gracefully fades cost widgets to a disabled state while fetching fails.",
-        completed: false,
+        completed: true,
       },
       {
         id: "budget-dynamic-filters",
         label:
           "Introduce animated chip filters for vendor, phase, and cost category that instantly refetch and re-render the totals with skeleton placeholders.",
-        completed: false,
+        completed: true,
       },
       {
         id: "budget-drilldown-drawer",
         label:
           "Add a slide-in drawer that opens when users click a cost row, showing a detailed ledger with charts and contextual notes sourced from related tasks or ideas.",
-        completed: false,
+        completed: true,
       },
     ],
   },
@@ -585,31 +585,31 @@ export const PAGE_CHECKLISTS: Record<string, PageChecklistEntry> = {
         id: "not-found-navigation",
         label:
           "Add a button that returns users to the dashboard or home page, complete with hover animations and hotkey support.",
-        completed: false,
+        completed: true,
       },
       {
         id: "not-found-search",
         label:
           "Offer quick links to common areas (projects, tasks) and an inline command palette so recovery from a broken link is easier.",
-        completed: false,
+        completed: true,
       },
       {
         id: "not-found-reporting",
         label:
           "Include a way to report the broken link so the team can wire the missing route, capturing URL context and optional user notes.",
-        completed: false,
+        completed: true,
       },
       {
         id: "not-found-illustration",
         label:
           "Add a subtle animated illustration that fits the RenoVote brand and softens the frustration of getting lost.",
-        completed: false,
+        completed: true,
       },
       {
         id: "not-found-status-check",
         label:
           "Embed a status widget that confirms whether the platform is healthy, differentiating between typos and outages.",
-        completed: false,
+        completed: true,
       },
     ],
   },

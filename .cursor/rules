@@ -6,3 +6,4 @@
 - Tests currently reside in `app/tests` and run with Vitest.
 - Bun is used as the package runner. Common scripts: `bun run dev` (full-stack dev server), `bun run build`, and `bun run test`.
 - Object storage defaults to Cloudflare R2/SeaweedFS. Seed data and bucket metadata are expected under `app/server/sql/`.
+- Always add or update automated tests that cover changes to pages, components, hooks, or API routes.

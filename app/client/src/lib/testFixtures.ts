@@ -463,7 +463,7 @@ const sampleTaskCosts: TaskCost[] = [
     amount: "1200",
     description: "As-built measurements and CAD drafting",
     receiptUrls: [],
-    vendorId: null,
+    vendorId: "vendor-artisan",
     paidDate: daysFrom(baseDate, -48),
     createdAt: baseDate,
     updatedAt: baseDate,
@@ -474,7 +474,7 @@ const sampleTaskCosts: TaskCost[] = [
     amount: "6400",
     description: "Electrical contractors rough-in labor",
     receiptUrls: [],
-    vendorId: null,
+    vendorId: "vendor-lighting",
     paidDate: daysFrom(baseDate, 2),
     createdAt: baseDate,
     updatedAt: baseDate,
@@ -1050,6 +1050,162 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
     if (method === "GET" && suffix === "/phases") {
       const phases = mutableState.phases.filter((phase) => phase.projectId === projectId);
       return jsonResponse(serialize(phases));
+    }
+
+    if (method === "GET" && suffix === "/budget-summary") {
+      const phases = mutableState.phases.filter((phase) => phase.projectId === projectId);
+      const tasks = mutableState.tasks.filter((task) => task.projectId === projectId);
+      const vendors = mutableState.vendors.filter((vendor) => vendor.projectId === projectId);
+      const relevantTaskIds = new Set(tasks.map((task) => task.id));
+
+      const taskCostsByTaskId = new Map<string, TaskCost[]>();
+      for (const cost of mutableState.taskCosts) {
+        if (!relevantTaskIds.has(cost.taskId)) continue;
+        const bucket = taskCostsByTaskId.get(cost.taskId) ?? [];
+        bucket.push(cost);
+        taskCostsByTaskId.set(cost.taskId, bucket);
+      }
+
+      const toAmount = (value: unknown): number => {
+        if (value == null) return 0;
+        if (typeof value === "number") return value;
+        const parsed = Number(value);
+        return Number.isFinite(parsed) ? parsed : 0;
+      };
+
+      const toIsoString = (value: unknown): string | null => {
+        if (!value) return null;
+        const date = new Date(value as string);
+        return Number.isNaN(date.getTime()) ? null : date.toISOString();
+      };
+
+      const buildSparkline = (entries: Array<{ amount: number; occurredOn: string | null }>) => {
+        const sorted = [...entries].sort((a, b) => {
+          const left = a.occurredOn ?? "";
+          const right = b.occurredOn ?? "";
+          if (left === right) return 0;
+          return left < right ? -1 : 1;
+        });
+        let running = 0;
+        return sorted.map((entry) => {
+          running += entry.amount;
+          return { date: entry.occurredOn, total: running };
+        });
+      };
+
+      const allCategories = new Set<string>();
+
+      const phaseSummaries = phases.map((phase) => {
+        const phaseCostItems = mutableState.costItems.filter((item) => item.phaseId === phase.id);
+        const phaseTasks = tasks.filter((task) => task.phaseId === phase.id);
+        const ledger: Array<{
+          id: string;
+          type: "costItem" | "taskCost";
+          label: string;
+          category: string;
+          description: string | null;
+          amount: number;
+          estimated: number | null;
+          occurredOn: string | null;
+          taskId?: string | null;
+          taskName?: string | null;
+          vendorId?: string | null;
+          vendorName?: string | null;
+        }> = [];
+
+        let costItemEstimatedTotal = 0;
+        let costItemActualTotal = 0;
+
+        for (const item of phaseCostItems) {
+          const estimated = toAmount(item.estimatedCost);
+          const actual = toAmount(item.actualCost);
+          costItemEstimatedTotal += estimated;
+          costItemActualTotal += actual;
+          allCategories.add(item.category);
+          ledger.push({
+            id: item.id,
+            type: "costItem",
+            label: item.category,
+            category: item.category,
+            description: item.description ?? null,
+            amount: actual,
+            estimated,
+            occurredOn: toIsoString(item.updatedAt ?? item.createdAt ?? null),
+          });
+        }
+
+        let taskActualTotal = 0;
+
+        for (const task of phaseTasks) {
+          const costs = taskCostsByTaskId.get(task.id) ?? [];
+          for (const cost of costs) {
+            const amount = toAmount(cost.amount);
+            taskActualTotal += amount;
+            const vendor = cost.vendorId
+              ? vendors.find((vendor) => vendor.id === cost.vendorId)
+              : undefined;
+            ledger.push({
+              id: cost.id,
+              type: "taskCost",
+              label: task.name ?? "Task Cost",
+              category: task.name ?? "Task Cost",
+              description: cost.description ?? null,
+              amount,
+              estimated: null,
+              occurredOn: toIsoString(cost.paidDate ?? cost.createdAt ?? null),
+              taskId: task.id,
+              taskName: task.name ?? null,
+              vendorId: cost.vendorId ?? null,
+              vendorName: vendor?.businessName ?? vendor?.contactName ?? null,
+            });
+          }
+        }
+
+        const phaseEstimate = toAmount((phase as any)?.estimatedCost ?? 0);
+        const estimatedTotal = phaseEstimate + costItemEstimatedTotal;
+        const actualTotal = costItemActualTotal + taskActualTotal;
+        const variance = actualTotal - estimatedTotal;
+
+        const sparkline = buildSparkline(
+          ledger.map((entry) => ({ amount: entry.amount, occurredOn: entry.occurredOn })),
+        );
+
+        return {
+          id: phase.id,
+          name: phase.name ?? "Phase",
+          progress: typeof (phase as any)?.progress === "number" ? (phase as any)?.progress : null,
+          order: typeof (phase as any)?.order === "number" ? (phase as any)?.order : null,
+          totals: {
+            actual: actualTotal,
+            estimated: estimatedTotal,
+            variance,
+            costItemActual: costItemActualTotal,
+            taskActual: taskActualTotal,
+            phaseEstimate,
+          },
+          categories: Array.from(new Set(phaseCostItems.map((item) => item.category))),
+          ledger,
+          sparkline,
+        };
+      });
+
+      phaseSummaries.sort((a, b) => {
+        const left = a.order ?? 0;
+        const right = b.order ?? 0;
+        if (left === right) return a.name.localeCompare(b.name);
+        return left - right;
+      });
+
+      return jsonResponse({
+        projectId,
+        generatedAt: new Date().toISOString(),
+        vendors: vendors.map((vendor) => ({
+          id: vendor.id,
+          name: vendor.businessName ?? vendor.contactName ?? vendor.email ?? "Vendor",
+        })),
+        categories: Array.from(allCategories),
+        phases: phaseSummaries,
+      });
     }
 
     if (method === "GET" && suffix === "/ideas") {

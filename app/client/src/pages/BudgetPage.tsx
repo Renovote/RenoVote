@@ -1,55 +1,291 @@
-import { CostBreakdown } from "@/components/CostBreakdown";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { Phase, Idea, CostItem, Task, TaskCost } from "@shared/drizzle-schema";
+import { motion, animate, useMotionValue } from "framer-motion";
+import { Plus, RefreshCw } from "lucide-react";
+import { Area, AreaChart, ResponsiveContainer } from "recharts";
+
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";
-import { Button } from "@/components/ui/button";
-import { Plus } from "lucide-react";
 import { useProject } from "@/contexts/ProjectContext";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ensureArray, normalizeCostItems, toNumberOrZero } from "@/lib/utils";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer";
+import { cn } from "@/lib/utils";
+
+const currencyFormatter = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 0,
+});
+
+const dateFormatter = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
+
+type BudgetLedgerEntry = {
+  id: string;
+  type: "costItem" | "taskCost";
+  label: string;
+  category: string;
+  description: string | null;
+  amount: number;
+  estimated: number | null;
+  occurredOn: string | null;
+  taskId?: string | null;
+  taskName?: string | null;
+  vendorId?: string | null;
+  vendorName?: string | null;
+};
+
+type BudgetPhaseSummary = {
+  id: string;
+  name: string;
+  progress: number | null;
+  order: number | null;
+  totals: {
+    actual: number;
+    estimated: number;
+    variance: number;
+    costItemActual: number;
+    taskActual: number;
+    phaseEstimate: number;
+  };
+  categories: string[];
+  ledger: BudgetLedgerEntry[];
+  sparkline: { date: string | null; total: number }[];
+};
+
+type BudgetSummaryResponse = {
+  projectId: string;
+  generatedAt: string;
+  vendors: { id: string; name: string }[];
+  categories: string[];
+  phases: BudgetPhaseSummary[];
+};
+
+type ComputedPhase = BudgetPhaseSummary & {
+  filteredLedger: BudgetLedgerEntry[];
+  computedTotals: {
+    actual: number;
+    estimated: number;
+    variance: number;
+    costItemActual: number;
+    taskActual: number;
+  };
+  filteredSparkline: { date: string | null; total: number }[];
+};
+
+function formatCurrency(value: number): string {
+  const rounded = Math.round(value);
+  return currencyFormatter.format(rounded === 0 ? 0 : rounded);
+}
+
+function buildSparkline(entries: BudgetLedgerEntry[]): { date: string | null; total: number }[] {
+  if (!entries.length) {
+    return [];
+  }
+  const sorted = [...entries].sort((a, b) => {
+    const left = a.occurredOn ?? "";
+    const right = b.occurredOn ?? "";
+    if (left === right) return 0;
+    return left < right ? -1 : 1;
+  });
+  let running = 0;
+  return sorted.map((entry) => {
+    running += entry.amount;
+    return { date: entry.occurredOn, total: running };
+  });
+}
+
+interface AnimatedCurrencyProps {
+  value: number;
+  className?: string;
+  "data-testid"?: string;
+}
+
+function AnimatedCurrency({ value, className, "data-testid": dataTestId }: AnimatedCurrencyProps) {
+  const motionValue = useMotionValue(value);
+  const [displayValue, setDisplayValue] = useState(value);
+
+  useEffect(() => {
+    motionValue.set(displayValue);
+    const controls = animate(motionValue, value, {
+      duration: 0.55,
+      ease: "easeOut",
+    });
+    const unsubscribe = motionValue.on("change", (latest) => {
+      setDisplayValue(latest);
+    });
+    return () => {
+      controls.stop();
+      unsubscribe();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- motionValue is stable
+  }, [value]);
+
+  return (
+    <span className={className} data-testid={dataTestId}>
+      {formatCurrency(displayValue)}
+    </span>
+  );
+}
+
+interface FilterChipProps {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+  "data-testid"?: string;
+}
+
+function FilterChip({ label, active, onClick, "data-testid": dataTestId }: FilterChipProps) {
+  return (
+    <motion.button
+      layout
+      type="button"
+      onClick={onClick}
+      data-testid={dataTestId}
+      whileTap={{ scale: 0.97 }}
+      className={cn(
+        "px-3 py-1 rounded-full border text-sm transition-colors",
+        active
+          ? "bg-primary text-primary-foreground border-primary shadow-sm"
+          : "bg-muted/40 border-border/70 text-muted-foreground hover:bg-muted"
+      )}
+    >
+      {label}
+    </motion.button>
+  );
+}
 
 export default function BudgetPage() {
   const { currentProject, isLoading: loadingProjects } = useProject();
-  const [selectedPhase, setSelectedPhase] = useState<Phase | null>(null);
   const checklist = PAGE_CHECKLISTS.BudgetPage;
 
-  const { data: phases, isLoading: loadingPhases } = useQuery<Phase[]>({
-    queryKey: ["/api/projects", currentProject?.id, "phases"],
-    enabled: !!currentProject,
+  const [phaseFilter, setPhaseFilter] = useState<string>("all");
+  const [vendorFilter, setVendorFilter] = useState<string>("all");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [activePhaseId, setActivePhaseId] = useState<string | null>(null);
+
+  const {
+    data,
+    isLoading: loadingBudget,
+    isError,
+    error,
+    refetch,
+    isFetching,
+  } = useQuery<BudgetSummaryResponse>({
+    queryKey: [
+      "/api/projects",
+      currentProject?.id,
+      "budget-summary",
+      phaseFilter,
+      vendorFilter,
+      categoryFilter,
+    ],
+    enabled: Boolean(currentProject?.id),
+    queryFn: async () => {
+      if (!currentProject?.id) {
+        throw new Error("Project not selected");
+      }
+      const response = await fetch(`/api/projects/${currentProject.id}/budget-summary`);
+      if (!response.ok) {
+        let message = "Failed to build budget summary";
+        try {
+          const body = await response.json();
+          if (typeof body?.message === "string") {
+            message = body.message;
+          }
+        } catch {
+          // ignore JSON parse errors
+        }
+        throw new Error(message);
+      }
+      return (await response.json()) as BudgetSummaryResponse;
+    },
+    retry: 1,
   });
 
-  const { data: ideas } = useQuery<(Idea & { votes: number })[]>({
-    queryKey: ["/api/projects", currentProject?.id, "ideas"],
-    enabled: !!currentProject,
-  });
+  useEffect(() => {
+    if (!data) return;
+    if (phaseFilter !== "all" && !data.phases.some((phase) => phase.id === phaseFilter)) {
+      setPhaseFilter("all");
+    }
+    if (vendorFilter !== "all" && !data.vendors.some((vendor) => vendor.id === vendorFilter)) {
+      setVendorFilter("all");
+    }
+    if (categoryFilter !== "all" && !data.categories.includes(categoryFilter)) {
+      setCategoryFilter("all");
+    }
+  }, [data, phaseFilter, vendorFilter, categoryFilter]);
 
-  const { data: costItems, isLoading: loadingCostItems } = useQuery<CostItem[]>({
-    queryKey: selectedPhase ? ["/api/phases", selectedPhase.id, "cost-items"] : ["phase-cost-items", null],
-    enabled: Boolean(selectedPhase?.id),
-  });
+  const computedPhases = useMemo<ComputedPhase[]>(() => {
+    if (!data) return [];
 
-  const phaseList = ensureArray(phases);
-  const ideaList = ensureArray(ideas);
-  const costItemList = ensureArray(costItems);
+    return data.phases
+      .filter((phase) => phaseFilter === "all" || phase.id === phaseFilter)
+      .map((phase) => {
+        const filteredLedger = phase.ledger.filter((entry) => {
+          if (vendorFilter !== "all" && entry.vendorId !== vendorFilter) {
+            return false;
+          }
+          if (categoryFilter !== "all" && entry.category !== categoryFilter) {
+            return false;
+          }
+          return true;
+        });
 
-  const detailedBreakdown = useMemo(() => {
-    return normalizeCostItems(costItemList).map((item) => ({
-      category: item.category,
-      estimated: item.estimated,
-      actual: item.actual,
-    }));
-  }, [costItemList]);
+        const actual = filteredLedger.reduce((sum, entry) => sum + entry.amount, 0);
+        const costItemActual = filteredLedger
+          .filter((entry) => entry.type === "costItem")
+          .reduce((sum, entry) => sum + entry.amount, 0);
+        const taskActual = actual - costItemActual;
+        const estimatedFromLedger = filteredLedger.reduce(
+          (sum, entry) => sum + (entry.estimated ?? 0),
+          0,
+        );
+        const estimated = phase.totals.phaseEstimate + estimatedFromLedger;
+        const variance = actual - estimated;
+        const filteredSparkline = buildSparkline(filteredLedger);
+
+        return {
+          ...phase,
+          filteredLedger,
+          computedTotals: {
+            actual,
+            estimated,
+            variance,
+            costItemActual,
+            taskActual,
+          },
+          filteredSparkline: filteredSparkline.length ? filteredSparkline : phase.sparkline,
+        };
+      });
+  }, [data, phaseFilter, vendorFilter, categoryFilter]);
+
+  useEffect(() => {
+    if (!activePhaseId) return;
+    if (!computedPhases.some((phase) => phase.id === activePhaseId)) {
+      setActivePhaseId(null);
+    }
+  }, [activePhaseId, computedPhases]);
+
+  const activePhase = computedPhases.find((phase) => phase.id === activePhaseId);
+
+  const showSkeleton = loadingProjects || loadingBudget || !data;
+  const isRefreshing = isFetching && !loadingBudget && Boolean(data);
 
   return (
     <div className="p-6 bg-background space-y-6">
@@ -59,95 +295,331 @@ export default function BudgetPage() {
         todoTitle={checklist.title}
         className={checklist.className}
       />
+
       <div>
         <h1 className="text-3xl font-bold">Budget Analysis</h1>
-        <p className="text-muted-foreground">Track costs across all phases</p>
-      </div>
-      
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {loadingProjects ? (
-          <>
-            <Skeleton className="h-64 w-full rounded-lg" />
-            <Skeleton className="h-64 w-full rounded-lg" />
-          </>
-        ) : !currentProject ? (
-          <div className="text-muted-foreground">
-            <p className="mb-4">Create a project to analyze its budget.</p>
-            <CreateProjectDialog
-              trigger={
-                <Button data-testid="button-create-first-project">
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create Your First Project
-                </Button>
-              }
-            />
-          </div>
-        ) : loadingPhases ? (
-          <>
-            <Skeleton className="h-64 w-full rounded-lg" />
-            <Skeleton className="h-64 w-full rounded-lg" />
-          </>
-        ) : phaseList.length > 0 ? (
-          phaseList.slice(0, 4).map((phase) => {
-            const phaseIdeas = ideaList.filter((idea) => (idea as any)?.phaseId === phase.id);
-            const phaseActual = phaseIdeas.reduce(
-              (sum, idea) => sum + toNumberOrZero((idea as any)?.actualCost),
-              0,
-            );
-            return (
-              <div key={phase.id} className="space-y-3">
-                <CostBreakdown
-                  title={phase.name ?? "Phase"}
-                  items={[
-                    {
-                      category: "Estimated",
-                      estimated: toNumberOrZero((phase as any)?.estimatedCost),
-                      actual: toNumberOrZero((phase as any)?.estimatedCost),
-                    },
-                    {
-                      category: "Actual",
-                      estimated: phaseActual,
-                      actual: phaseActual,
-                    },
-                  ]}
-                />
-                <div className="flex justify-end">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setSelectedPhase(phase)}
-                    data-testid={`button-budget-breakdown-${phase.id}`}
-                  >
-                    View detailed breakdown
-                  </Button>
-                </div>
-              </div>
-            );
-          })
-        ) : (
-          <p className="text-muted-foreground">No budget data yet.</p>
-        )}
+        <p className="text-muted-foreground">
+          Track phase-level burn, vendor spend, and task costs in real time.
+        </p>
       </div>
 
-      <Dialog open={Boolean(selectedPhase)} onOpenChange={(open) => !open && setSelectedPhase(null)}>
-        <DialogContent className="sm:max-w-[520px]">
-          <DialogHeader>
-            <DialogTitle>{selectedPhase?.name ?? "Phase"} Budget</DialogTitle>
-            <DialogDescription>
-              Detailed estimated and actual costs for this phase.
-            </DialogDescription>
-          </DialogHeader>
-          {loadingCostItems ? (
-            <div className="py-6 text-sm text-muted-foreground">Loading cost items…</div>
-          ) : selectedPhase && detailedBreakdown.length > 0 ? (
-            <CostBreakdown title={selectedPhase.name ?? "Phase"} items={detailedBreakdown} showReceipts />
-          ) : (
-            <div className="py-6 text-sm text-muted-foreground">
-              No detailed cost items recorded for this phase yet.
-            </div>
+      {loadingProjects ? (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {Array.from({ length: 3 }).map((_, index) => (
+            <Skeleton key={index} className="h-60 w-full rounded-xl" />
+          ))}
+        </div>
+      ) : !currentProject ? (
+        <div className="rounded-lg border border-dashed p-8 text-center text-muted-foreground">
+          <p className="mb-4 text-sm">
+            Create a project to unlock detailed budget intelligence and ledger drill-downs.
+          </p>
+          <CreateProjectDialog
+            trigger={
+              <Button data-testid="button-create-first-project">
+                <Plus className="mr-2 h-4 w-4" />
+                Create your first project
+              </Button>
+            }
+          />
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-3">
+            <FilterChip
+              label="All phases"
+              active={phaseFilter === "all"}
+              onClick={() => setPhaseFilter("all")}
+              data-testid="chip-phase-all"
+            />
+            {data?.phases.map((phase) => (
+              <FilterChip
+                key={phase.id}
+                label={phase.name}
+                active={phaseFilter === phase.id}
+                onClick={() => setPhaseFilter(phase.id)}
+                data-testid={`chip-phase-${phase.id}`}
+              />
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <FilterChip
+              label="All vendors"
+              active={vendorFilter === "all"}
+              onClick={() => setVendorFilter("all")}
+              data-testid="chip-vendor-all"
+            />
+            {data?.vendors.map((vendor) => (
+              <FilterChip
+                key={vendor.id}
+                label={vendor.name}
+                active={vendorFilter === vendor.id}
+                onClick={() => setVendorFilter(vendor.id)}
+                data-testid={`chip-vendor-${vendor.id}`}
+              />
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <FilterChip
+              label="All categories"
+              active={categoryFilter === "all"}
+              onClick={() => setCategoryFilter("all")}
+              data-testid="chip-category-all"
+            />
+            {data?.categories.map((category) => (
+              <FilterChip
+                key={category}
+                label={category}
+                active={categoryFilter === category}
+                onClick={() => setCategoryFilter(category)}
+                data-testid={`chip-category-${category}`}
+              />
+            ))}
+          </div>
+
+          {isError && (
+            <Alert variant="destructive" data-testid="alert-budget-error">
+              <AlertTitle>Budget data unavailable</AlertTitle>
+              <AlertDescription className="flex flex-col gap-4 text-sm sm:flex-row sm:items-center sm:justify-between">
+                <span>
+                  {(error as Error)?.message ?? "We couldn't load the latest spend totals."}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => refetch()}
+                  data-testid="button-budget-retry"
+                >
+                  <RefreshCw className="mr-2 h-4 w-4" />
+                  Retry
+                </Button>
+              </AlertDescription>
+            </Alert>
           )}
-        </DialogContent>
-      </Dialog>
+
+          <ScrollArea className="-mx-2">
+            <div
+              className={cn(
+                "flex gap-4 pb-4 pl-2 pr-6 transition-opacity", 
+                isRefreshing && "opacity-60",
+                isError && "opacity-40 pointer-events-none"
+              )}
+              data-testid="budget-phase-scroll"
+            >
+              {showSkeleton
+                ? Array.from({ length: 3 }).map((_, index) => (
+                    <Skeleton key={index} className="h-64 w-[320px] rounded-xl" />
+                  ))
+                : computedPhases.map((phase) => {
+                    const variance = phase.computedTotals.variance;
+                    const varianceLabel =
+                      Math.abs(variance) < 1
+                        ? "On track"
+                        : variance > 0
+                          ? `Over by ${formatCurrency(Math.abs(variance))}`
+                          : `Under by ${formatCurrency(Math.abs(variance))}`;
+                    const varianceVariant =
+                      Math.abs(variance) < 1
+                        ? "outline"
+                        : variance > 0
+                          ? "destructive"
+                          : "secondary";
+
+                    const sparklineData =
+                      phase.filteredSparkline.length > 0
+                        ? phase.filteredSparkline
+                        : [{ date: null, total: 0 }];
+
+                    return (
+                      <Card
+                        key={phase.id}
+                        className="w-[320px] flex-shrink-0"
+                        data-testid={`budget-phase-card-${phase.id}`}
+                      >
+                        <CardHeader>
+                          <CardTitle className="flex items-center justify-between text-lg">
+                            <span>{phase.name}</span>
+                            <Badge
+                              variant={varianceVariant}
+                              className="text-xs"
+                              data-testid={`badge-variance-${phase.id}`}
+                            >
+                              {varianceLabel}
+                            </Badge>
+                          </CardTitle>
+                          {phase.progress != null && (
+                            <p className="text-xs text-muted-foreground">
+                              Progress {Math.round(phase.progress)}%
+                            </p>
+                          )}
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div className="grid grid-cols-2 gap-4 text-sm">
+                            <div>
+                              <p className="text-xs uppercase text-muted-foreground">Actual spend</p>
+                              <AnimatedCurrency
+                                value={phase.computedTotals.actual}
+                                className="text-lg font-semibold text-foreground"
+                              />
+                            </div>
+                            <div>
+                              <p className="text-xs uppercase text-muted-foreground">Estimated budget</p>
+                              <AnimatedCurrency
+                                value={phase.computedTotals.estimated}
+                                className="text-lg font-semibold text-foreground"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-4 text-sm text-muted-foreground">
+                            <div>
+                              <p className="text-xs uppercase">Cost items</p>
+                              <AnimatedCurrency
+                                value={phase.computedTotals.costItemActual}
+                                className="text-base font-medium text-foreground"
+                              />
+                            </div>
+                            <div>
+                              <p className="text-xs uppercase">Task spend</p>
+                              <AnimatedCurrency
+                                value={phase.computedTotals.taskActual}
+                                className="text-base font-medium text-foreground"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="h-20 w-full">
+                            <ResponsiveContainer width="100%" height="100%">
+                              <AreaChart data={sparklineData} margin={{ top: 4, bottom: 0, left: 0, right: 0 }}>
+                                <Area
+                                  type="monotone"
+                                  dataKey="total"
+                                  stroke="hsl(var(--primary))"
+                                  fill="hsla(var(--primary),0.15)"
+                                  strokeWidth={2}
+                                  isAnimationActive={false}
+                                />
+                              </AreaChart>
+                            </ResponsiveContainer>
+                          </div>
+
+                          {phase.filteredLedger.length === 0 ? (
+                            <p className="text-xs text-muted-foreground">
+                              No ledger entries match the current filters.
+                            </p>
+                          ) : null}
+
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setActivePhaseId(phase.id)}
+                            className="w-full"
+                            data-testid={`button-budget-open-ledger-${phase.id}`}
+                          >
+                            Open ledger
+                          </Button>
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+            </div>
+            <ScrollBar orientation="horizontal" />
+          </ScrollArea>
+        </>
+      )}
+
+      <Drawer open={Boolean(activePhase)} onOpenChange={(open) => !open && setActivePhaseId(null)}>
+        <DrawerContent className="max-h-[90vh]">
+          <DrawerHeader>
+            <DrawerTitle>{activePhase?.name ?? "Phase ledger"}</DrawerTitle>
+            <DrawerDescription>
+              Explore the detailed ledger with vendor notes, task spend, and category context.
+            </DrawerDescription>
+          </DrawerHeader>
+          <div className="space-y-4 px-6 pb-6">
+            {activePhase ? (
+              <>
+                <div className="grid grid-cols-2 gap-4 rounded-lg border p-4 text-sm">
+                  <div>
+                    <p className="text-xs uppercase text-muted-foreground">Actual spend</p>
+                    <AnimatedCurrency
+                      value={activePhase.computedTotals.actual}
+                      className="text-lg font-semibold text-foreground"
+                    />
+                  </div>
+                  <div>
+                    <p className="text-xs uppercase text-muted-foreground">Estimated budget</p>
+                    <AnimatedCurrency
+                      value={activePhase.computedTotals.estimated}
+                      className="text-lg font-semibold text-foreground"
+                    />
+                  </div>
+                </div>
+
+                <div className="overflow-hidden rounded-xl border">
+                  <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.8fr)] gap-3 border-b bg-muted/60 px-4 py-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    <span>Entry</span>
+                    <span className="text-right">Actual</span>
+                    <span className="text-right">Details</span>
+                  </div>
+                  {activePhase.filteredLedger.length === 0 ? (
+                    <div className="px-4 py-6 text-sm text-muted-foreground">
+                      No ledger entries match the current filters. Try broadening your selection.
+                    </div>
+                  ) : (
+                    <div className="divide-y">
+                      {activePhase.filteredLedger.map((entry) => {
+                        const occurredLabel = entry.occurredOn
+                          ? dateFormatter.format(new Date(entry.occurredOn))
+                          : null;
+                        return (
+                          <div
+                            key={entry.id}
+                            className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.8fr)] gap-3 px-4 py-3 text-sm"
+                          >
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium text-foreground">{entry.label}</span>
+                                <Badge variant="outline" className="text-[11px] uppercase">
+                                  {entry.type === "costItem" ? "Cost item" : "Task cost"}
+                                </Badge>
+                              </div>
+                              {entry.description ? (
+                                <p className="text-xs text-muted-foreground">{entry.description}</p>
+                              ) : null}
+                              {entry.vendorName ? (
+                                <p className="text-xs text-muted-foreground">Vendor: {entry.vendorName}</p>
+                              ) : null}
+                            </div>
+                            <div className="text-right font-medium text-foreground">
+                              {formatCurrency(entry.amount)}
+                            </div>
+                            <div className="space-y-1 text-right text-xs text-muted-foreground">
+                              {entry.taskName && entry.type === "taskCost" ? (
+                                <p>Task: {entry.taskName}</p>
+                              ) : null}
+                              {occurredLabel ? <p>{occurredLabel}</p> : null}
+                              {entry.estimated && entry.type === "costItem" ? (
+                                <p>Estimate {formatCurrency(entry.estimated)}</p>
+                              ) : null}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Select a phase to inspect its ledger entries and spending timeline.
+              </p>
+            )}
+          </div>
+        </DrawerContent>
+      </Drawer>
     </div>
   );
 }

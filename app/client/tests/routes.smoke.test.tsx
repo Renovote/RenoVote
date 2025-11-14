@@ -78,7 +78,7 @@ describe("App route smoke tests", () => {
     await renderAuthenticatedRoute("/budget");
 
     expect(await screen.findByRole("heading", { name: "Budget Analysis" })).toBeInTheDocument();
-    expect(await screen.findByTestId("button-budget-breakdown-phase-planning")).toBeInTheDocument();
+    expect(await screen.findByTestId("button-budget-open-ledger-phase-planning")).toBeInTheDocument();
   });
 
   test("renders profile summary", async () => {
