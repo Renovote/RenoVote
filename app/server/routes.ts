@@ -18,7 +18,7 @@ import { fromNodeHeaders } from "better-auth/node";
 import { randomBytes } from "crypto";
 import { 
   insertAddressSchema,
-  insertProjectMemberSchema,
+  insertAddressInvitationSchema,
   insertProjectInvitationSchema,
   insertProjectSchema, 
   insertPhaseSchema, 
@@ -54,6 +54,16 @@ import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3
 import axios from "axios";
 import * as cheerio from "cheerio";
 import { seedSampleProjectContent } from "./sampleProjectContent";
+import {
+  assertPredefinedRole,
+  buildAddressScope,
+  buildProjectScope,
+  canManageOwnerAssignments,
+  parseScope,
+  resolveAddressRole,
+  resolveProjectRole,
+  roleHasPermission,
+} from "./rbac";
 
 const objectStorageConfig = resolveObjectStorageConfig();
 
@@ -404,6 +414,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           projectId: invitation.projectId,
           userId: createdUser.id,
           role: invitation.role,
+          scope: invitation.scope,
         });
       } catch (membershipError) {
         console.warn("Failed to create project membership for invitation signup:", membershipError);
@@ -748,17 +759,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user!.claims.sub;
       const { addressId } = req.params;
-      
+
       const address = await storage.getAddress(addressId);
       if (!address) {
         return res.status(404).json({ message: "Address not found" });
       }
-      
-      // Only address owner can view memberships
-      if (address.userId !== userId) {
+
+      const requesterMembership = await storage.getAddressMembership(addressId, userId);
+      const requesterRole = resolveAddressRole(address, requesterMembership, userId);
+
+      if (!requesterRole || !roleHasPermission(requesterRole, "address.members.view")) {
         return res.status(403).json({ message: "Unauthorized to view memberships" });
       }
-      
+
       const memberships = await storage.getAddressMemberships(addressId);
       res.json(memberships);
     } catch (error) {
@@ -778,21 +791,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
         role: z.enum(['owner', 'manager', 'collaborator', 'viewer']).default('viewer'),
       });
       const validatedData = schema.parse(req.body);
-      
+
       const address = await storage.getAddress(addressId);
       if (!address) {
         return res.status(404).json({ message: "Address not found" });
       }
-      
-      // Only address owner can add members
-      if (address.userId !== userId) {
+
+      const requesterMembership = await storage.getAddressMembership(addressId, userId);
+      const requesterRole = resolveAddressRole(address, requesterMembership, userId);
+
+      if (!requesterRole || !roleHasPermission(requesterRole, "address.members.manage")) {
         return res.status(403).json({ message: "Unauthorized to add members" });
       }
-      
+
+      assertPredefinedRole(validatedData.role);
+
+      if (validatedData.role === 'owner' && !canManageOwnerAssignments(requesterRole)) {
+        return res.status(403).json({ message: "Only owners can assign the owner role" });
+      }
+
       const membership = await storage.createAddressMembership({
         addressId,
         userId: validatedData.userId,
         role: validatedData.role,
+        scope: buildAddressScope(addressId),
       });
       res.json(membership);
     } catch (error) {
@@ -819,12 +841,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!address) {
         return res.status(404).json({ message: "Address not found" });
       }
-      
-      // Only address owner can change roles
-      if (address.userId !== userId) {
+
+      const requesterMembership = await storage.getAddressMembership(addressId, userId);
+      const requesterRole = resolveAddressRole(address, requesterMembership, userId);
+
+      if (!requesterRole || !roleHasPermission(requesterRole, "address.members.manage")) {
         return res.status(403).json({ message: "Unauthorized to change member roles" });
       }
-      
+
+      assertPredefinedRole(validatedData.role);
+
+      if (memberId === address.userId) {
+        return res.status(400).json({ message: "Cannot change the owner role" });
+      }
+
+      if (validatedData.role === 'owner' && !canManageOwnerAssignments(requesterRole)) {
+        return res.status(403).json({ message: "Only owners can assign the owner role" });
+      }
+
       const membership = await storage.updateAddressMembershipRole(addressId, memberId, validatedData.role);
       res.json(membership);
     } catch (error) {
@@ -840,17 +874,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user!.claims.sub;
       const { addressId, memberId } = req.params;
-      
+
       const address = await storage.getAddress(addressId);
       if (!address) {
         return res.status(404).json({ message: "Address not found" });
       }
-      
-      // Only address owner can remove members
-      if (address.userId !== userId) {
+
+      const requesterMembership = await storage.getAddressMembership(addressId, userId);
+      const requesterRole = resolveAddressRole(address, requesterMembership, userId);
+
+      if (!requesterRole || !roleHasPermission(requesterRole, "address.members.manage")) {
         return res.status(403).json({ message: "Unauthorized to remove members" });
       }
-      
+
+      if (memberId === address.userId) {
+        return res.status(400).json({ message: "Cannot remove the address owner" });
+      }
+
       await storage.deleteAddressMembership(addressId, memberId);
       res.json({ success: true });
     } catch (error) {
@@ -859,20 +899,188 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Address invitation routes
+  app.get("/api/addresses/:addressId/invitations", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const { addressId } = req.params;
+
+      const address = await storage.getAddress(addressId);
+      if (!address) {
+        return res.status(404).json({ message: "Address not found" });
+      }
+
+      const requesterMembership = await storage.getAddressMembership(addressId, userId);
+      const requesterRole = resolveAddressRole(address, requesterMembership, userId);
+
+      if (!requesterRole || !roleHasPermission(requesterRole, "address.members.view")) {
+        return res.status(403).json({ message: "Unauthorized to view invitations" });
+      }
+
+      const invitations = await storage.getAddressInvitations(addressId);
+      res.json(invitations);
+    } catch (error) {
+      console.error("Error fetching address invitations:", error);
+      res.status(500).json({ message: "Failed to fetch address invitations" });
+    }
+  });
+
+  app.post("/api/addresses/:addressId/invitations", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const { addressId } = req.params;
+      const { email, role, scope } = req.body;
+
+      if (typeof email !== 'string' || email.trim().length === 0) {
+        return res.status(400).json({ message: "Email is required" });
+      }
+
+      const address = await storage.getAddress(addressId);
+      if (!address) {
+        return res.status(404).json({ message: "Address not found" });
+      }
+
+      const requesterMembership = await storage.getAddressMembership(addressId, userId);
+      const requesterRole = resolveAddressRole(address, requesterMembership, userId);
+
+      if (!requesterRole || !roleHasPermission(requesterRole, "address.members.invite")) {
+        return res.status(403).json({ message: "Unauthorized to invite members" });
+      }
+
+      const normalizedRole = (role ?? 'viewer') as string;
+      assertPredefinedRole(normalizedRole);
+
+      if (normalizedRole === 'owner' && !canManageOwnerAssignments(requesterRole)) {
+        return res.status(403).json({ message: "Only owners can assign the owner role" });
+      }
+
+      const token = randomBytes(32).toString('hex');
+
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 7);
+
+      let invitationScope = buildAddressScope(addressId);
+      if (typeof scope === 'string' && scope.trim().length) {
+        const parsedScope = parseScope(scope);
+        if (!parsedScope) {
+          return res.status(400).json({ message: "Invalid invitation scope" });
+        }
+
+        if (parsedScope.kind === 'address') {
+          if (parsedScope.addressId !== addressId) {
+            return res.status(400).json({ message: "Scope must match the address" });
+          }
+          invitationScope = buildAddressScope(parsedScope.addressId);
+        } else {
+          const scopedProject = await storage.getProject(parsedScope.projectId);
+          if (!scopedProject || scopedProject.addressId !== addressId) {
+            return res.status(400).json({ message: "Project scope must belong to the address" });
+          }
+          invitationScope = buildProjectScope(scopedProject.id);
+        }
+      }
+
+      const data = insertAddressInvitationSchema.parse({
+        addressId,
+        email: email.toLowerCase(),
+        role: normalizedRole,
+        token,
+        invitedBy: userId,
+        scope: invitationScope,
+        expiresAt,
+        status: 'pending',
+      });
+
+      const invitation = await storage.createAddressInvitation(data);
+      res.json(invitation);
+    } catch (error) {
+      console.error("Error creating address invitation:", error);
+      res.status(400).json({ message: "Failed to create address invitation" });
+    }
+  });
+
+  app.delete("/api/addresses/:addressId/invitations/:invitationId", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const { addressId, invitationId } = req.params;
+
+      const address = await storage.getAddress(addressId);
+      if (!address) {
+        return res.status(404).json({ message: "Address not found" });
+      }
+
+      const requesterMembership = await storage.getAddressMembership(addressId, userId);
+      const requesterRole = resolveAddressRole(address, requesterMembership, userId);
+
+      if (!requesterRole || !roleHasPermission(requesterRole, "address.members.invite")) {
+        return res.status(403).json({ message: "Unauthorized to cancel invitations" });
+      }
+
+      await storage.deleteAddressInvitation(invitationId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error canceling address invitation:", error);
+      res.status(500).json({ message: "Failed to cancel address invitation" });
+    }
+  });
+
+  app.post("/api/addresses/:addressId/invitations/:invitationId/resend", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user!.claims.sub;
+      const { addressId, invitationId } = req.params;
+
+      const address = await storage.getAddress(addressId);
+      if (!address) {
+        return res.status(404).json({ message: "Address not found" });
+      }
+
+      const requesterMembership = await storage.getAddressMembership(addressId, userId);
+      const requesterRole = resolveAddressRole(address, requesterMembership, userId);
+
+      if (!requesterRole || !roleHasPermission(requesterRole, "address.members.invite")) {
+        return res.status(403).json({ message: "Unauthorized to resend invitations" });
+      }
+
+      const invitation = await storage.getAddressInvitation(invitationId);
+      if (!invitation) {
+        return res.status(404).json({ message: "Invitation not found" });
+      }
+
+      const token = randomBytes(32).toString('hex');
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 7);
+
+      const updated = await storage.updateAddressInvitation(invitationId, {
+        token,
+        expiresAt,
+        status: 'pending',
+      });
+
+      res.json(updated);
+    } catch (error) {
+      console.error("Error resending address invitation:", error);
+      res.status(500).json({ message: "Failed to resend address invitation" });
+    }
+  });
+
   // Project member routes
   app.get("/api/projects/:projectId/members", isAuthenticated, async (req: AuthRequest, res) => {
     try {
       const userId = req.user!.claims.sub;
       const { projectId } = req.params;
-      
-      // Check if user has access to this project
-      const member = await storage.getProjectMember(projectId, userId);
+
       const project = await storage.getProject(projectId);
-      
-      if (!member && project?.ownerId !== userId) {
+      if (!project) {
+        return res.status(404).json({ message: "Project not found" });
+      }
+
+      const requesterMembership = await storage.getProjectMember(projectId, userId);
+      const requesterRole = resolveProjectRole(project, requesterMembership, userId);
+
+      if (!requesterRole || !roleHasPermission(requesterRole, "project.members.view")) {
         return res.status(403).json({ message: "Unauthorized to view members" });
       }
-      
+
       const members = await storage.getProjectMembers(projectId);
       res.json(members);
     } catch (error) {
@@ -886,17 +1094,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.user!.claims.sub;
       const { projectId, memberId } = req.params;
       const { role } = req.body;
-      
-      // Only project owner can change roles
+
       const project = await storage.getProject(projectId);
-      if (project?.ownerId !== userId) {
-        return res.status(403).json({ message: "Only project owner can change member roles" });
+      if (!project) {
+        return res.status(404).json({ message: "Project not found" });
       }
-      
-      if (!['owner', 'manager', 'collaborator', 'viewer'].includes(role)) {
-        return res.status(400).json({ message: "Invalid role" });
+
+      const requesterMembership = await storage.getProjectMember(projectId, userId);
+      const requesterRole = resolveProjectRole(project, requesterMembership, userId);
+
+      if (!requesterRole || !roleHasPermission(requesterRole, "project.members.manage")) {
+        return res.status(403).json({ message: "Unauthorized to change member roles" });
       }
-      
+
+      assertPredefinedRole(role);
+
+      if (memberId === project.ownerId) {
+        return res.status(400).json({ message: "Cannot change the project owner role" });
+      }
+
+      if (role === 'owner' && !canManageOwnerAssignments(requesterRole)) {
+        return res.status(403).json({ message: "Only owners can assign the owner role" });
+      }
+
       const updatedMember = await storage.updateProjectMemberRole(projectId, memberId, role);
       res.json(updatedMember);
     } catch (error) {
@@ -909,22 +1129,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user!.claims.sub;
       const { projectId, memberId } = req.params;
-      
-      // Only project owner can remove members
+
       const project = await storage.getProject(projectId);
       if (!project) {
         return res.status(404).json({ message: "Project not found" });
       }
-      
-      if (project.ownerId !== userId) {
-        return res.status(403).json({ message: "Only project owner can remove members" });
+
+      const requesterMembership = await storage.getProjectMember(projectId, userId);
+      const requesterRole = resolveProjectRole(project, requesterMembership, userId);
+
+      if (!requesterRole || !roleHasPermission(requesterRole, "project.members.manage")) {
+        return res.status(403).json({ message: "Unauthorized to remove members" });
       }
-      
-      // Don't allow removing the owner
+
       if (memberId === project.ownerId) {
-        return res.status(400).json({ message: "Cannot remove project owner" });
+        return res.status(400).json({ message: "Cannot remove the project owner" });
       }
-      
+
       await storage.deleteProjectMember(projectId, memberId);
       res.json({ success: true });
     } catch (error) {
@@ -938,15 +1159,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user!.claims.sub;
       const { projectId } = req.params;
-      
-      // Check if user has access to this project
-      const member = await storage.getProjectMember(projectId, userId);
+
       const project = await storage.getProject(projectId);
-      
-      if (!member && project?.ownerId !== userId) {
+      if (!project) {
+        return res.status(404).json({ message: "Project not found" });
+      }
+
+      const requesterMembership = await storage.getProjectMember(projectId, userId);
+      const requesterRole = resolveProjectRole(project, requesterMembership, userId);
+
+      if (!requesterRole || !roleHasPermission(requesterRole, "project.members.view")) {
         return res.status(403).json({ message: "Unauthorized to view invitations" });
       }
-      
+
       const invitations = await storage.getProjectInvitations(projectId);
       res.json(invitations);
     } catch (error) {
@@ -959,31 +1184,68 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user!.claims.sub;
       const { projectId } = req.params;
-      const { email, role } = req.body;
-      
-      // Only project owner can invite members
-      const project = await storage.getProject(projectId);
-      if (project?.ownerId !== userId) {
-        return res.status(403).json({ message: "Only project owner can invite members" });
+      const { email, role, scope } = req.body;
+
+      if (typeof email !== 'string' || email.trim().length === 0) {
+        return res.status(400).json({ message: "Email is required" });
       }
-      
-      // Generate unique token
+
+      const project = await storage.getProject(projectId);
+      if (!project) {
+        return res.status(404).json({ message: "Project not found" });
+      }
+
+      const requesterMembership = await storage.getProjectMember(projectId, userId);
+      const requesterRole = resolveProjectRole(project, requesterMembership, userId);
+
+      if (!requesterRole || !roleHasPermission(requesterRole, "project.members.invite")) {
+        return res.status(403).json({ message: "Unauthorized to invite members" });
+      }
+
+      const normalizedRole = (role ?? 'viewer') as string;
+      assertPredefinedRole(normalizedRole);
+
+      if (normalizedRole === 'owner' && !canManageOwnerAssignments(requesterRole)) {
+        return res.status(403).json({ message: "Only owners can assign the owner role" });
+      }
+
       const token = randomBytes(32).toString('hex');
-      
+
       // Set expiration to 7 days from now
       const expiresAt = new Date();
       expiresAt.setDate(expiresAt.getDate() + 7);
-      
+
+      let invitationScope = buildProjectScope(projectId);
+      if (typeof scope === 'string' && scope.trim().length) {
+        const parsedScope = parseScope(scope);
+        if (!parsedScope) {
+          return res.status(400).json({ message: "Invalid invitation scope" });
+        }
+
+        if (parsedScope.kind === 'project') {
+          if (parsedScope.projectId !== projectId) {
+            return res.status(400).json({ message: "Scope project does not match the invitation project" });
+          }
+          invitationScope = buildProjectScope(projectId);
+        } else {
+          if (parsedScope.addressId !== project.addressId) {
+            return res.status(400).json({ message: "Scope address must match the project's address" });
+          }
+          invitationScope = buildAddressScope(parsedScope.addressId);
+        }
+      }
+
       const data = insertProjectInvitationSchema.parse({
         projectId,
         email: email.toLowerCase(),
-        role: role || 'viewer',
+        role: normalizedRole,
         token,
         invitedBy: userId,
+        scope: invitationScope,
         expiresAt,
         status: 'pending'
       });
-      
+
       const invitation = await storage.createProjectInvitation(data);
       const inviter = await storage.getUser(userId);
       if (project && inviter) {
@@ -1014,43 +1276,85 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "User email required" });
       }
       
-      const invitation = await storage.getProjectInvitationByToken(token);
-      
-      if (!invitation) {
+      const projectInvitation = await storage.getProjectInvitationByToken(token);
+
+      if (projectInvitation) {
+        if (projectInvitation.status !== 'pending') {
+          return res.status(400).json({ message: "Invitation already processed" });
+        }
+
+        if (new Date() > new Date(projectInvitation.expiresAt)) {
+          await storage.updateProjectInvitation(projectInvitation.id, { status: 'expired' });
+          return res.status(400).json({ message: "Invitation expired" });
+        }
+
+        if (projectInvitation.email.toLowerCase() !== user.email.toLowerCase()) {
+          return res.status(403).json({ message: "Invitation not for this email address" });
+        }
+
+        const existing = await storage.getProjectMember(projectInvitation.projectId, userId);
+        if (existing) {
+          await storage.updateProjectInvitation(projectInvitation.id, { status: 'accepted' });
+          return res.status(400).json({ message: "Already a project member" });
+        }
+
+        await storage.createProjectMember({
+          projectId: projectInvitation.projectId,
+          userId,
+          role: projectInvitation.role,
+          scope: projectInvitation.scope,
+        });
+
+        await storage.updateProjectInvitation(projectInvitation.id, { status: 'accepted' });
+
+        return res.json({
+          success: true,
+          projectId: projectInvitation.projectId,
+          scope: projectInvitation.scope,
+          type: 'project',
+        });
+      }
+
+      const addressInvitation = await storage.getAddressInvitationByToken(token);
+
+      if (!addressInvitation) {
         return res.status(404).json({ message: "Invitation not found" });
       }
-      
-      if (invitation.status !== 'pending') {
+
+      if (addressInvitation.status !== 'pending') {
         return res.status(400).json({ message: "Invitation already processed" });
       }
-      
-      if (new Date() > new Date(invitation.expiresAt)) {
-        await storage.updateProjectInvitation(invitation.id, { status: 'expired' });
+
+      if (new Date() > new Date(addressInvitation.expiresAt)) {
+        await storage.updateAddressInvitation(addressInvitation.id, { status: 'expired' });
         return res.status(400).json({ message: "Invitation expired" });
       }
-      
-      if (invitation.email.toLowerCase() !== user.email.toLowerCase()) {
+
+      if (addressInvitation.email.toLowerCase() !== user.email.toLowerCase()) {
         return res.status(403).json({ message: "Invitation not for this email address" });
       }
-      
-      // Check if already a member
-      const existing = await storage.getProjectMember(invitation.projectId, userId);
-      if (existing) {
-        await storage.updateProjectInvitation(invitation.id, { status: 'accepted' });
-        return res.status(400).json({ message: "Already a project member" });
+
+      const existingAddressMembership = await storage.getAddressMembership(addressInvitation.addressId, userId);
+      if (existingAddressMembership) {
+        await storage.updateAddressInvitation(addressInvitation.id, { status: 'accepted' });
+        return res.status(400).json({ message: "Already an address member" });
       }
-      
-      // Add as project member
-      await storage.createProjectMember({
-        projectId: invitation.projectId,
+
+      await storage.createAddressMembership({
+        addressId: addressInvitation.addressId,
         userId,
-        role: invitation.role
+        role: addressInvitation.role,
+        scope: addressInvitation.scope,
       });
-      
-      // Update invitation status
-      await storage.updateProjectInvitation(invitation.id, { status: 'accepted' });
-      
-      res.json({ success: true, projectId: invitation.projectId });
+
+      await storage.updateAddressInvitation(addressInvitation.id, { status: 'accepted' });
+
+      res.json({
+        success: true,
+        addressId: addressInvitation.addressId,
+        scope: addressInvitation.scope,
+        type: 'address',
+      });
     } catch (error) {
       console.error("Error accepting invitation:", error);
       res.status(500).json({ message: "Failed to accept invitation" });
@@ -1062,19 +1366,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.user!.claims.sub;
       const { token } = req.params;
       const user = await storage.getUser(userId);
-      
-      const invitation = await storage.getProjectInvitationByToken(token);
-      
-      if (!invitation) {
+
+      const projectInvitation = await storage.getProjectInvitationByToken(token);
+      if (projectInvitation) {
+        if (projectInvitation.email.toLowerCase() !== user?.email?.toLowerCase()) {
+          return res.status(403).json({ message: "Invitation not for this email address" });
+        }
+
+        await storage.updateProjectInvitation(projectInvitation.id, { status: 'declined' });
+        return res.json({ success: true, type: 'project' });
+      }
+
+      const addressInvitation = await storage.getAddressInvitationByToken(token);
+      if (!addressInvitation) {
         return res.status(404).json({ message: "Invitation not found" });
       }
-      
-      if (invitation.email.toLowerCase() !== user?.email?.toLowerCase()) {
+
+      if (addressInvitation.email.toLowerCase() !== user?.email?.toLowerCase()) {
         return res.status(403).json({ message: "Invitation not for this email address" });
       }
-      
-      await storage.updateProjectInvitation(invitation.id, { status: 'declined' });
-      res.json({ success: true });
+
+      await storage.updateAddressInvitation(addressInvitation.id, { status: 'declined' });
+      res.json({ success: true, type: 'address' });
     } catch (error) {
       console.error("Error declining invitation:", error);
       res.status(500).json({ message: "Failed to decline invitation" });
@@ -1085,13 +1398,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user!.claims.sub;
       const { projectId, invitationId } = req.params;
-      
-      // Only project owner can cancel invitations
+
       const project = await storage.getProject(projectId);
-      if (project?.ownerId !== userId) {
-        return res.status(403).json({ message: "Only project owner can cancel invitations" });
+      if (!project) {
+        return res.status(404).json({ message: "Project not found" });
       }
-      
+
+      const requesterMembership = await storage.getProjectMember(projectId, userId);
+      const requesterRole = resolveProjectRole(project, requesterMembership, userId);
+
+      if (!requesterRole || !roleHasPermission(requesterRole, "project.members.invite")) {
+        return res.status(403).json({ message: "Unauthorized to cancel invitations" });
+      }
+
       await storage.deleteProjectInvitation(invitationId);
       res.json({ success: true });
     } catch (error) {
@@ -1104,23 +1423,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user!.claims.sub;
       const { projectId, invitationId } = req.params;
-      
-      // Only project owner can resend invitations
+
       const project = await storage.getProject(projectId);
-      if (project?.ownerId !== userId) {
-        return res.status(403).json({ message: "Only project owner can resend invitations" });
+      if (!project) {
+        return res.status(404).json({ message: "Project not found" });
       }
-      
+
+      const requesterMembership = await storage.getProjectMember(projectId, userId);
+      const requesterRole = resolveProjectRole(project, requesterMembership, userId);
+
+      if (!requesterRole || !roleHasPermission(requesterRole, "project.members.invite")) {
+        return res.status(403).json({ message: "Unauthorized to resend invitations" });
+      }
+
       const invitation = await storage.getProjectInvitation(invitationId);
       if (!invitation) {
         return res.status(404).json({ message: "Invitation not found" });
       }
-      
-      // Generate new token and extend expiration
+
       const token = randomBytes(32).toString('hex');
       const expiresAt = new Date();
       expiresAt.setDate(expiresAt.getDate() + 7);
-      
+
       const updated = await storage.updateProjectInvitation(invitationId, {
         token,
         expiresAt,

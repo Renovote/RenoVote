@@ -426,6 +426,9 @@ async function applySchema() {
     "ALTER TABLE users ADD COLUMN name TEXT NOT NULL DEFAULT 'User'",
     "ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE project_invitations ADD COLUMN role TEXT NOT NULL DEFAULT 'viewer'",
+    "ALTER TABLE address_memberships ADD COLUMN scope TEXT",
+    "ALTER TABLE project_members ADD COLUMN scope TEXT",
+    "ALTER TABLE project_invitations ADD COLUMN scope TEXT",
     "ALTER TABLE addresses ADD COLUMN floorplan_url TEXT",
     "ALTER TABLE projects ADD COLUMN use_address_floorplan INTEGER NOT NULL DEFAULT 1",
     "ALTER TABLE projects ADD COLUMN is_default INTEGER NOT NULL DEFAULT 0",
@@ -450,6 +453,9 @@ async function applySchema() {
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS name TEXT NOT NULL DEFAULT 'User'",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE",
     "ALTER TABLE project_invitations ADD COLUMN IF NOT EXISTS role project_role NOT NULL DEFAULT 'viewer'",
+    "ALTER TABLE address_memberships ADD COLUMN IF NOT EXISTS scope TEXT",
+    "ALTER TABLE project_members ADD COLUMN IF NOT EXISTS scope TEXT",
+    "ALTER TABLE project_invitations ADD COLUMN IF NOT EXISTS scope TEXT",
     "ALTER TABLE addresses ADD COLUMN IF NOT EXISTS floorplan_url TEXT",
     "ALTER TABLE projects ADD COLUMN IF NOT EXISTS use_address_floorplan BOOLEAN NOT NULL DEFAULT TRUE",
     "ALTER TABLE projects ADD COLUMN IF NOT EXISTS is_default BOOLEAN NOT NULL DEFAULT FALSE",
@@ -485,6 +491,15 @@ async function applySchema() {
       "UPDATE project_invitations SET role = COALESCE(role, 'viewer')",
     );
     await connections.libsql.execute(
+      "UPDATE address_memberships SET scope = COALESCE(scope, 'address:' || address_id)",
+    );
+    await connections.libsql.execute(
+      "UPDATE project_members SET scope = COALESCE(scope, 'project:' || project_id)",
+    );
+    await connections.libsql.execute(
+      "UPDATE project_invitations SET scope = COALESCE(scope, 'project:' || project_id)",
+    );
+    await connections.libsql.execute(
       "UPDATE projects SET use_address_floorplan = COALESCE(use_address_floorplan, 1)",
     );
     await connections.libsql.execute(
@@ -513,6 +528,15 @@ async function applySchema() {
     );
     await connections.pgPool.query(
       "UPDATE project_invitations SET role = COALESCE(role, 'viewer')",
+    );
+    await connections.pgPool.query(
+      "UPDATE address_memberships SET scope = COALESCE(scope, CONCAT('address:', address_id))",
+    );
+    await connections.pgPool.query(
+      "UPDATE project_members SET scope = COALESCE(scope, CONCAT('project:', project_id))",
+    );
+    await connections.pgPool.query(
+      "UPDATE project_invitations SET scope = COALESCE(scope, CONCAT('project:', project_id))",
     );
     await connections.pgPool.query(
       "UPDATE projects SET use_address_floorplan = COALESCE(use_address_floorplan, TRUE)",

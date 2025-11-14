@@ -626,6 +626,7 @@ const sampleProjectMembers: ProjectMemberWithUser[] = [
     projectId: heritageProjectId,
     userId: demoUser.id,
     role: "owner",
+    scope: `project:${heritageProjectId}`,
     createdAt: baseDate,
     updatedAt: baseDate,
     user: {
@@ -641,7 +642,8 @@ const sampleProjectMembers: ProjectMemberWithUser[] = [
     id: "member-collaborator",
     projectId: heritageProjectId,
     userId: "user-collab-01",
-    role: "editor",
+    role: "collaborator",
+    scope: `project:${heritageProjectId}`,
     createdAt: baseDate,
     updatedAt: baseDate,
     user: {
@@ -664,6 +666,7 @@ const sampleInvitations: ProjectInvitation[] = [
     status: "pending",
     token: "invite-token-001",
     invitedBy: demoUser.id,
+    scope: `project:${heritageProjectId}`,
     expiresAt: daysFrom(baseDate, 14),
     createdAt: baseDate,
     updatedAt: baseDate,
