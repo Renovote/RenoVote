@@ -23,7 +23,7 @@ export default function FloorplanPage() {
 
   return (
     <div className="flex h-full flex-1 flex-col bg-background">
-      <div className="border-b bg-background/80 px-6 pb-6 pt-6">
+      <div className="border-b bg-background/80 px-4 pb-6 pt-6 sm:px-6">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
           <PageChecklist
             intent={checklist.intent}
@@ -43,10 +43,10 @@ export default function FloorplanPage() {
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col overflow-hidden px-6 pb-6 pt-4">
+      <div className="flex flex-1 flex-col overflow-hidden px-4 pb-6 pt-4 sm:px-6">
         <div className="mx-auto flex h-full w-full max-w-7xl flex-1 flex-col">
           {!currentProject ? (
-            <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed bg-card/40 p-12 text-center text-muted-foreground">
+            <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed bg-card/40 p-6 text-center text-muted-foreground sm:p-12">
               <h2 className="mb-2 text-xl font-semibold">No Project Found</h2>
               <p className="mb-6 max-w-md text-sm">
                 Create a project to manage floorplans, upload images or PDFs, and start mapping the rooms in your space.
