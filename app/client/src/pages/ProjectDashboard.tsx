@@ -58,19 +58,19 @@ export default function ProjectDashboard() {
         todoTitle={checklist.title}
         className={checklist.className}
       />
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+      <div className="grid gap-3 grid-cols-[auto_minmax(0,1fr)] sm:grid-cols-[minmax(0,1fr)_auto] items-start">
         <div className="space-y-1 min-w-0">
           <h1 className="text-3xl font-bold whitespace-nowrap">Project Overview</h1>
           <p className="text-muted-foreground">Track your renovation progress</p>
         </div>
         {currentProject && (
-          <div className="flex flex-col sm:flex-row w-full sm:w-auto gap-2">
+          <div className="grid w-full sm:w-auto gap-2 grid-cols-1 sm:grid-cols-2 sm:auto-cols-fr sm:justify-items-end">
             <AddPhaseDialog
               projectId={currentProject.id}
               trigger={
                 <Button
                   variant="outline"
-                  className="w-full sm:w-auto min-w-[140px]"
+                  className="w-full sm:w-auto min-w-[120px] sm:min-w-[140px]"
                   data-testid="button-add-phase"
                 >
                   <Plus className="h-4 w-4 mr-2" />
@@ -81,7 +81,10 @@ export default function ProjectDashboard() {
             <AddIdeaDialog
               projectId={currentProject.id}
               trigger={
-                <Button className="w-full sm:w-auto min-w-[140px]" data-testid="button-add-idea">
+                <Button
+                  className="w-full sm:w-auto min-w-[120px] sm:min-w-[140px]"
+                  data-testid="button-add-idea"
+                >
                   <Plus className="h-4 w-4 mr-2" />
                   Add Idea
                 </Button>
