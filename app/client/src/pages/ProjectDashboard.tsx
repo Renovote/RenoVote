@@ -99,25 +99,13 @@ export default function ProjectDashboard() {
         todoTitle={checklist.title}
         className={checklist.className}
       />
-      <div
-        ref={layoutContainerRef}
-        className={cn(
-          "grid gap-3 items-start",
-          useStackedLayout ? "grid-cols-1" : "grid-cols-[auto_minmax(0,1fr)] sm:grid-cols-[minmax(0,1fr)_auto]",
-        )}
-      >
-        <div ref={overviewTextRef} className="space-y-1 min-w-0">
+      <div className="grid gap-3 grid-cols-[auto_minmax(0,1fr)] sm:grid-cols-[minmax(0,1fr)_auto] items-start">
+        <div className="space-y-1 min-w-0">
           <h1 className="text-3xl font-bold whitespace-nowrap">Project Overview</h1>
           <p className="text-muted-foreground">Track your renovation progress</p>
         </div>
         {currentProject && (
-          <div
-            ref={actionsRef}
-            className={cn(
-              "grid gap-2",
-              useStackedLayout ? "w-full grid-cols-1" : "sm:grid-cols-2 sm:auto-cols-fr sm:justify-items-end",
-            )}
-          >
+          <div className="grid w-full sm:w-auto gap-2 grid-cols-1 sm:grid-cols-2 sm:auto-cols-fr sm:justify-items-end">
             <AddPhaseDialog
               projectId={currentProject.id}
               trigger={
@@ -134,7 +122,10 @@ export default function ProjectDashboard() {
             <AddIdeaDialog
               projectId={currentProject.id}
               trigger={
-                <Button className="w-full sm:w-auto min-w-[120px] sm:min-w-[140px]" data-testid="button-add-idea">
+                <Button
+                  className="w-full sm:w-auto min-w-[120px] sm:min-w-[140px]"
+                  data-testid="button-add-idea"
+                >
                   <Plus className="h-4 w-4 mr-2" />
                   Add Idea
                 </Button>

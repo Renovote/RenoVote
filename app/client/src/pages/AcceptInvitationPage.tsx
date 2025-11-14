@@ -85,7 +85,7 @@ export default function AcceptInvitationPage(): JSX.Element {
 
   if (!token) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-muted/40 px-4 py-10">
+      <div className="min-h-screen flex items-center justify-center bg-muted/40 px-3 py-10 sm:px-4">
         <div className="w-full max-w-lg space-y-6">
           <PageChecklist
             intent={checklist.intent}
@@ -112,7 +112,7 @@ export default function AcceptInvitationPage(): JSX.Element {
   const showForm = !invitationQuery.isLoading && !invitationQuery.isError && invitation;
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-muted/40 px-4 py-10">
+    <div className="min-h-screen flex items-center justify-center bg-muted/40 px-3 py-10 sm:px-4">
       <div className="w-full max-w-lg space-y-6">
         <PageChecklist
           intent={checklist.intent}
@@ -121,118 +121,118 @@ export default function AcceptInvitationPage(): JSX.Element {
           className={checklist.className}
         />
         <Card className="w-full shadow-lg border">
-        <CardHeader className="space-y-2">
-          <div className="flex items-center justify-center">
-            <ShieldCheck className="h-10 w-10 text-primary" />
-          </div>
-          <CardTitle className="text-2xl font-semibold text-center">
-            Accept Project Invitation
-          </CardTitle>
-          <CardDescription className="text-center">
-            Create your RenoVote account to join the project workspace.
-          </CardDescription>
-        </CardHeader>
-
-        <CardContent className="space-y-4">
-          {invitationQuery.isLoading && (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          <CardHeader className="space-y-2">
+            <div className="flex items-center justify-center">
+              <ShieldCheck className="h-10 w-10 text-primary" />
             </div>
-          )}
+            <CardTitle className="text-2xl font-semibold text-center">
+              Accept Project Invitation
+            </CardTitle>
+            <CardDescription className="text-center">
+              Create your RenoVote account to join the project workspace.
+            </CardDescription>
+          </CardHeader>
 
-          {invitationQuery.isError && (
-            <Alert variant="destructive">
-              <AlertDescription>
-                {(invitationQuery.error as Error)?.message ??
-                  "We could not verify this invitation. Please ask the project owner to resend it."}
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {showForm && (
-            <div className="space-y-4">
-              <div className="rounded-md border bg-muted/40 p-4 space-y-2">
-                <div className="text-sm text-muted-foreground">
-                  You&apos;re joining <span className="font-medium text-foreground">{invitation.projectName}</span> as a{" "}
-                  <span className="font-medium text-foreground">{invitation.role}</span>.
-                </div>
-                <div className="text-sm text-muted-foreground">
-                  Invitation for <span className="font-medium text-foreground">{invitation.email}</span>
-                  {invitation.invitedBy ? (
-                    <> from <span className="font-medium text-foreground">{invitation.invitedBy}</span>.</>
-                  ) : "."}
-                </div>
+          <CardContent className="space-y-4">
+            {invitationQuery.isLoading && (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
               </div>
+            )}
 
-              <form className="space-y-4" onSubmit={handleSubmit}>
-                <div className="space-y-2">
-                  <Label>Email</Label>
-                  <Input value={invitation.email} disabled />
+            {invitationQuery.isError && (
+              <Alert variant="destructive">
+                <AlertDescription>
+                  {(invitationQuery.error as Error)?.message ??
+                    "We could not verify this invitation. Please ask the project owner to resend it."}
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {showForm && (
+              <div className="space-y-4">
+                <div className="rounded-md border bg-muted/40 p-4 space-y-2">
+                  <div className="text-sm text-muted-foreground">
+                    You&apos;re joining <span className="font-medium text-foreground">{invitation.projectName}</span> as a{" "}
+                    <span className="font-medium text-foreground">{invitation.role}</span>.
+                  </div>
+                  <div className="text-sm text-muted-foreground">
+                    Invitation for <span className="font-medium text-foreground">{invitation.email}</span>
+                    {invitation.invitedBy ? (
+                      <> from <span className="font-medium text-foreground">{invitation.invitedBy}</span>.</>
+                    ) : "."}
+                  </div>
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="name">Full name</Label>
-                  <Input
-                    id="name"
-                    value={name}
-                    onChange={(event) => setName(event.target.value)}
-                    placeholder="Jane Doe"
-                    required
-                    disabled={signupMutation.isPending}
-                  />
-                </div>
+                <form className="space-y-4" onSubmit={handleSubmit}>
+                  <div className="space-y-2">
+                    <Label>Email</Label>
+                    <Input value={invitation.email} disabled />
+                  </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="password">Create password</Label>
-                  <Input
-                    id="password"
-                    type="password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    placeholder="••••••••"
-                    required
-                    minLength={8}
-                    disabled={signupMutation.isPending}
-                  />
-                </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="name">Full name</Label>
+                    <Input
+                      id="name"
+                      value={name}
+                      onChange={(event) => setName(event.target.value)}
+                      placeholder="Jane Doe"
+                      required
+                      disabled={signupMutation.isPending}
+                    />
+                  </div>
 
-                {signupMutation.isError && (
-                  <Alert variant="destructive">
-                    <AlertDescription>
-                      {(signupMutation.error as Error)?.message ??
-                        "We couldn't complete your signup. Please try again."}
-                    </AlertDescription>
-                  </Alert>
-                )}
+                  <div className="space-y-2">
+                    <Label htmlFor="password">Create password</Label>
+                    <Input
+                      id="password"
+                      type="password"
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      placeholder="••••••••"
+                      required
+                      minLength={8}
+                      disabled={signupMutation.isPending}
+                    />
+                  </div>
 
-                <Button
-                  type="submit"
-                  className="w-full gap-2"
-                  disabled={signupMutation.isPending}
-                >
-                  {signupMutation.isPending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    "Join project"
+                  {signupMutation.isError && (
+                    <Alert variant="destructive">
+                      <AlertDescription>
+                        {(signupMutation.error as Error)?.message ??
+                          "We couldn't complete your signup. Please try again."}
+                      </AlertDescription>
+                    </Alert>
                   )}
-                </Button>
-              </form>
-            </div>
-          )}
-        </CardContent>
 
-        <CardFooter className="flex flex-col gap-2 text-sm text-muted-foreground">
-          <p className="text-center">
-            Already have an account?{" "}
-            <Button
-              variant="ghost"
-              className="p-0 h-auto text-primary hover:text-primary/80"
-              onClick={() => (window.location.href = "/login")}
-            >
-              Sign in instead.
-            </Button>
-          </p>
-        </CardFooter>
+                  <Button
+                    type="submit"
+                    className="w-full gap-2"
+                    disabled={signupMutation.isPending}
+                  >
+                    {signupMutation.isPending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      "Join project"
+                    )}
+                  </Button>
+                </form>
+              </div>
+            )}
+          </CardContent>
+
+          <CardFooter className="flex flex-col gap-2 text-sm text-muted-foreground">
+            <p className="text-center">
+              Already have an account?{" "}
+              <Button
+                variant="ghost"
+                className="p-0 h-auto text-primary hover:text-primary/80"
+                onClick={() => (window.location.href = "/login")}
+              >
+                Sign in instead.
+              </Button>
+            </p>
+          </CardFooter>
         </Card>
       </div>
     </div>

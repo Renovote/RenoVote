@@ -66,7 +66,7 @@ export default function LoginPage(): JSX.Element {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-muted/40 px-4 py-10">
+    <div className="min-h-screen flex items-center justify-center bg-muted/40 px-3 py-10 sm:px-4">
       <div className="w-full max-w-md space-y-6">
         <PageChecklist
           intent={checklist.intent}

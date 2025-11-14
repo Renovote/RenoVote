@@ -473,7 +473,7 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
       className="flex h-full flex-1 flex-col overflow-hidden rounded-2xl border bg-card shadow-sm"
       data-testid="card-floorplan"
     >
-      <div className="border-b px-6 py-5">
+      <div className="border-b px-4 py-5 sm:px-6">
         <FloorplanHeader
           scopeLabel={scopeLabel}
           scopeDescription={scopeDescription}
@@ -489,7 +489,7 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
           canAddRoom={Boolean(projectId && addressId && !addRoomMutation.isPending)}
         />
       </div>
-      <div className="flex flex-1 flex-col gap-6 overflow-hidden px-6 py-6 lg:flex-row">
+      <div className="flex flex-1 flex-col gap-6 overflow-hidden px-4 py-6 sm:px-6 lg:flex-row">
         <div className="flex flex-1 flex-col overflow-hidden">
           <p className="mb-4 text-sm text-muted-foreground">
             {floorplanScope === "address"

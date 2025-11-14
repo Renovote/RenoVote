@@ -34,7 +34,7 @@ export default function HomePage() {
     <div className="min-h-screen bg-background">
       {/* Header */}
       <header className="border-b sticky top-0 z-50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between sm:px-6">
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold text-foreground">RenovateHub</h1>
           </div>
@@ -57,7 +57,7 @@ export default function HomePage() {
       />
 
       {/* Hero Section */}
-      <section className="py-20 px-6 text-center bg-gradient-to-b from-muted/50 to-background">
+      <section className="py-20 px-4 text-center bg-gradient-to-b from-muted/50 to-background sm:px-6">
         <div className="max-w-4xl mx-auto">
           <h2 className="text-4xl md:text-5xl font-bold mb-6 text-foreground">
             Share Your Renovation Journey
@@ -70,7 +70,7 @@ export default function HomePage() {
       </section>
 
       {/* Public Projects Grid */}
-      <section className="max-w-7xl mx-auto px-6 py-12">
+      <section className="max-w-7xl mx-auto px-4 py-12 sm:px-6">
         <div className="mb-8">
           <h3 className="text-3xl font-bold mb-2 text-foreground">Public Projects</h3>
           <p className="text-muted-foreground">
@@ -136,7 +136,7 @@ export default function HomePage() {
       </section>
 
       {/* Footer CTA */}
-      <section className="py-16 px-6 text-center bg-muted/50 mt-12">
+      <section className="py-16 px-4 text-center bg-muted/50 mt-12 sm:px-6">
         <div className="max-w-2xl mx-auto">
           <h3 className="text-2xl font-bold mb-4 text-foreground">
             Have Your Own Renovation Project?
