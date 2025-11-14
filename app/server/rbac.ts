@@ -59,29 +59,6 @@ export function buildProjectScope(projectId: string): string {
   return `project:${projectId}`;
 }
 
-export type ScopeDescriptor =
-  | { kind: "address"; addressId: string }
-  | { kind: "project"; projectId: string };
-
-export function parseScope(scope: string): ScopeDescriptor | null {
-  const normalized = scope.trim();
-  if (!normalized.length) {
-    return null;
-  }
-
-  if (normalized.startsWith("address:")) {
-    const addressId = normalized.slice("address:".length);
-    return addressId ? { kind: "address", addressId } : null;
-  }
-
-  if (normalized.startsWith("project:")) {
-    const projectId = normalized.slice("project:".length);
-    return projectId ? { kind: "project", projectId } : null;
-  }
-
-  return null;
-}
-
 export function resolveAddressRole(
   address: Address | undefined,
   membership: AddressMembership | undefined,

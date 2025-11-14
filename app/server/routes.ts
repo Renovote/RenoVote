@@ -59,7 +59,6 @@ import {
   buildAddressScope,
   buildProjectScope,
   canManageOwnerAssignments,
-  parseScope,
   resolveAddressRole,
   resolveProjectRole,
   roleHasPermission,
@@ -929,7 +928,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user!.claims.sub;
       const { addressId } = req.params;
-      const { email, role, scope } = req.body;
+      const { email, role } = req.body;
 
       if (typeof email !== 'string' || email.trim().length === 0) {
         return res.status(400).json({ message: "Email is required" });
@@ -959,34 +958,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const expiresAt = new Date();
       expiresAt.setDate(expiresAt.getDate() + 7);
 
-      let invitationScope = buildAddressScope(addressId);
-      if (typeof scope === 'string' && scope.trim().length) {
-        const parsedScope = parseScope(scope);
-        if (!parsedScope) {
-          return res.status(400).json({ message: "Invalid invitation scope" });
-        }
-
-        if (parsedScope.kind === 'address') {
-          if (parsedScope.addressId !== addressId) {
-            return res.status(400).json({ message: "Scope must match the address" });
-          }
-          invitationScope = buildAddressScope(parsedScope.addressId);
-        } else {
-          const scopedProject = await storage.getProject(parsedScope.projectId);
-          if (!scopedProject || scopedProject.addressId !== addressId) {
-            return res.status(400).json({ message: "Project scope must belong to the address" });
-          }
-          invitationScope = buildProjectScope(scopedProject.id);
-        }
-      }
-
       const data = insertAddressInvitationSchema.parse({
         addressId,
         email: email.toLowerCase(),
         role: normalizedRole,
         token,
         invitedBy: userId,
-        scope: invitationScope,
+        scope: buildAddressScope(addressId),
         expiresAt,
         status: 'pending',
       });
@@ -1184,7 +1162,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user!.claims.sub;
       const { projectId } = req.params;
-      const { email, role, scope } = req.body;
+      const { email, role } = req.body;
 
       if (typeof email !== 'string' || email.trim().length === 0) {
         return res.status(400).json({ message: "Email is required" });
@@ -1215,33 +1193,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const expiresAt = new Date();
       expiresAt.setDate(expiresAt.getDate() + 7);
 
-      let invitationScope = buildProjectScope(projectId);
-      if (typeof scope === 'string' && scope.trim().length) {
-        const parsedScope = parseScope(scope);
-        if (!parsedScope) {
-          return res.status(400).json({ message: "Invalid invitation scope" });
-        }
-
-        if (parsedScope.kind === 'project') {
-          if (parsedScope.projectId !== projectId) {
-            return res.status(400).json({ message: "Scope project does not match the invitation project" });
-          }
-          invitationScope = buildProjectScope(projectId);
-        } else {
-          if (parsedScope.addressId !== project.addressId) {
-            return res.status(400).json({ message: "Scope address must match the project's address" });
-          }
-          invitationScope = buildAddressScope(parsedScope.addressId);
-        }
-      }
-
       const data = insertProjectInvitationSchema.parse({
         projectId,
         email: email.toLowerCase(),
         role: normalizedRole,
         token,
         invitedBy: userId,
-        scope: invitationScope,
+        scope: buildProjectScope(projectId),
         expiresAt,
         status: 'pending'
       });
