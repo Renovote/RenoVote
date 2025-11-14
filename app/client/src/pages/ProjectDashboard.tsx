@@ -1,3 +1,4 @@
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { StatsCard } from "@/components/StatsCard";
 import { PhaseCard } from "@/components/PhaseCard";
 import { CostBreakdown } from "@/components/CostBreakdown";
@@ -11,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";
 import { useProject } from "@/contexts/ProjectContext";
-import { ensureArray, safeAverage, toNumberOrZero } from "@/lib/utils";
+import { cn, ensureArray, safeAverage, toNumberOrZero } from "@/lib/utils";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 
@@ -41,6 +42,46 @@ export default function ProjectDashboard() {
   const totalProgress = Math.round(
     safeAverage(phaseList.map((phase) => toNumberOrZero((phase as any)?.progress))),
   );
+
+  const layoutContainerRef = useRef<HTMLDivElement>(null);
+  const overviewTextRef = useRef<HTMLDivElement>(null);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const [useStackedLayout, setUseStackedLayout] = useState(false);
+
+  const updateLayoutMode = useCallback(() => {
+    const containerWidth = layoutContainerRef.current?.clientWidth ?? 0;
+    const textWidth = overviewTextRef.current?.scrollWidth ?? 0;
+    const actionsWidth = actionsRef.current?.scrollWidth ?? 0;
+
+    // gap-3 translates to 0.75rem which is 12px at the default root size
+    const horizontalGap = 12;
+    const shouldStack = textWidth + actionsWidth + horizontalGap > containerWidth;
+
+    setUseStackedLayout((previous) => (previous === shouldStack ? previous : shouldStack));
+  }, []);
+
+  useLayoutEffect(() => {
+    if (typeof window === "undefined" || typeof ResizeObserver === "undefined") {
+      return;
+    }
+
+    const observer = new ResizeObserver(() => {
+      updateLayoutMode();
+    });
+
+    const observedElements = [layoutContainerRef.current, overviewTextRef.current, actionsRef.current].filter(
+      (element): element is Element => Boolean(element),
+    );
+
+    if (observedElements.length === 0) {
+      return;
+    }
+
+    observedElements.forEach((element) => observer.observe(element));
+    updateLayoutMode();
+
+    return () => observer.disconnect();
+  }, [updateLayoutMode]);
 
   if (loadingProjects || !user) {
     return (
