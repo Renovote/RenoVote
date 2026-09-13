@@ -243,6 +243,24 @@ CREATE TABLE IF NOT EXISTS floorplan_assets (
 );
 CREATE INDEX IF NOT EXISTS idx_floorplan_assets_address_id ON floorplan_assets(address_id);
 
+CREATE TABLE IF NOT EXISTS asset_metadata (
+  id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+  address_id TEXT,
+  project_id TEXT,
+  uploaded_by TEXT,
+  original_filename TEXT NOT NULL,
+  storage_key TEXT NOT NULL UNIQUE,
+  mime_type TEXT,
+  size INTEGER NOT NULL,
+  asset_type TEXT NOT NULL,
+  created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+  FOREIGN KEY (address_id) REFERENCES addresses(id) ON DELETE SET NULL,
+  FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL,
+  FOREIGN KEY (uploaded_by) REFERENCES users(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_asset_metadata_project_id ON asset_metadata(project_id);
+CREATE INDEX IF NOT EXISTS idx_asset_metadata_address_id ON asset_metadata(address_id);
+
 CREATE TABLE IF NOT EXISTS ideas (
   id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
   project_id TEXT NOT NULL,

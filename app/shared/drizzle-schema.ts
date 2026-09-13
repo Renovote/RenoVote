@@ -445,6 +445,29 @@ export const insertFloorplanAssetSchema = createInsertSchema(floorplanAssets).om
 export type InsertFloorplanAsset = z.infer<typeof insertFloorplanAssetSchema>;
 export type FloorplanAsset = typeof floorplanAssets.$inferSelect;
 
+// Binary content belongs to the configured asset adapter; this table is the
+// provider-neutral authorization and ownership record for newly uploaded files.
+export const assetMetadata = pgTable("asset_metadata", {
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
+  addressId: varchar("address_id").references(() => addresses.id, { onDelete: "set null" }),
+  projectId: varchar("project_id").references(() => projects.id, { onDelete: "set null" }),
+  uploadedBy: varchar("uploaded_by").references(() => users.id, { onDelete: "set null" }),
+  originalFilename: varchar("original_filename", { length: 512 }).notNull(),
+  storageKey: text("storage_key").notNull().unique(),
+  mimeType: varchar("mime_type", { length: 255 }),
+  size: integer("size").notNull(),
+  assetType: varchar("asset_type", { length: 80 }).notNull(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const insertAssetMetadataSchema = createInsertSchema(assetMetadata).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertAssetMetadata = z.infer<typeof insertAssetMetadataSchema>;
+export type AssetMetadata = typeof assetMetadata.$inferSelect;
+
 // Cost Items
 export const costItems = pgTable("cost_items", {
   id: varchar("id").$defaultFn(generateId).primaryKey(),

@@ -2593,7 +2593,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let photoUrl = req.body.photoUrl;
       
       if (req.file) {
-        const { url } = await storeUploadedAsset("tasks/photos", req.file);
+        const task = await storage.getTask(req.params.taskId);
+        const { url } = await storeUploadedAsset("tasks/photos", req.file, {
+          projectId: task?.projectId,
+          uploadedBy: req.user?.claims.sub,
+        });
         photoUrl = url;
       }
 
@@ -2646,10 +2650,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/tasks/:taskId/costs", isAuthenticated, upload.array("receipts"), async (req, res) => {
     try {
       const receiptUrls: string[] = [];
+      const task = await storage.getTask(req.params.taskId);
       
       if (req.files && Array.isArray(req.files)) {
         for (const file of req.files) {
-          const { url } = await storeUploadedAsset("tasks/receipts", file);
+          const { url } = await storeUploadedAsset("tasks/receipts", file, {
+            projectId: task?.projectId,
+            uploadedBy: req.user?.claims.sub,
+          });
           receiptUrls.push(url);
         }
       }
@@ -2756,7 +2764,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Handle uploaded files
       if (req.files && Array.isArray(req.files)) {
         for (const file of req.files) {
-          const { url } = await storeUploadedAsset("ideas", file);
+          const { url } = await storeUploadedAsset("ideas", file, {
+            projectId: req.body.projectId,
+            uploadedBy: userId,
+          });
           imageUrls.push(url);
         }
       }
@@ -2785,6 +2796,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/ideas/:id", isAuthenticated, upload.array("images", 10), async (req, res) => {
     try {
+      const existingIdea = await storage.getIdea(req.params.id);
       // Parse multipart form data - convert string values to proper types
       const updateData: any = { ...req.body };
       
@@ -2806,7 +2818,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Handle new uploaded files
       if (req.files && Array.isArray(req.files)) {
         for (const file of req.files) {
-          const { url } = await storeUploadedAsset("ideas", file);
+          const { url } = await storeUploadedAsset("ideas", file, {
+            projectId: existingIdea?.projectId,
+            uploadedBy: req.user?.claims.sub,
+          });
           imageUrls.push(url);
         }
       }
@@ -3123,10 +3138,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Address not found" });
       }
 
-      const { url } = await storeUploadedAsset("floorplans", req.file);
-
       const label = (req.body.label as string | undefined)?.trim() || null;
       const projectId = (req.body.projectId as string | undefined)?.trim() || null;
+      const { url } = await storeUploadedAsset("floorplans", req.file, {
+        addressId,
+        projectId,
+        uploadedBy: req.user?.claims.sub,
+      });
 
       const asset = await storage.createFloorplanAsset({
         addressId,
