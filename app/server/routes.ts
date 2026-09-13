@@ -1,8 +1,5 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { storage } from "./storage";
 import { sendProjectInvitationEmail } from "./email";
 import {
@@ -12,8 +9,6 @@ import {
   auth,
   markDevFallbackDisabled,
 } from "./auth";
-import { resolveObjectStorageConfig } from "../shared/objectStorageConfig";
-import { isRealStorageEnabled } from "./config/objectStorage";
 import { fromNodeHeaders } from "better-auth/node";
 import { randomBytes } from "crypto";
 import { 
@@ -50,7 +45,6 @@ import { connections, db } from "./db";
 import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import multer from "multer";
-import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import axios from "axios";
 import * as cheerio from "cheerio";
 import { seedSampleProjectContent } from "./sampleProjectContent";
@@ -63,89 +57,9 @@ import {
   resolveProjectRole,
   roleHasPermission,
 } from "./rbac";
+import { readAsset, storeUploadedAsset } from "./services/assets";
 
-const objectStorageConfig = resolveObjectStorageConfig();
 const serverStartedAt = new Date();
-
-if (!objectStorageConfig.endpoint) {
-  throw new Error(
-    "Object storage endpoint is not configured. Set R2_ENDPOINT, SEAWEEDFS_S3_ENDPOINT, or OBJECT_STORAGE_ENDPOINT.",
-  );
-}
-
-if (!objectStorageConfig.credentials) {
-  throw new Error(
-    "Object storage credentials are not configured. Set the appropriate access and secret keys.",
-  );
-}
-
-const s3Client = new S3Client({
-  endpoint: objectStorageConfig.endpoint,
-  region: objectStorageConfig.region,
-  forcePathStyle: true,
-  credentials: objectStorageConfig.credentials,
-});
-
-const moduleDir = path.dirname(fileURLToPath(import.meta.url));
-const bucketMetadataPath = path.resolve(moduleDir, "..", "sql", "bucket-id.json");
-const bucketPrefix = (process.env.BUCKET_PREFIX ?? "tenant").toLowerCase();
-let cachedBucketName: string | null = null;
-
-function readStoredBucketMetadata(): { bucketId?: string; bucketName?: string } | null {
-  try {
-    const raw = fs.readFileSync(bucketMetadataPath, "utf8");
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}
-
-function resolveObjectStorageBucket(): string {
-  const envBucket = process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID;
-  if (envBucket && envBucket.trim()) {
-    return envBucket.trim();
-  }
-
-  const metadata = readStoredBucketMetadata();
-  if (metadata?.bucketName) {
-    return metadata.bucketName;
-  }
-  if (metadata?.bucketId) {
-    return `${bucketPrefix}-${metadata.bucketId}`;
-  }
-
-  const fallback = process.env.SEAWEEDFS_PUBLIC_BUCKET;
-  if (fallback && fallback.trim()) {
-    return fallback.trim();
-  }
-
-  throw new Error(
-    "Object storage bucket is not configured. Seed sample assets or set DEFAULT_OBJECT_STORAGE_BUCKET_ID.",
-  );
-}
-
-function getObjectStorageBucket(): string {
-  if (!cachedBucketName) {
-    cachedBucketName = resolveObjectStorageBucket();
-  }
-  return cachedBucketName;
-}
-
-const objectStoragePrefix = (
-  process.env.OBJECT_STORAGE_PREFIX ?? process.env.PRIVATE_OBJECT_DIR ?? ""
-)
-  .replace(/^\/+/, "")
-  .replace(/\/+$/, "");
-
-const publicStorageBase = (
-  process.env.R2_PUBLIC_URL ??
-  process.env.SEAWEEDFS_PUBLIC_URL ??
-  objectStorageConfig.endpoint ??
-  ""
-).replace(/\/$/, "");
-
-const assetProxyBase = (process.env.ASSET_PROXY_BASE_URL ?? "").replace(/\/$/, "");
-const debugStorage = /^(1|true|yes|on)$/i.test(process.env.DEBUG_OBJECT_STORAGE ?? "");
 const AUTH_BASE_PATH = process.env.BETTER_AUTH_BASE_PATH ?? "/api/auth";
 const invitationSignupSchema = z.object({
   name: z.string().min(1).max(120),
@@ -168,55 +82,6 @@ function formatUserDisplayName(user: User): string {
   }
 
   return user.email;
-}
-
-function sanitizeFilename(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9.\-]+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
-}
-
-function buildObjectKey(folder: string, originalName: string): string {
-  const safeName = sanitizeFilename(originalName) || "asset";
-  const prefixSegment = objectStoragePrefix ? `${objectStoragePrefix}/` : "";
-  return `${prefixSegment}${folder}/${Date.now()}-${safeName}`;
-}
-
-function buildServedObjectUrl(key: string): string {
-  const forceProxy = isRealStorageEnabled;
-  if (assetProxyBase || forceProxy) {
-    const basePath = `/assets/${key}`;
-    return assetProxyBase ? `${assetProxyBase}${basePath}` : basePath;
-  }
-  if (publicStorageBase) {
-    return `${publicStorageBase}/${getObjectStorageBucket()}/${key}`;
-  }
-  return `/assets/${key}`;
-}
-
-async function uploadToObjectStorage(
-  folder: string,
-  file: Express.Multer.File,
-): Promise<{ key: string; url: string }> {
-  const key = buildObjectKey(folder, file.originalname);
-  const bucket = getObjectStorageBucket();
-  if (debugStorage) {
-    console.info(
-      `[storage] uploading file=${file.originalname} size=${file.size} bucket=${bucket} key=${key}`,
-    );
-  }
-  await s3Client.send(
-    new PutObjectCommand({
-      Bucket: bucket,
-      Key: key,
-      Body: file.buffer,
-      ContentType: file.mimetype,
-      ACL: "public-read",
-    }),
-  );
-  return { key, url: buildServedObjectUrl(key) };
 }
 
 const upload = multer({ storage: multer.memoryStorage() });
@@ -530,48 +395,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
 
     try {
-      const bucket = getObjectStorageBucket();
-      if (debugStorage) {
-        console.info(`[storage] streaming bucket=${bucket} key=${key}`);
-      }
-      const object = await s3Client.send(
-        new GetObjectCommand({
-          Bucket: bucket,
-          Key: key,
-        }),
-      );
-
-      if (!object.Body) {
+      const object = await readAsset(key);
+      if (!object) {
         res.status(404).end();
         return;
       }
 
-      if (object.ContentType) {
-        res.setHeader("Content-Type", object.ContentType);
+      if (object.contentType) {
+        res.setHeader("Content-Type", object.contentType);
       }
-      if (object.ContentLength !== undefined) {
-        res.setHeader("Content-Length", object.ContentLength.toString());
+      if (object.contentLength !== undefined) {
+        res.setHeader("Content-Length", object.contentLength.toString());
       }
-      if (object.CacheControl) {
-        res.setHeader("Cache-Control", object.CacheControl);
-      } else {
-        res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
-      }
+      res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
 
-      const body = object.Body as NodeJS.ReadableStream;
-      body.on("error", (error) => {
+      object.body.on("error", (error) => {
         console.error("Error streaming object:", error);
         res.destroy(error);
       });
-      body.pipe(res);
-    } catch (error: any) {
-      const status = error?.$metadata?.httpStatusCode;
-      if (status === 404) {
-        res.status(404).end();
-      } else {
-        console.error("Error fetching object from storage:", error, { key });
-        res.status(500).end();
-      }
+      object.body.pipe(res);
+    } catch (error) {
+      console.error("Error fetching object from storage:", error, { key });
+      res.status(500).end();
     }
   });
 
@@ -2748,7 +2593,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let photoUrl = req.body.photoUrl;
       
       if (req.file) {
-        const { url } = await uploadToObjectStorage("tasks/photos", req.file);
+        const { url } = await storeUploadedAsset("tasks/photos", req.file);
         photoUrl = url;
       }
 
@@ -2804,7 +2649,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (req.files && Array.isArray(req.files)) {
         for (const file of req.files) {
-          const { url } = await uploadToObjectStorage("tasks/receipts", file);
+          const { url } = await storeUploadedAsset("tasks/receipts", file);
           receiptUrls.push(url);
         }
       }
@@ -2911,7 +2756,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Handle uploaded files
       if (req.files && Array.isArray(req.files)) {
         for (const file of req.files) {
-          const { url } = await uploadToObjectStorage("ideas", file);
+          const { url } = await storeUploadedAsset("ideas", file);
           imageUrls.push(url);
         }
       }
@@ -2961,7 +2806,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Handle new uploaded files
       if (req.files && Array.isArray(req.files)) {
         for (const file of req.files) {
-          const { url } = await uploadToObjectStorage("ideas", file);
+          const { url } = await storeUploadedAsset("ideas", file);
           imageUrls.push(url);
         }
       }
@@ -3278,7 +3123,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Address not found" });
       }
 
-      const { url } = await uploadToObjectStorage("floorplans", req.file);
+      const { url } = await storeUploadedAsset("floorplans", req.file);
 
       const label = (req.body.label as string | undefined)?.trim() || null;
       const projectId = (req.body.projectId as string | undefined)?.trim() || null;

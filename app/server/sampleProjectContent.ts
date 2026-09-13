@@ -13,30 +13,10 @@ import {
   ideaVendors,
 } from "@shared/drizzle-schema";
 import { eq, inArray } from "drizzle-orm";
-import {
-  SAMPLE_ASSETS,
-  buildSampleAssetUrl,
-  type SampleAssetKey,
-} from "@shared/sample-assets";
+import { SAMPLE_ASSETS, type SampleAssetKey } from "@shared/sample-assets";
 
 function resolveSampleAsset(key: SampleAssetKey): string {
-  const rawBase = (process.env.VITE_PUBLIC_ASSET_BASE_URL ?? process.env.R2_PUBLIC_URL ?? "").replace(/\/$/, "");
-  const rawPrefix = (
-    process.env.VITE_PUBLIC_ASSET_PREFIX ?? process.env.PRIVATE_OBJECT_DIR ?? ""
-  )
-    .replace(/^\/+/, "")
-    .replace(/\/+$/, "");
-
-  if (rawBase) {
-    return buildSampleAssetUrl(key, rawBase, rawPrefix || undefined);
-  }
-
   const asset = SAMPLE_ASSETS[key];
-  const segments = [rawPrefix, asset.objectKey].filter(Boolean);
-  const joined = segments.join("/");
-  if (joined) {
-    return `/assets/${joined}`.replace(/\/{2,}/g, "/");
-  }
   return `/assets/${asset.objectKey}`;
 }
 

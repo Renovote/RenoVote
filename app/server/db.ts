@@ -1,30 +1,17 @@
 import { createClient } from "@libsql/client";
+import { mkdirSync } from "node:fs";
 import { drizzle as drizzleLibsql } from "drizzle-orm/libsql";
 import { drizzle as drizzlePostgres } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "@shared/drizzle-schema";
+import { runtimeConfig } from "./config/runtime";
+import type { DatabaseAdapter } from "./database/database-adapter";
 
-const DEFAULT_LIBSQL_URL =
-  process.env.DEFAULT_LIBSQL_URL ?? "libsql://localhost:8080?tls=0";
+const databaseUrl = runtimeConfig.database.url;
+const isLibsql = runtimeConfig.database.provider === "libsql";
 
-const databaseUrl = process.env.DATABASE_URL ?? DEFAULT_LIBSQL_URL;
-
-if (!databaseUrl) {
-  throw new Error(
-    "DATABASE_URL must be set. Provide it via environment or .env file.",
-  );
-}
-
-const isLibsql =
-  databaseUrl.startsWith("libsql://") || databaseUrl.startsWith("file:");
-const isPostgres =
-  databaseUrl.startsWith("postgres://") ||
-  databaseUrl.startsWith("postgresql://");
-
-if (!isLibsql && !isPostgres) {
-  throw new Error(
-    `Unsupported DATABASE_URL scheme for "${databaseUrl}". Use libsql:// or postgresql://`,
-  );
+if (isLibsql && databaseUrl.startsWith("file:")) {
+  mkdirSync(runtimeConfig.dataDir, { recursive: true });
 }
 
 export const connections: {
@@ -40,17 +27,14 @@ let dbInstance: Database;
 if (isLibsql) {
   const client = createClient({
     url: databaseUrl,
-    authToken: process.env.DATABASE_AUTH_TOKEN,
+    authToken: runtimeConfig.database.authToken,
   });
   connections.libsql = client;
   dbInstance = drizzleLibsql(client, { schema }) as unknown as Database;
 } else {
   const pool = new Pool({
     connectionString: databaseUrl,
-    ssl:
-      process.env.DATABASE_SSL === "true" || databaseUrl.includes("sslmode=")
-        ? { rejectUnauthorized: false }
-        : undefined,
+    ssl: runtimeConfig.database.ssl ? { rejectUnauthorized: false } : undefined,
   });
   connections.pgPool = pool;
   dbInstance = drizzlePostgres(pool, { schema });
@@ -58,3 +42,18 @@ if (isLibsql) {
 
 export const db: Database = dbInstance;
 export const dbDialect = isLibsql ? "libsql" : "postgres";
+
+export const databaseAdapter: DatabaseAdapter = {
+  provider: runtimeConfig.database.provider,
+  async healthCheck(): Promise<void> {
+    if (connections.libsql) {
+      await connections.libsql.execute("select 1");
+      return;
+    }
+    if (connections.pgPool) {
+      await connections.pgPool.query("select 1");
+      return;
+    }
+    throw new Error("Database connection not initialised.");
+  },
+};
