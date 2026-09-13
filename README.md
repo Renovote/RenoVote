@@ -1,21 +1,19 @@
 # RenoVote (Local Stack)
 
-RenoVote is a renovation planning and voting tool built with a Bun runtime, a React UI, and a multi-tenant backend. This repository contains both the client (Vite + React) and server (Express-style routes on Bun) along with Docker resources for running all supporting services locally.
+RenoVote is a renovation planning and voting tool built with Bun, React, and a multi-tenant backend. Its default deployment is one application process plus one persistent data directory: SQLite/libSQL data lives in `app.db` and uploaded files live in `assets/`.
 
 ## Features
 
 - Modern React 18 UI with Tailwind CSS, Radix primitives, and TanStack Query.
 - Bun-powered API server sharing types with the client via `shared/`.
 - Drizzle ORM with tenant-aware schemas, targeting libSQL (dev) and CockroachDB (prod).
-- SeaweedFS S3 gateway for object storage with the AWS SDK.
-- Docker Compose environment that supports live code reload via Bun.
+- Adapter-based persistence: local disk by default, S3-compatible storage when configured.
+- Optional Docker Compose environment with one app container and one persistent volume.
 
 ## Repository Layout
 
 - `app/` – Bun application containing client, server, shared modules, and Dockerfile.
-- `sqld/` – Notes for the libSQL development database container.
-- `seaweedfs/` – Docs for the SeaweedFS S3 gateway container.
-- Root – `docker-compose.yml`, `template.env`, `bunfig.toml`, and this README.
+- Root – `docker-compose.yml`, `template.env`, and this README.
 
 ## Stack Overview
 
@@ -25,42 +23,33 @@ RenoVote is a renovation planning and voting tool built with a Bun runtime, a Re
 | Frontend  | React 18, Vite, Tailwind, Radix UI         | Hot reload & production builds via Vite |
 | Server    | Express-style router on Bun’s `serve`      | Serves API and static assets |
 | ORM       | Drizzle ORM + Drizzle Kit                  | Strongly typed schema & migrations |
-| Database  | libSQL (`sqld`) local, CockroachDB in prod | Tenant scoping via `tenant_id` columns |
-| Storage   | SeaweedFS S3 gateway                       | S3-compatible uploads/downloads |
+| Database  | embedded libSQL/SQLite local, Postgres/Cockroach external | Tenant scoping via `tenant_id` columns |
+| Storage   | local filesystem default, S3-compatible optional | Uploads served through the app |
 | Auth      | BetterAuth                                 | Issues tenant-aware JWTs |
 
 ## Getting Started
 
-### 1. Copy environment template
+### 1. Run locally without Docker
 
 ```bash
-cp template.env .env
-bun install    # optional locally to warm the cache / generate bun.lock
+cd app
+DATA_DIR="$PWD/../data" bun install
+DATA_DIR="$PWD/../data" bun run dev
 ```
 
-Update values for secrets, database URLs, and storage credentials as needed.
+Open `http://localhost:5000`. This creates `data/app.db` and `data/assets/`; no database or object-storage server is required.
 
-### 2. Start the stack
+### 2. Run as one container
 
-With Docker Compose v2 and Docker Desktop ≥ 4.19:
+The Compose configuration mounts one named volume at `/data`:
 
 ```bash
 docker compose up --build
 ```
 
-For automatic rebuilds on file change you can run:
-
-```bash
-docker compose watch
-```
-
-Services exposed:
+The application is exposed at:
 
 - `http://localhost:5000` – Bun API + Vite dev server
-- `http://localhost:8080` – libSQL HTTP endpoint
-- `http://localhost:8333` – SeaweedFS S3 gateway
-- `http://localhost:9333` – SeaweedFS master dashboard
-- `SQLD_PLATFORM` env var controls the libSQL image architecture (defaults to `linux/amd64` so Apple Silicon runs under emulation; set to `linux/arm64/v8` if an ARM build becomes available).
 
 ### 3. Run commands inside the container
 
@@ -73,16 +62,28 @@ docker compose exec app bun run db:seed
 
 The app boots the database schema on startup and seeds demo data only when needed. Set `DB_FORCE_RESEED=true` in `.env` when you want it to wipe current data and repopulate the defaults.
 
-### 4. Local Bun usage (optional)
+### 3. Switch to external services
 
-If you prefer running outside Docker:
+All provider selection is centralized in `server/config/runtime.ts`.
 
 ```bash
-bun install
-bun run dev
-```
+# Turso / external libSQL
+DATABASE_PROVIDER=libsql
+DATABASE_URL=libsql://your-database.turso.io
+DATABASE_AUTH_TOKEN=...
 
-Ensure `sqld` and SeaweedFS are running locally, or adjust `.env` to target external services.
+# CockroachDB or Postgres
+DATABASE_PROVIDER=postgres
+DATABASE_URL=postgresql://...
+
+# AWS S3, Cloudflare R2, MinIO, or SeaweedFS
+ASSET_STORAGE_PROVIDER=s3
+S3_ENDPOINT=https://... # omit for AWS S3
+S3_REGION=us-east-1
+S3_BUCKET=renovote-assets
+S3_ACCESS_KEY_ID=...
+S3_SECRET_ACCESS_KEY=...
+```
 
 ## Fixture-driven onboarding (TEST_MODE)
 
@@ -99,9 +100,10 @@ When the browser console logs `RenoVote running in TEST_MODE`, you are using the
 
 See `template.env` for the full list. Key entries:
 
-- `DATABASE_URL` – libSQL connection string (`libsql://sqld:8080?tls=0` in Docker, `libsql://localhost:8080?tls=0` on host).
-- `DEFAULT_LIBSQL_URL` / `DATABASE_AUTH_TOKEN` – Optional fallbacks and auth token for Turso/libSQL.
-- `COCKROACH_URL` – Postgres connection string for CockroachDB.
+- `DATA_DIR` – persistent directory; defaults to `/data`.
+- `DATABASE_PROVIDER` – `libsql` (default) or `postgres` (`cockroach` is accepted as an alias).
+- `DATABASE_URL` – defaults to `file:/data/app.db`.
+- `DATABASE_AUTH_TOKEN` – authentication token for external Turso/libSQL.
 - `AUTH_JWT_SECRET` – Secure secret for BetterAuth token signing.
 - `BASE_URL` – Canonical application origin used for BetterAuth callbacks, email links, and client API calls (defaults to the API origin).
 - `BETTER_AUTH_BASE_PATH` – Path prefix where BetterAuth routes are mounted (defaults to `/api/auth`).
@@ -110,8 +112,9 @@ See `template.env` for the full list. Key entries:
 - `AUTH_DEV_AUTOLOGIN` – Set to `true` if you want the legacy header-based demo login; defaults to `false` so BetterAuth handles authentication end-to-end.
 - `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` – Credentials used to seed an admin BetterAuth account during database bootstrap.
 - `DB_FORCE_RESEED` – Set to `true` to wipe demo data and reseed on next startup; otherwise the seed step is idempotent.
-- `SEAWEEDFS_*` – S3 gateway endpoint and credentials.
-- `VITE_PUBLIC_ASSET_BASE_URL` – Public base URL (including bucket) where seeded sample assets are served, e.g. `http://localhost:8333/public-assets`.
+- `ASSET_STORAGE_PROVIDER` – `local` (default) or `s3`.
+- `ASSET_DIR` – local asset directory; defaults to `/data/assets`.
+- `S3_*` – generic S3-compatible storage connection details when `ASSET_STORAGE_PROVIDER=s3`.
 - `PORT` – Bun server port (default `5000`).
 
 ## Migrations
@@ -122,7 +125,7 @@ Run Drizzle migrations from the app container:
 docker compose exec app bunx drizzle-kit push
 ```
 
-Point `DATABASE_URL` to `libsql://sqld:8080?tls=0` for local development or to the Cockroach URL in production.
+Use the default embedded database for local development, or set `DATABASE_URL` to an external libSQL or Postgres-compatible service.
 
 ## Testing & Linting
 
@@ -134,7 +137,6 @@ The project currently relies on TypeScript checks and runtime integration tests.
 - Drizzle ORM & Drizzle Kit – Apache-2.0
 - libSQL (`sqld`) – Apache-2.0
 - CockroachDB – Business Source License 1.1 (Apache-2.0 after change date)
-- SeaweedFS – Apache-2.0
 - React, Vite, Tailwind, Radix, TanStack Query – MIT
 
 Refer to the respective `LICENSE` files when upgrading dependencies.

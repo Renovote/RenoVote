@@ -4,97 +4,22 @@ services:
       context: ./app
       target: dev
     image: renovote-app
-    container_name: renovote-app
     restart: unless-stopped
-    entrypoint: []
     env_file:
       - template.env
     environment:
-      # Ensure file watchers work reliably inside containers
       CHOKIDAR_USEPOLLING: "true"
       WATCHPACK_POLLING: "true"
     ports:
       - "5000:5000"
-    depends_on:
-      sqld:
-        condition: service_started
-      seaweedfs:
-        condition: service_healthy
-    command:
-      - /bin/sh
-      - -lc
-      - bun install && exec bun run dev
+    command: ["/bin/sh", "-lc", "bun install && exec bun run dev"]
     volumes:
       - ./app:/app
+      - renovote-data:/data
       - bun-cache:/root/.bun
       - bun-node-modules:/app/node_modules
-    networks:
-      - app-net
-    develop:
-      watch:
-        - action: sync
-          path: ./app
-          target: /app
-          ignore:
-            - node_modules/
-            - dist/
-            - .git/
-        - action: rebuild
-          path: ./app/package.json
-
-  sqld:
-    image: ghcr.io/libsql/sqld:latest
-    container_name: libsql
-    restart: unless-stopped
-    command:
-      - sqld
-      - "--http-listen-addr"
-      - "0.0.0.0:8080"
-      - "--db-path"
-      - "/var/lib/sqld/local.db"
-    ports:
-      - "8080:8080"
-    volumes:
-      - sqld-data:/var/lib/sqld
-    networks:
-      - app-net
-
-  seaweedfs:
-    image: chrislusf/seaweedfs:3.68
-    container_name: seaweedfs
-    restart: unless-stopped
-    command: >
-      server -master.port=9333 -volume.port=8080 -ip=0.0.0.0
-      -filer -filer.port=8888
-      -s3 -s3.port=8333
-      -dir=/data
-    environment:
-      WEED_S3_ACCESS_KEY: ${SEAWEEDFS_ACCESS_KEY:-local-access-key}
-      WEED_S3_SECRET_KEY: ${SEAWEEDFS_SECRET_KEY:-local-secret-key}
-    ports:
-      - "127.0.0.1:8333:8333"  # S3 gateway
-      - "127.0.0.1:9333:9333"  # master dashboard
-      - "127.0.0.1:8888:8888"  # filer API/UI
-    volumes:
-      - seaweedfs-data:/data
-    healthcheck:
-      test: >
-        sh -c "
-          wget -qO- http://127.0.0.1:9333/cluster/status 2>/dev/null | grep -q 'IsLeader'
-        "
-      interval: 10s
-      timeout: 5s
-      retries: 30
-      start_period: 60s
-    networks:
-      - app-net
 
 volumes:
+  renovote-data:
   bun-cache:
   bun-node-modules:
-  sqld-data:
-  seaweedfs-data:
-
-networks:
-  app-net:
-    driver: bridge
