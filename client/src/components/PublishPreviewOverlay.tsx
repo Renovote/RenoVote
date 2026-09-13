@@ -1,63 +1,35 @@
-import { useState } from "react";
-import { PreviewModeContext } from "@/contexts/PreviewModeContext";
-import LandingPage from "@/pages/LandingPage";
-import type { Phase, Idea, PhaseVisibilityOverride, IdeaVisibilityOverride } from "@contracts/models";
-import { ItemVisibilitySettings } from "./ItemVisibilitySettings";
+import { ExternalLink } from "lucide-react";
+import { Button } from "./ui/button";
 
 interface PublishPreviewOverlayProps {
   projectId?: string;
-  phases?: Phase[];
-  ideas?: Idea[];
 }
 
-export function PublishPreviewOverlay({ projectId, phases, ideas }: PublishPreviewOverlayProps) {
-  const [editingItem, setEditingItem] = useState<{
-    type: "phase" | "idea";
-    item: Phase | Idea;
-    override: PhaseVisibilityOverride | IdeaVisibilityOverride | null;
-  } | null>(null);
-
-  const handleEditPhase = (phase: Phase, override?: PhaseVisibilityOverride | null) => {
-    setEditingItem({
-      type: "phase",
-      item: phase,
-      override: override || null,
-    });
-  };
-
-  const handleEditIdea = (idea: Idea, override?: IdeaVisibilityOverride | null) => {
-    setEditingItem({
-      type: "idea",
-      item: idea,
-      override: override || null,
-    });
-  };
+export function PublishPreviewOverlay({ projectId }: PublishPreviewOverlayProps) {
+  const showcaseUrl = projectId
+    ? `/showcase/${encodeURIComponent(projectId)}?preview=1`
+    : "/";
 
   return (
-    <div className="relative w-full h-full bg-background">
-      {/* Preview content */}
-      <div className="w-full h-full overflow-auto">
-        <PreviewModeContext.Provider
-          value={{
-            inPreviewMode: true,
-            onEditPhase: handleEditPhase,
-            onEditIdea: handleEditIdea,
-          }}
+    <div className="relative h-full w-full overflow-hidden bg-background">
+      <iframe
+        src={showcaseUrl}
+        title="Public showcase preview"
+        className="h-full min-h-[720px] w-full border-0 bg-background"
+        loading="eager"
+      />
+      {projectId && (
+        <Button
+          asChild
+          size="sm"
+          variant="outline"
+          className="absolute right-4 top-4 z-10 bg-background/90 shadow-sm"
         >
-          <LandingPage projectId={projectId} />
-        </PreviewModeContext.Provider>
-      </div>
-
-      {/* Item editing drawer */}
-      {editingItem && (
-        <ItemVisibilitySettings
-          open={!!editingItem}
-          onClose={() => setEditingItem(null)}
-          type={editingItem.type}
-          item={editingItem.item}
-          override={editingItem.override}
-          projectId={projectId}
-        />
+          <a href={`/showcase/${encodeURIComponent(projectId)}`} target="_blank" rel="noreferrer">
+            <ExternalLink className="mr-2 h-4 w-4" />
+            Open public page
+          </a>
+        </Button>
       )}
     </div>
   );

@@ -50,6 +50,24 @@ import { useQuery } from "@tanstack/react-query";
 import type { ProjectVisibilitySettings } from "@contracts/models";
 import { useAddress } from "@/contexts/AddressContext";
 import { useState } from "react";
+import { PreviewModeContext } from "@/contexts/PreviewModeContext";
+
+function ShowcaseRoute({ projectId }: { projectId: string }) {
+  const [location] = useLocation();
+  const query = location.includes("?") ? location.slice(location.indexOf("?") + 1) : "";
+  const isPreview = new URLSearchParams(query).get("preview") === "1";
+  const page = <LandingPage projectId={projectId} />;
+
+  if (!isPreview) {
+    return page;
+  }
+
+  return (
+    <PreviewModeContext.Provider value={{ inPreviewMode: true, embeddedPreview: true }}>
+      {page}
+    </PreviewModeContext.Provider>
+  );
+}
 
 const menuItems = [
   { title: "Overview", icon: LayoutDashboard, path: "/dashboard" },
@@ -221,7 +239,7 @@ function Router() {
         <Route path="/accept-invitation" component={AcceptInvitationPage} />
         <Route path="/" component={HomePage} />
         <Route path="/showcase/:projectId">
-          {(params) => <LandingPage projectId={params.projectId} />}
+          {(params) => <ShowcaseRoute projectId={params.projectId} />}
         </Route>
         <Route path="/public">{() => <LandingPage />}</Route>
         <Route component={HomePage} />
@@ -231,6 +249,10 @@ function Router() {
 
   if (pathWithoutQuery === "/accept-invitation") {
     return <AcceptInvitationPage />;
+  }
+
+  if (pathWithoutQuery.startsWith("/showcase/")) {
+    return <ShowcaseRoute projectId={decodeURIComponent(pathWithoutQuery.slice("/showcase/".length))} />;
   }
 
   const sidebarStyle = {

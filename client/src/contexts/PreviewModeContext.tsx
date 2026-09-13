@@ -3,6 +3,7 @@ import type { Phase, Idea, PhaseVisibilityOverride, IdeaVisibilityOverride } fro
 
 interface PreviewModeContextValue {
   inPreviewMode: boolean;
+  embeddedPreview?: boolean;
   onEditPhase?: (phase: Phase, override?: PhaseVisibilityOverride | null) => void;
   onEditIdea?: (idea: Idea, override?: IdeaVisibilityOverride | null) => void;
 }

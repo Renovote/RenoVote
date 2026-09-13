@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { useAddress } from "@/contexts/AddressContext";
-import type { Project, Phase, Idea } from "@contracts/models";
+import type { Project } from "@contracts/models";
 import { PublishPreviewOverlay } from "@/components/PublishPreviewOverlay";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -32,17 +32,7 @@ export default function PublicPreviewPage() {
   const projectList = ensureArray(projects);
   const publicProjects = projectList.filter((project) => project?.isPublic);
   const hasPublicProjects = publicProjects.length > 0;
-  const currentProject = publicProjects[0];
-
-  const { data: phases, isLoading: loadingPhases } = useQuery<Phase[]>({
-    queryKey: ["/api/projects", currentProject?.id, "phases"],
-    enabled: !!currentProject,
-  });
-
-  const { data: ideas } = useQuery<(Idea & { votes: number })[]>({
-    queryKey: ["/api/projects", currentProject?.id, "ideas"],
-    enabled: !!currentProject,
-  });
+  const currentProject = publicProjects[0] ?? projectList[0];
 
   if (loadingProjects || !user) {
     return (
@@ -115,7 +105,7 @@ export default function PublicPreviewPage() {
         </div>
         {/* Grayed out preview in background */}
         <div className="absolute inset-0 opacity-20 pointer-events-none">
-          <PublishPreviewOverlay projectId={projectList[0].id} phases={ensureArray(phases)} ideas={ensureArray(ideas)} />
+          <PublishPreviewOverlay projectId={projectList[0].id} />
         </div>
 
         {/* Overlay message */}
@@ -132,7 +122,7 @@ export default function PublicPreviewPage() {
             </h2>
             
             <p className="text-muted-foreground">
-              You have {projects.length} {projects.length === 1 ? 'project' : 'projects'} in this address, 
+              You have {projectList.length} {projectList.length === 1 ? 'project' : 'projects'} in this address,
               but none are set to public. Make a project public to see it in the preview showcase.
             </p>
 
@@ -166,7 +156,7 @@ export default function PublicPreviewPage() {
         todoTitle={checklist.title}
         className={checklist.className}
       />
-      <PublishPreviewOverlay projectId={currentProject.id} phases={ensureArray(phases)} ideas={ensureArray(ideas)} />
+      <PublishPreviewOverlay projectId={currentProject.id} />
     </div>
   );
 }

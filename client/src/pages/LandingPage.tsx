@@ -49,7 +49,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
   const [selectedRooms, setSelectedRooms] = useState<string[]>([]);
   const [activeSection, setActiveSection] = useState<IdeaSection>("current");
   const [timelineDate, setTimelineDate] = useState<Date>(new Date());
-  const { inPreviewMode, onEditPhase, onEditIdea } = usePreviewMode();
+  const { inPreviewMode, embeddedPreview, onEditPhase, onEditIdea } = usePreviewMode();
 
   const { data: phases } = useQuery<Phase[]>({
     queryKey: projectId 
@@ -166,7 +166,6 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
   const ideasList = ensureArray(ideas);
   const costItemsList = ensureArray(publicCosts);
   const tasksList = ensureArray(publicTasks);
-  const normalizedPublicCostItems = normalizeCostItems(costItemsList);
 
   // Fetch global visibility settings in preview mode
   const { data: globalSettings } = useQuery<ProjectVisibilitySettings>({
@@ -216,6 +215,20 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
     // In actual public mode, backend already filtered to public only
     return ideasList;
   }, [ideasList, inPreviewMode]);
+
+  const publicTasksList = useMemo(() => {
+    if (!inPreviewMode) return tasksList;
+    return tasksList.filter((task) => task?.isPublic);
+  }, [tasksList, inPreviewMode]);
+
+  const publicCostItems = useMemo(() => {
+    if (!inPreviewMode) return costItemsList;
+    const visiblePhaseIds = new Set(publicPhases.map((phase) => phase.id));
+    return costItemsList.filter((item) => visiblePhaseIds.has(item.phaseId));
+  }, [costItemsList, publicPhases, inPreviewMode]);
+
+  const normalizedPublicCostItems = normalizeCostItems(publicCostItems);
+  const showPublicPrices = !inPreviewMode || globalSettings?.showPricesPublic !== false;
 
   // Helper function to get effective visibility settings for an item
   const getEffectiveVisibility = (
@@ -347,7 +360,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
     <div className="min-h-screen bg-background">
       <PublicHeader projectId={projectId} />
 
-      {inPreviewMode && (
+      {inPreviewMode && !embeddedPreview && (
         <PageChecklist
           intent={checklist.intent}
           items={checklist.todos}
@@ -481,12 +494,12 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
             </CardHeader>
             <CardContent>
               <div className="space-y-2">
-                <div className="text-2xl font-bold">{tasksList.length} Tasks</div>
+                <div className="text-2xl font-bold">{publicTasksList.length} Tasks</div>
                 <p className="text-sm text-muted-foreground">Project action items</p>
-                {tasksList.length > 0 && (
+                {publicTasksList.length > 0 && (
                   <div className="mt-3">
                     <div className="text-xs text-muted-foreground">
-                      {tasksList.filter((task) => task?.status === "completed").length} completed
+                      {publicTasksList.filter((task) => task?.status === "completed").length} completed
                     </div>
                   </div>
                 )}
@@ -543,7 +556,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
             </CardHeader>
             <CardContent>
               <div className="space-y-2">
-                {globalSettings?.showPricesPublic ? (
+                {showPublicPrices ? (
                   <>
                     <div className="text-2xl font-bold">
                       ${totalBudget.toLocaleString()}
@@ -577,7 +590,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
               <div className="space-y-2">
                 <div className="text-2xl font-bold">{normalizedPublicCostItems.length} Items</div>
                 <p className="text-sm text-muted-foreground">Tracked expenses</p>
-                {normalizedPublicCostItems.length > 0 && globalSettings?.showPricesPublic && (
+                {normalizedPublicCostItems.length > 0 && showPublicPrices && (
                   <div className="mt-3 text-xs text-muted-foreground">
                     ${normalizedPublicCostItems
                       .reduce((sum, item) => sum + (item.actual > 0 ? item.actual : item.estimated), 0)

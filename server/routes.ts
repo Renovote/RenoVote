@@ -2032,6 +2032,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Public showcase metadata is read from the current project, but only when
+  // the project has an explicitly published public version.
+  app.get("/api/showcase/:projectId", async (req, res) => {
+    try {
+      const [project] = await (db as any)
+        .select({ project: projects })
+        .from(projects)
+        .innerJoin(publishedVersions, and(
+          eq(publishedVersions.projectId, projects.id),
+          eq(publishedVersions.isLatestPublished, true),
+        ))
+        .where(and(eq(projects.id, req.params.projectId), eq(projects.isPublic, true)))
+        .limit(1);
+      if (!project) return res.status(404).json({ message: "Public project not found" });
+      res.set("Cache-Control", "no-cache, no-store, must-revalidate");
+      res.json(project.project);
+    } catch (error) {
+      console.error("Error fetching showcase project:", error);
+      res.status(500).json({ message: "Failed to fetch project" });
+    }
+  });
+
   app.get("/api/showcase/:projectId/phases", async (req, res) => {
     try {
       // Prevent caching to ensure latest published content is always shown
@@ -2201,6 +2223,79 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching showcase floorplan rooms:", error);
       res.status(500).json({ message: "Failed to fetch floorplan rooms" });
+    }
+  });
+
+  app.get("/api/showcase/:projectId/tasks", async (req, res) => {
+    try {
+      const [published] = await (db as any)
+        .select({ tasks: publishedVersions.tasks, overrides: publishedVersions.taskOverrides, settings: publishedVersions.visibilitySettings })
+        .from(publishedVersions)
+        .innerJoin(projects, eq(projects.id, publishedVersions.projectId))
+        .where(and(
+          eq(publishedVersions.projectId, req.params.projectId),
+          eq(publishedVersions.isLatestPublished, true),
+          eq(projects.isPublic, true),
+        ))
+        .limit(1);
+      if (!published) return res.json([]);
+      const settings = (published.settings as any) || {};
+      const overrides = (published.overrides as any[]) || [];
+      const tasks = ((published.tasks as any[]) || [])
+        .filter((task: any) => task.isPublic)
+        .map((task: any) => {
+          const override = overrides.find((item: any) => item.taskId === task.id);
+          const showProgress = override?.showProgress ?? settings.showProgressPublic ?? true;
+          const showDates = override?.showDates ?? settings.showDatesPublic ?? true;
+          return {
+            ...task,
+            ...(showProgress ? {} : { progress: 0 }),
+            ...(showDates ? {} : { startDate: null, dueDate: null, completedAt: null }),
+          };
+        });
+      res.json(tasks);
+    } catch (error) {
+      console.error("Error fetching showcase tasks:", error);
+      res.status(500).json({ message: "Failed to fetch tasks" });
+    }
+  });
+
+  const getProjectCostItems = async (projectId: string) => {
+    const projectPhases = await storage.getPhasesByProjectId(projectId);
+    return (await Promise.all(projectPhases.map((phase) => storage.getCostItemsByPhaseId(phase.id)))).flat();
+  };
+
+  app.get("/api/projects/:projectId/cost-items", async (req, res) => {
+    try {
+      res.json(await getProjectCostItems(req.params.projectId));
+    } catch (error) {
+      console.error("Error fetching project cost items:", error);
+      res.status(500).json({ message: "Failed to fetch cost items" });
+    }
+  });
+
+  app.get("/api/showcase/:projectId/cost-items", async (req, res) => {
+    try {
+      const [published] = await (db as any)
+        .select({ phases: publishedVersions.phases, settings: publishedVersions.visibilitySettings })
+        .from(publishedVersions)
+        .innerJoin(projects, eq(projects.id, publishedVersions.projectId))
+        .where(and(
+          eq(publishedVersions.projectId, req.params.projectId),
+          eq(publishedVersions.isLatestPublished, true),
+          eq(projects.isPublic, true),
+        ))
+        .limit(1);
+      if (!published) return res.json([]);
+      const publicPhaseIds = new Set(((published.phases as any[]) || []).filter((phase: any) => phase.isPublic).map((phase: any) => phase.id));
+      const settings = (published.settings as any) || {};
+      const items = (await getProjectCostItems(req.params.projectId)).filter((item: any) => publicPhaseIds.has(item.phaseId));
+      res.json(settings.showPricesPublic === false
+        ? items.map((item: any) => ({ ...item, estimatedCost: "0", actualCost: "0" }))
+        : items);
+    } catch (error) {
+      console.error("Error fetching showcase cost items:", error);
+      res.status(500).json({ message: "Failed to fetch cost items" });
     }
   });
 

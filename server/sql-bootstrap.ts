@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { db, connections } from "./db";
-import { seedDatabase } from "../sql/seed";
+import { seedDatabase, seedDemoCredentials } from "../sql/seed";
 import { seedSampleAssets } from "../sql/seed-assets";
 import { users, projects } from "@database/schema";
 import { eq } from "drizzle-orm";
@@ -625,6 +625,7 @@ export async function bootstrapDatabase(
     await seedDatabase({ force });
   } else {
     await seedSampleAssets({ force: false });
+    await seedDemoCredentials();
   }
 }
 

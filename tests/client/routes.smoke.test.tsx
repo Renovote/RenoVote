@@ -107,9 +107,11 @@ describe("App route smoke tests", () => {
   test("renders public preview overlay", async () => {
     await renderAuthenticatedRoute("/public-preview");
 
-    expect(await screen.findByText("Historic Loft Kitchen")).toBeInTheDocument();
-    const phaseHeadings = await screen.findAllByText("Planning & Design");
-    expect(phaseHeadings.length).toBeGreaterThan(0);
+    const previewFrame = await screen.findByTitle("Public showcase preview");
+    expect(previewFrame).toHaveAttribute(
+      "src",
+      "/showcase/proj-heritage-kitchen?preview=1",
+    );
   });
 
   test("renders landing showcase for published project", async () => {
@@ -118,6 +120,15 @@ describe("App route smoke tests", () => {
     expect(await screen.findByText("Historic Loft Kitchen")).toBeInTheDocument();
     const showcasePhases = await screen.findAllByText("Planning & Design");
     expect(showcasePhases.length).toBeGreaterThan(0);
+  });
+
+  test("renders the showcase route in owner preview mode", async () => {
+    await renderApp({
+      route: "/showcase/proj-heritage-kitchen?preview=1",
+      authenticated: true,
+    });
+
+    expect(await screen.findByText("Historic Loft Kitchen")).toBeInTheDocument();
   });
 
   test("renders not found page for unknown route", async () => {
