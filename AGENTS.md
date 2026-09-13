@@ -17,6 +17,8 @@ bun install
 just dev
 ```
 
+Use `just dev demo` only when you need the local demo login (`demo@example.com` / `demo1234`).
+
 Before completing a code change, run the relevant checks. For broad changes:
 
 ```bash

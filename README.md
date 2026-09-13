@@ -40,6 +40,8 @@ just dev
 
 Open `http://localhost:5001`. This creates `data/app.db` and `data/assets/`; no database or object-storage server is required. Set `PORT` before `just dev` to use a different available port.
 
+For the seeded demo account, run `just dev demo` instead, then sign in as `demo@example.com` with password `demo1234`. This known password is only seeded when the explicit `demo` mode is requested.
+
 The app boots the database schema on startup and seeds demo data only when needed. Set `DB_FORCE_RESEED=true` in `.env` when you want it to wipe current data and repopulate the defaults.
 
 ### Switch to external services

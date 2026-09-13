@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { hashPassword } from "better-auth/crypto";
 import {
   addresses,
   addressMemberships,
@@ -20,6 +21,7 @@ import {
   costItems,
   phases,
   authSessions,
+  authAccounts,
   users,
   vendors,
 } from "@database/schema";
@@ -66,6 +68,7 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
   const defaultTenant = process.env.DEFAULT_TENANT_ID ?? "demo-tenant";
   const seededAdminEmail = process.env.SEED_ADMIN_EMAIL ?? "admin@example.com";
   const seededAdminPassword = process.env.SEED_ADMIN_PASSWORD?.trim();
+  const seededDemoPassword = process.env.SEED_DEMO_PASSWORD?.trim();
   const now = new Date();
   const daysFromNow = (days: number) => {
     const date = new Date(now);
@@ -108,6 +111,35 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
         })
         .where(eq(users.id, defaultUserId));
     }
+  }
+
+  if (seededDemoPassword) {
+    const credentialAccounts = await (db as any)
+      .select()
+      .from(authAccounts)
+      .where(
+        and(
+          eq(authAccounts.userId, defaultUserId),
+          eq(authAccounts.providerId, "credential"),
+        ),
+      );
+    const password = await hashPassword(seededDemoPassword);
+    const credentialAccount = credentialAccounts[0];
+
+    if (credentialAccount) {
+      await (db as any)
+        .update(authAccounts)
+        .set({ password, updatedAt: new Date() })
+        .where(eq(authAccounts.id, credentialAccount.id));
+    } else {
+      await (db as any).insert(authAccounts).values({
+        userId: defaultUserId,
+        providerId: "credential",
+        accountId: defaultUserId,
+        password,
+      });
+    }
+    console.log(`Seeded demo credentials for ${defaultEmail}.`);
   }
 
   // Seed collaborator user

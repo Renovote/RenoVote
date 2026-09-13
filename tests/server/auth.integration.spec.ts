@@ -19,6 +19,7 @@ process.env.BASE_URL = TEST_BASE_URL;
 process.env.BETTER_AUTH_URL = process.env.BETTER_AUTH_URL ?? TEST_BASE_URL;
 process.env.AUTH_DEV_AUTOLOGIN = "false";
 process.env.DB_FORCE_RESEED = "false";
+process.env.SEED_DEMO_PASSWORD = "demo1234";
 
 let server: Server | undefined;
 let baseUrl: string;
@@ -159,6 +160,23 @@ afterAll(async () => {
 });
 
 describe("Better Auth email flow", () => {
+  it("signs in with seeded demo credentials", async () => {
+    cookieJar.clear();
+
+    const signIn = await httpRequest<{ user: { email: string } }>(
+      "POST",
+      "/api/auth/sign-in/email",
+      {
+        email: "demo@example.com",
+        password: "demo1234",
+        rememberMe: false,
+      },
+    );
+
+    expect(signIn.response.status).toBe(200);
+    expect(signIn.json?.user.email).toBe("demo@example.com");
+  });
+
   it("signs up, signs out, and signs back in with persisted cookies", async () => {
     cookieJar.clear();
     const email = `auth-test-${Date.now()}@example.com`;
