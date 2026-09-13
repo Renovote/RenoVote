@@ -7,7 +7,7 @@ import { AddPhaseDialog } from "@/components/AddPhaseDialog";
 import { Home, LayoutDashboard, Lightbulb, DollarSign, Plus } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
-import type { Phase, Idea } from "@shared/drizzle-schema";
+import type { Phase, Idea } from "@contracts/models";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";

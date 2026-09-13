@@ -40,7 +40,7 @@ import {
   publishedVersions,
   type Project,
   type User
-} from "@shared/drizzle-schema";
+} from "@database/schema";
 import { databaseAdapter, db } from "./db";
 import { eq, and } from "drizzle-orm";
 import { z } from "zod";

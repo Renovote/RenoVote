@@ -8,7 +8,7 @@ import { ProgressBar } from "./ProgressBar";
 import { MoreVertical, DollarSign, Trash2, Edit, Globe, Lock, Settings } from "lucide-react";
 import { usePreviewMode } from "@/contexts/PreviewModeContext";
 import { useQuery } from "@tanstack/react-query";
-import type { Phase, PhaseVisibilityOverride, Idea, CostItem } from "@shared/drizzle-schema";
+import type { Phase, PhaseVisibilityOverride, Idea, CostItem } from "@contracts/models";
 import {
   DropdownMenu,
   DropdownMenuContent,

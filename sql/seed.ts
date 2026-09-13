@@ -22,7 +22,7 @@ import {
   authSessions,
   users,
   vendors,
-} from "@shared/drizzle-schema";
+} from "@database/schema";
 import { db } from "../server/db";
 import { auth } from "../server/auth";
 import { seedSampleAssets } from "./seed-assets";

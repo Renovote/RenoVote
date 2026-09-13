@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { db, connections } from "./db";
 import { seedDatabase } from "../sql/seed";
 import { seedSampleAssets } from "../sql/seed-assets";
-import { users, projects } from "@shared/drizzle-schema";
+import { users, projects } from "@database/schema";
 import { eq } from "drizzle-orm";
 
 const TRUE_STRINGS = new Set(["1", "true", "yes", "on"]);

@@ -18,7 +18,7 @@ import type {
   Idea,
   PhaseVisibilityOverride,
   IdeaVisibilityOverride,
-} from "@shared/drizzle-schema";
+} from "@contracts/models";
 
 interface ItemVisibilitySettingsProps {
   open: boolean;

@@ -5,7 +5,7 @@ RenoVote is a renovation planning and voting tool built with Bun, React, and a m
 ## Features
 
 - Modern React 18 UI with Tailwind CSS, Radix primitives, and TanStack Query.
-- Bun-powered API server sharing types with the client via `shared/`.
+- Bun-powered API server exposing client-facing contracts separately from its persistence schema.
 - Drizzle ORM with tenant-aware schemas, targeting libSQL (dev) and CockroachDB (prod).
 - Adapter-based persistence: local disk by default, S3-compatible storage when configured.
 - Self-contained local development with no container, database, or object-storage service required.
@@ -14,7 +14,7 @@ RenoVote is a renovation planning and voting tool built with Bun, React, and a m
 
 - `client/` – React application and browser tests.
 - `server/` – Bun API, provider adapters, and server-side services.
-- `shared/` – Drizzle schema and types shared by the client and server.
+- `contracts/` – client-facing data shapes; the Drizzle schema is server-only.
 - `sql/` – schema bootstrap, migrations, seed data, and static seed assets.
 
 ## Stack Overview
@@ -34,11 +34,11 @@ RenoVote is a renovation planning and voting tool built with Bun, React, and a m
 ### Run locally
 
 ```bash
-DATA_DIR="$PWD/data" bun install
-DATA_DIR="$PWD/data" bun run dev
+bun install
+just dev
 ```
 
-Open `http://localhost:5000`. This creates `data/app.db` and `data/assets/`; no database or object-storage server is required.
+Open `http://localhost:5001`. This creates `data/app.db` and `data/assets/`; no database or object-storage server is required. Set `PORT` before `just dev` to use a different available port.
 
 The app boots the database schema on startup and seeds demo data only when needed. Set `DB_FORCE_RESEED=true` in `.env` when you want it to wipe current data and repopulate the defaults.
 
@@ -72,7 +72,7 @@ You can explore the RenovateHub experience without provisioning databases or sto
 1. Export `TEST_MODE=true` (and optionally `VITE_TEST_MODE=true` for the Vite client) before starting the server. Alternatively, append `?testMode=1` to any app URL to opt in per-session.
 2. Start the app with `bun run dev`. The server skips database bootstrapping while test mode is active.
 3. Navigate to `http://localhost:5000/login?testMode=1` and sign in with any email/password pair—the client short-circuits API calls to deterministic fixtures that hydrate addresses, projects, phases, tasks, ideas, and vendors.
-4. Sample imagery is served from `/assets/...` using the entries defined in `shared/sample-assets.ts`, so the UI renders with predictable thumbnails and diagrams.
+4. Sample imagery is served from `/assets/...` using the entries defined in `client/src/fixtures/sample-assets.ts`, so the UI renders with predictable thumbnails and diagrams.
 
 When the browser console logs `RenoVote running in TEST_MODE`, you are using the stubbed data pipeline. Remove the query parameter or unset `TEST_MODE` to return to the full backend experience.
 

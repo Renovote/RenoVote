@@ -1,4 +1,7 @@
-import { SAMPLE_ASSETS, type SampleAssetKey } from "@shared/sample-assets";
+import {
+  SAMPLE_ASSET_OBJECT_KEYS,
+  type SampleAssetKey,
+} from "@/fixtures/sample-assets";
 import { buildAssetUrlFromKey } from "./assetUrls";
 
 const rawBase =
@@ -13,8 +16,8 @@ const normalizedPrefix = rawPrefix
 const assetPrefix = normalizedPrefix.length > 0 ? normalizedPrefix : undefined;
 
 export function getSampleAssetUrl(key: SampleAssetKey): string {
-  const asset = SAMPLE_ASSETS[key];
-  const parts = [assetPrefix, asset.objectKey].filter(Boolean);
+  const objectKey = SAMPLE_ASSET_OBJECT_KEYS[key];
+  const parts = [assetPrefix, objectKey].filter(Boolean);
   const relativeKey = parts.join("/");
 
   if (relativeKey) {
@@ -22,11 +25,11 @@ export function getSampleAssetUrl(key: SampleAssetKey): string {
   }
 
   if (assetBase) {
-    return `${assetBase}/${asset.objectKey}`;
+    return `${assetBase}/${objectKey}`;
   }
 
   return "";
 }
 
-export const SAMPLE_ASSET_REGISTRY = SAMPLE_ASSETS;
+export const SAMPLE_ASSET_REGISTRY = SAMPLE_ASSET_OBJECT_KEYS;
 export const hasSampleAssetBase = true;

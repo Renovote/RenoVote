@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest, getQueryFn, queryClient } from "@/lib/queryClient";
 import { isTestModeEnabled } from "@/lib/testMode";
-import type { User } from "@shared/drizzle-schema";
+import type { User } from "@contracts/models";
 
 interface AuthStatusResponse {
   authenticated: boolean;

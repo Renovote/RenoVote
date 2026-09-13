@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { Project } from "@shared/drizzle-schema";
+import type { Project } from "@contracts/models";
 import { useAuth } from "@/hooks/useAuth";
 import { useAddress } from "@/contexts/AddressContext";
 import { apiRequest } from "@/lib/queryClient";

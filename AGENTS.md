@@ -4,7 +4,7 @@
 
 - `client/`: React/Vite UI; routes are in `client/src/pages` and reusable UI in `client/src/components`.
 - `server/`: Bun API. Routes stay thin and delegate domain work to services.
-- `shared/`: Drizzle schema and cross-layer types.
+- `server/database/`: Drizzle schema and database adapters. `contracts/`: client-facing data shapes.
 - `sql/`: schema bootstrap, seed data, and migrations.
 - `tests/client/`: jsdom UI and fixture tests. `tests/server/`: Node/Bun integration tests.
 
@@ -13,8 +13,8 @@
 Run commands from the repository root. The app is self-contained by default:
 
 ```bash
-DATA_DIR="$PWD/data" bun install
-DATA_DIR="$PWD/data" bun run dev
+bun install
+just dev
 ```
 
 Before completing a code change, run the relevant checks. For broad changes:
@@ -33,6 +33,6 @@ bun run build
 
 ## UI and tests
 
-- Preserve the existing aliases: `@/` for `client/src` and `@shared/` for `shared`.
+- Preserve the existing aliases: `@/` for `client/src`, `@contracts/` for client-facing contracts, and `@database/` for server persistence code.
 - Add or update focused tests for changed routes, components, hooks, or API behavior.
 - Do not commit runtime data, `node_modules`, build output, or secrets.

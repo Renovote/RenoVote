@@ -1,4 +1,4 @@
-import type { FloorplanRoom } from "@shared/drizzle-schema";
+import type { FloorplanRoom } from "@contracts/models";
 
 export interface FloorplanSummary {
   scope: "address" | "project";

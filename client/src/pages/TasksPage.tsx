@@ -16,7 +16,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { resolveAssetUrl } from "@/lib/assetUrls";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import type { Phase, Task, TaskCost, Idea } from "@shared/drizzle-schema";
+import type { Phase, Task, TaskCost, Idea } from "@contracts/models";
 import type { FloorplanSummary } from "@/types/floorplan";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";
 import { Checkbox } from "@/components/ui/checkbox";

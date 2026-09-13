@@ -11,9 +11,9 @@ import {
   votes,
   vendors,
   ideaVendors,
-} from "@shared/drizzle-schema";
+} from "@database/schema";
 import { eq, inArray } from "drizzle-orm";
-import { SAMPLE_ASSETS, type SampleAssetKey } from "@shared/sample-assets";
+import { SAMPLE_ASSETS, type SampleAssetKey } from "../sql/demo-assets";
 
 function resolveSampleAsset(key: SampleAssetKey): string {
   const asset = SAMPLE_ASSETS[key];

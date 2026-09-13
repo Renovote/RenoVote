@@ -6,7 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useAddress } from "@/contexts/AddressContext";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { Address, InsertAddress } from "@shared/drizzle-schema";
+import type { Address, InsertAddress } from "@contracts/models";
 import {
   Dialog,
   DialogContent,

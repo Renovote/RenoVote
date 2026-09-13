@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import type { Phase, Idea } from "@shared/drizzle-schema";
+import type { Phase, Idea } from "@contracts/models";
 import type { FloorplanSummary } from "@/types/floorplan";
 import { IdeaCard } from "@/components/IdeaCard";
 import { AddIdeaDialog } from "@/components/AddIdeaDialog";

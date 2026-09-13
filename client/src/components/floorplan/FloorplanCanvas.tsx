@@ -12,7 +12,7 @@ import {
 } from "reactflow";
 import "reactflow/dist/style.css";
 import { ZoomIn, ZoomOut, Maximize2 } from "lucide-react";
-import type { FloorplanRoom } from "@shared/drizzle-schema";
+import type { FloorplanRoom } from "@contracts/models";
 
 type DrawingToolHandle =
   | {

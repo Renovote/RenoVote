@@ -1,5 +1,5 @@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import type { FloorplanRoom } from "@shared/drizzle-schema";
+import type { FloorplanRoom } from "@contracts/models";
 
 interface RoomDeleteDialogProps {
   open: boolean;

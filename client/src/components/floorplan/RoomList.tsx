@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { FloorplanRoom } from "@shared/drizzle-schema";
+import type { FloorplanRoom } from "@contracts/models";
 import { Edit2, Trash2 } from "lucide-react";
 
 interface RoomListProps {

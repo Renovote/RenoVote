@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Edit2, Trash2, Eye, EyeOff, Star } from "lucide-react";
-import type { Project } from "@shared/drizzle-schema";
+import type { Project } from "@contracts/models";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import {
   Dialog,

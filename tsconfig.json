@@ -1,7 +1,7 @@
 {
   "include": [
     "client/src/**/*",
-    "shared/**/*",
+    "contracts/**/*",
     "server/**/*",
     "sql/**/*",
     "tests/**/*"
@@ -20,10 +20,11 @@
     "allowImportingTsExtensions": true,
     "moduleResolution": "bundler",
     "baseUrl": ".",
-    "types": ["node", "vite/client"],
+    "types": ["node", "vite/client", "vitest/globals"],
     "paths": {
       "@/*": ["./client/src/*"],
-      "@shared/*": ["./shared/*"]
+      "@contracts/*": ["./contracts/*"],
+      "@database/*": ["./server/database/*"]
     }
   }
 }

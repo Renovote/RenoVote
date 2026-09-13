@@ -72,7 +72,7 @@ import {
   type ProjectInvitation,
   type InsertProjectInvitation,
   type ProjectMemberWithUser,
-} from "@shared/drizzle-schema";
+} from "@database/schema";
 import { db } from "./db";
 import { eq, and, desc, inArray, isNull, sql } from "drizzle-orm";
 import { buildAddressScope, buildProjectScope } from "./rbac";

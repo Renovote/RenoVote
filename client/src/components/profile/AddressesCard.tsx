@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import type { Address, InsertAddress, User } from "@shared/drizzle-schema";
+import type { Address, InsertAddress, User } from "@contracts/models";
 import { Button } from "@/components/ui/button";
 import {
   Card,

@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import type { Express } from "express";
-import { assetMetadata } from "@shared/drizzle-schema";
+import { assetMetadata } from "@database/schema";
 import { db } from "../db";
 import { assetStorage } from "../storage/index";
 import { inArray } from "drizzle-orm";

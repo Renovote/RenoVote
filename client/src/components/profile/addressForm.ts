@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Address } from "@shared/drizzle-schema";
+import type { Address } from "@contracts/models";
 
 export const addressFormSchema = z.object({
   name: z.string().trim().min(1, "Name is required"),

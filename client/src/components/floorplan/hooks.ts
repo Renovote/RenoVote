@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAddress } from "@/contexts/AddressContext";
 import { getSampleAssetUrl } from "@/lib/sampleAssets";
 import { resolveAssetUrl } from "@/lib/assetUrls";
-import type { FloorplanRoom, Project } from "@shared/drizzle-schema";
+import type { FloorplanRoom, Project } from "@contracts/models";
 import type { FloorplanSummary, FloorplanAsset } from "@/types/floorplan";
 
 export interface FloorplanViewModel {

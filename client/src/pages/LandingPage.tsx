@@ -16,7 +16,7 @@ import type {
   Project,
   CostItem,
   Task
-} from "@shared/drizzle-schema";
+} from "@contracts/models";
 import type { FloorplanSummary } from "@/types/floorplan";
 import { getSampleAssetUrl } from "@/lib/sampleAssets";
 import { usePreviewMode } from "@/contexts/PreviewModeContext";

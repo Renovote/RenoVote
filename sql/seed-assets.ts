@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { SAMPLE_ASSETS } from "@shared/sample-assets";
+import { SAMPLE_ASSETS } from "./demo-assets";
 import { assetStorage } from "../server/storage/index";
 
 const assetsRoot = path.dirname(fileURLToPath(import.meta.url));

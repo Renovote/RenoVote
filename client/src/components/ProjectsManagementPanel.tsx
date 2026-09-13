@@ -6,7 +6,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { Project } from "@shared/drizzle-schema";
+import type { Project } from "@contracts/models";
 import { Loader2, Star } from "lucide-react";
 import { useProject } from "@/contexts/ProjectContext";
 

@@ -11,7 +11,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Users, Mail, Shield, Eye, FileEdit, Trash2, RefreshCw, X, UserPlus } from "lucide-react";
-import type { Project, ProjectMemberWithUser, ProjectInvitation, User } from "@shared/drizzle-schema";
+import type { Project, ProjectMemberWithUser, ProjectInvitation, User } from "@contracts/models";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";

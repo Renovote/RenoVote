@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import type { FloorplanRoom, Task } from "@shared/drizzle-schema";
+import type { FloorplanRoom, Task } from "@contracts/models";
 import type { FloorplanSummary } from "@/types/floorplan";
 
 interface AddIdeaDialogProps {

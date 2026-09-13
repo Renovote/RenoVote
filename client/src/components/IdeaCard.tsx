@@ -6,7 +6,7 @@ import { VoteButton } from "./VoteButton";
 import { StatusBadge, type Status } from "./StatusBadge";
 import { DollarSign, MapPin, Trash2, Edit, X, Upload, Plus, Globe, Lock, Settings, CheckCircle, Calendar } from "lucide-react";
 import { usePreviewMode } from "@/contexts/PreviewModeContext";
-import type { Idea, IdeaVisibilityOverride } from "@shared/drizzle-schema";
+import type { Idea, IdeaVisibilityOverride } from "@contracts/models";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -40,7 +40,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { resolveAssetUrl } from "@/lib/assetUrls";
 import { useToast } from "@/hooks/use-toast";
-import type { Phase, FloorplanRoom, Task } from "@shared/drizzle-schema";
+import type { Phase, FloorplanRoom, Task } from "@contracts/models";
 import type { FloorplanSummary } from "@/types/floorplan";
 
 interface IdeaCardProps {

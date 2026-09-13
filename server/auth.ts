@@ -2,8 +2,8 @@ import type { Express, Request, RequestHandler, Response } from "express";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
-import type { AuthSession, User } from "@shared/drizzle-schema";
-import * as schema from "@shared/drizzle-schema";
+import type { AuthSession, User } from "@database/schema";
+import * as schema from "@database/schema";
 import { db, dbDialect } from "./db";
 
 const DEFAULT_USER_ID = process.env.DEFAULT_USER_ID ?? "demo-user";

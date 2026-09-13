@@ -23,7 +23,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import type { InsertVendor, Vendor } from "@shared/drizzle-schema";
+import type { InsertVendor, Vendor } from "@contracts/models";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";

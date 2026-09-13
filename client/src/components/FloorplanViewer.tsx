@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { FloorplanRoom } from "@shared/drizzle-schema";
+import type { FloorplanRoom } from "@contracts/models";
 import type { FloorplanAsset } from "@/types/floorplan";
 import { usePolygonDrawingTool, ROOM_COLORS } from "@/components/PolygonDrawingTool";
 import { FloorplanHeader } from "@/components/floorplan/FloorplanHeader";

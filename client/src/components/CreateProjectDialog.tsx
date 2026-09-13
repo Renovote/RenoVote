@@ -18,7 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import type { Project } from "@shared/drizzle-schema";
+import type { Project } from "@contracts/models";
 
 interface CreateProjectDialogProps {
   trigger?: React.ReactNode;

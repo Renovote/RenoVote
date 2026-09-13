@@ -19,7 +19,7 @@ import {
   type TaskRoom,
   type User,
   type Vendor,
-} from "@shared/drizzle-schema";
+} from "@contracts/models";
 import type { FloorplanAsset, FloorplanSummary } from "@/types/floorplan";
 import { getSampleAssetUrl } from "./sampleAssets";
 

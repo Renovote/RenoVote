@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { useAddress } from "@/contexts/AddressContext";
-import type { Project, Phase, Idea } from "@shared/drizzle-schema";
+import type { Project, Phase, Idea } from "@contracts/models";
 import { PublishPreviewOverlay } from "@/components/PublishPreviewOverlay";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";

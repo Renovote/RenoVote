@@ -1,4 +1,4 @@
-import type { Project, Address, ProjectMember, AddressMembership } from "@shared/drizzle-schema";
+import type { Project, Address, ProjectMember, AddressMembership } from "@database/schema";
 
 export const PREDEFINED_ROLES = ["owner", "manager", "collaborator", "viewer"] as const;
 

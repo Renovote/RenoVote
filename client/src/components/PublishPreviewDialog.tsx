@@ -18,7 +18,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Eye, Globe, Lock, DollarSign, Calendar, TrendingUp } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { Phase, Idea, ProjectVisibilitySettings } from "@shared/drizzle-schema";
+import type { Phase, Idea, ProjectVisibilitySettings } from "@contracts/models";
 
 interface PublishPreviewDialogProps {
   projectId: string | undefined;

@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { drizzle as drizzleLibsql } from "drizzle-orm/libsql";
 import { drizzle as drizzlePostgres } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
-import * as schema from "@shared/drizzle-schema";
+import * as schema from "@database/schema";
 import { runtimeConfig } from "./config/runtime";
 import type { DatabaseAdapter } from "./database/database-adapter";
 

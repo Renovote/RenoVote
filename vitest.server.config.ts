@@ -8,7 +8,8 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(rootDir, "client", "src"),
-      "@shared": path.resolve(rootDir, "shared"),
+      "@contracts": path.resolve(rootDir, "contracts"),
+      "@database": path.resolve(rootDir, "server", "database"),
     },
   },
   ssr: {

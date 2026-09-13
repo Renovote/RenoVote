@@ -4,7 +4,7 @@ import { PhaseCard } from "@/components/PhaseCard";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Plus } from "lucide-react";
-import type { Phase } from "@shared/drizzle-schema";
+import type { Phase } from "@contracts/models";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";
 import { AddPhaseDialog } from "@/components/AddPhaseDialog";
 import { useProject } from "@/contexts/ProjectContext";
