@@ -65,8 +65,7 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
   const collaboratorEmail = process.env.SEED_COLLABORATOR_EMAIL ?? "collaborator@example.com";
   const defaultTenant = process.env.DEFAULT_TENANT_ID ?? "demo-tenant";
   const seededAdminEmail = process.env.SEED_ADMIN_EMAIL ?? "admin@example.com";
-  const seededAdminPassword =
-    process.env.SEED_ADMIN_PASSWORD ?? "password";
+  const seededAdminPassword = process.env.SEED_ADMIN_PASSWORD?.trim();
   const now = new Date();
   const daysFromNow = (days: number) => {
     const date = new Date(now);
@@ -135,7 +134,7 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
     .where(eq(users.email, seededAdminEmail));
   const existingAdmin = existingAdminArr[0];
 
-  if (!existingAdmin) {
+  if (!existingAdmin && seededAdminPassword) {
     try {
       await auth.api.signUpEmail({
         body: {
@@ -146,15 +145,15 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
         },
         headers: new Headers(),
       });
-      console.log(
-        `Seeded admin credentials ${seededAdminEmail} / ${seededAdminPassword}`,
-      );
+      console.log(`Seeded admin account ${seededAdminEmail}.`);
     } catch (error) {
       console.error(
         "Failed to seed admin credentials via BetterAuth:",
         error,
       );
     }
+  } else if (!existingAdmin) {
+    console.warn("Skipping seeded admin account because SEED_ADMIN_PASSWORD is not set.");
   }
 
   // Seed address

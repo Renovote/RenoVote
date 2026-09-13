@@ -110,7 +110,7 @@ See `template.env` for the full list. Key entries:
 - `USER_HEADER_NAME` / `TENANT_HEADER_NAME` – Request headers that identify the current user and tenant (defaults to `X-User-ID` / `X-Tenant-ID`).
 - `DEFAULT_USER_ID`, `DEFAULT_TENANT_ID`, `DEFAULT_USER_EMAIL` – Development fallbacks if headers are omitted.
 - `AUTH_DEV_AUTOLOGIN` – Set to `true` if you want the legacy header-based demo login; defaults to `false` so BetterAuth handles authentication end-to-end.
-- `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` – Credentials used to seed an admin BetterAuth account during database bootstrap.
+- `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` – set both to seed an admin BetterAuth account; the account is skipped when no password is supplied.
 - `DB_FORCE_RESEED` – Set to `true` to wipe demo data and reseed on next startup; otherwise the seed step is idempotent.
 - `ASSET_STORAGE_PROVIDER` – `local` (default) or `s3`.
 - `ASSET_DIR` – local asset directory; defaults to `/data/assets`.
