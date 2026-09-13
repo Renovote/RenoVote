@@ -12,6 +12,7 @@ const tmpDir = path.join(testDir, ".tmp");
 const dbPath = path.join(tmpDir, "auth-integration.db");
 
 process.env.NODE_ENV = process.env.NODE_ENV ?? "test";
+process.env.DATA_DIR = tmpDir;
 process.env.DATABASE_URL = `file:${dbPath}`;
 const TEST_BASE_URL = "http://127.0.0.1:4000";
 process.env.BASE_URL = TEST_BASE_URL;
@@ -104,8 +105,8 @@ beforeAll(async () => {
   await rm(dbPath, { force: true });
 
   const [{ bootstrapDatabase }, { registerRoutes }] = await Promise.all([
-    import("../server/sql-bootstrap"),
-    import("../server/routes"),
+    import("../../server/sql-bootstrap"),
+    import("../../server/routes"),
   ]);
 
   await bootstrapDatabase();
@@ -124,7 +125,7 @@ beforeAll(async () => {
     });
   });
 
-  const { storage } = await import("../server/storage");
+  const { storage } = await import("../../server/storage");
   defaultProjectOwnerId = process.env.DEFAULT_USER_ID ?? "demo-user";
   const ownedProjects = await storage.getProjectsByOwnerId(defaultProjectOwnerId);
   if (!ownedProjects.length) {
@@ -146,7 +147,7 @@ afterAll(async () => {
     });
   }
 
-  const { connections } = await import("../server/db");
+  const { connections } = await import("../../server/db");
   if (connections.libsql) {
     await connections.libsql.close();
   }
@@ -154,7 +155,7 @@ afterAll(async () => {
     await connections.pgPool.end();
   }
 
-  await rm(dbPath, { force: true });
+  await rm(tmpDir, { recursive: true, force: true });
 });
 
 describe("Better Auth email flow", () => {
@@ -167,7 +168,7 @@ describe("Better Auth email flow", () => {
     const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 24);
     const token = randomUUID();
 
-    const { storage } = await import("../server/storage");
+    const { storage } = await import("../../server/storage");
     await storage.createProjectInvitation({
       projectId: defaultProjectId,
       email,

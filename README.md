@@ -12,8 +12,10 @@ RenoVote is a renovation planning and voting tool built with Bun, React, and a m
 
 ## Repository Layout
 
-- `app/` – Bun application containing client, server, and shared modules.
-- Root – `template.env` and this README.
+- `client/` – React application and browser tests.
+- `server/` – Bun API, provider adapters, and server-side services.
+- `shared/` – Drizzle schema and types shared by the client and server.
+- `sql/` – schema bootstrap, migrations, seed data, and static seed assets.
 
 ## Stack Overview
 
@@ -32,9 +34,8 @@ RenoVote is a renovation planning and voting tool built with Bun, React, and a m
 ### Run locally
 
 ```bash
-cd app
-DATA_DIR="$PWD/../data" bun install
-DATA_DIR="$PWD/../data" bun run dev
+DATA_DIR="$PWD/data" bun install
+DATA_DIR="$PWD/data" bun run dev
 ```
 
 Open `http://localhost:5000`. This creates `data/app.db` and `data/assets/`; no database or object-storage server is required.
@@ -98,10 +99,10 @@ See `template.env` for the full list. Key entries:
 
 ## Migrations
 
-Run Drizzle migrations from `app/`:
+Run Drizzle migrations from the repository root:
 
 ```bash
-DATA_DIR="$PWD/../data" bunx drizzle-kit push
+DATA_DIR="$PWD/data" bunx drizzle-kit push
 ```
 
 Use the default embedded database for local development, or set `DATABASE_URL` to an external libSQL or Postgres-compatible service.

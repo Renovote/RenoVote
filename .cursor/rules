@@ -1,9 +1,0 @@
-# RenoVote repository overview
-- Monorepo rooted in `app/` that combines an Express API with a Vite/React client and a shared Drizzle ORM schema.
-- Server entrypoint lives in `app/server/index.ts`; routes are registered in `app/server/routes.ts`, which wires auth, persistence, storage, and email helpers.
-- Client code lives under `app/client/src` using Wouter for routing, React Query for data fetching, and a large set of shadcn-inspired UI components under `components/`.
-- Database schema, Zod helpers, and sample assets are shared via `app/shared/`.
-- Tests currently reside in `app/tests` and run with Vitest.
-- Bun is used as the package runner. Common scripts: `bun run dev` (full-stack dev server), `bun run build`, and `bun run test`.
-- Object storage defaults to Cloudflare R2/SeaweedFS. Seed data and bucket metadata are expected under `app/server/sql/`.
-- Always add or update automated tests that cover changes to pages, components, hooks, or API routes.

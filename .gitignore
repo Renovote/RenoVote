@@ -6,4 +6,4 @@ vite.config.ts.*
 *.tar.gz
 .env
 .env.*
-app/sql/bucket-id.json
+sql/bucket-id.json

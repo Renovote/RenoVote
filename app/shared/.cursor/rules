@@ -1,5 +1,0 @@
-# Shared package quick reference
-- `drizzle-schema.ts` defines the canonical database schema using Drizzle's Postgres core helpers but is reused for libSQL via adapters. It exports enums, tables, inferred types (e.g. `User`, `Project`), and Zod insert schemas for validation.
-- ID generation is handled via a local `generateId` helper that falls back to `Math.random` if `crypto.randomUUID` is unavailable, ensuring consistency across server and client environments.
-- The schema covers authentication tables (`authSessions`, `authAccounts`, `authVerifications`), core domain models (addresses, projects, phases, ideas, tasks, vendors), and visibility/publishing metadata used by the preview workflow.
-- `sample-assets.ts` contains helper arrays and metadata for seeding demo images/documents into object storage during bootstrap.

@@ -2,7 +2,8 @@ import { defineConfig } from "drizzle-kit";
 import { runtimeConfig } from "./server/config/runtime";
 
 const databaseUrl = runtimeConfig.database.url;
-const dialect = runtimeConfig.database.provider === "libsql" ? "turso" : "postgresql";
+const isLibsql = runtimeConfig.database.provider === "libsql";
+const dialect = isLibsql ? "turso" : "postgresql";
 
 export default defineConfig({
   out: "./migrations",

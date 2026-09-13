@@ -36,13 +36,14 @@ export default defineConfig({
   },
   test: {
     globals: true,
-    setupFiles: [path.resolve(rootDir, "client", "tests", "setup.ts")],
+    include: ["../tests/client/**/*.{test,spec}.{ts,tsx}"],
+    setupFiles: [path.resolve(rootDir, "tests", "client", "setup.ts")],
     css: true,
     alias: {
       "@": path.resolve(rootDir, "client", "src"),
       "@shared": path.resolve(rootDir, "shared"),
     },
-    environmentMatchGlobs: [["tests/**", "jsdom"]],
+    environmentMatchGlobs: [["../tests/client/**", "jsdom"]],
     server: {
       deps: {
         inline: ["zod", "drizzle-zod"],
