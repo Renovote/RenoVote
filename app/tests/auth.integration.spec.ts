@@ -18,12 +18,6 @@ process.env.BASE_URL = TEST_BASE_URL;
 process.env.BETTER_AUTH_URL = process.env.BETTER_AUTH_URL ?? TEST_BASE_URL;
 process.env.AUTH_DEV_AUTOLOGIN = "false";
 process.env.DB_FORCE_RESEED = "false";
-process.env.R2_ENDPOINT = process.env.R2_ENDPOINT ?? "http://127.0.0.1:8333";
-process.env.R2_ACCESS_KEY_ID = process.env.R2_ACCESS_KEY_ID ?? "test-access-key";
-process.env.R2_SECRET_ACCESS_KEY =
-  process.env.R2_SECRET_ACCESS_KEY ?? "test-secret-key";
-process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID =
-  process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID ?? "test-bucket";
 
 let server: Server | undefined;
 let baseUrl: string;

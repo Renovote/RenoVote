@@ -37,11 +37,11 @@ export const runtimeConfig = {
     provider: (nonEmpty(process.env.ASSET_STORAGE_PROVIDER)?.toLowerCase() ?? "local") as AssetStorageProvider,
     directory: nonEmpty(process.env.ASSET_DIR) ?? path.join(dataDir, "assets"),
     s3: {
-      endpoint: nonEmpty(process.env.S3_ENDPOINT ?? process.env.R2_ENDPOINT ?? process.env.SEAWEEDFS_S3_ENDPOINT),
-      region: nonEmpty(process.env.S3_REGION ?? process.env.R2_REGION ?? process.env.SEAWEEDFS_REGION) ?? "us-east-1",
-      bucket: nonEmpty(process.env.S3_BUCKET ?? process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID ?? process.env.SEAWEEDFS_PUBLIC_BUCKET),
-      accessKeyId: nonEmpty(process.env.S3_ACCESS_KEY_ID ?? process.env.R2_ACCESS_KEY_ID ?? process.env.SEAWEEDFS_ACCESS_KEY),
-      secretAccessKey: nonEmpty(process.env.S3_SECRET_ACCESS_KEY ?? process.env.R2_SECRET_ACCESS_KEY ?? process.env.SEAWEEDFS_SECRET_KEY),
+      endpoint: nonEmpty(process.env.S3_ENDPOINT),
+      region: nonEmpty(process.env.S3_REGION) ?? "us-east-1",
+      bucket: nonEmpty(process.env.S3_BUCKET),
+      accessKeyId: nonEmpty(process.env.S3_ACCESS_KEY_ID),
+      secretAccessKey: nonEmpty(process.env.S3_SECRET_ACCESS_KEY),
     },
   },
 } as const;
