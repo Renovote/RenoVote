@@ -14,6 +14,7 @@ import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { apiRequest } from "@/lib/queryClient";
 import {
   Drawer,
   DrawerContent,
@@ -200,19 +201,10 @@ export default function BudgetPage() {
       if (!currentProject?.id) {
         throw new Error("Project not selected");
       }
-      const response = await fetch(`/api/projects/${currentProject.id}/budget-summary`);
-      if (!response.ok) {
-        let message = "Failed to build budget summary";
-        try {
-          const body = await response.json();
-          if (typeof body?.message === "string") {
-            message = body.message;
-          }
-        } catch {
-          // ignore JSON parse errors
-        }
-        throw new Error(message);
-      }
+      const response = await apiRequest(
+        "GET",
+        `/api/projects/${currentProject.id}/budget-summary`,
+      );
       return (await response.json()) as BudgetSummaryResponse;
     },
     retry: 1,

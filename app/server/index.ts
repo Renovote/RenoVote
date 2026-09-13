@@ -11,7 +11,6 @@ app.use(express.urlencoded({ extended: false }));
 const TRUTHY_VALUES = new Set(["1", "true", "yes", "on"]);
 
 const envTestMode = TRUTHY_VALUES.has((process.env.TEST_MODE ?? "").toLowerCase());
-let runtimeTestMode = envTestMode;
 
 function hasUrlTestFlag(req: Request): boolean {
   try {
@@ -31,10 +30,7 @@ function hasUrlTestFlag(req: Request): boolean {
 }
 
 app.use((req, res, next) => {
-  if (hasUrlTestFlag(req)) {
-    runtimeTestMode = true;
-  }
-  if (runtimeTestMode) {
+  if (envTestMode || hasUrlTestFlag(req)) {
     res.setHeader("X-RenoVote-Test-Mode", "1");
   }
   next();
@@ -71,14 +67,14 @@ app.use((req, res, next) => {
 });
 
 (async () => {
-  if (runtimeTestMode) {
+  if (envTestMode) {
     log("TEST_MODE enabled: skipping database bootstrap");
   } else {
     await bootstrapDatabase();
   }
   const server = await registerRoutes(app);
 
-  if (runtimeTestMode) {
+  if (envTestMode) {
     log("TEST_MODE enabled: serving fixture data only");
   }
 
