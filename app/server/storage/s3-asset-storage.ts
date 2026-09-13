@@ -1,4 +1,5 @@
 import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, DeleteObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { Readable } from "node:stream";
 import type { AssetStorageAdapter, PutAssetInput, StoredAsset } from "./asset-storage";
 
 export interface S3AssetStorageOptions {
@@ -29,8 +30,11 @@ export class S3AssetStorage implements AssetStorageAdapter {
     try {
       const object = await this.client.send(new GetObjectCommand({ Bucket: this.options.bucket, Key: key }));
       if (!object.Body) return null;
+      const body = object.Body instanceof Readable
+        ? object.Body
+        : Readable.fromWeb(object.Body as unknown as import("node:stream/web").ReadableStream);
       return {
-        body: object.Body as NodeJS.ReadableStream,
+        body,
         contentLength: object.ContentLength,
         contentType: object.ContentType,
       };

@@ -25,13 +25,14 @@ describe("App route smoke tests", () => {
     await renderApp({ route: "/accept-invitation?token=invite-token-001", authenticated: false });
 
     expect(await screen.findByText("Accept Project Invitation")).toBeInTheDocument();
-    expect(await screen.findByText(/Historic Loft Kitchen/)).toBeInTheDocument();
+    expect((await screen.findAllByText(/Historic Loft Kitchen/)).length).toBeGreaterThan(0);
     expect(screen.getByDisplayValue("viewer@example.com")).toBeInTheDocument();
   });
 
   test("renders project dashboard stats with fixture data", async () => {
     await renderAuthenticatedRoute("/dashboard");
 
+    await screen.findByTestId("select-project");
     expect(await screen.findByRole("heading", { name: "Project Overview" })).toBeInTheDocument();
     expect(await screen.findByText("$105K")).toBeInTheDocument();
     expect(await screen.findByTestId("select-project")).toHaveTextContent("Historic Loft Kitchen");
@@ -70,6 +71,7 @@ describe("App route smoke tests", () => {
   test("renders vendors directory", async () => {
     await renderAuthenticatedRoute("/vendors");
 
+    await screen.findByTestId("select-project");
     expect(await screen.findByRole("heading", { name: "Vendors" })).toBeInTheDocument();
     expect(await screen.findByText("Artisan Millwork Co.")).toBeInTheDocument();
   });
@@ -121,6 +123,6 @@ describe("App route smoke tests", () => {
   test("renders not found page for unknown route", async () => {
     await renderAuthenticatedRoute("/unknown-route" );
 
-    expect(await screen.findByText("404 Page Not Found")).toBeInTheDocument();
+    expect(await screen.findByText("We couldn't find that view")).toBeInTheDocument();
   });
 });

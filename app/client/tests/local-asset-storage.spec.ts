@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { describe, expect, test } from "vitest";
-import { LocalAssetStorage } from "../server/storage/local-asset-storage";
+import { LocalAssetStorage } from "../../server/storage/local-asset-storage";
 
 async function readBody(body: NodeJS.ReadableStream): Promise<string> {
   const chunks: Buffer[] = [];

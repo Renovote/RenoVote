@@ -49,3 +49,22 @@ export const runtimeConfig = {
 if (runtimeConfig.assets.provider !== "local" && runtimeConfig.assets.provider !== "s3") {
   throw new Error("ASSET_STORAGE_PROVIDER must be local or s3.");
 }
+
+const usesPostgresUrl = databaseUrl.startsWith("postgres:") || databaseUrl.startsWith("postgresql:");
+if (runtimeConfig.database.provider === "postgres" && !usesPostgresUrl) {
+  throw new Error("DATABASE_PROVIDER=postgres requires DATABASE_URL to use postgres:// or postgresql://.");
+}
+if (runtimeConfig.database.provider === "libsql" && usesPostgresUrl) {
+  throw new Error("DATABASE_PROVIDER=libsql cannot use a PostgreSQL DATABASE_URL.");
+}
+if (runtimeConfig.assets.provider === "s3") {
+  const { bucket, accessKeyId, secretAccessKey } = runtimeConfig.assets.s3;
+  const missing = [
+    !bucket && "S3_BUCKET",
+    !accessKeyId && "S3_ACCESS_KEY_ID",
+    !secretAccessKey && "S3_SECRET_ACCESS_KEY",
+  ].filter(Boolean);
+  if (missing.length) {
+    throw new Error(`ASSET_STORAGE_PROVIDER=s3 requires ${missing.join(", ")}.`);
+  }
+}

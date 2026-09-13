@@ -189,12 +189,14 @@ export interface IStorage {
   deleteTaskRoomsByTaskId(taskId: string): Promise<void>;
 
   // Task photo operations
+  getTaskPhoto(id: string): Promise<TaskPhoto | undefined>;
   getTaskPhotos(taskId: string): Promise<TaskPhoto[]>;
   createTaskPhoto(photo: InsertTaskPhoto): Promise<TaskPhoto>;
   updateTaskPhoto(id: string, photo: Partial<InsertTaskPhoto>): Promise<TaskPhoto>;
   deleteTaskPhoto(id: string): Promise<void>;
 
   // Task cost operations
+  getTaskCost(id: string): Promise<TaskCost | undefined>;
   getTaskCosts(taskId: string): Promise<TaskCost[]>;
   createTaskCost(cost: InsertTaskCost): Promise<TaskCost>;
   updateTaskCost(id: string, cost: Partial<InsertTaskCost>): Promise<TaskCost>;
@@ -232,6 +234,7 @@ export interface IStorage {
   deleteFloorplanRoom(id: string): Promise<void>;
 
   // Floorplan asset operations
+  getFloorplanAsset(id: string): Promise<FloorplanAsset | undefined>;
   getFloorplanAssetsByAddress(addressId: string): Promise<FloorplanAsset[]>;
   createFloorplanAsset(asset: InsertFloorplanAsset): Promise<FloorplanAsset>;
   deleteFloorplanAsset(id: string): Promise<void>;
@@ -898,6 +901,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Task photo operations
+  async getTaskPhoto(id: string): Promise<TaskPhoto | undefined> {
+    const [photo] = await db.select().from(taskPhotos).where(eq(taskPhotos.id, id));
+    return photo;
+  }
+
   async getTaskPhotos(taskId: string): Promise<TaskPhoto[]> {
     return db.select().from(taskPhotos).where(eq(taskPhotos.taskId, taskId)).orderBy(taskPhotos.order);
   }
@@ -921,6 +929,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Task cost operations
+  async getTaskCost(id: string): Promise<TaskCost | undefined> {
+    const [cost] = await db.select().from(taskCosts).where(eq(taskCosts.id, id));
+    return cost;
+  }
+
   async getTaskCosts(taskId: string): Promise<TaskCost[]> {
     return db.select().from(taskCosts).where(eq(taskCosts.taskId, taskId)).orderBy(desc(taskCosts.createdAt));
   }
@@ -1097,6 +1110,11 @@ export class DatabaseStorage implements IStorage {
 
   async deleteFloorplanRoom(id: string): Promise<void> {
     await db.delete(floorplanRooms).where(eq(floorplanRooms.id, id));
+  }
+
+  async getFloorplanAsset(id: string): Promise<FloorplanAsset | undefined> {
+    const [asset] = await db.select().from(floorplanAssets).where(eq(floorplanAssets.id, id));
+    return asset;
   }
 
   async getFloorplanAssetsByAddress(addressId: string): Promise<FloorplanAsset[]> {

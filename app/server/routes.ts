@@ -41,7 +41,7 @@ import {
   type Project,
   type User
 } from "@shared/drizzle-schema";
-import { connections, db } from "./db";
+import { databaseAdapter, db } from "./db";
 import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import multer from "multer";
@@ -57,7 +57,7 @@ import {
   resolveProjectRole,
   roleHasPermission,
 } from "./rbac";
-import { readAsset, storeUploadedAsset } from "./services/assets";
+import { readAsset, removeManagedAssets, storeUploadedAsset } from "./services/assets";
 
 const serverStartedAt = new Date();
 const AUTH_BASE_PATH = process.env.BETTER_AUTH_BASE_PATH ?? "/api/auth";
@@ -332,11 +332,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/status/health", async (_req, res) => {
     try {
-      if (connections.libsql) {
-        await connections.libsql.execute("select 1");
-      } else if (connections.pgPool) {
-        await connections.pgPool.query("select 1");
-      }
+      await databaseAdapter.healthCheck();
 
       res.json({
         status: "ok",
@@ -2523,7 +2519,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.delete("/api/tasks/:id", isAuthenticated, async (req, res) => {
     try {
-      await storage.deleteTask(req.params.id);
+      const task = await storage.getTask(req.params.id);
+      if (!task) {
+        return res.status(404).json({ message: "Task not found" });
+      }
+      const [photos, costs, ideas] = await Promise.all([
+        storage.getTaskPhotos(task.id),
+        storage.getTaskCosts(task.id),
+        storage.getIdeasByTaskId(task.id),
+      ]);
+      const rollbackAssets = await removeManagedAssets([
+        ...photos.map((photo) => photo.photoUrl),
+        ...costs.flatMap((cost) => cost.receiptUrls ?? []),
+        ...ideas.flatMap((idea) => idea.imageUrls ?? []),
+      ]);
+      try {
+        await storage.deleteTask(task.id);
+      } catch (error) {
+        await rollbackAssets();
+        throw error;
+      }
       res.json({ success: true });
     } catch (error) {
       console.error("Error deleting task:", error);
@@ -2588,7 +2603,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/tasks/:taskId/photos", isAuthenticated, upload.single("photo"), async (req, res) => {
+  app.post("/api/tasks/:taskId/photos", isAuthenticated, upload.single("photo"), async (req: AuthRequest, res) => {
     try {
       let photoUrl = req.body.photoUrl;
       
@@ -2628,7 +2643,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.delete("/api/task-photos/:id", isAuthenticated, async (req, res) => {
     try {
-      await storage.deleteTaskPhoto(req.params.id);
+      const photo = await storage.getTaskPhoto(req.params.id);
+      if (!photo) {
+        return res.status(404).json({ message: "Task photo not found" });
+      }
+      const rollbackAssets = await removeManagedAssets([photo.photoUrl]);
+      try {
+        await storage.deleteTaskPhoto(photo.id);
+      } catch (error) {
+        await rollbackAssets();
+        throw error;
+      }
       res.json({ success: true });
     } catch (error) {
       console.error("Error deleting task photo:", error);
@@ -2647,7 +2672,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/tasks/:taskId/costs", isAuthenticated, upload.array("receipts"), async (req, res) => {
+  app.post("/api/tasks/:taskId/costs", isAuthenticated, upload.array("receipts"), async (req: AuthRequest, res) => {
     try {
       const receiptUrls: string[] = [];
       const task = await storage.getTask(req.params.taskId);
@@ -2690,7 +2715,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.delete("/api/task-costs/:id", isAuthenticated, async (req, res) => {
     try {
-      await storage.deleteTaskCost(req.params.id);
+      const cost = await storage.getTaskCost(req.params.id);
+      if (!cost) {
+        return res.status(404).json({ message: "Task cost not found" });
+      }
+      const rollbackAssets = await removeManagedAssets(cost.receiptUrls ?? []);
+      try {
+        await storage.deleteTaskCost(cost.id);
+      } catch (error) {
+        await rollbackAssets();
+        throw error;
+      }
       res.json({ success: true });
     } catch (error) {
       console.error("Error deleting task cost:", error);
@@ -2794,7 +2829,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/ideas/:id", isAuthenticated, upload.array("images", 10), async (req, res) => {
+  app.patch("/api/ideas/:id", isAuthenticated, upload.array("images", 10), async (req: AuthRequest, res) => {
     try {
       const existingIdea = await storage.getIdea(req.params.id);
       // Parse multipart form data - convert string values to proper types
@@ -2866,7 +2901,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.delete("/api/ideas/:id", isAuthenticated, async (req, res) => {
     try {
-      await storage.deleteIdea(req.params.id);
+      const idea = await storage.getIdea(req.params.id);
+      if (!idea) {
+        return res.status(404).json({ message: "Idea not found" });
+      }
+      const rollbackAssets = await removeManagedAssets(idea.imageUrls ?? []);
+      try {
+        await storage.deleteIdea(idea.id);
+      } catch (error) {
+        await rollbackAssets();
+        throw error;
+      }
       res.json({ success: true });
     } catch (error) {
       console.error("Error deleting idea:", error);
@@ -3113,7 +3158,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.delete("/api/floorplan-assets/:id", isAuthenticated, async (req, res) => {
     try {
-      await storage.deleteFloorplanAsset(req.params.id);
+      const asset = await storage.getFloorplanAsset(req.params.id);
+      if (!asset) {
+        return res.status(404).json({ message: "Floorplan asset not found" });
+      }
+      const rollbackAssets = await removeManagedAssets([asset.url]);
+      try {
+        await storage.deleteFloorplanAsset(asset.id);
+      } catch (error) {
+        await rollbackAssets();
+        throw error;
+      }
       res.json({ success: true });
     } catch (error) {
       console.error("Error deleting floorplan asset:", error);

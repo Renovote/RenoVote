@@ -3,6 +3,7 @@ import type { Express } from "express";
 import { assetMetadata } from "@shared/drizzle-schema";
 import { db } from "../db";
 import { assetStorage } from "../storage/index";
+import { inArray } from "drizzle-orm";
 
 function sanitizeFilename(filename: string): string {
   return filename.toLowerCase().replace(/[^a-z0-9.\-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "") || "asset";
@@ -39,4 +40,61 @@ export async function storeUploadedAsset(
 
 export async function readAsset(key: string) {
   return assetStorage.read(key);
+}
+
+function keyFromUrl(url: string): string | null {
+  return url.startsWith("/assets/") ? url.slice("/assets/".length) : null;
+}
+
+async function bodyToBuffer(body: NodeJS.ReadableStream): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of body) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks);
+}
+
+/**
+ * Delete managed objects and their metadata before an owning record is deleted.
+ * The returned compensator restores both layers if that record operation fails.
+ */
+export async function removeManagedAssets(urls: Array<string | null | undefined>): Promise<() => Promise<void>> {
+  const keys = urls.flatMap((url) => typeof url === "string" ? [keyFromUrl(url)] : []).filter((key): key is string => Boolean(key));
+  if (!keys.length) return async () => undefined;
+
+  const metadata = await db.select().from(assetMetadata).where(inArray(assetMetadata.storageKey, keys));
+  if (!metadata.length) return async () => undefined;
+  const snapshots = await Promise.all(metadata.map(async (record) => {
+    const object = await assetStorage.read(record.storageKey);
+    return { record, body: object ? await bodyToBuffer(object.body) : null };
+  }));
+
+  const deleted = [] as typeof snapshots;
+  try {
+    for (const snapshot of snapshots) {
+      await assetStorage.delete(snapshot.record.storageKey);
+      deleted.push(snapshot);
+    }
+  } catch (error) {
+    await Promise.all(deleted.map(async ({ record, body }) => {
+      if (body) await assetStorage.put({ key: record.storageKey, body, contentType: record.mimeType ?? undefined });
+    }));
+    throw error;
+  }
+
+  try {
+    await db.delete(assetMetadata).where(inArray(assetMetadata.storageKey, metadata.map((record) => record.storageKey)));
+  } catch (error) {
+    await Promise.all(snapshots.map(async ({ record, body }) => {
+      if (body) await assetStorage.put({ key: record.storageKey, body, contentType: record.mimeType ?? undefined });
+    }));
+    throw error;
+  }
+
+  return async () => {
+    for (const { record, body } of snapshots) {
+      if (body) await assetStorage.put({ key: record.storageKey, body, contentType: record.mimeType ?? undefined });
+    }
+    if (metadata.length) await db.insert(assetMetadata).values(metadata);
+  };
 }

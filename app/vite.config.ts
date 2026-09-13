@@ -43,5 +43,10 @@ export default defineConfig({
       "@shared": path.resolve(rootDir, "shared"),
     },
     environmentMatchGlobs: [["tests/**", "jsdom"]],
+    server: {
+      deps: {
+        inline: ["zod", "drizzle-zod"],
+      },
+    },
   },
 });
