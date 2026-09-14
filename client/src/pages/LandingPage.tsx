@@ -30,7 +30,7 @@ type IdeaSection = "before" | "current" | "planned";
 
 interface LandingPageProps {
   projectId?: string;
-  editorOverrides?: { heroTitle?: string; heroDescription?: string };
+  editorOverrides?: { heroTitle?: string; heroDescription?: string; overviewTitle?: string; overviewDescription?: string; timelineTitle?: string; timelineDescription?: string; ideasTitle?: string; ideasDescription?: string; visibility?: Partial<ProjectVisibilitySettings> };
 }
 
 // Color palette for phases (since phases don't have a color property in the schema)
@@ -181,6 +181,9 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
     },
     enabled: !!projectId,
   });
+  const effectiveGlobalSettings = globalSettings
+    ? { ...globalSettings, ...editorOverrides?.visibility }
+    : globalSettings;
 
   // Fetch all phase visibility overrides in preview mode
   const { data: phaseOverrides } = useQuery<PhaseVisibilityOverride[]>({
@@ -237,14 +240,14 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
   }, [costItemsList, publicPhases, inPreviewMode]);
 
   const normalizedPublicCostItems = normalizeCostItems(publicCostItems);
-  const showPublicPrices = !inPreviewMode || globalSettings?.showPricesPublic !== false;
+  const showPublicPrices = !inPreviewMode || effectiveGlobalSettings?.showPricesPublic !== false;
 
   // Helper function to get effective visibility settings for an item
   const getEffectiveVisibility = (
     itemId: string,
     type: 'phase' | 'idea'
   ): { showPrice: boolean; showProgress?: boolean; showDates?: boolean } => {
-    if (!inPreviewMode || !globalSettings) {
+    if (!inPreviewMode || !effectiveGlobalSettings) {
       // In public mode, always show everything since backend already filtered
       return { showPrice: true, showProgress: true, showDates: true };
     }
@@ -253,15 +256,15 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
     if (type === 'phase') {
       const override = phaseOverrides?.find(o => o.phaseId === itemId);
       return {
-        showPrice: override?.showPrice ?? globalSettings.showPricesPublic,
-        showProgress: override?.showProgress ?? globalSettings.showProgressPublic,
-        showDates: override?.showDates ?? globalSettings.showDatesPublic,
+        showPrice: override?.showPrice ?? effectiveGlobalSettings.showPricesPublic,
+        showProgress: override?.showProgress ?? effectiveGlobalSettings.showProgressPublic,
+        showDates: override?.showDates ?? effectiveGlobalSettings.showDatesPublic,
       };
     } else {
       // Ideas only have showPrice visibility (no showDates or showProgress)
       const override = ideaOverrides?.find(o => o.ideaId === itemId);
       return {
-        showPrice: override?.showPrice ?? globalSettings.showPricesPublic,
+        showPrice: override?.showPrice ?? effectiveGlobalSettings.showPricesPublic,
       };
     }
   };
@@ -366,7 +369,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
   const checklist = PAGE_CHECKLISTS.LandingPage;
 
   return (
-    <div className="public-journal min-h-screen bg-background">
+    <div className="public-journal relative min-h-screen bg-background">
       <PublicHeader projectId={projectId} />
 
       {inPreviewMode && !embeddedPreview && (
@@ -399,8 +402,8 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
       {/* Project Overview Cards */}
       <section data-showcase-section="overview" className="max-w-7xl mx-auto px-4 py-12 sm:px-6">
         <div className="mb-8">
-          <h2 className="text-3xl font-bold mb-2">Project Overview</h2>
-          <p className="text-muted-foreground">Explore all aspects of this renovation</p>
+          <h2 className="text-3xl font-bold mb-2">{editorOverrides?.overviewTitle || "Project Overview"}</h2>
+          <p className="text-muted-foreground">{editorOverrides?.overviewDescription || "Explore all aspects of this renovation"}</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -416,7 +419,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
               <div className="space-y-2">
                 <div className="text-2xl font-bold">{publicProject?.name || "Renovation"}</div>
                 <p className="text-sm text-muted-foreground line-clamp-2">{publicProject?.description || "Transform your space"}</p>
-                {globalSettings?.showProgressPublic && sortedPhases.length > 0 && (
+                {effectiveGlobalSettings?.showProgressPublic && sortedPhases.length > 0 && (
                   <div className="mt-4">
                     <div className="flex items-center justify-between text-sm mb-1">
                       <span className="text-muted-foreground">Progress</span>
@@ -615,8 +618,8 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
       {/* Interactive Floorplan */}
       <section data-showcase-section="timeline" className="max-w-7xl mx-auto px-4 py-12 sm:px-6">
         <div className="mb-8">
-          <h2 className="text-3xl font-bold mb-2">Explore by Room</h2>
-          <p className="text-muted-foreground">Click on rooms to filter ideas by location</p>
+          <h2 className="text-3xl font-bold mb-2">{editorOverrides?.timelineTitle || "Explore by Room"}</h2>
+          <p className="text-muted-foreground">{editorOverrides?.timelineDescription || "Click on rooms to filter ideas by location"}</p>
         </div>
 
         <Card className="overflow-hidden">
@@ -823,8 +826,8 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
       <section data-showcase-section="ideas" className="max-w-7xl mx-auto px-4 pb-16 sm:px-6">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-3xl font-bold mb-2">Renovation Ideas</h2>
-            <p className="text-muted-foreground">Browse ideas by project status</p>
+            <h2 className="text-3xl font-bold mb-2">{editorOverrides?.ideasTitle || "Renovation Ideas"}</h2>
+            <p className="text-muted-foreground">{editorOverrides?.ideasDescription || "Browse ideas by project status"}</p>
           </div>
           <div className="flex gap-2">
             <Button
@@ -970,7 +973,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
           )}
         </div>
       </section>
-      <PublicFooter settings={globalSettings} />
+      <PublicFooter settings={effectiveGlobalSettings} />
     </div>
   );
 }

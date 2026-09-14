@@ -31,7 +31,7 @@ import { VersionHistory } from "@/components/VersionHistory";
 import { PublishDialog } from "@/components/PublishDialog";
 import { SettingsPanel } from "@/components/SettingsPanel";
 import { ProjectsManagementPanel } from "@/components/ProjectsManagementPanel";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTrigger } from "@/components/ui/sheet";
 import { useQuery } from "@tanstack/react-query";
 import type { ProjectVisibilitySettings } from "@contracts/models";
 import { useAddress } from "@/contexts/AddressContext";
@@ -113,6 +113,7 @@ function PreviewHeaderControls() {
         <SheetContent className="w-[min(24rem,100vw)] overflow-auto">
           <SheetHeader>
             <SheetTitle>Manage Projects</SheetTitle>
+            <SheetDescription>Manage which renovation projects are visible on your public showcase.</SheetDescription>
           </SheetHeader>
           <div className="mt-6">
             {currentAddressId && <ProjectsManagementPanel addressId={currentAddressId} />}
@@ -138,6 +139,7 @@ function PreviewHeaderControls() {
         <SheetContent className="w-[min(24rem,100vw)] overflow-auto">
           <SheetHeader>
             <SheetTitle>Public Showcase Settings</SheetTitle>
+            <SheetDescription>Control global visibility and footer settings for your public showcase.</SheetDescription>
           </SheetHeader>
           <div className="mt-6">
             <SettingsPanel projectId={currentProject.id} visibilitySettings={visibilitySettings} />

@@ -14,8 +14,6 @@ import {
   Folder,
   UserCircle,
   LogOut,
-  ChevronDown,
-  House,
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
@@ -31,9 +29,9 @@ import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AddressSwitcher } from "@/components/AddressSwitcher";
 import { ProjectSwitcher } from "@/components/ProjectSwitcher";
-import { useProject } from "@/contexts/ProjectContext";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
+import { RenoVoteBrand } from "@/components/RenoVoteBrand";
 
 const primary = [
   { path: "/dashboard", label: "Journal", icon: Images },
@@ -50,7 +48,6 @@ const tools = [
   { path: "/vendors", label: "Vendors", icon: Users },
   { path: "/user-management", label: "Members", icon: Users },
   { path: "/profile", label: "Profile", icon: UserCircle },
-  { path: "/showcase-editor", label: "Showcase editor", icon: Eye },
 ];
 
 export function WorkspaceShell({
@@ -63,13 +60,10 @@ export function WorkspaceShell({
   const [location] = useLocation();
   const path = location.split("?")[0];
   const [menuOpen, setMenuOpen] = useState(false);
-  const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [railCollapsed, setRailCollapsed] = useState(() => globalThis.localStorage?.getItem("renovote:rail-collapsed") === "true");
-  const { currentProject } = useProject();
   const { logout } = useAuth();
   useEffect(() => {
     setMenuOpen(false);
-    setWorkspaceOpen(false);
     document.documentElement.scrollTop = 0;
   }, [location]);
   const active = (target: string) =>
@@ -95,9 +89,7 @@ export function WorkspaceShell({
       </a>
       <aside className="workspace-rail" aria-label="Desktop navigation">
         <div className="workspace-rail-header">
-          <Link href="/dashboard" className="workspace-brand">
-            <House aria-hidden="true" /> RenoVote<span>RENOVATION JOURNAL</span>
-          </Link>
+        <RenoVoteBrand className="workspace-brand" />
           <Button variant="ghost" size="icon" className="workspace-rail-toggle" aria-label={railCollapsed ? "Expand navigation" : "Collapse navigation"} onClick={() => { const next = !railCollapsed; setRailCollapsed(next); globalThis.localStorage?.setItem("renovote:rail-collapsed", String(next)); }}>
             {railCollapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
           </Button>
@@ -113,37 +105,10 @@ export function WorkspaceShell({
       </aside>
       <div className="workspace-body">
         <header className="workspace-header">
-          <Sheet open={workspaceOpen} onOpenChange={setWorkspaceOpen}>
-            <SheetTrigger asChild>
-              <button
-                className="workspace-picker"
-                aria-label="Switch workspace"
-              >
-                <span>YOUR RENOVATION</span>
-                <strong>{currentProject?.name ?? "Choose a project"}</strong>
-                <ChevronDown aria-hidden="true" />
-              </button>
-            </SheetTrigger>
-            <SheetContent side="bottom" className="workspace-sheet">
-              <SheetHeader>
-                <SheetTitle>Your workspace</SheetTitle>
-                <SheetDescription>
-                  Choose an address and project to work on.
-                </SheetDescription>
-              </SheetHeader>
-              <div className="workspace-selectors">
-                <label>
-                  Address
-                  <AddressSwitcher />
-                </label>
-                <label>
-                  Project
-                  <ProjectSwitcher />
-                </label>
-              </div>
-              <Button onClick={() => setWorkspaceOpen(false)}>Done</Button>
-            </SheetContent>
-          </Sheet>
+          <div className="workspace-header-selectors" aria-label="Workspace selection">
+            <AddressSwitcher />
+            <ProjectSwitcher />
+          </div>
           <div className="workspace-header-actions">
             {actions}
             <ThemeToggle />
