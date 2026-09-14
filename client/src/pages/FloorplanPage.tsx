@@ -43,7 +43,7 @@ export default function FloorplanPage() {
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col overflow-hidden px-4 pb-6 pt-4 sm:px-6">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-3 pb-4 pt-3 sm:px-6 sm:pb-6 sm:pt-4">
         <div className="mx-auto flex h-full w-full max-w-7xl flex-1 flex-col">
           {!currentProject ? (
             <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed bg-card/40 p-6 text-center text-muted-foreground sm:p-12">

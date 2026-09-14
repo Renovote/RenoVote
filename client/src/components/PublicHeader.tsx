@@ -28,7 +28,7 @@ export function PublicHeader({ projectId }: PublicHeaderProps = {}) {
         <div className="flex items-center gap-2 cursor-pointer" onClick={() => setLocation("/")}>
           <Home className="h-6 w-6 text-primary" />
           <div>
-            <h1 className="text-lg font-bold">Ice House Renovation</h1>
+            <p className="text-lg font-bold">RenoVote</p>
             <p className="text-xs text-muted-foreground">Project Showcase</p>
           </div>
         </div>
@@ -42,7 +42,7 @@ export function PublicHeader({ projectId }: PublicHeaderProps = {}) {
             data-testid="button-login"
           >
             <LogIn className="h-4 w-4 mr-2" />
-            Login to Manage
+            Sign in
           </Button>
         </div>
       </div>

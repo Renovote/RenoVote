@@ -6,6 +6,14 @@ import { LogIn, ExternalLink } from "lucide-react";
 import { Link } from "wouter";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
+import type { Idea } from '@contracts/models';
+import { resolveAssetUrl } from '@/lib/assetUrls';
+
+function ProjectCover({ projectId, name }: { projectId: string; name: string }) {
+  const { data } = useQuery<Idea[]>({ queryKey: ['/api/showcase', projectId, 'ideas'] });
+  const url = data?.find(idea => idea.imageUrls?.length)?.imageUrls?.[0];
+  return url ? <img className="public-project-cover" loading="lazy" src={resolveAssetUrl(url)} alt={name} /> : null;
+}
 
 interface PublicProject {
   id: string;
@@ -36,7 +44,7 @@ export default function HomePage() {
       <header className="border-b sticky top-0 z-50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between sm:px-6">
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold text-foreground">RenovateHub</h1>
+            <h1 className="text-2xl font-bold text-foreground">RenoVote</h1>
           </div>
           <Button
             onClick={handleLogin}
@@ -57,7 +65,7 @@ export default function HomePage() {
       />
 
       {/* Hero Section */}
-      <section className="py-20 px-4 text-center bg-gradient-to-b from-muted/50 to-background sm:px-6">
+      <section className="public-home-intro px-4 sm:px-6">
         <div className="max-w-4xl mx-auto">
           <h2 className="text-4xl md:text-5xl font-bold mb-6 text-foreground">
             Share Your Renovation Journey
@@ -96,6 +104,7 @@ export default function HomePage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {publicProjects.map((project) => (
               <Card key={project.id} className="hover-elevate transition-all" data-testid={`card-project-${project.id}`}>
+                <ProjectCover projectId={project.id} name={project.name} />
                 <CardHeader>
                   <CardTitle className="text-xl">{project.name}</CardTitle>
                   <CardDescription>

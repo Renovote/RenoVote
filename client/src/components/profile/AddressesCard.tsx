@@ -229,7 +229,7 @@ export function AddressesCard({ user }: AddressesCardProps) {
                         </FormItem>
                       )}
                     />
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <FormField
                         control={addressForm.control}
                         name="city"
@@ -257,7 +257,7 @@ export function AddressesCard({ user }: AddressesCardProps) {
                         )}
                       />
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <FormField
                         control={addressForm.control}
                         name="zipCode"
@@ -337,8 +337,8 @@ export function AddressesCard({ user }: AddressesCardProps) {
               {addresses.map((address) => (
                 <Card key={address.id} className="relative" data-testid={`card-address-${address.id}`}>
                   <CardContent className="p-4">
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-start gap-3 flex-1">
+                    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                      <div className="flex min-w-0 flex-1 items-start gap-3">
                         <MapPin className="h-5 w-5 mt-0.5 text-muted-foreground" />
                         <div className="flex-1">
                           <div className="flex items-center gap-2 flex-wrap">
@@ -386,7 +386,7 @@ export function AddressesCard({ user }: AddressesCardProps) {
                           </p>
                         </div>
                       </div>
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         {!address.isDefault && (
                           <Button
                             variant="outline"

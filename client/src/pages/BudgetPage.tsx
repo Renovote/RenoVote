@@ -280,7 +280,7 @@ export default function BudgetPage() {
   const isRefreshing = isFetching && !loadingBudget && Boolean(data);
 
   return (
-    <div className="p-6 bg-background space-y-6">
+    <div className="flex flex-col gap-6 bg-background px-3 py-4 sm:px-6 sm:py-6">
       <PageChecklist
         intent={checklist.intent}
         items={checklist.todos}
@@ -402,7 +402,7 @@ export default function BudgetPage() {
             >
               {showSkeleton
                 ? Array.from({ length: 3 }).map((_, index) => (
-                    <Skeleton key={index} className="h-64 w-[320px] rounded-xl" />
+                    <Skeleton key={index} className="h-64 w-[min(320px,calc(100vw-2rem))] rounded-xl" />
                   ))
                 : computedPhases.map((phase) => {
                     const variance = phase.computedTotals.variance;
@@ -427,7 +427,7 @@ export default function BudgetPage() {
                     return (
                       <Card
                         key={phase.id}
-                        className="w-[320px] flex-shrink-0"
+                        className="w-[min(320px,calc(100vw-2rem))] flex-shrink-0"
                         data-testid={`budget-phase-card-${phase.id}`}
                       >
                         <CardHeader>
@@ -448,7 +448,7 @@ export default function BudgetPage() {
                           )}
                         </CardHeader>
                         <CardContent className="space-y-4">
-                          <div className="grid grid-cols-2 gap-4 text-sm">
+                          <div className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
                             <div>
                               <p className="text-xs uppercase text-muted-foreground">Actual spend</p>
                               <AnimatedCurrency
@@ -465,7 +465,7 @@ export default function BudgetPage() {
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-2 gap-4 text-sm text-muted-foreground">
+                          <div className="grid grid-cols-1 gap-4 text-sm text-muted-foreground sm:grid-cols-2">
                             <div>
                               <p className="text-xs uppercase">Cost items</p>
                               <AnimatedCurrency
@@ -533,7 +533,7 @@ export default function BudgetPage() {
           <div className="space-y-4 px-6 pb-6">
             {activePhase ? (
               <>
-                <div className="grid grid-cols-2 gap-4 rounded-lg border p-4 text-sm">
+                <div className="grid grid-cols-1 gap-4 rounded-lg border p-4 text-sm sm:grid-cols-2">
                   <div>
                     <p className="text-xs uppercase text-muted-foreground">Actual spend</p>
                     <AnimatedCurrency
@@ -551,7 +551,7 @@ export default function BudgetPage() {
                 </div>
 
                 <div className="overflow-hidden rounded-xl border">
-                  <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.8fr)] gap-3 border-b bg-muted/60 px-4 py-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  <div className="hidden grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.8fr)] gap-3 border-b bg-muted/60 px-4 py-2 text-xs font-medium uppercase tracking-wide text-muted-foreground sm:grid">
                     <span>Entry</span>
                     <span className="text-right">Actual</span>
                     <span className="text-right">Details</span>
@@ -569,7 +569,7 @@ export default function BudgetPage() {
                         return (
                           <div
                             key={entry.id}
-                            className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.8fr)] gap-3 px-4 py-3 text-sm"
+                            className="grid grid-cols-1 gap-2 px-4 py-3 text-sm sm:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.8fr)] sm:gap-3"
                           >
                             <div className="space-y-1">
                               <div className="flex items-center gap-2">
@@ -585,10 +585,10 @@ export default function BudgetPage() {
                                 <p className="text-xs text-muted-foreground">Vendor: {entry.vendorName}</p>
                               ) : null}
                             </div>
-                            <div className="text-right font-medium text-foreground">
+                            <div className="font-medium text-foreground sm:text-right">
                               {formatCurrency(entry.amount)}
                             </div>
-                            <div className="space-y-1 text-right text-xs text-muted-foreground">
+                            <div className="space-y-1 text-xs text-muted-foreground sm:text-right">
                               {entry.taskName && entry.type === "taskCost" ? (
                                 <p>Task: {entry.taskName}</p>
                               ) : null}

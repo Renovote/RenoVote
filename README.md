@@ -111,7 +111,28 @@ Use the default embedded database for local development, or set `DATABASE_URL` t
 
 ## Testing & Linting
 
-The project currently relies on TypeScript checks and runtime integration tests. Add your preferred test runner (e.g., Vitest or Jest) and wire it into `package.json` scripts to enforce quality gates.
+```bash
+bun run test
+bun run build
+bunx playwright install chromium # once per machine
+bun run test:browser
+```
+
+Browser tests run an isolated Vite server on port 5179 with fixture data, without
+writing to your local database. They check the owner routes at 320, 390, 768, and
+1280 pixels and exercise navigation, workspace selection, image viewing, and the
+touch/keyboard comparison slider. Screenshots are written to `test-results/`.
+`bun run check` runs TypeScript separately; existing type errors are not hidden by
+the build.
+
+## Photo-first workspace
+
+Run `just dev demo` and open `/dashboard` for the renovation journal. `/ideas`
+is the image-led idea board; project statistics remain at `/overview`. Phones and
+tablets use bottom navigation and a More sheet; the desktop rail starts at 1024px.
+The comparison viewer lets you choose two existing photos, but does not save
+before/after pairings. See [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) and [TODO.md](TODO.md)
+for the visual rules and remaining mobile work.
 
 ## License Highlights
 

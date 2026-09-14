@@ -36,7 +36,7 @@ export default function PublicPreviewPage() {
 
   if (loadingProjects || !user) {
     return (
-      <div className="p-6 space-y-6">
+      <div className="flex flex-col gap-6 px-3 py-4 sm:px-6 sm:py-6">
         <PageChecklist
           intent={checklist.intent}
           items={checklist.todos}
@@ -52,7 +52,7 @@ export default function PublicPreviewPage() {
 
   if (!currentAddressId) {
     return (
-      <div className="p-6 bg-background">
+      <div className="bg-background px-3 py-4 sm:p-6">
         <PageChecklist
           intent={checklist.intent}
           items={checklist.todos}
@@ -69,7 +69,7 @@ export default function PublicPreviewPage() {
 
   if (projectList.length === 0) {
     return (
-      <div className="p-6 bg-background">
+      <div className="bg-background px-3 py-4 sm:p-6">
         <PageChecklist
           intent={checklist.intent}
           items={checklist.todos}
@@ -133,7 +133,7 @@ export default function PublicPreviewPage() {
                   Make a Project Public
                 </Button>
               </SheetTrigger>
-              <SheetContent className="w-96 overflow-auto">
+              <SheetContent className="w-[min(24rem,100vw)] overflow-auto">
                 <SheetHeader>
                   <SheetTitle>Manage Projects</SheetTitle>
                 </SheetHeader>

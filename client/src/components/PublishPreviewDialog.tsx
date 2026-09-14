@@ -128,8 +128,8 @@ export function PublishPreviewDialog({ projectId, phases, ideas }: PublishPrevie
           </TabsList>
 
           <TabsContent value="preview" className="flex-1 overflow-hidden flex flex-col mt-4">
-            <div className="flex gap-6 flex-1 overflow-hidden">
-              <div className="w-64 space-y-4 shrink-0">
+            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden lg:flex-row lg:gap-6">
+              <div className="w-full shrink-0 space-y-4 lg:w-64">
                 <div>
                   <h3 className="font-semibold mb-3">Visibility Controls</h3>
                   <div className="space-y-4">
@@ -241,7 +241,7 @@ export function PublishPreviewDialog({ projectId, phases, ideas }: PublishPrevie
                     {publicIdeas.length > 0 && (
                       <div>
                         <h4 className="text-sm font-medium mb-2 text-muted-foreground">Public Ideas</h4>
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                           {publicIdeas.map(idea => (
                             <Card key={idea.id} className="overflow-hidden" data-testid={`preview-idea-${idea.id}`}>
                               <CardContent className="p-3">

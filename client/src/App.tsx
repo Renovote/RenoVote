@@ -22,24 +22,10 @@ import FloorplanPage from "@/pages/FloorplanPage";
 import BudgetPage from "@/pages/BudgetPage";
 import NotFound from "@/pages/not-found";
 import AcceptInvitationPage from "@/pages/AcceptInvitationPage";
-import { 
-  SidebarProvider, 
-  Sidebar, 
-  SidebarContent, 
-  SidebarGroup, 
-  SidebarGroupContent, 
-  SidebarGroupLabel, 
-  SidebarMenu, 
-  SidebarMenuButton, 
-  SidebarMenuItem, 
-  SidebarTrigger,
-  SidebarHeader 
-} from "@/components/ui/sidebar";
-import { ThemeToggle } from "@/components/ThemeToggle";
-import { AddressSwitcher } from "@/components/AddressSwitcher";
-import { ProjectSwitcher } from "@/components/ProjectSwitcher";
+import { WorkspaceShell } from '@/components/WorkspaceShell';
+import JournalPage from '@/pages/JournalPage';
 import { GlobalLoader } from "@/components/GlobalLoader";
-import { LayoutDashboard, Layers, CheckSquare, Users, LogOut, UserCircle, Settings, Map, Lightbulb, DollarSign, Folder, Eye, History, Upload, ClipboardList } from "lucide-react";
+import { Settings, History, Upload, ClipboardList } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { VersionHistory } from "@/components/VersionHistory";
 import { PublishDialog } from "@/components/PublishDialog";
@@ -69,81 +55,6 @@ function ShowcaseRoute({ projectId }: { projectId: string }) {
   );
 }
 
-const menuItems = [
-  { title: "Overview", icon: LayoutDashboard, path: "/dashboard" },
-  { title: "Public Preview", icon: Eye, path: "/public-preview" },
-  { title: "Floorplan", icon: Map, path: "/floorplan" },
-  { title: "Projects", icon: Folder, path: "/projects" },
-  { title: "Phases", icon: Layers, path: "/phases" },
-  { title: "Tasks", icon: CheckSquare, path: "/tasks" },
-  { title: "Ideas", icon: Lightbulb, path: "/ideas" },
-  { title: "Vendors", icon: Users, path: "/vendors" },
-  { title: "Budget", icon: DollarSign, path: "/budget" },
-  { title: "User Management", icon: Settings, path: "/user-management" },
-];
-
-function AppSidebar() {
-  const [location, navigate] = useLocation();
-  const { logout } = useAuth();
-
-  return (
-    <Sidebar>
-      <SidebarHeader className="border-b p-4">
-        <h2 className="text-lg font-semibold" data-testid="text-app-title">Renovation Manager</h2>
-      </SidebarHeader>
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Navigation</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {menuItems.map((item) => {
-                const pathWithoutQuery = location.split('?')[0];
-                const isActive = pathWithoutQuery === item.path || (item.path === "/dashboard" && pathWithoutQuery === "/");
-                return (
-                  <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton
-                      onClick={() => navigate(item.path)}
-                      isActive={isActive}
-                      data-testid={`button-nav-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
-                    >
-                      <item.icon className="h-4 w-4" />
-                      <span>{item.title}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-        <SidebarGroup className="mt-auto">
-          <SidebarGroupContent>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  onClick={() => navigate("/profile")}
-                  isActive={location === "/profile"}
-                  data-testid="button-nav-profile"
-                >
-                  <UserCircle className="h-4 w-4" />
-                  <span>Profile</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-            <Button
-              variant="ghost"
-              className="w-full justify-start"
-              onClick={logout}
-              data-testid="button-logout"
-            >
-              <LogOut className="h-4 w-4 mr-2" />
-              Logout
-            </Button>
-          </SidebarGroupContent>
-        </SidebarGroup>
-      </SidebarContent>
-    </Sidebar>
-  );
-}
 
 function PreviewHeaderControls() {
   const [publishDialogOpen, setPublishDialogOpen] = useState(false);
@@ -174,7 +85,7 @@ function PreviewHeaderControls() {
             <p>Manage Projects & Public Visibility</p>
           </TooltipContent>
         </Tooltip>
-        <SheetContent className="w-96 overflow-auto">
+        <SheetContent className="w-[min(24rem,100vw)] overflow-auto">
           <SheetHeader>
             <SheetTitle>Manage Projects</SheetTitle>
           </SheetHeader>
@@ -199,7 +110,7 @@ function PreviewHeaderControls() {
             <Settings className="h-4 w-4" />
           </Button>
         </SheetTrigger>
-        <SheetContent className="w-96 overflow-auto">
+        <SheetContent className="w-[min(24rem,100vw)] overflow-auto">
           <SheetHeader>
             <SheetTitle>Public Showcase Settings</SheetTitle>
           </SheetHeader>
@@ -255,62 +166,29 @@ function Router() {
     return <ShowcaseRoute projectId={decodeURIComponent(pathWithoutQuery.slice("/showcase/".length))} />;
   }
 
-  const sidebarStyle = {
-    "--sidebar-width": "16rem",
-  };
-
-  // Pages that don't need address context
-  const addressIndependentPages = ['/profile', '/accept-invitation'];
-  const showAddressSwitcher = !addressIndependentPages.includes(pathWithoutQuery);
   const isPreviewPage = pathWithoutQuery === '/public-preview';
-
   return (
     <AddressProvider>
       <ProjectProvider>
-        <SidebarProvider style={sidebarStyle as React.CSSProperties}>
-          <div className="flex h-screen w-full">
-            <AppSidebar />
-          <div className="flex flex-col flex-1">
-            <header className="flex items-center justify-between p-2 border-b gap-4">
-              <SidebarTrigger data-testid="button-sidebar-toggle" />
-              <div className="flex-1 flex justify-center">
-                {showAddressSwitcher && (
-                  <div className="flex items-center gap-3 flex-nowrap max-w-full overflow-hidden">
-                    <div className="shrink-0">
-                      <AddressSwitcher />
-                    </div>
-                    <div className="shrink-0">
-                      <ProjectSwitcher />
-                    </div>
-                  </div>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                {isPreviewPage && <PreviewHeaderControls />}
-                <ThemeToggle />
-              </div>
-            </header>
-            <main className="flex-1 overflow-auto">
-              <Switch>
-                <Route path="/" component={ProjectDashboard} />
-                <Route path="/dashboard" component={ProjectDashboard} />
-                <Route path="/public-preview" component={PublicPreviewPage} />
-                <Route path="/floorplan" component={FloorplanPage} />
-                <Route path="/projects" component={ProjectsPage} />
-                <Route path="/phases" component={PhasesPage} />
-                <Route path="/tasks" component={TasksPage} />
-                <Route path="/ideas" component={IdeasPage} />
-                <Route path="/vendors" component={VendorsPage} />
-                <Route path="/budget" component={BudgetPage} />
-                <Route path="/user-management" component={UserManagementPage} />
-                <Route path="/profile" component={ProfilePage} />
-                <Route path="/public">{() => <LandingPage />}</Route>
-                <Route component={NotFound} />
-              </Switch>
-            </main>
-          </div>
-        </div>
-        </SidebarProvider>
+        <WorkspaceShell actions={isPreviewPage ? <PreviewHeaderControls /> : undefined}>
+          <Switch>
+            <Route path="/" component={JournalPage} />
+            <Route path="/dashboard" component={JournalPage} />
+            <Route path="/overview" component={ProjectDashboard} />
+            <Route path="/public-preview" component={PublicPreviewPage} />
+            <Route path="/floorplan" component={FloorplanPage} />
+            <Route path="/projects" component={ProjectsPage} />
+            <Route path="/phases" component={PhasesPage} />
+            <Route path="/tasks" component={TasksPage} />
+            <Route path="/ideas" component={IdeasPage} />
+            <Route path="/vendors" component={VendorsPage} />
+            <Route path="/budget" component={BudgetPage} />
+            <Route path="/user-management" component={UserManagementPage} />
+            <Route path="/profile" component={ProfilePage} />
+            <Route path="/public">{() => <LandingPage />}</Route>
+            <Route component={NotFound} />
+          </Switch>
+        </WorkspaceShell>
       </ProjectProvider>
     </AddressProvider>
   );

@@ -18,7 +18,7 @@ import type {
   Task
 } from "@contracts/models";
 import type { FloorplanSummary } from "@/types/floorplan";
-import { getSampleAssetUrl } from "@/lib/sampleAssets";
+import { resolveAssetUrl } from "@/lib/assetUrls";
 import { usePreviewMode } from "@/contexts/PreviewModeContext";
 import { Settings, Home, LayoutDashboard, Calendar, CheckSquare, Lightbulb, Users, DollarSign, Receipt } from "lucide-react";
 import { ensureArray, normalizeCostItems, safeAverage, safeVotes, toNumberOrZero } from "@/lib/utils";
@@ -44,7 +44,6 @@ const PHASE_COLORS = [
 ];
 
 export default function LandingPage({ projectId }: LandingPageProps = {}) {
-  const heroImageUrl = getSampleAssetUrl("marketingHero");
 
   const [selectedRooms, setSelectedRooms] = useState<string[]>([]);
   const [activeSection, setActiveSection] = useState<IdeaSection>("current");
@@ -357,7 +356,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
   const checklist = PAGE_CHECKLISTS.LandingPage;
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="public-journal min-h-screen bg-background">
       <PublicHeader projectId={projectId} />
 
       {inPreviewMode && !embeddedPreview && (
@@ -370,19 +369,19 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
       )}
 
       {/* Hero Section */}
-      <section className="relative h-[60vh] flex items-center justify-center overflow-hidden mt-16">
+      <section className="public-journal-hero relative flex items-center justify-center overflow-hidden mt-16">
         <div 
           className="absolute inset-0 bg-cover bg-center"
-          style={heroImageUrl ? { backgroundImage: `url(${heroImageUrl})` } : undefined}
+          style={publicIdeas[0]?.imageUrls?.[0] ? { backgroundImage: `url(${resolveAssetUrl(publicIdeas[0].imageUrls[0])})` } : undefined}
         />
         <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/40 to-black/60" />
         
         <div className="relative z-10 max-w-5xl mx-auto px-4 text-center text-white sm:px-6">
-          <h1 className="text-5xl md:text-6xl font-bold mb-4 leading-tight">
-            Ice House Renovation
+          <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold mb-4 leading-tight">
+            {publicProject?.name ?? 'A home in the making'}
           </h1>
           <p className="text-xl md:text-2xl text-white/90 max-w-3xl mx-auto">
-            Follow our journey transforming a historic ice house into a modern home
+            {publicProject?.description ?? 'The inspiration, the details, and the transformation.'}
           </p>
         </div>
       </section>
@@ -812,7 +811,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
 
       {/* Before, Current, Planned Ideas */}
       <section className="max-w-7xl mx-auto px-4 pb-16 sm:px-6">
-        <div className="mb-8 flex items-center justify-between">
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-3xl font-bold mb-2">Renovation Ideas</h2>
             <p className="text-muted-foreground">Browse ideas by project status</p>

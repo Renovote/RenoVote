@@ -23,7 +23,7 @@ export default function PhasesPage() {
 
   if (loadingProjects || loadingPhases) {
     return (
-      <div className="p-6 space-y-4">
+      <div className="flex flex-col gap-4 px-3 py-4 sm:px-6 sm:py-6">
         <Skeleton className="h-8 w-32" />
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {[1, 2, 3].map((i) => (
@@ -38,14 +38,14 @@ export default function PhasesPage() {
   const hasPhases = phaseList.length > 0;
 
   return (
-    <div className="p-6">
+    <div className="px-3 py-4 sm:p-6">
       <PageChecklist
         intent={checklist.intent}
         items={checklist.todos}
         todoTitle={checklist.title}
         className={checklist.className}
       />
-      <div className="flex items-center justify-between mb-6">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-bold" data-testid="text-page-title">Phases</h1>
         {currentProject && hasPhases && <AddPhaseDialog projectId={currentProject.id} />}
       </div>

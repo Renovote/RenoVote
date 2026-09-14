@@ -1,9 +1,10 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { renderApp } from "./renderApp";
 
 async function renderAuthenticatedRoute(route: string) {
   await renderApp({ route });
   await screen.findByTestId("button-sidebar-toggle");
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Switch workspace' })).toHaveTextContent('Historic Loft Kitchen'));
 }
 
 describe("App route smoke tests", () => {
@@ -11,7 +12,7 @@ describe("App route smoke tests", () => {
     await renderApp({ route: "/", authenticated: false });
 
     expect(await screen.findByRole("heading", { name: "Share Your Renovation Journey" })).toBeInTheDocument();
-    expect(await screen.findByText("Historic Loft Kitchen")).toBeInTheDocument();
+    expect((await screen.findAllByText("Historic Loft Kitchen")).length).toBeGreaterThan(0);
   });
 
   test("renders login page form", async () => {
@@ -30,12 +31,11 @@ describe("App route smoke tests", () => {
   });
 
   test("renders project dashboard stats with fixture data", async () => {
-    await renderAuthenticatedRoute("/dashboard");
+    await renderAuthenticatedRoute("/overview");
 
-    await screen.findByTestId("select-project");
     expect(await screen.findByRole("heading", { name: "Project Overview" })).toBeInTheDocument();
     expect(await screen.findByText("$105K")).toBeInTheDocument();
-    expect(await screen.findByTestId("select-project")).toHaveTextContent("Historic Loft Kitchen");
+    expect(await screen.findByRole("button", { name: "Switch workspace" })).toHaveTextContent("Historic Loft Kitchen");
   });
 
   test("renders projects list", async () => {
@@ -71,7 +71,6 @@ describe("App route smoke tests", () => {
   test("renders vendors directory", async () => {
     await renderAuthenticatedRoute("/vendors");
 
-    await screen.findByTestId("select-project");
     expect(await screen.findByRole("heading", { name: "Vendors" })).toBeInTheDocument();
     expect(await screen.findByText("Artisan Millwork Co.")).toBeInTheDocument();
   });
@@ -117,7 +116,7 @@ describe("App route smoke tests", () => {
   test("renders landing showcase for published project", async () => {
     await renderApp({ route: "/showcase/proj-heritage-kitchen", authenticated: false });
     expect(window.location.pathname).toBe("/showcase/proj-heritage-kitchen");
-    expect(await screen.findByText("Historic Loft Kitchen")).toBeInTheDocument();
+    expect((await screen.findAllByText("Historic Loft Kitchen")).length).toBeGreaterThan(0);
     const showcasePhases = await screen.findAllByText("Planning & Design");
     expect(showcasePhases.length).toBeGreaterThan(0);
   });
@@ -128,7 +127,7 @@ describe("App route smoke tests", () => {
       authenticated: true,
     });
 
-    expect(await screen.findByText("Historic Loft Kitchen")).toBeInTheDocument();
+    expect((await screen.findAllByText("Historic Loft Kitchen")).length).toBeGreaterThan(0);
   });
 
   test("renders not found page for unknown route", async () => {

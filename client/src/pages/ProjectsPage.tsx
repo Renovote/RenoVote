@@ -170,7 +170,7 @@ export default function ProjectsPage() {
 
   if (!currentAddressId) {
     return (
-      <div className="p-6 bg-background">
+      <div className="bg-background px-3 py-4 sm:p-6">
         <div className="text-center py-12 text-muted-foreground">
           <h2 className="text-xl font-semibold mb-2">No Address Selected</h2>
           <p>Please select an address to view and manage projects.</p>
@@ -180,14 +180,14 @@ export default function ProjectsPage() {
   }
 
   return (
-    <div className="p-6 bg-background space-y-6">
+    <div className="flex flex-col gap-6 bg-background px-3 py-4 sm:px-6 sm:py-6">
       <PageChecklist
         intent={checklist.intent}
         items={checklist.todos}
         todoTitle={checklist.title}
         className={checklist.className}
       />
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold">Projects</h1>
           <p className="text-muted-foreground">Manage your renovation projects</p>

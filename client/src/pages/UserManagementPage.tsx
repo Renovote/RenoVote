@@ -236,7 +236,7 @@ export default function UserManagementPage() {
         todoTitle={checklist.title}
         className={checklist.className}
       />
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold">User Management</h1>
           <p className="text-muted-foreground">Manage project members and invitations for {selectedProject.name}</p>
@@ -325,7 +325,7 @@ export default function UserManagementPage() {
                   return (
                     <div
                       key={member.id}
-                      className="flex items-center justify-between gap-3 rounded-md border bg-background/60 p-3 shadow-sm"
+                      className="flex flex-col gap-3 rounded-md border bg-background/60 p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between"
                       data-testid={`member-${member.userId}`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
@@ -357,13 +357,13 @@ export default function UserManagementPage() {
                         </div>
                       </div>
                       {isOwner && member.userId !== currentUser?.id && (
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex w-full items-center gap-2 sm:w-auto">
                           <Select
                             value={member.role}
                             onValueChange={(role) => updateRoleMutation.mutate({ userId: member.userId, role })}
                             disabled={updateRoleMutation.isPending}
                           >
-                            <SelectTrigger className="w-32" data-testid={`select-change-role-${member.userId}`}>
+                            <SelectTrigger className="w-full sm:w-32" data-testid={`select-change-role-${member.userId}`}>
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent className="max-h-[220px]">
@@ -432,9 +432,9 @@ export default function UserManagementPage() {
             ) : (
               <div className="space-y-3 max-h-[420px] overflow-auto pr-1">
                 {invitations.map((invitation) => (
-                  <div
+                    <div
                     key={invitation.id}
-                    className="flex items-center justify-between gap-3 rounded-md border bg-background/60 p-3 shadow-sm"
+                      className="flex flex-col gap-3 rounded-md border bg-background/60 p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between"
                     data-testid={`invitation-${invitation.id}`}
                   >
                     <div className="flex flex-col gap-1 min-w-0">

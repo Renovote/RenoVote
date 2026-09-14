@@ -170,7 +170,7 @@ export function ItemVisibilitySettings({
 
   return (
     <Sheet open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <SheetContent className="w-96">
+      <SheetContent className="w-[min(24rem,100vw)]">
         <SheetHeader>
           <SheetTitle>Edit Visibility</SheetTitle>
           <SheetDescription>{title}</SheetDescription>

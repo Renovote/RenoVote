@@ -22,6 +22,8 @@ export interface PageChecklistProps {
 }
 
 export function PageChecklist({ intent, items, todoTitle = "Page TODOs", className }: PageChecklistProps) {
+  // Contributor notes are opt-in; they should never precede a user's project.
+  if (!import.meta.env.DEV || new URLSearchParams(window.location.search).get('devNotes') !== '1') return null;
   return (
     <div className={cn("space-y-4", className)} data-testid="page-checklist">
       <Card>

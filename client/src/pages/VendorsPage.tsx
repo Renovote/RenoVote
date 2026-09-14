@@ -201,7 +201,7 @@ export default function VendorsPage() {
 
   if (loadingProjects || (currentProject && loadingVendors)) {
     return (
-      <div className="p-6 space-y-6">
+      <div className="flex flex-col gap-6 px-3 py-4 sm:px-6 sm:py-6">
         <PageChecklist
           intent={checklist.intent}
           items={checklist.todos}
@@ -224,14 +224,14 @@ export default function VendorsPage() {
   const hasVendors = vendorList.length > 0;
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="flex flex-col gap-6 bg-background px-3 py-4 sm:px-6 sm:py-6">
       <PageChecklist
         intent={checklist.intent}
         items={checklist.todos}
         todoTitle={checklist.title}
         className={checklist.className}
       />
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-bold" data-testid="text-page-title">Vendors</h1>
         {hasVendors && (
           <Button onClick={openCreateDialog} data-testid="button-add-vendor" disabled={!currentProject}>

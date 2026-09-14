@@ -489,7 +489,7 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
           canAddRoom={Boolean(projectId && addressId && !addRoomMutation.isPending)}
         />
       </div>
-      <div className="flex flex-1 flex-col gap-6 overflow-hidden px-4 py-6 sm:px-6 lg:flex-row">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-4 sm:gap-6 sm:px-6 sm:py-6 lg:flex-row lg:overflow-hidden">
         <div className="flex flex-1 flex-col overflow-hidden">
           <p className="mb-4 text-sm text-muted-foreground">
             {floorplanScope === "address"

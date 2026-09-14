@@ -41,7 +41,7 @@ export function ProjectSwitcher() {
   if (isLoading) {
     return (
       <>
-        <Skeleton className="h-9 w-[240px]" />
+        <Skeleton className="h-9 w-[min(42vw,240px)]" />
         <CreateProjectDialog open={createDialogOpen} onOpenChange={setCreateDialogOpen} />
       </>
     );
@@ -54,7 +54,7 @@ export function ProjectSwitcher() {
           value={currentProject?.id ?? ""}
           onValueChange={handleProjectChange}
         >
-          <SelectTrigger className="flex-1 min-w-[200px] max-w-sm" data-testid="select-project">
+          <SelectTrigger className="w-[min(42vw,240px)] min-w-0 max-w-sm" data-testid="select-project">
             <SelectValue placeholder="Select a project" />
           </SelectTrigger>
           <SelectContent>

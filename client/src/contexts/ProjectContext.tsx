@@ -27,6 +27,15 @@ function isBrowser(): boolean {
   return typeof window !== "undefined";
 }
 
+function getBrowserStorage(): Storage | undefined {
+  if (!isBrowser()) return undefined;
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
 export function ProjectProvider({ children }: { children: ReactNode }) {
   const { currentAddressId } = useAddress();
   const { user } = useAuth();
@@ -63,7 +72,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     }
 
     const key = getStorageKey(currentAddressId ?? null);
-    const stored = isBrowser() ? window.localStorage.getItem(key) : null;
+    const storage = getBrowserStorage();
+    const stored = storage?.getItem(key) ?? null;
 
     const hasStored = stored && projects.some((project) => project.id === stored);
     const fallback = projects.length > 0 ? projects[0].id : null;
@@ -75,15 +85,11 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       }
 
       if (nextId) {
-        if (isBrowser()) {
-          window.localStorage.setItem(key, nextId);
-        }
+        storage?.setItem(key, nextId);
         return nextId;
       }
 
-      if (isBrowser()) {
-        window.localStorage.removeItem(key);
-      }
+      storage?.removeItem(key);
       return null;
     });
   }, [projects, currentAddressId]);
@@ -92,14 +98,10 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     const key = getStorageKey(currentAddressId ?? null);
 
     if (projectId) {
-      if (isBrowser()) {
-        window.localStorage.setItem(key, projectId);
-      }
+      getBrowserStorage()?.setItem(key, projectId);
       setSelectedProjectId(projectId);
     } else {
-      if (isBrowser()) {
-        window.localStorage.removeItem(key);
-      }
+      getBrowserStorage()?.removeItem(key);
       setSelectedProjectId(null);
     }
   };

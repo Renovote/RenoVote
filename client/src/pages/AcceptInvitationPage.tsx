@@ -258,7 +258,7 @@ export default function AcceptInvitationPage(): JSX.Element {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 text-sm">
+              <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                 <div className="rounded-md border border-dashed border-border/60 p-3">
                   <p className="text-muted-foreground">Role</p>
                   <p className="font-medium text-foreground">{invitation.role}</p>

@@ -36,7 +36,7 @@ bun run build
 ## UI and tests
 
 - Follow the documented visual language in [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md):
-  shadcn/ui primitives with the Civic Modern tokens, motion, and responsive
+  shadcn/ui new-york primitives with the SaaS Modern tokens, motion, and responsive
   behavior.
 - Preserve the existing aliases: `@/` for `client/src`, `@contracts/` for client-facing contracts, and `@database/` for server persistence code.
 - Add or update focused tests for changed routes, components, hooks, or API behavior.

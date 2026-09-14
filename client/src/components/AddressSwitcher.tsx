@@ -35,7 +35,7 @@ export function AddressSwitcher() {
     return (
       <>
         <div className="flex items-center gap-2 shrink-0">
-          <Skeleton className="h-9 w-[220px] sm:w-[240px]" />
+          <Skeleton className="h-9 w-[min(42vw,240px)]" />
           <Button variant="outline" size="sm" onClick={openCreateDialog} data-testid="button-open-add-address">
             <Plus className="mr-2 h-4 w-4" />
             Add
@@ -63,7 +63,7 @@ export function AddressSwitcher() {
       <div className="flex items-center gap-2 shrink-0 max-w-full">
         <Select value={currentAddressId} onValueChange={handleAddressChange}>
           <SelectTrigger
-            className="flex-1 min-w-[180px] max-w-sm"
+            className="w-[min(42vw,240px)] min-w-0 max-w-sm"
             data-testid="select-address-switcher"
           >
             <div className="flex items-center gap-2">

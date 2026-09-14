@@ -286,7 +286,7 @@ export default function TasksPage() {
 
   if (loadingProjects) {
     return (
-      <div className="p-6 space-y-6">
+      <div className="flex flex-col gap-6 px-3 py-4 sm:px-6 sm:py-6">
         <PageChecklist
           intent={checklist.intent}
           items={checklist.todos}
@@ -307,7 +307,7 @@ export default function TasksPage() {
 
   if (loadingTasks) {
     return (
-      <div className="p-6 space-y-6">
+      <div className="flex flex-col gap-6 px-3 py-4 sm:px-6 sm:py-6">
         <PageChecklist
           intent={checklist.intent}
           items={checklist.todos}
@@ -327,14 +327,14 @@ export default function TasksPage() {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="flex flex-col gap-6 bg-background px-3 py-4 sm:px-6 sm:py-6">
       <PageChecklist
         intent={checklist.intent}
         items={checklist.todos}
         todoTitle={checklist.title}
         className={checklist.className}
       />
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-bold" data-testid="text-page-title">Tasks</h1>
         {currentProject && hasTasks && (
           <Button
@@ -456,7 +456,7 @@ export default function TasksPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <Label htmlFor="task-start-date">Start Date</Label>
                 <Input
@@ -782,7 +782,7 @@ function TaskIdeasDialog({ open, onOpenChange, task }: { open: boolean; onOpenCh
                     </CardHeader>
                     <CardContent className="space-y-3">
                       {idea.imageUrls && idea.imageUrls.length > 0 && (
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                           {idea.imageUrls.map((imageUrl, idx) => (
                             <img 
                               key={idx} 
@@ -793,7 +793,7 @@ function TaskIdeasDialog({ open, onOpenChange, task }: { open: boolean; onOpenCh
                           ))}
                         </div>
                       )}
-                      <div className="grid grid-cols-2 gap-3 text-sm">
+                      <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                         <div>
                           <span className="text-muted-foreground">Estimated: </span>
                           <span className="font-medium">

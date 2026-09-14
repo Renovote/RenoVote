@@ -718,7 +718,7 @@ export function IdeaCard({
               
               {/* Display existing images */}
               {existingImageUrls.length > 0 && (
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {existingImageUrls.map((url, idx) => (
                     <div key={url} className="relative group">
                       <img src={resolveAssetUrl(url)} alt={`Existing ${idx + 1}`} className="w-full h-32 object-cover rounded-lg" />
@@ -811,7 +811,7 @@ export function IdeaCard({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="edit-start-date">Start Date</Label>
                 <Input
@@ -834,7 +834,7 @@ export function IdeaCard({
               </div>
             </div>
 
-            <div className="flex items-center justify-between space-x-2">
+            <div className="flex items-center justify-between gap-2">
               <div className="space-y-0.5">
                 <Label htmlFor="edit-public">Public Visibility</Label>
                 <p className="text-sm text-muted-foreground">
@@ -849,7 +849,7 @@ export function IdeaCard({
               />
             </div>
 
-            <div className="flex items-center justify-between space-x-2">
+            <div className="flex items-center justify-between gap-2">
               <div className="space-y-0.5">
                 <Label htmlFor="edit-verified">Verified Idea</Label>
                 <p className="text-sm text-muted-foreground">

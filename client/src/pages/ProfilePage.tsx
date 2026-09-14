@@ -53,7 +53,7 @@ export default function ProfilePage() {
 
   if (!user) {
     return (
-      <div className="container mx-auto p-6">
+      <div className="container mx-auto px-3 py-4 sm:p-6">
         <Skeleton className="h-48 w-full" />
       </div>
     );
@@ -62,7 +62,7 @@ export default function ProfilePage() {
   const userInitials = `${user.firstName?.[0] || ""}${user.lastName?.[0] || ""}`.toUpperCase();
 
   return (
-    <div className="container mx-auto p-6 max-w-4xl">
+    <div className="container mx-auto max-w-4xl px-3 py-4 sm:p-6">
       <div className="space-y-6">
         <PageChecklist
           intent={checklist.intent}
@@ -76,7 +76,7 @@ export default function ProfilePage() {
             <CardDescription>Manage your personal information</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="flex items-start gap-6">
+            <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start sm:gap-6">
               <Avatar className="h-20 w-20">
                 <AvatarImage
                   src={user.profileImageUrl || undefined}
