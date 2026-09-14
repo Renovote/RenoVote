@@ -35,8 +35,9 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { useQuery } from "@tanstack/react-query";
 import type { ProjectVisibilitySettings } from "@contracts/models";
 import { useAddress } from "@/contexts/AddressContext";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PreviewModeContext } from "@/contexts/PreviewModeContext";
+import { ThemeInitializer } from "@/components/ThemeToggle";
 
 function ShowcaseRoute({ projectId }: { projectId: string }) {
   const [location] = useLocation();
@@ -53,6 +54,30 @@ function ShowcaseRoute({ projectId }: { projectId: string }) {
       {page}
     </PreviewModeContext.Provider>
   );
+}
+
+function PublicDefaultRoute() {
+  const { data: projects, isLoading } = useQuery<Array<{ id: string }>>({
+    queryKey: ["/api/public-projects"],
+  });
+
+  if (isLoading) return <div className="min-h-screen bg-background" />;
+  const project = projects?.[0];
+  return project ? <ShowcaseRoute projectId={project.id} /> : <HomePage />;
+}
+
+function UnauthenticatedRedirect({ path }: { path: string }) {
+  const [, setLocation] = useLocation();
+  const reported = useRef(false);
+  useEffect(() => {
+    if (!reported.current) {
+      reported.current = true;
+      console.error(`[RenoVote] Unauthenticated access to protected route: ${path}`);
+    }
+    const redirect = encodeURIComponent(path || "/dashboard");
+    setLocation(`/login?redirect=${redirect}`);
+  }, [path, setLocation]);
+  return null;
 }
 
 
@@ -144,6 +169,17 @@ function Router() {
   const pathWithoutQuery = location.split("?")[0];
 
   if (isLoading || !isAuthenticated) {
+    if (!isLoading && !isAuthenticated) {
+      const isPublicRoute =
+        pathWithoutQuery === "/" ||
+        pathWithoutQuery === "/login" ||
+        pathWithoutQuery === "/accept-invitation" ||
+        pathWithoutQuery === "/public" ||
+        (pathWithoutQuery.startsWith("/showcase/") && !new URLSearchParams(location.split("?")[1] ?? "").has("preview"));
+      if (!isPublicRoute) {
+        return <UnauthenticatedRedirect path={location} />;
+      }
+    }
     return (
       <Switch>
         <Route path="/login" component={LoginPage} />
@@ -152,7 +188,7 @@ function Router() {
         <Route path="/showcase/:projectId">
           {(params) => <ShowcaseRoute projectId={params.projectId} />}
         </Route>
-        <Route path="/public">{() => <LandingPage />}</Route>
+        <Route path="/public" component={PublicDefaultRoute} />
         <Route component={HomePage} />
       </Switch>
     );
@@ -185,7 +221,7 @@ function Router() {
             <Route path="/budget" component={BudgetPage} />
             <Route path="/user-management" component={UserManagementPage} />
             <Route path="/profile" component={ProfilePage} />
-            <Route path="/public">{() => <LandingPage />}</Route>
+            <Route path="/public" component={PublicDefaultRoute} />
             <Route component={NotFound} />
           </Switch>
         </WorkspaceShell>
@@ -198,6 +234,7 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
+        <ThemeInitializer />
         <GlobalLoader />
         <Toaster />
         <Router />

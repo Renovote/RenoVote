@@ -314,6 +314,10 @@ CREATE TABLE IF NOT EXISTS project_visibility_settings (
   show_prices_public INTEGER NOT NULL DEFAULT 1,
   show_progress_public INTEGER NOT NULL DEFAULT 1,
   show_dates_public INTEGER NOT NULL DEFAULT 1,
+  show_footer_public INTEGER NOT NULL DEFAULT 1,
+  footer_contact_email TEXT,
+  footer_instagram_url TEXT,
+  footer_pinterest_url TEXT,
   created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE

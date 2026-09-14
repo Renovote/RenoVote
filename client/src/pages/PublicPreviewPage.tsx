@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { useAddress } from "@/contexts/AddressContext";
 import type { Project } from "@contracts/models";
-import { PublishPreviewOverlay } from "@/components/PublishPreviewOverlay";
+import { ShowcaseEditorOverlay } from "@/components/ShowcaseEditorOverlay";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Plus, Eye, EyeOff } from "lucide-react";
@@ -105,7 +105,7 @@ export default function PublicPreviewPage() {
         </div>
         {/* Grayed out preview in background */}
         <div className="absolute inset-0 opacity-20 pointer-events-none">
-          <PublishPreviewOverlay projectId={projectList[0].id} />
+          <div className="pointer-events-none"><ShowcaseEditorOverlay projectId={projectList[0].id} /></div>
         </div>
 
         {/* Overlay message */}
@@ -156,7 +156,7 @@ export default function PublicPreviewPage() {
         todoTitle={checklist.title}
         className={checklist.className}
       />
-      <PublishPreviewOverlay projectId={currentProject.id} />
+      <ShowcaseEditorOverlay projectId={currentProject.id} />
     </div>
   );
 }

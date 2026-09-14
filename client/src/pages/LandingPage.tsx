@@ -24,11 +24,13 @@ import { Settings, Home, LayoutDashboard, Calendar, CheckSquare, Lightbulb, User
 import { ensureArray, normalizeCostItems, safeAverage, safeVotes, toNumberOrZero } from "@/lib/utils";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
+import { PublicFooter } from "@/components/PublicFooter";
 
 type IdeaSection = "before" | "current" | "planned";
 
 interface LandingPageProps {
   projectId?: string;
+  editorOverrides?: { heroTitle?: string; heroDescription?: string };
 }
 
 // Color palette for phases (since phases don't have a color property in the schema)
@@ -43,7 +45,7 @@ const PHASE_COLORS = [
   '#6366f1', // indigo
 ];
 
-export default function LandingPage({ projectId }: LandingPageProps = {}) {
+export default function LandingPage({ projectId, editorOverrides }: LandingPageProps = {}) {
 
   const [selectedRooms, setSelectedRooms] = useState<string[]>([]);
   const [activeSection, setActiveSection] = useState<IdeaSection>("current");
@@ -168,8 +170,16 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
 
   // Fetch global visibility settings in preview mode
   const { data: globalSettings } = useQuery<ProjectVisibilitySettings>({
-    queryKey: ["/api/projects", projectId, "visibility-settings"],
-    enabled: !!projectId && inPreviewMode,
+    queryKey: ["/api/projects", projectId, "visibility-settings", inPreviewMode ? "preview" : "public"],
+    queryFn: async () => {
+      const endpoint = inPreviewMode
+        ? `/api/projects/${projectId}/visibility-settings`
+        : `/api/showcase/${projectId}/visibility-settings`;
+      const res = await fetch(endpoint);
+      if (!res.ok) throw new Error("Failed to fetch showcase settings");
+      return res.json();
+    },
+    enabled: !!projectId,
   });
 
   // Fetch all phase visibility overrides in preview mode
@@ -369,7 +379,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
       )}
 
       {/* Hero Section */}
-      <section className="public-journal-hero relative flex items-center justify-center overflow-hidden mt-16">
+      <section data-showcase-section="hero" className="public-journal-hero relative flex items-center justify-center overflow-hidden mt-16">
         <div 
           className="absolute inset-0 bg-cover bg-center"
           style={publicIdeas[0]?.imageUrls?.[0] ? { backgroundImage: `url(${resolveAssetUrl(publicIdeas[0].imageUrls[0])})` } : undefined}
@@ -378,16 +388,16 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
         
         <div className="relative z-10 max-w-5xl mx-auto px-4 text-center text-white sm:px-6">
           <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold mb-4 leading-tight">
-            {publicProject?.name ?? 'A home in the making'}
+            {editorOverrides?.heroTitle || publicProject?.name || 'A home in the making'}
           </h1>
           <p className="text-xl md:text-2xl text-white/90 max-w-3xl mx-auto">
-            {publicProject?.description ?? 'The inspiration, the details, and the transformation.'}
+            {editorOverrides?.heroDescription || publicProject?.description || 'The inspiration, the details, and the transformation.'}
           </p>
         </div>
       </section>
 
       {/* Project Overview Cards */}
-      <section className="max-w-7xl mx-auto px-4 py-12 sm:px-6">
+      <section data-showcase-section="overview" className="max-w-7xl mx-auto px-4 py-12 sm:px-6">
         <div className="mb-8">
           <h2 className="text-3xl font-bold mb-2">Project Overview</h2>
           <p className="text-muted-foreground">Explore all aspects of this renovation</p>
@@ -603,7 +613,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
       </section>
 
       {/* Interactive Floorplan */}
-      <section className="max-w-7xl mx-auto px-4 py-12 sm:px-6">
+      <section data-showcase-section="timeline" className="max-w-7xl mx-auto px-4 py-12 sm:px-6">
         <div className="mb-8">
           <h2 className="text-3xl font-bold mb-2">Explore by Room</h2>
           <p className="text-muted-foreground">Click on rooms to filter ideas by location</p>
@@ -673,7 +683,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
 
       {/* Project Timeline Scrubber */}
       {sortedPhases && sortedPhases.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 py-12 sm:px-6">
+        <section data-showcase-section="timeline" className="max-w-7xl mx-auto px-4 py-12 sm:px-6">
           <div className="mb-8">
             <h2 className="text-3xl font-bold mb-2">Project Timeline</h2>
             <p className="text-muted-foreground">
@@ -810,7 +820,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
       )}
 
       {/* Before, Current, Planned Ideas */}
-      <section className="max-w-7xl mx-auto px-4 pb-16 sm:px-6">
+      <section data-showcase-section="ideas" className="max-w-7xl mx-auto px-4 pb-16 sm:px-6">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-3xl font-bold mb-2">Renovation Ideas</h2>
@@ -960,6 +970,7 @@ export default function LandingPage({ projectId }: LandingPageProps = {}) {
           )}
         </div>
       </section>
+      <PublicFooter settings={globalSettings} />
     </div>
   );
 }

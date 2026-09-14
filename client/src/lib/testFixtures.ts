@@ -593,6 +593,10 @@ const sampleVisibilitySettings: ProjectVisibilitySettings[] = [
     showPricesPublic: true,
     showProgressPublic: true,
     showDatesPublic: true,
+    showFooterPublic: true,
+    footerContactEmail: "hello@renovote.app",
+    footerInstagramUrl: null,
+    footerPinterestUrl: null,
     createdAt: baseDate,
     updatedAt: baseDate,
   },
@@ -1532,6 +1536,11 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
 
       if (resource === "floorplan-rooms") {
         return jsonResponse(serialize(buildFloorplanSummary(project)));
+      }
+
+      if (resource === "visibility-settings") {
+        const settings = mutableState.visibilitySettings.find((item) => item.projectId === projectId);
+        return jsonResponse(serialize(settings ?? { showFooterPublic: true }));
       }
     }
   }

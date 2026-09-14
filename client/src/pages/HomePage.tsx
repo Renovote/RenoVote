@@ -8,6 +8,7 @@ import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 import type { Idea } from '@contracts/models';
 import { resolveAssetUrl } from '@/lib/assetUrls';
+import { PublicFooter } from '@/components/PublicFooter';
 
 function ProjectCover({ projectId, name }: { projectId: string; name: string }) {
   const { data } = useQuery<Idea[]>({ queryKey: ['/api/showcase', projectId, 'ideas'] });
@@ -48,11 +49,12 @@ export default function HomePage() {
           </div>
           <Button
             onClick={handleLogin}
+            variant="ghost"
             data-testid="button-login"
             className="gap-2"
           >
             <LogIn className="w-4 h-4" />
-            Login
+            Owner sign in
           </Button>
         </div>
       </header>
@@ -67,18 +69,31 @@ export default function HomePage() {
       {/* Hero Section */}
       <section className="public-home-intro px-4 sm:px-6">
         <div className="max-w-4xl mx-auto">
+          <p className="eyebrow">A HOME IN THE MAKING</p>
           <h2 className="text-4xl md:text-5xl font-bold mb-6 text-foreground">
-            Share Your Renovation Journey
+            Choose a renovation to explore
           </h2>
           <p className="text-xl text-muted-foreground mb-8 max-w-2xl mx-auto">
-            Discover inspiring home renovation projects from our community. 
-            Follow along as homeowners transform their spaces into dream homes.
+            Browse real projects, see the ideas that shaped them, and follow the
+            transformation from the first sketch to the final detail.
           </p>
+          {publicProjects && publicProjects.length > 0 && (
+            <div className="public-project-chooser" aria-label="Choose a public project">
+              {publicProjects.slice(0, 3).map((project) => (
+                <Button key={project.id} asChild variant="outline" className="public-project-choice">
+                  <Link href={`/showcase/${project.id}`}>
+                    <span>{project.name}</span>
+                    <ExternalLink aria-hidden="true" />
+                  </Link>
+                </Button>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
       {/* Public Projects Grid */}
-      <section className="max-w-7xl mx-auto px-4 py-12 sm:px-6">
+      <section id="public-projects" className="max-w-7xl mx-auto px-4 py-12 sm:px-6">
         <div className="mb-8">
           <h3 className="text-3xl font-bold mb-2 text-foreground">Public Projects</h3>
           <p className="text-muted-foreground">
@@ -144,27 +159,7 @@ export default function HomePage() {
         )}
       </section>
 
-      {/* Footer CTA */}
-      <section className="py-16 px-4 text-center bg-muted/50 mt-12 sm:px-6">
-        <div className="max-w-2xl mx-auto">
-          <h3 className="text-2xl font-bold mb-4 text-foreground">
-            Have Your Own Renovation Project?
-          </h3>
-          <p className="text-muted-foreground mb-6">
-            Login to create and manage your renovation project, track progress, 
-            and share your journey with others.
-          </p>
-          <Button 
-            onClick={handleLogin}
-            size="lg"
-            data-testid="button-login-footer"
-            className="gap-2"
-          >
-            <LogIn className="w-4 h-4" />
-            Get Started
-          </Button>
-        </div>
-      </section>
+      <PublicFooter />
     </div>
   );
 }

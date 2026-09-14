@@ -2,6 +2,23 @@ import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 
+export function ThemeInitializer() {
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      const stored = globalThis.localStorage?.getItem("theme");
+      document.documentElement.classList.toggle(
+        "dark",
+        stored ? stored === "dark" : media.matches,
+      );
+    };
+    apply();
+    media.addEventListener?.("change", apply);
+    return () => media.removeEventListener?.("change", apply);
+  }, []);
+  return null;
+}
+
 export function ThemeToggle() {
   const [theme, setTheme] = useState<"light" | "dark">("light");
 

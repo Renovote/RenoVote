@@ -1531,6 +1531,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           showPricesPublic: true,
           showProgressPublic: true,
           showDatesPublic: true,
+          showFooterPublic: true,
+          footerContactEmail: null,
+          footerInstagramUrl: null,
+          footerPinterestUrl: null,
         };
         return res.json(defaultSettings);
       }
@@ -1552,6 +1556,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error updating visibility settings:", error);
       res.status(400).json({ message: "Failed to update visibility settings" });
+    }
+  });
+
+  app.get("/api/showcase/:projectId/visibility-settings", async (req, res) => {
+    try {
+      const [latest] = await (db as any).select({ visibilitySettings: publishedVersions.visibilitySettings })
+        .from(publishedVersions)
+        .where(and(eq(publishedVersions.projectId, req.params.projectId), eq(publishedVersions.isLatestPublished, true)))
+        .limit(1);
+      res.json(latest?.visibilitySettings ?? { showFooterPublic: true });
+    } catch (error) {
+      console.error("Error fetching public showcase settings:", error);
+      res.status(500).json({ message: "Failed to fetch showcase settings" });
     }
   });
 

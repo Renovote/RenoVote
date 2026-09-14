@@ -6,6 +6,7 @@ import {
   addressMemberships,
   projects,
   publishedVersions,
+  projectVisibilitySettings,
   projectMembers,
   projectInvitations,
   draftSnapshots,
@@ -349,6 +350,41 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
     ownerUserId: defaultUserId,
     collaboratorUserId,
   });
+
+  // A public flag alone is not enough for the public showcase. The public
+  // routes intentionally serve the latest published snapshot, so make the
+  // local sample project immediately explorable after a fresh seed.
+  const existingPublished = await (db as any)
+    .select()
+    .from(publishedVersions)
+    .where(eq(publishedVersions.projectId, projectId));
+  if (!existingPublished.some((version: any) => version.isLatestPublished)) {
+    const seededPhases = await (db as any).select().from(phases).where(eq(phases.projectId, projectId));
+    const seededTasks = await (db as any).select().from(tasks).where(eq(tasks.projectId, projectId));
+    const seededIdeas = await (db as any).select().from(ideas).where(eq(ideas.projectId, projectId));
+    const visibilitySettings = await (db as any)
+      .select()
+      .from(projectVisibilitySettings)
+      .where(eq(projectVisibilitySettings.projectId, projectId));
+    await (db as any).insert(publishedVersions).values({
+      id: randomUUID(),
+      projectId,
+      versionNumber: existingPublished.length + 1,
+      isSnapshot: true,
+      isLatestPublished: true,
+      label: "Initial local demo",
+      description: "Initial public share of the local renovation demo.",
+      phases: seededPhases,
+      tasks: seededTasks,
+      ideas: seededIdeas,
+      visibilitySettings: visibilitySettings[0] ?? {},
+      phaseOverrides: [],
+      taskOverrides: [],
+      ideaOverrides: [],
+      publishedBy: defaultUserId,
+    });
+    console.log("Seeded initial public snapshot for sample project.");
+  }
 
   // Seed a pending project invitation
   const pendingInviteEmail = process.env.SEED_PENDING_INVITE_EMAIL ?? "pending-member@example.com";

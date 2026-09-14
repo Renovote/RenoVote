@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -39,6 +40,10 @@ export function PublishPreviewDialog({ projectId, phases, ideas }: PublishPrevie
     showPrices: true,
     showProgress: true,
     showDates: true,
+    showFooter: true,
+    footerContactEmail: "",
+    footerInstagramUrl: "",
+    footerPinterestUrl: "",
   });
 
   useEffect(() => {
@@ -47,6 +52,10 @@ export function PublishPreviewDialog({ projectId, phases, ideas }: PublishPrevie
         showPrices: visibilitySettings.showPricesPublic,
         showProgress: visibilitySettings.showProgressPublic,
         showDates: visibilitySettings.showDatesPublic,
+        showFooter: visibilitySettings.showFooterPublic ?? true,
+        footerContactEmail: visibilitySettings.footerContactEmail ?? "",
+        footerInstagramUrl: visibilitySettings.footerInstagramUrl ?? "",
+        footerPinterestUrl: visibilitySettings.footerPinterestUrl ?? "",
       });
     }
   }, [open, visibilitySettings]);
@@ -97,6 +106,10 @@ export function PublishPreviewDialog({ projectId, phases, ideas }: PublishPrevie
       showPricesPublic: previewSettings.showPrices,
       showProgressPublic: previewSettings.showProgress,
       showDatesPublic: previewSettings.showDates,
+      showFooterPublic: previewSettings.showFooter,
+      footerContactEmail: previewSettings.footerContactEmail || null,
+      footerInstagramUrl: previewSettings.footerInstagramUrl || null,
+      footerPinterestUrl: previewSettings.footerPinterestUrl || null,
     });
   };
 
@@ -145,6 +158,13 @@ export function PublishPreviewDialog({ projectId, phases, ideas }: PublishPrevie
                         data-testid="preview-switch-prices"
                       />
                     </div>
+                    <div className="flex items-center justify-between">
+                      <div className="space-y-0.5"><Label htmlFor="preview-footer" className="text-sm">Show public footer</Label><p className="text-xs text-muted-foreground">Contact and sitemap</p></div>
+                      <Switch id="preview-footer" checked={previewSettings.showFooter} onCheckedChange={(checked) => setPreviewSettings(prev => ({ ...prev, showFooter: checked }))} />
+                    </div>
+                    <Input aria-label="Showcase contact email" placeholder="Contact email" value={previewSettings.footerContactEmail} onChange={(e) => setPreviewSettings(prev => ({ ...prev, footerContactEmail: e.target.value }))} />
+                    <Input aria-label="Showcase Instagram URL" placeholder="Instagram URL" value={previewSettings.footerInstagramUrl} onChange={(e) => setPreviewSettings(prev => ({ ...prev, footerInstagramUrl: e.target.value }))} />
+                    <Input aria-label="Showcase Pinterest URL" placeholder="Pinterest URL" value={previewSettings.footerPinterestUrl} onChange={(e) => setPreviewSettings(prev => ({ ...prev, footerPinterestUrl: e.target.value }))} />
 
                     <div className="flex items-center justify-between">
                       <div className="space-y-0.5">

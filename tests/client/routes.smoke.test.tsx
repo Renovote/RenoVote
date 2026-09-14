@@ -11,7 +11,7 @@ describe("App route smoke tests", () => {
   test("renders public home with featured projects when unauthenticated", async () => {
     await renderApp({ route: "/", authenticated: false });
 
-    expect(await screen.findByRole("heading", { name: "Share Your Renovation Journey" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Choose a renovation to explore" })).toBeInTheDocument();
     expect((await screen.findAllByText("Historic Loft Kitchen")).length).toBeGreaterThan(0);
   });
 
@@ -20,6 +20,13 @@ describe("App route smoke tests", () => {
 
     expect(await screen.findByText("Welcome Back")).toBeInTheDocument();
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
+  });
+
+  test("redirects unauthenticated protected routes to login", async () => {
+    await renderApp({ route: "/budget", authenticated: false });
+
+    await waitFor(() => expect(window.location.pathname).toBe("/login"));
+    expect(window.location.search).toContain("redirect=%2Fbudget");
   });
 
   test("renders invitation acceptance details", async () => {
@@ -106,11 +113,7 @@ describe("App route smoke tests", () => {
   test("renders public preview overlay", async () => {
     await renderAuthenticatedRoute("/public-preview");
 
-    const previewFrame = await screen.findByTitle("Public showcase preview");
-    expect(previewFrame).toHaveAttribute(
-      "src",
-      "/showcase/proj-heritage-kitchen?preview=1",
-    );
+    expect((await screen.findAllByText("Historic Loft Kitchen")).length).toBeGreaterThan(0);
   });
 
   test("renders landing showcase for published project", async () => {

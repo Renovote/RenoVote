@@ -16,6 +16,8 @@ import {
   LogOut,
   ChevronDown,
   House,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import {
   Sheet,
@@ -48,6 +50,7 @@ const tools = [
   { path: "/vendors", label: "Vendors", icon: Users },
   { path: "/user-management", label: "Members", icon: Users },
   { path: "/profile", label: "Profile", icon: UserCircle },
+  { path: "/showcase-editor", label: "Showcase editor", icon: Eye },
 ];
 
 export function WorkspaceShell({
@@ -61,6 +64,7 @@ export function WorkspaceShell({
   const path = location.split("?")[0];
   const [menuOpen, setMenuOpen] = useState(false);
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const [railCollapsed, setRailCollapsed] = useState(() => globalThis.localStorage?.getItem("renovote:rail-collapsed") === "true");
   const { currentProject } = useProject();
   const { logout } = useAuth();
   useEffect(() => {
@@ -77,6 +81,7 @@ export function WorkspaceShell({
         href={item.path}
         className={cn("workspace-link", active(item.path) && "is-active")}
         aria-current={active(item.path) ? "page" : undefined}
+        aria-label={item.label}
         onClick={() => setMenuOpen(false)}
       >
         <item.icon aria-hidden="true" />
@@ -84,14 +89,19 @@ export function WorkspaceShell({
       </Link>
     ));
   return (
-    <div className="workspace-shell">
+    <div className={cn("workspace-shell", railCollapsed && "workspace-rail-collapsed")}>
       <a className="skip-link" href="#workspace-content">
         Skip to content
       </a>
       <aside className="workspace-rail" aria-label="Desktop navigation">
-        <Link href="/dashboard" className="workspace-brand">
-          <House aria-hidden="true" /> RenoVote<span>RENOVATION JOURNAL</span>
-        </Link>
+        <div className="workspace-rail-header">
+          <Link href="/dashboard" className="workspace-brand">
+            <House aria-hidden="true" /> RenoVote<span>RENOVATION JOURNAL</span>
+          </Link>
+          <Button variant="ghost" size="icon" className="workspace-rail-toggle" aria-label={railCollapsed ? "Expand navigation" : "Collapse navigation"} onClick={() => { const next = !railCollapsed; setRailCollapsed(next); globalThis.localStorage?.setItem("renovote:rail-collapsed", String(next)); }}>
+            {railCollapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+          </Button>
+        </div>
         <nav aria-label="Main navigation">
           {links(primary)}
           <p className="nav-caption">YOUR WORKSPACE</p>
@@ -134,9 +144,11 @@ export function WorkspaceShell({
               <Button onClick={() => setWorkspaceOpen(false)}>Done</Button>
             </SheetContent>
           </Sheet>
-          <ThemeToggle />
+          <div className="workspace-header-actions">
+            {actions}
+            <ThemeToggle />
+          </div>
         </header>
-        {actions && <div className="workspace-actions">{actions}</div>}
         <main
           id="workspace-content"
           className="workspace-content"

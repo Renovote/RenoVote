@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -20,6 +21,10 @@ export function SettingsPanel({ projectId, visibilitySettings }: SettingsPanelPr
     showPricesPublic: true,
     showProgressPublic: true,
     showDatesPublic: true,
+    showFooterPublic: true,
+    footerContactEmail: "",
+    footerInstagramUrl: "",
+    footerPinterestUrl: "",
   });
 
   useEffect(() => {
@@ -29,6 +34,10 @@ export function SettingsPanel({ projectId, visibilitySettings }: SettingsPanelPr
         showPricesPublic: visibilitySettings.showPricesPublic,
         showProgressPublic: visibilitySettings.showProgressPublic,
         showDatesPublic: visibilitySettings.showDatesPublic,
+        showFooterPublic: visibilitySettings.showFooterPublic ?? true,
+        footerContactEmail: visibilitySettings.footerContactEmail ?? "",
+        footerInstagramUrl: visibilitySettings.footerInstagramUrl ?? "",
+        footerPinterestUrl: visibilitySettings.footerPinterestUrl ?? "",
       });
     }
   }, [visibilitySettings]);
@@ -76,6 +85,18 @@ export function SettingsPanel({ projectId, visibilitySettings }: SettingsPanelPr
       </div>
 
       <Separator />
+
+      <div className="space-y-4">
+        <h4 className="text-sm font-medium">Public Footer</h4>
+        <div className="flex items-center justify-between">
+          <Label htmlFor="show-footer" className="flex-1">Show footer on showcase</Label>
+          <Switch id="show-footer" checked={settings.showFooterPublic} onCheckedChange={() => handleToggle("showFooterPublic")} />
+        </div>
+        <Input aria-label="Footer contact email" placeholder="Contact email" value={settings.footerContactEmail} onChange={(e) => setSettings((s) => ({ ...s, footerContactEmail: e.target.value }))} />
+        <Input aria-label="Footer Instagram URL" placeholder="Instagram URL" value={settings.footerInstagramUrl} onChange={(e) => setSettings((s) => ({ ...s, footerInstagramUrl: e.target.value }))} />
+        <Input aria-label="Footer Pinterest URL" placeholder="Pinterest URL" value={settings.footerPinterestUrl} onChange={(e) => setSettings((s) => ({ ...s, footerPinterestUrl: e.target.value }))} />
+        <Button variant="outline" onClick={() => updateSettings.mutate(settings)}>Save footer</Button>
+      </div>
 
       <div className="space-y-4">
         <div className="flex items-center justify-between">
