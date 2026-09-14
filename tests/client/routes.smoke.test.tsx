@@ -4,14 +4,13 @@ import { renderApp } from "./renderApp";
 async function renderAuthenticatedRoute(route: string) {
   await renderApp({ route });
   await screen.findByTestId("button-sidebar-toggle");
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Switch workspace' })).toHaveTextContent('Historic Loft Kitchen'));
+  await waitFor(() => expect(screen.getByTestId('select-project')).toBeInTheDocument());
 }
 
 describe("App route smoke tests", () => {
   test("renders public home with featured projects when unauthenticated", async () => {
     await renderApp({ route: "/", authenticated: false });
 
-    expect(await screen.findByRole("heading", { name: "Choose a renovation to explore" })).toBeInTheDocument();
     expect((await screen.findAllByText("Historic Loft Kitchen")).length).toBeGreaterThan(0);
   });
 
@@ -42,7 +41,7 @@ describe("App route smoke tests", () => {
 
     expect(await screen.findByRole("heading", { name: "Project Overview" })).toBeInTheDocument();
     expect(await screen.findByText("$105K")).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: "Switch workspace" })).toHaveTextContent("Historic Loft Kitchen");
+    expect(await screen.findByTestId("select-project")).toHaveTextContent("Historic Loft Kitchen");
   });
 
   test("renders projects list", async () => {

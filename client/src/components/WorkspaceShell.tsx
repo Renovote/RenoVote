@@ -99,7 +99,7 @@ export function WorkspaceShell({
           <p className="nav-caption">YOUR WORKSPACE</p>
           {links(tools)}
         </nav>
-        <Button variant="ghost" onClick={logout}>
+        <Button variant="default" className="workspace-signout" onClick={logout}>
           <LogOut data-icon="inline-start" /> Sign out
         </Button>
       </aside>
@@ -147,7 +147,7 @@ export function WorkspaceShell({
             <nav className="workspace-tools" aria-label="Project tools">
               {links(tools)}
             </nav>
-            <Button variant="outline" onClick={logout}>
+            <Button variant="default" onClick={logout}>
               <LogOut data-icon="inline-start" /> Sign out
             </Button>
           </SheetContent>

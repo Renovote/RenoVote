@@ -33,6 +33,7 @@ export function PublicHeader({ projectId }: PublicHeaderProps = {}) {
           <Button 
             variant="default" 
             size="sm" 
+            className="px-4"
             onClick={handleLogin}
             data-testid="button-login"
           >

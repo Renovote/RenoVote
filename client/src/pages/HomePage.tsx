@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
+import { useAuth } from "@/hooks/useAuth";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { LogIn, ExternalLink } from "lucide-react";
@@ -28,6 +29,7 @@ interface PublicProject {
 
 export default function HomePage() {
   const [ , navigate ] = useLocation();
+  const { user } = useAuth();
 
   const { data: publicProjects, isLoading } = useQuery<PublicProject[]>({
     queryKey: ["/api/public-projects"],
@@ -35,8 +37,8 @@ export default function HomePage() {
 
   const checklist = PAGE_CHECKLISTS.HomePage;
 
-  const handleLogin = () => {
-    navigate("/login");
+  const handleAccountAction = () => {
+    navigate(user ? "/dashboard" : "/login");
   };
 
   return (
@@ -48,13 +50,13 @@ export default function HomePage() {
             <h1 className="text-2xl font-bold text-foreground">RenoVote</h1>
           </div>
           <Button
-            onClick={handleLogin}
-            variant="ghost"
+            onClick={handleAccountAction}
+            variant="default"
             data-testid="button-login"
-            className="gap-2"
+            className="gap-2 px-4"
           >
             <LogIn className="w-4 h-4" />
-            Owner sign in
+            {user ? "Go to dashboard" : "Owner sign in"}
           </Button>
         </div>
       </header>
@@ -66,41 +68,8 @@ export default function HomePage() {
         className={checklist.className}
       />
 
-      {/* Hero Section */}
-      <section className="public-home-intro px-4 sm:px-6">
-        <div className="max-w-4xl mx-auto">
-          <p className="eyebrow">A HOME IN THE MAKING</p>
-          <h2 className="text-4xl md:text-5xl font-bold mb-6 text-foreground">
-            Choose a renovation to explore
-          </h2>
-          <p className="text-xl text-muted-foreground mb-8 max-w-2xl mx-auto">
-            Browse real projects, see the ideas that shaped them, and follow the
-            transformation from the first sketch to the final detail.
-          </p>
-          {publicProjects && publicProjects.length > 0 && (
-            <div className="public-project-chooser" aria-label="Choose a public project">
-              {publicProjects.slice(0, 3).map((project) => (
-                <Button key={project.id} asChild variant="outline" className="public-project-choice">
-                  <Link href={`/showcase/${project.id}`}>
-                    <span>{project.name}</span>
-                    <ExternalLink aria-hidden="true" />
-                  </Link>
-                </Button>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
-
       {/* Public Projects Grid */}
       <section id="public-projects" className="max-w-7xl mx-auto px-4 py-12 sm:px-6">
-        <div className="mb-8">
-          <h3 className="text-3xl font-bold mb-2 text-foreground">Public Projects</h3>
-          <p className="text-muted-foreground">
-            Explore renovation projects shared by our community
-          </p>
-        </div>
-
         {isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[1, 2, 3].map((i) => (
@@ -150,10 +119,14 @@ export default function HomePage() {
           </div>
         ) : (
           <Card>
-            <CardContent className="py-12 text-center">
+            <CardContent className="py-12 text-center space-y-4">
               <p className="text-muted-foreground text-lg">
                 No public projects available yet. Check back soon!
               </p>
+              <Button onClick={handleAccountAction} variant="default" className="gap-2">
+                <LogIn className="w-4 h-4" />
+                {user ? "Go to dashboard" : "Sign in to start a project"}
+              </Button>
             </CardContent>
           </Card>
         )}

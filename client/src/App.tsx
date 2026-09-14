@@ -200,6 +200,11 @@ function Router() {
     return <AcceptInvitationPage />;
   }
 
+  // The root URL is the public project directory for everyone, including signed-in users.
+  if (pathWithoutQuery === "/") {
+    return <HomePage />;
+  }
+
   if (pathWithoutQuery.startsWith("/showcase/")) {
     return <ShowcaseRoute projectId={decodeURIComponent(pathWithoutQuery.slice("/showcase/".length))} />;
   }
