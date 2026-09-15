@@ -17,7 +17,7 @@ interface AuthPayload {
   rememberMe?: boolean;
 }
 
-export default function LoginPage(): JSX.Element {
+export default function LoginPage({ embedded = false }: { embedded?: boolean }): JSX.Element {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [location] = useLocation();
@@ -66,14 +66,14 @@ export default function LoginPage(): JSX.Element {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-muted/40 px-3 py-10 sm:px-4">
+    <div className={`${embedded ? "flex items-center justify-center px-3 py-6" : "min-h-screen flex items-center justify-center bg-muted/40 px-3 py-10 sm:px-4"}`}>
       <div className="w-full max-w-md space-y-6">
-        <PageChecklist
+        {!embedded && <PageChecklist
           intent={checklist.intent}
           items={checklist.todos}
           todoTitle={checklist.title}
           className={checklist.className}
-        />
+        />}
         <Card className="w-full shadow-lg border">
           <CardHeader className="space-y-2">
             <CardTitle className="text-2xl font-semibold text-center">

@@ -52,6 +52,7 @@ import {
   mapAddressToFormValues,
   type AddressFormValues,
 } from "@/components/profile/addressForm";
+import { AddressDisclosureFields } from "@/components/profile/AddressDisclosureFields";
 
 interface AddressesCardProps {
   user: User;
@@ -306,6 +307,7 @@ export function AddressesCard({ user }: AddressesCardProps) {
                         </FormItem>
                       )}
                     />
+                    <AddressDisclosureFields control={addressForm.control} />
                     <div className="flex gap-2">
                       <Button
                         type="submit"

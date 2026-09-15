@@ -5,7 +5,16 @@ import { Textarea } from "@/components/ui/textarea";
 import LandingPage from "@/pages/LandingPage";
 import { PreviewModeContext } from "@/contexts/PreviewModeContext";
 import { ShowcaseEditorProvider, type ShowcaseSection } from "@/contexts/ShowcaseEditorContext";
-import type { ProjectVisibilitySettings } from "@contracts/models";
+import type { Project, ProjectVisibilitySettings } from "@contracts/models";
+
+function readDisplayedProperty(sectionName: string, label: string) {
+  const section = document.querySelector<HTMLElement>(`[data-showcase-section="${sectionName}"]`);
+  if (!section) return "";
+  if (label.toLowerCase().includes("title") || label.toLowerCase().includes("heading")) {
+    return section.querySelector("h1, h2, h3")?.textContent?.trim() ?? "";
+  }
+  return section.querySelector("h1 + p, h2 + p, h3 + p, p")?.textContent?.trim() ?? "";
+}
 
 export function ShowcaseEditorOverlay({ projectId }: { projectId: string }) {
   const [selectedSection, setSelectedSection] = useState<ShowcaseSection | null>(null);
@@ -17,8 +26,39 @@ export function ShowcaseEditorOverlay({ projectId }: { projectId: string }) {
     queryFn: async () => { const response = await fetch(`/api/projects/${projectId}/visibility-settings`); if (!response.ok) throw new Error("Failed to load showcase settings"); return response.json(); },
     enabled: !!projectId,
   });
+  const { data: project } = useQuery<Project>({
+    queryKey: ["/api/projects", projectId],
+    queryFn: async () => { const response = await fetch(`/api/projects/${projectId}`); if (!response.ok) throw new Error("Failed to load project"); return response.json(); },
+    enabled: !!projectId,
+  });
   const [inspectorOffset, setInspectorOffset] = useState({ x: 0, y: 0 });
   const dragRef = useRef({ startX: 0, startY: 0, originX: 0, originY: 0 });
+  const propertyChangesRef = useRef(new Map<string, { label: string; from: string; to: string }>());
+  const projectInitializedRef = useRef(false);
+  useEffect(() => {
+    if (!project || projectInitializedRef.current) return;
+    setHeroTitle(project.name ?? "");
+    setHeroDescription(project.description ?? "");
+    propertyChangesRef.current.set("heroTitle", { label: "Title", from: project.name ?? "", to: project.name ?? "" });
+    propertyChangesRef.current.set("heroDescription", { label: "Description", from: project.description ?? "", to: project.description ?? "" });
+    projectInitializedRef.current = true;
+  }, [project]);
+  useEffect(() => {
+    const readSection = (name: string) => {
+      return {
+        title: readDisplayedProperty(name, "Heading"),
+        description: readDisplayedProperty(name, "Description"),
+      };
+    };
+    const overview = readSection("overview");
+    const timeline = readSection("timeline");
+    const ideas = readSection("ideas");
+    if (!overview.title && !timeline.title && !ideas.title) return;
+    setSectionCopy({ overviewTitle: overview.title, overviewDescription: overview.description, timelineTitle: timeline.title, timelineDescription: timeline.description, ideasTitle: ideas.title, ideasDescription: ideas.description });
+    for (const [key, label, value] of [["overviewTitle", "Heading", overview.title], ["overviewDescription", "Description", overview.description], ["timelineTitle", "Heading", timeline.title], ["timelineDescription", "Description", timeline.description], ["ideasTitle", "Heading", ideas.title], ["ideasDescription", "Description", ideas.description]] as const) {
+      propertyChangesRef.current.set(key, { label, from: value, to: value });
+    }
+  }, []);
   useEffect(() => {
     const handler = (event: MouseEvent) => {
       const target = event.target as HTMLElement;
@@ -37,6 +77,25 @@ export function ShowcaseEditorOverlay({ projectId }: { projectId: string }) {
     document.addEventListener("click", handler, true);
     return () => document.removeEventListener("click", handler, true);
   }, []);
+  useEffect(() => {
+    const markDirty = (event: Event) => {
+      const target = event.target as HTMLInputElement | HTMLTextAreaElement;
+      if (!target?.matches("input, textarea")) return;
+      const label = target.closest("label")?.firstChild?.textContent?.trim() || "Showcase property";
+      const key = target.id || label;
+      const existing = propertyChangesRef.current.get(key);
+      let initialValue = existing?.from ?? "";
+      if (!existing && selectedSection) {
+        initialValue = readDisplayedProperty(selectedSection, label);
+      }
+      propertyChangesRef.current.set(key, { label, from: initialValue, to: target.value.trim() });
+      const changes = [...propertyChangesRef.current.values()].filter((change) => change.from !== change.to && change.to !== "");
+      window.dispatchEvent(new CustomEvent("renovote:showcase-dirty", { detail: { dirty: changes.length > 0, changes } }));
+    };
+    const root = document.querySelector(".showcase-editor-overlay");
+    root?.addEventListener("input", markDirty);
+    return () => root?.removeEventListener("input", markDirty);
+  }, [selectedSection]);
   return <ShowcaseEditorProvider value={{ selectedSection, selectSection: setSelectedSection }}>
     <PreviewModeContext.Provider value={{ inPreviewMode: true, embeddedPreview: true }}>
       <div className="showcase-editor-overlay">

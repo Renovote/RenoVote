@@ -16,16 +16,18 @@ import { useToast } from "@/hooks/use-toast";
 import type {
   Phase,
   Idea,
+  Task,
   PhaseVisibilityOverride,
   IdeaVisibilityOverride,
+  TaskVisibilityOverride,
 } from "@contracts/models";
 
 interface ItemVisibilitySettingsProps {
   open: boolean;
   onClose: () => void;
-  type: "phase" | "idea";
-  item: Phase | Idea;
-  override: PhaseVisibilityOverride | IdeaVisibilityOverride | null;
+  type: "phase" | "task" | "idea";
+  item: Phase | Task | Idea;
+  override: PhaseVisibilityOverride | TaskVisibilityOverride | IdeaVisibilityOverride | null;
   projectId?: string;
 }
 
@@ -54,10 +56,8 @@ export function ItemVisibilitySettings({
     if (override) {
       setOverrideSettings({
         showPrice: (override as PhaseVisibilityOverride).showPrice ?? null,
-        showProgress: (override as PhaseVisibilityOverride).showProgress ?? null,
-        showDates: type === "phase"
-          ? (override as PhaseVisibilityOverride).showDates ?? null
-          : null,
+        showProgress: type !== "idea" ? (override as PhaseVisibilityOverride | TaskVisibilityOverride).showProgress ?? null : null,
+        showDates: (override as PhaseVisibilityOverride | TaskVisibilityOverride | IdeaVisibilityOverride).showDates ?? null,
       });
     } else {
       setOverrideSettings({
@@ -70,40 +70,37 @@ export function ItemVisibilitySettings({
 
   const toggleVisibility = useMutation({
     mutationFn: async () => {
-      const endpoint = type === "phase" ? `/api/phases/${item.id}/visibility` : `/api/ideas/${item.id}/visibility`;
-      return apiRequest("PATCH", endpoint, {});
+      const endpoint = `/api/${type === "phase" ? "phases" : type === "task" ? "tasks" : "ideas"}/${item.id}/visibility`;
+      return apiRequest("PATCH", endpoint, { isPublic: !isPublic });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["/api/projects", projectId, type === "phase" ? "phases" : "ideas"],
+        queryKey: ["/api/projects", projectId, `${type}s`],
       });
       setIsPublic(!isPublic);
       toast({
         title: "Visibility updated",
-        description: `${type === "phase" ? "Phase" : "Idea"} is now ${!isPublic ? "public" : "private"}`,
+        description: `${type[0].toUpperCase()}${type.slice(1)} is now ${!isPublic ? "public" : "private"}`,
       });
     },
   });
 
   const updateOverride = useMutation({
-    mutationFn: async (settings: Partial<PhaseVisibilityOverride | IdeaVisibilityOverride>) => {
-      const endpoint =
-        type === "phase"
-          ? `/api/phases/${item.id}/visibility-override`
-          : `/api/ideas/${item.id}/visibility-override`;
+    mutationFn: async (settings: Partial<PhaseVisibilityOverride | TaskVisibilityOverride | IdeaVisibilityOverride>) => {
+      const endpoint = `/api/${type === "phase" ? "phases" : type === "task" ? "tasks" : "ideas"}/${item.id}/visibility-override`;
       return apiRequest("PUT", endpoint, settings);
     },
     onSuccess: () => {
       // Invalidate all relevant queries to refresh the preview
       queryClient.invalidateQueries({
-        queryKey: [type === "phase" ? "/api/phases" : "/api/ideas", item.id, "visibility-override"],
+        queryKey: [`/api/${type}s`, item.id, "visibility-override"],
       });
       queryClient.invalidateQueries({
-        queryKey: ["/api/projects", projectId, type === "phase" ? "phases" : "ideas"],
+        queryKey: ["/api/projects", projectId, `${type}s`],
       });
       // Invalidate batch override queries used in preview mode
       queryClient.invalidateQueries({
-        queryKey: ["/api/projects", projectId, type === "phase" ? "phase-visibility-overrides" : "idea-visibility-overrides"],
+        queryKey: ["/api/projects", projectId, `${type}-visibility-overrides`],
       });
       toast({
         title: "Override saved",
@@ -114,10 +111,7 @@ export function ItemVisibilitySettings({
 
   const deleteOverride = useMutation({
     mutationFn: async () => {
-      const endpoint =
-        type === "phase"
-          ? `/api/phases/${item.id}/visibility-override`
-          : `/api/ideas/${item.id}/visibility-override`;
+      const endpoint = `/api/${type === "phase" ? "phases" : type === "task" ? "tasks" : "ideas"}/${item.id}/visibility-override`;
       return apiRequest("DELETE", endpoint, {});
     },
     onSuccess: () => {
@@ -128,14 +122,14 @@ export function ItemVisibilitySettings({
       });
       // Invalidate all relevant queries to refresh the preview
       queryClient.invalidateQueries({
-        queryKey: [type === "phase" ? "/api/phases" : "/api/ideas", item.id, "visibility-override"],
+        queryKey: [`/api/${type}s`, item.id, "visibility-override"],
       });
       queryClient.invalidateQueries({
-        queryKey: ["/api/projects", projectId, type === "phase" ? "phases" : "ideas"],
+        queryKey: ["/api/projects", projectId, `${type}s`],
       });
       // Invalidate batch override queries used in preview mode
       queryClient.invalidateQueries({
-        queryKey: ["/api/projects", projectId, type === "phase" ? "phase-visibility-overrides" : "idea-visibility-overrides"],
+        queryKey: ["/api/projects", projectId, `${type}-visibility-overrides`],
       });
       toast({
         title: "Override removed",
@@ -166,7 +160,7 @@ export function ItemVisibilitySettings({
     ];
   };
 
-  const title = type === "phase" ? (item as Phase).name : (item as Idea).title;
+  const title = type === "idea" ? (item as Idea).title : (item as Phase | Task).name;
 
   return (
     <Sheet open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
@@ -221,7 +215,7 @@ export function ItemVisibilitySettings({
                 </div>
               </div>
 
-              {type === "phase" && (
+              {type !== "idea" && (
                 <div>
                   <Label className="text-sm">Progress</Label>
                   <div className="flex gap-1 mt-2">

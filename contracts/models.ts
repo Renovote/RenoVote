@@ -10,6 +10,7 @@ export type {
   CostItem,
   DraftSnapshot,
   FloorplanRoom,
+  FeaturedItem,
   Idea,
   IdeaVendor,
   IdeaVisibilityOverride,

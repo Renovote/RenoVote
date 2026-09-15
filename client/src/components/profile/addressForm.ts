@@ -15,6 +15,12 @@ export const addressFormSchema = z.object({
     .transform((value) => value?.trim() ?? ""),
   country: z.string().trim().min(1, "Country is required"),
   isPublic: z.coerce.boolean(),
+  showNamePublic: z.coerce.boolean(),
+  showStreetPublic: z.coerce.boolean(),
+  showCityPublic: z.coerce.boolean(),
+  showStatePublic: z.coerce.boolean(),
+  showZipCodePublic: z.coerce.boolean(),
+  showCountryPublic: z.coerce.boolean(),
   isDefault: z.coerce.boolean(),
 });
 
@@ -29,6 +35,12 @@ export const EMPTY_FORM_VALUES: AddressFormValues = {
   country: "United States",
   isDefault: false,
   isPublic: false,
+  showNamePublic: true,
+  showStreetPublic: false,
+  showCityPublic: true,
+  showStatePublic: true,
+  showZipCodePublic: false,
+  showCountryPublic: false,
 };
 
 export const mapAddressToFormValues = (address: Address): AddressFormValues => ({
@@ -40,4 +52,10 @@ export const mapAddressToFormValues = (address: Address): AddressFormValues => (
   country: address.country ?? "United States",
   isDefault: Boolean(address.isDefault),
   isPublic: Boolean(address.isPublic),
+  showNamePublic: address.showNamePublic ?? true,
+  showStreetPublic: address.showStreetPublic ?? false,
+  showCityPublic: address.showCityPublic ?? true,
+  showStatePublic: address.showStatePublic ?? true,
+  showZipCodePublic: address.showZipCodePublic ?? false,
+  showCountryPublic: address.showCountryPublic ?? false,
 });

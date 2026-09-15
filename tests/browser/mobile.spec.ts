@@ -51,6 +51,14 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const width of [320, 390, 768, 1280]) {
+  test(`public address cards fit at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/?testMode=1");
+    await expect(page.locator(".public-address-card")).toHaveCount(1);
+    await expect(page.getByRole("link", { name: "Explore project" })).toHaveAttribute("href", /\/showcase\//);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+
   test(`routes fit at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     for (const route of [

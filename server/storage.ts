@@ -1,3 +1,5 @@
+import { groupPublicAddresses } from "./services/public-addresses";
+import type { PublicAddress } from "../contracts/public-addresses";
 import {
   users,
   addresses,
@@ -6,6 +8,7 @@ import {
   projects,
   phases,
   ideas,
+  featuredItems,
   votes,
   floorplanRooms,
   floorplanAssets,
@@ -37,6 +40,8 @@ import {
   type InsertPhase,
   type Idea,
   type InsertIdea,
+  type FeaturedItem,
+  type InsertFeaturedItem,
   type Vote,
   type InsertVote,
   type FloorplanRoom,
@@ -218,6 +223,13 @@ export interface IStorage {
   updateIdea(id: string, idea: Partial<InsertIdea>): Promise<Idea>;
   deleteIdea(id: string): Promise<void>;
 
+  // Featured product/material references attached to ideas (not budget data)
+  getFeaturedItemsByIdeaId(ideaId: string): Promise<FeaturedItem[]>;
+  getFeaturedItemsByProjectId(projectId: string): Promise<FeaturedItem[]>;
+  createFeaturedItem(item: InsertFeaturedItem): Promise<FeaturedItem>;
+  updateFeaturedItem(id: string, item: Partial<InsertFeaturedItem>): Promise<FeaturedItem>;
+  deleteFeaturedItem(id: string): Promise<void>;
+
   // Vote operations
   getVote(ideaId: string, userId: string): Promise<Vote | undefined>;
   getVotesByIdeaId(ideaId: string): Promise<Vote[]>;
@@ -266,6 +278,7 @@ export interface IStorage {
 
   // Published version operations
   getPublishedVersions(projectId: string): Promise<PublishedVersion[]>;
+  getPublicAddresses(): Promise<PublicAddress[]>;
   getLatestPublishedVersion(projectId: string): Promise<PublishedVersion | undefined>;
   createPublishedVersion(version: InsertPublishedVersion): Promise<PublishedVersion>;
   
@@ -1025,6 +1038,34 @@ export class DatabaseStorage implements IStorage {
     await db.delete(ideas).where(eq(ideas.id, id));
   }
 
+  async getFeaturedItemsByIdeaId(ideaId: string): Promise<FeaturedItem[]> {
+    return db.select().from(featuredItems).where(eq(featuredItems.ideaId, ideaId));
+  }
+
+  async getFeaturedItemsByProjectId(projectId: string): Promise<FeaturedItem[]> {
+    const rows = await db.select({ item: featuredItems })
+      .from(featuredItems)
+      .innerJoin(ideas, eq(featuredItems.ideaId, ideas.id))
+      .where(eq(ideas.projectId, projectId));
+    return rows.map((row) => row.item);
+  }
+
+  async createFeaturedItem(item: InsertFeaturedItem): Promise<FeaturedItem> {
+    const [created] = await db.insert(featuredItems).values(item).returning();
+    return created;
+  }
+
+  async updateFeaturedItem(id: string, item: Partial<InsertFeaturedItem>): Promise<FeaturedItem> {
+    const [updated] = await db.update(featuredItems)
+      .set({ ...item, updatedAt: new Date() })
+      .where(eq(featuredItems.id, id)).returning();
+    return updated;
+  }
+
+  async deleteFeaturedItem(id: string): Promise<void> {
+    await db.delete(featuredItems).where(eq(featuredItems.id, id));
+  }
+
   // Vote operations
   async getVote(ideaId: string, userId: string): Promise<Vote | undefined> {
     const [vote] = await db
@@ -1263,6 +1304,28 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Published version operations
+  async getPublicAddresses(): Promise<PublicAddress[]> {
+    const rows = await db.select({
+      id: projects.id, addressId: projects.addressId, name: projects.name,
+      addressName: addresses.name, street: addresses.street, city: addresses.city, state: addresses.state,
+      zipCode: addresses.zipCode, country: addresses.country, addressIsPublic: addresses.isPublic,
+      showNamePublic: addresses.showNamePublic, showStreetPublic: addresses.showStreetPublic,
+      showCityPublic: addresses.showCityPublic, showStatePublic: addresses.showStatePublic,
+      showZipCodePublic: addresses.showZipCodePublic, showCountryPublic: addresses.showCountryPublic,
+      description: projects.description, isPublic: projects.isPublic,
+      isLatestPublished: publishedVersions.isLatestPublished,
+      phases: publishedVersions.phases, tasks: publishedVersions.tasks, ideas: publishedVersions.ideas,
+      visibilitySettings: publishedVersions.visibilitySettings,
+      phaseOverrides: publishedVersions.phaseOverrides, taskOverrides: publishedVersions.taskOverrides,
+      ideaOverrides: publishedVersions.ideaOverrides,
+      projectSnapshot: publishedVersions.projectSnapshot,
+    }).from(projects).innerJoin(publishedVersions, eq(publishedVersions.projectId, projects.id))
+      .innerJoin(addresses, eq(addresses.id, projects.addressId))
+      .where(and(eq(projects.isPublic, true), eq(addresses.isPublic, true), eq(publishedVersions.isLatestPublished, true)))
+      .orderBy(desc(publishedVersions.createdAt));
+    return groupPublicAddresses(rows);
+  }
+
   async getPublishedVersions(projectId: string): Promise<PublishedVersion[]> {
     return db
       .select()

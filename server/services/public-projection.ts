@@ -1,0 +1,158 @@
+export type PublicItemKind = "phase" | "task" | "idea";
+export type PublicField = "price" | "progress" | "dates";
+
+type JsonRecord = Record<string, any>;
+
+export function snapshotArray(value: unknown): JsonRecord[] {
+  if (Array.isArray(value)) return value as JsonRecord[];
+  if (typeof value !== "string") return [];
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function snapshotRecord(value: unknown): JsonRecord {
+  if (value && typeof value === "object" && !Array.isArray(value)) return value as JsonRecord;
+  if (typeof value !== "string") return {};
+  try {
+    const parsed = JSON.parse(value);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function publicBoolean(value: unknown): boolean {
+  return value === true || value === 1 || value === "1" || value === "true";
+}
+
+const globalKeys: Record<PublicField, string> = {
+  price: "showPricesPublic",
+  progress: "showProgressPublic",
+  dates: "showDatesPublic",
+};
+
+const overrideKeys: Record<PublicField, string> = {
+  price: "showPrice",
+  progress: "showProgress",
+  dates: "showDates",
+};
+
+const categoryKeys: Record<PublicItemKind, string> = {
+  phase: "showPhasesPublic",
+  task: "showTasksPublic",
+  idea: "showIdeasPublic",
+};
+
+export function categoryIsPublic(kind: PublicItemKind, settings: JsonRecord = {}): boolean {
+  return settings[categoryKeys[kind]] === undefined || publicBoolean(settings[categoryKeys[kind]]);
+}
+
+export function fieldIsPublic(field: PublicField, settings: JsonRecord = {}, override?: JsonRecord): boolean {
+  const value = override?.[overrideKeys[field]];
+  if (value !== undefined && value !== null) return publicBoolean(value);
+  const global = settings[globalKeys[field]];
+  return global === undefined || publicBoolean(global);
+}
+
+function omit(record: JsonRecord, fields: string[]): JsonRecord {
+  const projected = { ...record };
+  for (const field of fields) delete projected[field];
+  return projected;
+}
+
+const itemFields: Record<PublicItemKind, string[]> = {
+  phase: ["id", "projectId", "name", "description", "status", "progress", "estimatedCost", "actualCost", "order", "startDate", "endDate", "isPublic", "createdAt", "updatedAt"],
+  task: ["id", "projectId", "phaseId", "name", "description", "status", "progress", "startDate", "endDate", "dueDate", "completedAt", "beforePhotoUrl", "isPublic", "createdAt", "updatedAt"],
+  idea: ["id", "projectId", "taskId", "title", "description", "imageUrls", "status", "verified", "estimatedCost", "actualCost", "plannedDate", "reportedAt", "isPublic", "createdAt", "updatedAt"],
+};
+
+function pick(record: JsonRecord, fields: string[]): JsonRecord {
+  return Object.fromEntries(fields.filter(field => Object.hasOwn(record, field)).map(field => [field, record[field]]));
+}
+
+export function projectPublicItems(
+  kind: PublicItemKind,
+  rawItems: unknown,
+  rawSettings: unknown,
+  rawOverrides: unknown,
+): JsonRecord[] {
+  const settings = snapshotRecord(rawSettings);
+  if (!categoryIsPublic(kind, settings)) return [];
+  const overrideId = `${kind}Id`;
+  const overrides = snapshotArray(rawOverrides);
+
+  return snapshotArray(rawItems)
+    .filter(item => publicBoolean(item.isPublic))
+    .map(item => {
+      const override = overrides.find(candidate => candidate[overrideId] === item.id);
+      let projected = pick(item, itemFields[kind]);
+      if (!fieldIsPublic("price", settings, override)) projected = omit(projected, ["estimatedCost", "actualCost"]);
+      if (!fieldIsPublic("progress", settings, override)) projected = omit(projected, ["progress"]);
+      if (!fieldIsPublic("dates", settings, override)) projected = omit(projected, ["startDate", "endDate", "dueDate", "completedAt", "plannedDate", "reportedAt"]);
+      return projected;
+    });
+}
+
+export function projectPublicProject(rawProject: unknown): JsonRecord | null {
+  const project = snapshotRecord(rawProject);
+  if (!project.id || !publicBoolean(project.isPublic)) return null;
+  return {
+    id: project.id,
+    name: project.name,
+    description: project.description ?? null,
+  };
+}
+
+export function projectPublicSettings(rawSettings: unknown): JsonRecord {
+  const settings = snapshotRecord(rawSettings);
+  return {
+    showPricesPublic: settings.showPricesPublic === undefined ? true : publicBoolean(settings.showPricesPublic),
+    showProgressPublic: settings.showProgressPublic === undefined ? true : publicBoolean(settings.showProgressPublic),
+    showDatesPublic: settings.showDatesPublic === undefined ? true : publicBoolean(settings.showDatesPublic),
+    showPhasesPublic: settings.showPhasesPublic === undefined ? true : publicBoolean(settings.showPhasesPublic),
+    showTasksPublic: settings.showTasksPublic === undefined ? true : publicBoolean(settings.showTasksPublic),
+    showIdeasPublic: settings.showIdeasPublic === undefined ? true : publicBoolean(settings.showIdeasPublic),
+    showVendorsPublic: settings.showVendorsPublic === undefined ? false : publicBoolean(settings.showVendorsPublic),
+    showCostItemsPublic: settings.showCostItemsPublic === undefined ? false : publicBoolean(settings.showCostItemsPublic),
+    showFloorplanPublic: settings.showFloorplanPublic === undefined ? true : publicBoolean(settings.showFloorplanPublic),
+    showFooterPublic: settings.showFooterPublic === undefined ? true : publicBoolean(settings.showFooterPublic),
+    footerContactEmail: settings.footerContactEmail ?? null,
+    footerInstagramUrl: settings.footerInstagramUrl ?? null,
+    footerPinterestUrl: settings.footerPinterestUrl ?? null,
+  };
+}
+
+export function projectPublicCosts(
+  parentKind: "phase" | "task",
+  rawParents: unknown,
+  rawCosts: unknown,
+  rawSettings: unknown,
+  rawOverrides: unknown,
+): JsonRecord[] {
+  const settings = snapshotRecord(rawSettings);
+  if (!categoryIsPublic(parentKind, settings)) return [];
+  const parentIdKey = `${parentKind}Id`;
+  const overrides = snapshotArray(rawOverrides);
+  const shareableParentIds = new Set(snapshotArray(rawParents)
+    .filter(parent => publicBoolean(parent.isPublic))
+    .filter(parent => fieldIsPublic("price", settings, overrides.find(override => override[parentIdKey] === parent.id)))
+    .map(parent => parent.id));
+
+  return snapshotArray(rawCosts)
+    .filter(cost => shareableParentIds.has(cost[parentIdKey]))
+    .map(cost => parentKind === "phase"
+      ? ({ id: cost.id, phaseId: cost.phaseId, category: cost.category, description: cost.description ?? null, estimatedCost: cost.estimatedCost, actualCost: cost.actualCost })
+      : ({ id: cost.id, taskId: cost.taskId, description: cost.description ?? null, amount: cost.amount, paidDate: cost.paidDate ?? null }));
+}
+
+export function projectPublicFloorplanRooms(rawRooms: unknown, rawSettings: unknown, publicPhaseIds: Set<string>): JsonRecord[] {
+  const settings = snapshotRecord(rawSettings);
+  if (settings.showFloorplanPublic !== undefined && !publicBoolean(settings.showFloorplanPublic)) return [];
+  return snapshotArray(rawRooms)
+    .filter(room => !room.phaseId || publicPhaseIds.has(room.phaseId))
+    .map(room => ({ id: room.id, name: room.name, x: room.x, y: room.y, polygon: room.polygon ?? null, color: room.color ?? null, phaseId: room.phaseId ?? null }));
+}

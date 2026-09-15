@@ -160,6 +160,56 @@ afterAll(async () => {
 });
 
 describe("Better Auth email flow", () => {
+  it("serves public address cards without account or location metadata", async () => {
+    const response = await fetch(`${baseUrl}/api/public-addresses`);
+    expect(response.status).toBe(200);
+    const addresses = await response.json();
+    expect(addresses.length).toBeGreaterThan(0);
+    for (const address of addresses) {
+      expect(Object.keys(address).sort()).toEqual(["city", "country", "id", "name", "projects", "state", "street", "zipCode"]);
+      expect(address.projects.length).toBeGreaterThan(0);
+      for (const project of address.projects) {
+        expect(Object.keys(project).sort()).toEqual(["description", "highlights", "id", "imageUrl", "name"]);
+      }
+    }
+  });
+
+  it("serves showcase data through allowlisted published projections", async () => {
+    const addresses = await fetch(`${baseUrl}/api/public-addresses`).then(response => response.json());
+    const projectId = addresses[0].projects[0].id;
+    const [project, settings, rooms, phaseCosts, taskCosts] = await Promise.all([
+      fetch(`${baseUrl}/api/showcase/${projectId}`).then(response => response.json()),
+      fetch(`${baseUrl}/api/showcase/${projectId}/visibility-settings`).then(response => response.json()),
+      fetch(`${baseUrl}/api/showcase/${projectId}/floorplan-rooms`).then(response => response.json()),
+      fetch(`${baseUrl}/api/showcase/${projectId}/cost-items`).then(response => response.json()),
+      fetch(`${baseUrl}/api/showcase/${projectId}/task-costs`).then(response => response.json()),
+    ]);
+    expect(Object.keys(project).sort()).toEqual(["description", "id", "name"]);
+    expect(settings).not.toHaveProperty("projectId");
+    for (const room of rooms) {
+      expect(room).not.toHaveProperty("addressId");
+      expect(room).not.toHaveProperty("projectId");
+    }
+    for (const cost of [...phaseCosts, ...taskCosts]) {
+      expect(cost).not.toHaveProperty("receiptUrls");
+      expect(cost).not.toHaveProperty("vendorId");
+    }
+  });
+
+  it("does not expose mutable project data through unauthenticated editing APIs", async () => {
+    const addresses = await fetch(`${baseUrl}/api/public-addresses`).then(response => response.json());
+    const projectId = addresses[0].projects[0].id;
+    for (const path of [
+      `/api/projects/${projectId}`,
+      `/api/projects/${projectId}/phases`,
+      `/api/projects/${projectId}/tasks`,
+      `/api/projects/${projectId}/ideas`,
+      `/api/projects/${projectId}/budget-summary`,
+    ]) {
+      expect((await fetch(`${baseUrl}${path}`)).status).toBe(401);
+    }
+  });
+
   it("signs in with seeded demo credentials", async () => {
     cookieJar.clear();
 

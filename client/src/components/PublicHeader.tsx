@@ -1,9 +1,10 @@
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "./ThemeToggle";
-import { LogIn } from "lucide-react";
+import { LayoutDashboard, LogIn } from "lucide-react";
 import { useLocation } from "wouter";
 import { usePreviewMode } from "@/contexts/PreviewModeContext";
 import { RenoVoteBrand } from "./RenoVoteBrand";
+import { useAuth } from "@/hooks/useAuth";
 
 interface PublicHeaderProps {
   projectId?: string;
@@ -12,8 +13,13 @@ interface PublicHeaderProps {
 export function PublicHeader({ projectId }: PublicHeaderProps = {}) {
   const [, setLocation] = useLocation();
   const { inPreviewMode, embeddedPreview } = usePreviewMode();
+  const { user } = useAuth();
 
-  const handleLogin = () => {
+  const handleAccountAction = () => {
+    if (user) {
+      setLocation("/dashboard");
+      return;
+    }
     const params = new URLSearchParams();
     if (projectId) {
       params.set("projectId", projectId);
@@ -34,11 +40,11 @@ export function PublicHeader({ projectId }: PublicHeaderProps = {}) {
             variant="default" 
             size="sm" 
             className="px-4"
-            onClick={handleLogin}
+            onClick={handleAccountAction}
             data-testid="button-login"
           >
-            <LogIn className="h-4 w-4 mr-2" />
-            Sign in
+            {user ? <LayoutDashboard data-icon="inline-start" /> : <LogIn data-icon="inline-start" />}
+            {user ? "Go to dashboard" : "Sign in"}
           </Button>
         </div>
       </div>

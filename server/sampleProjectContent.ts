@@ -8,11 +8,12 @@ import {
   taskPhotos,
   taskCosts,
   ideas,
+  featuredItems,
   votes,
   vendors,
   ideaVendors,
 } from "@database/schema";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { SAMPLE_ASSETS, type SampleAssetKey } from "../sql/demo-assets";
 
 function resolveSampleAsset(key: SampleAssetKey): string {
@@ -51,42 +52,46 @@ export async function seedSampleProjectContent({
   const daysFromNow = (days: number) => {
     const date = new Date(now);
     date.setDate(date.getDate() + days);
-    return date;
+    // The shared pg-core timestamp mapper expects a timezone-free SQL timestamp.
+    // ISO strings containing `T`/`Z` become Invalid Date when read through the
+    // local libSQL adapter, which then strips them from published JSON snapshots.
+    const value = date.toISOString().replace("T", " ").replace("Z", "");
+    return sql`${value}`;
   };
 
   const samplePhases = [
     {
-      name: "Planning & Design",
-      description: "Define the vision, scope, and aesthetic direction of the renovation.",
+      name: "Demo & Prep",
+      description: "Protect the home, remove the old kitchen, and prepare clean working surfaces.",
+      status: "completed",
+      progress: 100,
+      estimatedCost: "18000",
+      order: 1,
+      startDaysFromNow: -100,
+      endDaysFromNow: -60,
+      isPublic: true,
+    },
+    {
+      name: "Rough-In",
+      description: "Complete framing adjustments and bring electrical and plumbing into their new positions.",
       status: "in_progress",
       progress: 55,
-      estimatedCost: "25000",
-      order: 1,
-      startDaysFromNow: -60,
-      endDaysFromNow: -10,
-      isPublic: true,
-    },
-    {
-      name: "Structural & Rough-In",
-      description: "Address framing, electrical, plumbing, and HVAC work before finishes.",
-      status: "in_progress",
-      progress: 35,
-      estimatedCost: "48000",
+      estimatedCost: "42000",
       order: 2,
-      startDaysFromNow: -14,
-      endDaysFromNow: 25,
+      startDaysFromNow: -59,
+      endDaysFromNow: 14,
       isPublic: true,
     },
     {
-      name: "Finishing & Styling",
-      description: "Install finishes, fixtures, and styling elements for the space.",
+      name: "Finish",
+      description: "Install cabinetry, tile, paint, fixtures, and the final details that make the space feel complete.",
       status: "pending",
       progress: 0,
-      estimatedCost: "32000",
+      estimatedCost: "38000",
       order: 3,
-      startDaysFromNow: 26,
-      endDaysFromNow: 60,
-      isPublic: false,
+      startDaysFromNow: 15,
+      endDaysFromNow: 75,
+      isPublic: true,
     },
   ];
 
@@ -121,21 +126,21 @@ export async function seedSampleProjectContent({
 
   const costItemSamples = [
     {
-      phaseName: "Planning & Design",
-      category: "Architectural Fees",
-      description: "Concept drawings and layout iterations",
-      estimatedCost: "12000",
-      actualCost: "9500",
+      phaseName: "Demo & Prep",
+      category: "Demolition",
+      description: "Protection, disposal, and selective demolition",
+      estimatedCost: "18000",
+      actualCost: "17250",
     },
     {
-      phaseName: "Structural & Rough-In",
+      phaseName: "Rough-In",
       category: "Electrical",
       description: "Upgrade wiring and add dedicated appliance circuits",
       estimatedCost: "8500",
       actualCost: "0",
     },
     {
-      phaseName: "Finishing & Styling",
+      phaseName: "Finish",
       category: "Cabinetry",
       description: "Custom built-ins and millwork",
       estimatedCost: "18000",
@@ -172,44 +177,40 @@ export async function seedSampleProjectContent({
 
   const taskSamples = [
     {
-      name: "Measure and Draft Layout",
-      description: "Capture existing conditions and draft the new floorplan in detail.",
-      status: "completed",
-      progress: 100,
-      phaseName: "Planning & Design",
-      startDaysFromNow: -58,
-      endDaysFromNow: -50,
-      isPublic: true,
+      name: "Protect Site and Remove Old Finishes",
+      description: "Protect adjacent rooms, disconnect fixtures, and complete selective demolition.",
+      status: "completed", progress: 100, phaseName: "Demo & Prep",
+      startDaysFromNow: -98, endDaysFromNow: -82, isPublic: true,
     },
     {
-      name: "Select Finish Materials",
-      description: "Source cabinetry, tile, and countertop samples for client approval.",
-      status: "in_progress",
-      progress: 60,
-      phaseName: "Planning & Design",
-      startDaysFromNow: -30,
-      endDaysFromNow: -5,
-      isPublic: true,
+      name: "Clear and Prepare the Kitchen",
+      description: "Remove debris, repair the subfloor, and leave the room ready for rough-in trades.",
+      status: "completed", progress: 100, phaseName: "Demo & Prep",
+      startDaysFromNow: -81, endDaysFromNow: -60, isPublic: true,
     },
     {
-      name: "Install Electrical Rough-In",
-      description: "Add recessed lighting and relocate appliance circuits as planned.",
-      status: "in_progress",
-      progress: 40,
-      phaseName: "Structural & Rough-In",
-      startDaysFromNow: -7,
-      endDaysFromNow: 7,
-      isPublic: false,
+      name: "Adjust Framing and Openings",
+      description: "Complete the new doorway framing and reinforce openings for the revised layout.",
+      status: "completed", progress: 100, phaseName: "Rough-In",
+      startDaysFromNow: -58, endDaysFromNow: -36, isPublic: true,
     },
     {
-      name: "Paint Accent Walls",
-      description: "Prime surfaces and apply the approved paint palette in key rooms.",
-      status: "pending",
-      progress: 0,
-      phaseName: "Finishing & Styling",
-      startDaysFromNow: 24,
-      endDaysFromNow: 35,
-      isPublic: true,
+      name: "Run Electrical and Plumbing",
+      description: "Relocate circuits and supply lines for the new appliance and fixture plan.",
+      status: "in_progress", progress: 55, phaseName: "Rough-In",
+      startDaysFromNow: -35, endDaysFromNow: 14, isPublic: true,
+    },
+    {
+      name: "Install Cabinetry and Tile",
+      description: "Install millwork, countertops, and the selected handmade backsplash tile.",
+      status: "pending", progress: 0, phaseName: "Finish",
+      startDaysFromNow: 15, endDaysFromNow: 48, isPublic: true,
+    },
+    {
+      name: "Paint, Fixtures, and Final Styling",
+      description: "Complete paint, lighting, plumbing trim, hardware, and final styling.",
+      status: "pending", progress: 0, phaseName: "Finish",
+      startDaysFromNow: 49, endDaysFromNow: 75, isPublic: true,
     },
   ];
 
@@ -251,7 +252,7 @@ export async function seedSampleProjectContent({
       x: "26.00",
       y: "18.00",
       color: "#fb923c",
-      phaseName: "Planning & Design",
+      phaseName: "Demo & Prep",
       polygon: [
         { x: 12, y: 10 },
         { x: 32, y: 10 },
@@ -264,7 +265,7 @@ export async function seedSampleProjectContent({
       x: "42.00",
       y: "24.00",
       color: "#60a5fa",
-      phaseName: "Structural & Rough-In",
+      phaseName: "Rough-In",
       polygon: [
         { x: 34, y: 12 },
         { x: 54, y: 12 },
@@ -277,7 +278,7 @@ export async function seedSampleProjectContent({
       x: "58.00",
       y: "16.00",
       color: "#34d399",
-      phaseName: "Finishing & Styling",
+      phaseName: "Finish",
       polygon: [
         { x: 56, y: 6 },
         { x: 70, y: 6 },
@@ -314,10 +315,12 @@ export async function seedSampleProjectContent({
     const taskRoomKeys = new Set<string>(existingTaskRoomsArr.map((entry: any) => `${entry.taskId}:${entry.roomId}`));
 
     const taskRoomSamples = [
-      { taskName: "Measure and Draft Layout", roomName: "Kitchen" },
-      { taskName: "Install Electrical Rough-In", roomName: "Living Room" },
-      { taskName: "Paint Accent Walls", roomName: "Primary Suite" },
-      { taskName: "Select Finish Materials", roomName: "Kitchen" },
+      { taskName: "Protect Site and Remove Old Finishes", roomName: "Kitchen" },
+      { taskName: "Clear and Prepare the Kitchen", roomName: "Kitchen" },
+      { taskName: "Adjust Framing and Openings", roomName: "Living Room" },
+      { taskName: "Run Electrical and Plumbing", roomName: "Kitchen" },
+      { taskName: "Install Cabinetry and Tile", roomName: "Kitchen" },
+      { taskName: "Paint, Fixtures, and Final Styling", roomName: "Primary Suite" },
     ];
 
     for (const sample of taskRoomSamples) {
@@ -336,14 +339,23 @@ export async function seedSampleProjectContent({
   }
 
   const taskPhotoSamples = [
+    { taskName: "Protect Site and Remove Old Finishes", photoUrl: resolveSampleAsset("ideaKitchen"), caption: "Original kitchen before selective demolition", order: 0 },
+    { taskName: "Clear and Prepare the Kitchen", photoUrl: resolveSampleAsset("taskLayoutSketch"), caption: "Room cleared and ready for structural preparation", order: 0 },
+    { taskName: "Adjust Framing and Openings", photoUrl: resolveSampleAsset("ideaLivingRoom"), caption: "Existing opening before framing adjustments", order: 0 },
     {
-      taskName: "Install Electrical Rough-In",
-      photoUrl: resolveSampleAsset("taskElectrical"),
-      caption: "Fresh wiring installed ahead of inspections",
-      order: 1,
+      taskName: "Run Electrical and Plumbing",
+      photoUrl: resolveSampleAsset("taskLayoutSketch"),
+      caption: "Open walls documented before new electrical and plumbing runs",
+      order: 0,
     },
     {
-      taskName: "Paint Accent Walls",
+      taskName: "Install Cabinetry and Tile",
+      photoUrl: resolveSampleAsset("taskElectrical"),
+      caption: "Prepared kitchen documented before cabinetry and tile installation",
+      order: 0,
+    },
+    {
+      taskName: "Paint, Fixtures, and Final Styling",
       photoUrl: resolveSampleAsset("taskLayoutSketch"),
       caption: "Color samples taped for final approval",
       order: 1,
@@ -430,7 +442,7 @@ export async function seedSampleProjectContent({
 
   const taskCostSamples = [
     {
-      taskName: "Install Electrical Rough-In",
+      taskName: "Run Electrical and Plumbing",
       amount: "4200",
       description: "Electrical materials and licensed labor",
       receiptUrls: [
@@ -440,12 +452,28 @@ export async function seedSampleProjectContent({
       paidDaysFromNow: -2,
     },
     {
-      taskName: "Select Finish Materials",
+      taskName: "Install Cabinetry and Tile",
       amount: "1800",
       description: "Tile, countertop, and hardware samples",
       receiptUrls: [] as string[],
       vendorName: "Demo Vendor",
       paidDaysFromNow: -14,
+    },
+    {
+      taskName: "Clear and Prepare the Kitchen",
+      amount: "950",
+      description: "Dust protection, disposal, and prep materials",
+      receiptUrls: [] as string[],
+      vendorName: "Demo Vendor",
+      paidDaysFromNow: -28,
+    },
+    {
+      taskName: "Adjust Framing and Openings",
+      amount: "1250",
+      description: "Framing lumber and structural hardware",
+      receiptUrls: [] as string[],
+      vendorName: "Demo Vendor",
+      paidDaysFromNow: -10,
     },
   ];
 
@@ -486,35 +514,44 @@ export async function seedSampleProjectContent({
 
   const ideaSamples = [
     {
-      title: "Open Shelving Concept",
-      description: "Replace upper cabinets with oak shelving and concealed lighting.",
-      status: "approved",
-      verified: true,
-      estimatedCost: "4500",
-      actualCost: "4200",
-      imageUrls: [
-        resolveSampleAsset("ideaKitchen"),
-      ],
-      taskName: "Select Finish Materials",
-      isPublic: true,
+      title: "Warm Oak Cabinet Finish",
+      description: "A natural oak finish that keeps the new cabinetry warm, durable, and visually quiet.",
+      status: "approved", verified: true, estimatedCost: "14500", actualCost: "0",
+      imageUrls: [resolveSampleAsset("ideaKitchen")],
+      taskName: "Install Cabinetry and Tile",
+      plannedDaysFromNow: 18, reportedDaysFromNow: -42, isPublic: true,
     },
     {
-      title: "Statement Lighting Plan",
-      description: "Introduce sculptural pendants and smart dimmers for mood control.",
-      status: "in_progress",
-      verified: false,
-      estimatedCost: "6800",
-      actualCost: "0",
-      imageUrls: [
-        resolveSampleAsset("ideaBacksplash"),
-      ],
-      taskName: "Install Electrical Rough-In",
-      isPublic: true,
+      title: "Handmade Backsplash Tile",
+      description: "Softly varied cream tile with warm grout for texture without overwhelming the kitchen.",
+      status: "in_progress", verified: true, estimatedCost: "3200", actualCost: "600",
+      imageUrls: [resolveSampleAsset("ideaBacksplash")],
+      taskName: "Install Cabinetry and Tile",
+      plannedDaysFromNow: 30, reportedDaysFromNow: -24, isPublic: true,
+    },
+    {
+      title: "Aged Brass Fixture Package",
+      description: "Coordinated lighting, cabinet hardware, and plumbing trim in a restrained aged-brass finish.",
+      status: "pending", verified: false, estimatedCost: "6800", actualCost: "0",
+      imageUrls: [resolveSampleAsset("ideaBathroom")],
+      taskName: "Paint, Fixtures, and Final Styling",
+      plannedDaysFromNow: 55, reportedDaysFromNow: -8, isPublic: true,
     },
   ];
 
   for (const sample of ideaSamples) {
-    if (ideaMap.has(sample.title)) continue;
+    const reportedAt = sample.reportedDate
+      ? sql`${sample.reportedDate.replace("T", " ").replace("Z", "")}`
+      : daysFromNow(sample.reportedDaysFromNow);
+    const existingIdeaId = ideaMap.get(sample.title);
+    if (existingIdeaId) {
+      // Keep an existing demo database useful after the seed evolves.
+      await db.update(ideas).set({
+        plannedDate: daysFromNow(sample.plannedDaysFromNow),
+        reportedAt,
+      }).where(eq(ideas.id, existingIdeaId));
+      continue;
+    }
     const ideaId = randomUUID();
     await db.insert(ideas).values({
       id: ideaId,
@@ -526,6 +563,8 @@ export async function seedSampleProjectContent({
       verified: sample.verified ? 1 : 0,
       estimatedCost: sample.estimatedCost,
       actualCost: sample.actualCost,
+      plannedDate: daysFromNow(sample.plannedDaysFromNow),
+      reportedAt,
       imageUrls: sample.imageUrls,
       isPublic: sample.isPublic ? 1 : 0,
       createdById: ownerUserId,
@@ -534,6 +573,65 @@ export async function seedSampleProjectContent({
   }
 
   const ideaIds = Array.from(ideaMap.values());
+
+  const featuredItemSamples = [
+    {
+      ideaTitle: "Warm Oak Cabinet Finish",
+      taskName: "Install Cabinetry and Tile",
+      name: "White Oak Finish Sample Kit",
+      description: "A set of natural white-oak finish samples used to compare tone and sheen before cabinet production.",
+      sourceUrl: "https://www.woodcraft.com/",
+      retailerName: "Woodcraft",
+      observedPrice: "34.99",
+      imageUrl: resolveSampleAsset("ideaKitchen"),
+    },
+    {
+      ideaTitle: "Handmade Backsplash Tile",
+      taskName: "Install Cabinetry and Tile",
+      name: "Handmade Cream Zellige Tile",
+      description: "A sample box of softly varied cream tile selected for the kitchen backsplash vote.",
+      sourceUrl: "https://www.tilebar.com/",
+      retailerName: "TileBar",
+      observedPrice: "12.95",
+      imageUrl: resolveSampleAsset("ideaBacksplash"),
+    },
+    {
+      ideaTitle: "Aged Brass Fixture Package",
+      taskName: "Paint, Fixtures, and Final Styling",
+      name: "Cordless Oscillating Multi-Tool Kit",
+      description: "A compact demo tool featured for trim cuts, fixture prep, and final punch-list work.",
+      sourceUrl: "https://www.dewalt.com/products/power-tools/oscillating-multi-tools",
+      retailerName: "DEWALT",
+      observedPrice: "149.00",
+      imageUrl: resolveSampleAsset("ideaBathroom"),
+    },
+  ];
+
+  if (ideaIds.length) {
+    const existingFeaturedItems = await db.select().from(featuredItems).where(inArray(featuredItems.ideaId, ideaIds));
+    const featuredKeys = new Set(existingFeaturedItems.map((item: any) => `${item.ideaId}:${item.name}`));
+    for (const sample of featuredItemSamples) {
+      const ideaId = ideaMap.get(sample.ideaTitle);
+      if (!ideaId) continue;
+      const key = `${ideaId}:${sample.name}`;
+      if (featuredKeys.has(key)) continue;
+      await db.insert(featuredItems).values({
+        id: randomUUID(),
+        ideaId,
+        taskId: taskMap.get(sample.taskName) ?? null,
+        sourceUrl: sample.sourceUrl,
+        name: sample.name,
+        description: sample.description,
+        imageUrl: sample.imageUrl,
+        retailerName: sample.retailerName,
+        observedPrice: sample.observedPrice,
+        currency: "USD",
+        isPublic: true,
+        scrapedAt: new Date(),
+      });
+      featuredKeys.add(key);
+    }
+  }
 
   // Votes
   if (ideaIds.length) {
@@ -544,9 +642,9 @@ export async function seedSampleProjectContent({
     const voteKeys = new Set<string>(existingVotesArr.map((vote: any) => `${vote.ideaId}:${vote.userId}`));
 
     const voteSamples = [
-      { ideaTitle: "Open Shelving Concept", userId: ownerUserId, value: 1 },
-      { ideaTitle: "Open Shelving Concept", userId: collaboratorId, value: 1 },
-      { ideaTitle: "Statement Lighting Plan", userId: collaboratorId, value: 1 },
+      { ideaTitle: "Warm Oak Cabinet Finish", userId: ownerUserId, value: 1 },
+      { ideaTitle: "Warm Oak Cabinet Finish", userId: collaboratorId, value: 1 },
+      { ideaTitle: "Handmade Backsplash Tile", userId: collaboratorId, value: 1 },
     ];
 
     for (const sample of voteSamples) {

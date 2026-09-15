@@ -14,6 +14,7 @@ import {
   type ProjectVisibilitySettings,
   type PublishedVersion,
   type Task,
+  type TaskVisibilityOverride,
   type TaskCost,
   type TaskPhoto,
   type TaskRoom,
@@ -69,6 +70,7 @@ interface MutableTestData {
   floorplanAssets: FloorplanAsset[];
   visibilitySettings: ProjectVisibilitySettings[];
   phaseOverrides: PhaseVisibilityOverride[];
+  taskOverrides: TaskVisibilityOverride[];
   ideaOverrides: IdeaVisibilityOverride[];
   publishedVersions: PublishedVersion[];
   draftSnapshots: DraftSnapshot[];
@@ -593,6 +595,10 @@ const sampleVisibilitySettings: ProjectVisibilitySettings[] = [
     showPricesPublic: true,
     showProgressPublic: true,
     showDatesPublic: true,
+    showPhasesPublic: true,
+    showTasksPublic: true,
+    showIdeasPublic: true,
+    showFloorplanPublic: true,
     showFooterPublic: true,
     footerContactEmail: "hello@renovote.app",
     footerInstagramUrl: null,
@@ -704,6 +710,10 @@ const samplePublishedVersions: PublishedVersion[] = [
     phaseOverrides: samplePhaseOverrides,
     taskOverrides: [],
     ideaOverrides: sampleIdeaOverrides,
+    projectSnapshot: sampleProjects[0],
+    costItems: sampleCostItems,
+    taskCosts: sampleTaskCosts,
+    floorplanRooms: sampleFloorplanRooms,
     publishedBy: demoUser.id,
     description: "Initial public share of the heritage loft renovation.",
     createdAt: daysFrom(baseDate, -1),
@@ -759,6 +769,7 @@ const initialState: MutableTestData = {
   floorplanAssets: sampleFloorplanAssets,
   visibilitySettings: sampleVisibilitySettings,
   phaseOverrides: samplePhaseOverrides,
+  taskOverrides: [],
   ideaOverrides: sampleIdeaOverrides,
   publishedVersions: samplePublishedVersions,
   draftSnapshots: sampleDraftSnapshots,
@@ -777,6 +788,10 @@ function ensureVisibilitySettings(projectId: string): ProjectVisibilitySettings 
       showPricesPublic: true,
       showProgressPublic: true,
       showDatesPublic: true,
+      showPhasesPublic: true,
+      showTasksPublic: true,
+      showIdeasPublic: true,
+      showFloorplanPublic: true,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     } as ProjectVisibilitySettings;
@@ -1678,6 +1693,26 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       return jsonResponse(serialize(task));
     }
 
+    if (method === "PATCH" && pathname === `/api/tasks/${taskId}/visibility`) {
+      task.isPublic = Boolean((payload as any)?.isPublic);
+      return jsonResponse(serialize(task));
+    }
+
+    if (pathname.endsWith("/visibility-override")) {
+      const existing = mutableState.taskOverrides.find((override) => override.taskId === taskId) ?? null;
+      if (method === "GET") return jsonResponse(serialize(existing));
+      if (method === "PUT") {
+        const body = (payload ?? {}) as Record<string, any>;
+        if (existing) Object.assign(existing, body);
+        else mutableState.taskOverrides.push({ id: generateId("task-override"), taskId, showPrice: null, showProgress: null, showDates: null, ...body } as any);
+        return jsonResponse(serialize(mutableState.taskOverrides.find((override) => override.taskId === taskId)));
+      }
+      if (method === "DELETE") {
+        mutableState.taskOverrides = mutableState.taskOverrides.filter((override) => override.taskId !== taskId);
+        return noContentResponse();
+      }
+    }
+
     if (method === "GET" && pathname.endsWith("/rooms")) {
       const rooms = mutableState.taskRooms
         .filter((assignment) => assignment.taskId === taskId)
@@ -1745,6 +1780,37 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       const override = mutableState.ideaOverrides.find((o) => o.ideaId === ideaId) ?? null;
       return jsonResponse(serialize(override));
     }
+  }
+
+  if (method === "GET" && pathname === "/api/public-addresses") {
+    const groups = new Map<string, { id: string; name: string | null; street: string | null; city: string | null; state: string | null; zipCode: string | null; country: string | null; projects: Array<{ id: string; name: string; description: string | null; imageUrl: string | null; highlights: Array<{ key: string; label: string; value: string }> }> }>();
+    for (const project of mutableState.publicProjects) {
+      const source = mutableState.projects.find(item => item.id === project.id);
+      const address = mutableState.addresses.find(item => item.id === source?.addressId);
+      if (!source?.addressId || !source.isPublic || !address?.isPublic) continue;
+      const group = groups.get(source.addressId) ?? {
+        id: source.addressId,
+        name: address.showNamePublic === false ? null : address.name,
+        street: address.showStreetPublic ? address.street : null,
+        city: address.showCityPublic === false ? null : address.city,
+        state: address.showStatePublic === false ? null : address.state,
+        zipCode: address.showZipCodePublic ? address.zipCode : null,
+        country: address.showCountryPublic ? address.country : null,
+        projects: [],
+      };
+      const imageUrl = mutableState.ideas.find(idea => idea.projectId === project.id && idea.isPublic && idea.imageUrls?.length)?.imageUrls?.[0] ?? null;
+      const phaseCount = mutableState.phases.filter(item => item.projectId === project.id && item.isPublic).length;
+      const taskCount = mutableState.tasks.filter(item => item.projectId === project.id && item.isPublic).length;
+      const ideaCount = mutableState.ideas.filter(item => item.projectId === project.id && item.isPublic).length;
+      const highlights = [
+        phaseCount ? { key: "phases", label: phaseCount === 1 ? "Phase" : "Phases", value: String(phaseCount) } : null,
+        taskCount ? { key: "tasks", label: taskCount === 1 ? "Task" : "Tasks", value: String(taskCount) } : null,
+        ideaCount ? { key: "ideas", label: ideaCount === 1 ? "Idea" : "Ideas", value: String(ideaCount) } : null,
+      ].filter((item): item is NonNullable<typeof item> => item !== null);
+      group.projects.push({ id: project.id, name: project.name, description: project.description, imageUrl, highlights });
+      groups.set(source.addressId, group);
+    }
+    return jsonResponse(serialize([...groups.values()]));
   }
 
   if (method === "GET" && pathname === "/api/public-projects") {

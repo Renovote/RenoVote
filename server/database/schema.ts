@@ -64,6 +64,12 @@ export const addresses = pgTable("addresses", {
   country: varchar("country", { length: 100 }).notNull().default("United States"),
   isDefault: boolean("is_default").notNull().default(false),
   isPublic: boolean("is_public").notNull().default(false),
+  showNamePublic: boolean("show_name_public").notNull().default(true),
+  showStreetPublic: boolean("show_street_public").notNull().default(false),
+  showCityPublic: boolean("show_city_public").notNull().default(true),
+  showStatePublic: boolean("show_state_public").notNull().default(true),
+  showZipCodePublic: boolean("show_zip_code_public").notNull().default(false),
+  showCountryPublic: boolean("show_country_public").notNull().default(false),
   floorplanUrl: text("floorplan_url"),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
@@ -372,6 +378,8 @@ export const ideas = pgTable("ideas", {
   verified: boolean("verified").notNull().default(false),
   estimatedCost: decimal("estimated_cost", { precision: 12, scale: 2 }).default("0"),
   actualCost: decimal("actual_cost", { precision: 12, scale: 2 }),
+  plannedDate: timestamp("planned_date"),
+  reportedAt: timestamp("reported_at"),
   isPublic: boolean("is_public").notNull().default(false),
   createdById: varchar("created_by_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
@@ -386,6 +394,36 @@ export const insertIdeaSchema = createInsertSchema(ideas).omit({
 
 export type InsertIdea = z.infer<typeof insertIdeaSchema>;
 export type Idea = typeof ideas.$inferSelect;
+
+// Products or materials featured by an idea. These are references for voting
+// and planning; observed prices never contribute to the project budget.
+export const featuredItems = pgTable("featured_items", {
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
+  ideaId: varchar("idea_id").notNull().references(() => ideas.id, { onDelete: "cascade" }),
+  taskId: varchar("task_id").references(() => tasks.id, { onDelete: "set null" }),
+  sourceUrl: text("source_url"),
+  name: varchar("name", { length: 255 }).notNull(),
+  description: text("description"),
+  imageUrl: text("image_url"),
+  retailerName: varchar("retailer_name", { length: 255 }),
+  observedPrice: decimal("observed_price", { precision: 12, scale: 2 }),
+  currency: varchar("currency", { length: 3 }).notNull().default("USD"),
+  isPublic: boolean("is_public").notNull().default(false),
+  scrapedAt: timestamp("scraped_at"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const insertFeaturedItemSchema = createInsertSchema(featuredItems).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  scrapedAt: z.coerce.date().optional().nullable(),
+});
+
+export type InsertFeaturedItem = z.infer<typeof insertFeaturedItemSchema>;
+export type FeaturedItem = typeof featuredItems.$inferSelect;
 
 // Votes
 export const votes = pgTable("votes", {
@@ -497,6 +535,12 @@ export const projectVisibilitySettings = pgTable("project_visibility_settings", 
   showPricesPublic: boolean("show_prices_public").notNull().default(true),
   showProgressPublic: boolean("show_progress_public").notNull().default(true),
   showDatesPublic: boolean("show_dates_public").notNull().default(true),
+  showPhasesPublic: boolean("show_phases_public").notNull().default(true),
+  showTasksPublic: boolean("show_tasks_public").notNull().default(true),
+  showIdeasPublic: boolean("show_ideas_public").notNull().default(true),
+  showVendorsPublic: boolean("show_vendors_public").notNull().default(false),
+  showCostItemsPublic: boolean("show_cost_items_public").notNull().default(false),
+  showFloorplanPublic: boolean("show_floorplan_public").notNull().default(true),
   showFooterPublic: boolean("show_footer_public").notNull().default(true),
   footerContactEmail: varchar("footer_contact_email", { length: 255 }),
   footerInstagramUrl: varchar("footer_instagram_url", { length: 500 }),
@@ -559,6 +603,7 @@ export const ideaVisibilityOverrides = pgTable("idea_visibility_overrides", {
   id: varchar("id").$defaultFn(generateId).primaryKey(),
   ideaId: varchar("idea_id").notNull().unique().references(() => ideas.id, { onDelete: "cascade" }),
   showPrice: boolean("show_price"),
+  showDates: boolean("show_dates"),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 });
@@ -587,6 +632,11 @@ export const publishedVersions = pgTable("published_versions", {
   phaseOverrides: jsonb("phase_overrides").notNull(),
   taskOverrides: jsonb("task_overrides").notNull(),
   ideaOverrides: jsonb("idea_overrides").notNull(),
+  projectSnapshot: jsonb("project_snapshot").notNull().default({}),
+  costItems: jsonb("cost_items").notNull().default([]),
+  taskCosts: jsonb("task_costs").notNull().default([]),
+  featuredItems: jsonb("featured_items").notNull().default([]),
+  floorplanRooms: jsonb("floorplan_rooms").notNull().default([]),
   publishedBy: varchar("published_by").notNull().references(() => users.id, { onDelete: "cascade" }),
   description: text("description"),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),

@@ -85,6 +85,7 @@ function PreviewHeaderControls() {
   const [publishDialogOpen, setPublishDialogOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [projectsManagementOpen, setProjectsManagementOpen] = useState(false);
+  const [propertiesDirty, setPropertiesDirty] = useState(false);
   const { currentAddressId } = useAddress();
   const { currentProject } = useProject();
   
@@ -92,6 +93,18 @@ function PreviewHeaderControls() {
     queryKey: ["/api/projects", currentProject?.id, "visibility-settings"],
     enabled: !!currentProject,
   });
+  const { data: changesSummary, isLoading: changesLoading } = useQuery<{ totalChanges: number }>({
+    queryKey: ["/api/projects", currentProject?.id, "changes-summary"],
+    enabled: !!currentProject,
+  });
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const detail = (event as CustomEvent<{ dirty?: boolean } | boolean>).detail;
+      setPropertiesDirty(typeof detail === "boolean" ? detail : detail?.dirty === true);
+    };
+    window.addEventListener("renovote:showcase-dirty", handler);
+    return () => window.removeEventListener("renovote:showcase-dirty", handler);
+  }, []);
 
   if (!currentProject) return null;
 
@@ -150,6 +163,7 @@ function PreviewHeaderControls() {
       <Button 
         variant="default"
         onClick={() => setPublishDialogOpen(true)}
+        disabled={changesLoading || (!propertiesDirty && (changesSummary?.totalChanges ?? 0) === 0)}
         data-testid="button-publish-header"
       >
         <Upload className="h-4 w-4 mr-2" />

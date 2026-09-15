@@ -68,6 +68,12 @@ CREATE TABLE IF NOT EXISTS addresses (
   country TEXT NOT NULL DEFAULT 'United States',
   is_default INTEGER NOT NULL DEFAULT 0,
   is_public INTEGER NOT NULL DEFAULT 0,
+  show_name_public INTEGER NOT NULL DEFAULT 1,
+  show_street_public INTEGER NOT NULL DEFAULT 0,
+  show_city_public INTEGER NOT NULL DEFAULT 1,
+  show_state_public INTEGER NOT NULL DEFAULT 1,
+  show_zip_code_public INTEGER NOT NULL DEFAULT 0,
+  show_country_public INTEGER NOT NULL DEFAULT 0,
   floorplan_url TEXT,
   created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
@@ -271,6 +277,8 @@ CREATE TABLE IF NOT EXISTS ideas (
   image_urls TEXT,
   estimated_cost REAL NOT NULL DEFAULT 0,
   actual_cost REAL DEFAULT 0,
+  planned_date TEXT,
+  reported_at TEXT,
   created_by_id TEXT NOT NULL,
   verified INTEGER NOT NULL DEFAULT 0,
   is_public INTEGER NOT NULL DEFAULT 0,
@@ -282,6 +290,27 @@ CREATE TABLE IF NOT EXISTS ideas (
 );
 CREATE INDEX IF NOT EXISTS idx_ideas_project_id ON ideas(project_id);
 CREATE INDEX IF NOT EXISTS idx_ideas_task_id ON ideas(task_id);
+
+CREATE TABLE IF NOT EXISTS featured_items (
+  id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+  idea_id TEXT NOT NULL,
+  task_id TEXT,
+  source_url TEXT,
+  name TEXT NOT NULL,
+  description TEXT,
+  image_url TEXT,
+  retailer_name TEXT,
+  observed_price REAL,
+  currency TEXT NOT NULL DEFAULT 'USD',
+  is_public INTEGER NOT NULL DEFAULT 0,
+  scraped_at TEXT,
+  created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+  updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+  FOREIGN KEY (idea_id) REFERENCES ideas(id) ON DELETE CASCADE,
+  FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_featured_items_idea_id ON featured_items(idea_id);
+CREATE INDEX IF NOT EXISTS idx_featured_items_task_id ON featured_items(task_id);
 
 CREATE TABLE IF NOT EXISTS votes (
   id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
@@ -314,6 +343,12 @@ CREATE TABLE IF NOT EXISTS project_visibility_settings (
   show_prices_public INTEGER NOT NULL DEFAULT 1,
   show_progress_public INTEGER NOT NULL DEFAULT 1,
   show_dates_public INTEGER NOT NULL DEFAULT 1,
+  show_phases_public INTEGER NOT NULL DEFAULT 1,
+  show_tasks_public INTEGER NOT NULL DEFAULT 1,
+  show_ideas_public INTEGER NOT NULL DEFAULT 1,
+  show_vendors_public INTEGER NOT NULL DEFAULT 0,
+  show_cost_items_public INTEGER NOT NULL DEFAULT 0,
+  show_floorplan_public INTEGER NOT NULL DEFAULT 1,
   show_footer_public INTEGER NOT NULL DEFAULT 1,
   footer_contact_email TEXT,
   footer_instagram_url TEXT,
@@ -349,6 +384,7 @@ CREATE TABLE IF NOT EXISTS idea_visibility_overrides (
   id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
   idea_id TEXT NOT NULL UNIQUE,
   show_price INTEGER,
+  show_dates INTEGER,
   created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   FOREIGN KEY (idea_id) REFERENCES ideas(id) ON DELETE CASCADE
@@ -362,6 +398,11 @@ CREATE TABLE IF NOT EXISTS published_versions (
   phase_overrides TEXT,
   task_overrides TEXT,
   idea_overrides TEXT,
+  project_snapshot TEXT NOT NULL DEFAULT '{}',
+  cost_items TEXT NOT NULL DEFAULT '[]',
+  task_costs TEXT NOT NULL DEFAULT '[]',
+  featured_items TEXT NOT NULL DEFAULT '[]',
+  floorplan_rooms TEXT NOT NULL DEFAULT '[]',
   published_by TEXT NOT NULL,
   version_number INTEGER NOT NULL DEFAULT 1,
   created_at TEXT DEFAULT (CURRENT_TIMESTAMP),

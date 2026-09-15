@@ -119,8 +119,7 @@ describe("App route smoke tests", () => {
     await renderApp({ route: "/showcase/proj-heritage-kitchen", authenticated: false });
     expect(window.location.pathname).toBe("/showcase/proj-heritage-kitchen");
     expect((await screen.findAllByText("Historic Loft Kitchen")).length).toBeGreaterThan(0);
-    const showcasePhases = await screen.findAllByText("Planning & Design");
-    expect(showcasePhases.length).toBeGreaterThan(0);
+    expect(await screen.findByRole("heading", { name: "Explore by Room" })).toBeInTheDocument();
   });
 
   test("renders the showcase route in owner preview mode", async () => {

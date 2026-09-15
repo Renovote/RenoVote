@@ -13,6 +13,7 @@ import {
   ideaVendors,
   votes,
   ideas,
+  featuredItems,
   taskCosts,
   taskPhotos,
   taskRooms,
@@ -29,12 +30,14 @@ import {
 import { db } from "../server/db";
 import { auth } from "../server/auth";
 import { seedSampleAssets } from "./seed-assets";
+import { SAMPLE_ASSETS } from "./demo-assets";
 import { seedSampleProjectContent } from "../server/sampleProjectContent";
 import { buildAddressScope, buildProjectScope } from "../server/rbac";
 
 export async function wipeSeedData() {
   const tables = [
     ideaVendors,
+    featuredItems,
     projectInvitations,
     publishedVersions,
     draftSnapshots,
@@ -204,7 +207,7 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
 
   let addressId = existingAddress?.id ?? randomUUID();
 
-  const demoFloorplanUrl = "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1200&q=80";
+  const demoFloorplanUrl = `/assets/${SAMPLE_ASSETS.floorplanBlueprint.objectKey}`;
 
   if (!existingAddress) {
     await (db as any).insert(addresses).values({
@@ -217,16 +220,16 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
       zipCode: "94016",
       country: "United States",
       isDefault: true,
-      isPublic: false,
+      isPublic: true,
       floorplanUrl: demoFloorplanUrl,
     });
     console.log("Seeded default address for demo user.");
   } else {
     addressId = existingAddress.id;
-    if (!existingAddress.floorplanUrl) {
+    if (!existingAddress.floorplanUrl || !existingAddress.isPublic) {
       await (db as any)
         .update(addresses)
-        .set({ floorplanUrl: demoFloorplanUrl, updatedAt: new Date() })
+        .set({ floorplanUrl: demoFloorplanUrl, isPublic: true, updatedAt: new Date() })
         .where(eq(addresses.id, addressId));
     }
   }
@@ -351,6 +354,26 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
     collaboratorUserId,
   });
 
+  // The local demo exercises the optional public showcase paths.
+  const demoVisibility = await (db as any)
+    .select()
+    .from(projectVisibilitySettings)
+    .where(eq(projectVisibilitySettings.projectId, projectId));
+  if (demoVisibility[0]) {
+    await (db as any)
+      .update(projectVisibilitySettings)
+      .set({ showVendorsPublic: true, showCostItemsPublic: true, updatedAt: new Date() })
+      .where(eq(projectVisibilitySettings.projectId, projectId));
+  } else {
+    await (db as any).insert(projectVisibilitySettings).values({
+      id: randomUUID(), projectId, defaultNewItemsPublic: false,
+      showPricesPublic: true, showProgressPublic: true, showDatesPublic: true,
+      showPhasesPublic: true, showTasksPublic: true, showIdeasPublic: true,
+      showVendorsPublic: true, showCostItemsPublic: true, showFloorplanPublic: true,
+      showFooterPublic: true,
+    });
+  }
+
   // A public flag alone is not enough for the public showcase. The public
   // routes intentionally serve the latest published snapshot, so make the
   // local sample project immediately explorable after a fresh seed.
@@ -362,6 +385,13 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
     const seededPhases = await (db as any).select().from(phases).where(eq(phases.projectId, projectId));
     const seededTasks = await (db as any).select().from(tasks).where(eq(tasks.projectId, projectId));
     const seededIdeas = await (db as any).select().from(ideas).where(eq(ideas.projectId, projectId));
+    const seededFeaturedItems = (await Promise.all(seededIdeas.map((idea: any) => (db as any).select().from(featuredItems).where(eq(featuredItems.ideaId, idea.id))))).flat();
+    const seededProject = (await (db as any).select().from(projects).where(eq(projects.id, projectId)))[0];
+    const seededCostItems = (await Promise.all(seededPhases.map((phase: any) => (db as any).select().from(costItems).where(eq(costItems.phaseId, phase.id))))).flat();
+    const seededTaskCosts = (await Promise.all(seededTasks.map((task: any) => (db as any).select().from(taskCosts).where(eq(taskCosts.taskId, task.id))))).flat();
+    const seededTaskPhotoGroups = await Promise.all(seededTasks.map((task: any) => (db as any).select().from(taskPhotos).where(eq(taskPhotos.taskId, task.id)).orderBy(taskPhotos.order)));
+    const seededTasksWithBeforePhotos = seededTasks.map((task: any, index: number) => ({ ...task, beforePhotoUrl: seededTaskPhotoGroups[index]?.[0]?.photoUrl ?? null }));
+    const seededRooms = await (db as any).select().from(floorplanRooms).where(eq(floorplanRooms.addressId, addressId));
     const visibilitySettings = await (db as any)
       .select()
       .from(projectVisibilitySettings)
@@ -375,15 +405,52 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
       label: "Initial local demo",
       description: "Initial public share of the local renovation demo.",
       phases: seededPhases,
-      tasks: seededTasks,
+      tasks: seededTasksWithBeforePhotos,
       ideas: seededIdeas,
       visibilitySettings: visibilitySettings[0] ?? {},
       phaseOverrides: [],
       taskOverrides: [],
       ideaOverrides: [],
+      projectSnapshot: seededProject,
+      costItems: seededCostItems,
+      taskCosts: seededTaskCosts,
+      featuredItems: seededFeaturedItems,
+      floorplanRooms: seededRooms,
       publishedBy: defaultUserId,
     });
     console.log("Seeded initial public snapshot for sample project.");
+  } else {
+    // Keep an existing local demo snapshot aligned with the seeded optional
+    // sharing settings. Public showcase routes intentionally read this
+    // snapshot rather than the draft settings row.
+    const latestPublished = existingPublished.find((version: any) => version.isLatestPublished);
+    const currentVisibility = (await (db as any)
+      .select()
+      .from(projectVisibilitySettings)
+      .where(eq(projectVisibilitySettings.projectId, projectId)))[0];
+    if (latestPublished && currentVisibility) {
+      const currentPhases = await (db as any).select().from(phases).where(eq(phases.projectId, projectId));
+      const currentTasks = await (db as any).select().from(tasks).where(eq(tasks.projectId, projectId));
+      const currentCostItems = (await Promise.all(currentPhases.map((phase: any) =>
+        (db as any).select().from(costItems).where(eq(costItems.phaseId, phase.id))))).flat();
+      const currentTaskCosts = (await Promise.all(currentTasks.map((task: any) =>
+        (db as any).select().from(taskCosts).where(eq(taskCosts.taskId, task.id))))).flat();
+      const currentIdeas = await (db as any).select().from(ideas).where(eq(ideas.projectId, projectId));
+      const currentFeaturedItems = (await Promise.all(currentIdeas.map((idea: any) =>
+        (db as any).select().from(featuredItems).where(eq(featuredItems.ideaId, idea.id))))).flat();
+      await (db as any)
+        .update(publishedVersions)
+        .set({
+          visibilitySettings: currentVisibility,
+          phases: currentPhases,
+          tasks: currentTasks,
+          costItems: currentCostItems,
+          taskCosts: currentTaskCosts,
+          featuredItems: currentFeaturedItems,
+        })
+        .where(eq(publishedVersions.id, latestPublished.id));
+      console.log("Updated public demo snapshot visibility settings.");
+    }
   }
 
   // Seed a pending project invitation

@@ -53,6 +53,7 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
   const [scrapedImageUrls, setScrapedImageUrls] = useState<string[]>([]);
   const [urlToScrape, setUrlToScrape] = useState("");
   const [isScrapingUrl, setIsScrapingUrl] = useState(false);
+  const [scrapedFeaturedItem, setScrapedFeaturedItem] = useState<{ sourceUrl: string; name: string; description?: string; imageUrl?: string; retailerName?: string; observedPrice?: string; currency?: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
@@ -91,8 +92,17 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
       if (!response.ok) throw new Error("Failed to create idea");
       return response.json();
     },
-    onSuccess: () => {
+    onSuccess: async (idea) => {
+      if (scrapedFeaturedItem) {
+        await fetch(`/api/ideas/${idea.id}/featured-items`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...scrapedFeaturedItem, taskId: formData.taskId || null, isPublic: formData.isPublic, scrapedAt: new Date().toISOString() }),
+        });
+      }
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "ideas"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "featured-items"] });
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "changes-summary"] });
       toast({
         title: "Idea created",
@@ -113,6 +123,7 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
       setImages([]);
       setScrapedImageUrls([]);
       setUrlToScrape("");
+      setScrapedFeaturedItem(null);
     },
     onError: () => {
       toast({
@@ -158,6 +169,15 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
       if (data.imageUrl) {
         setScrapedImageUrls(prev => [...prev, data.imageUrl]);
       }
+      setScrapedFeaturedItem({
+        sourceUrl: urlToScrape,
+        name: data.title || "Featured product",
+        description: data.description || undefined,
+        imageUrl: data.imageUrl || undefined,
+        retailerName: data.retailerName || undefined,
+        observedPrice: data.price || undefined,
+        currency: data.currency || "USD",
+      });
 
       toast({
         title: "URL scraped successfully",
@@ -344,7 +364,7 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
                   </Button>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Paste a URL to automatically extract title, description, and image
+                  Paste a product URL to create a featured item and prefill the idea
                 </p>
               </div>
 

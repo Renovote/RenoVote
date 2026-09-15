@@ -21,6 +21,12 @@ export function SettingsPanel({ projectId, visibilitySettings }: SettingsPanelPr
     showPricesPublic: true,
     showProgressPublic: true,
     showDatesPublic: true,
+    showPhasesPublic: true,
+    showTasksPublic: true,
+    showIdeasPublic: true,
+    showVendorsPublic: false,
+    showCostItemsPublic: false,
+    showFloorplanPublic: true,
     showFooterPublic: true,
     footerContactEmail: "",
     footerInstagramUrl: "",
@@ -34,6 +40,12 @@ export function SettingsPanel({ projectId, visibilitySettings }: SettingsPanelPr
         showPricesPublic: visibilitySettings.showPricesPublic,
         showProgressPublic: visibilitySettings.showProgressPublic,
         showDatesPublic: visibilitySettings.showDatesPublic,
+        showPhasesPublic: visibilitySettings.showPhasesPublic ?? true,
+        showTasksPublic: visibilitySettings.showTasksPublic ?? true,
+        showIdeasPublic: visibilitySettings.showIdeasPublic ?? true,
+        showVendorsPublic: visibilitySettings.showVendorsPublic ?? false,
+        showCostItemsPublic: visibilitySettings.showCostItemsPublic ?? false,
+        showFloorplanPublic: visibilitySettings.showFloorplanPublic ?? true,
         showFooterPublic: visibilitySettings.showFooterPublic ?? true,
         footerContactEmail: visibilitySettings.footerContactEmail ?? "",
         footerInstagramUrl: visibilitySettings.footerInstagramUrl ?? "",
@@ -54,6 +66,9 @@ export function SettingsPanel({ projectId, visibilitySettings }: SettingsPanelPr
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: ["/api/projects", projectId, "visibility-settings"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["/api/projects", projectId, "changes-summary"],
       });
       toast({
         title: "Settings saved",
@@ -118,6 +133,44 @@ export function SettingsPanel({ projectId, visibilitySettings }: SettingsPanelPr
 
         <div className="space-y-4">
           <h4 className="text-sm font-medium">Visibility Controls</h4>
+
+          <div className="flex items-center justify-between">
+            <Label htmlFor="show-phases" className="flex-1">Show public phases</Label>
+            <Switch id="show-phases" checked={settings.showPhasesPublic} onCheckedChange={() => handleToggle("showPhasesPublic")} />
+          </div>
+
+          <div className="flex items-center justify-between">
+            <Label htmlFor="show-tasks" className="flex-1">Show public tasks</Label>
+            <Switch id="show-tasks" checked={settings.showTasksPublic} onCheckedChange={() => handleToggle("showTasksPublic")} />
+          </div>
+
+          <div className="flex items-center justify-between">
+            <Label htmlFor="show-ideas" className="flex-1">Show public ideas</Label>
+            <Switch id="show-ideas" checked={settings.showIdeasPublic} onCheckedChange={() => handleToggle("showIdeasPublic")} />
+          </div>
+
+          <div className="flex items-center justify-between">
+            <Label htmlFor="show-vendors" className="flex-1">
+              <div>Show public vendors</div>
+              <div className="text-sm font-normal text-muted-foreground">Share vendor names and contact details</div>
+            </Label>
+            <Switch id="show-vendors" checked={settings.showVendorsPublic} onCheckedChange={() => handleToggle("showVendorsPublic")} />
+          </div>
+
+          <div className="flex items-center justify-between">
+            <Label htmlFor="show-floorplan" className="flex-1">Show public floorplan</Label>
+            <Switch id="show-floorplan" checked={settings.showFloorplanPublic} onCheckedChange={() => handleToggle("showFloorplanPublic")} />
+          </div>
+
+          <div className="flex items-center justify-between">
+            <Label htmlFor="show-cost-items" className="flex-1">
+              <div>Show public cost items</div>
+              <div className="text-sm font-normal text-muted-foreground">Share the phase and task cost breakdown</div>
+            </Label>
+            <Switch id="show-cost-items" checked={settings.showCostItemsPublic} onCheckedChange={() => handleToggle("showCostItemsPublic")} />
+          </div>
+
+          <Separator />
           
           <div className="flex items-center justify-between">
             <Label htmlFor="show-prices" className="flex-1">

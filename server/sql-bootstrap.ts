@@ -434,16 +434,44 @@ async function applySchema() {
     "ALTER TABLE project_members ADD COLUMN scope TEXT",
     "ALTER TABLE project_invitations ADD COLUMN scope TEXT",
     "ALTER TABLE addresses ADD COLUMN floorplan_url TEXT",
+    "ALTER TABLE addresses ADD COLUMN show_name_public INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE addresses ADD COLUMN show_street_public INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE addresses ADD COLUMN show_city_public INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE addresses ADD COLUMN show_state_public INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE addresses ADD COLUMN show_zip_code_public INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE addresses ADD COLUMN show_country_public INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE projects ADD COLUMN use_address_floorplan INTEGER NOT NULL DEFAULT 1",
     "ALTER TABLE projects ADD COLUMN is_default INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE project_visibility_settings ADD COLUMN show_footer_public INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE project_visibility_settings ADD COLUMN show_phases_public INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE project_visibility_settings ADD COLUMN show_tasks_public INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE project_visibility_settings ADD COLUMN show_ideas_public INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE project_visibility_settings ADD COLUMN show_vendors_public INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE project_visibility_settings ADD COLUMN show_cost_items_public INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE project_visibility_settings ADD COLUMN show_floorplan_public INTEGER NOT NULL DEFAULT 1",
     "ALTER TABLE project_visibility_settings ADD COLUMN footer_contact_email TEXT",
     "ALTER TABLE project_visibility_settings ADD COLUMN footer_instagram_url TEXT",
     "ALTER TABLE project_visibility_settings ADD COLUMN footer_pinterest_url TEXT",
+    "ALTER TABLE idea_visibility_overrides ADD COLUMN show_dates INTEGER",
+    "ALTER TABLE ideas ADD COLUMN planned_date TEXT",
+    "ALTER TABLE ideas ADD COLUMN reported_at TEXT",
+    "ALTER TABLE published_versions ADD COLUMN project_snapshot TEXT NOT NULL DEFAULT '{}'",
+    "ALTER TABLE published_versions ADD COLUMN cost_items TEXT NOT NULL DEFAULT '[]'",
+    "ALTER TABLE published_versions ADD COLUMN task_costs TEXT NOT NULL DEFAULT '[]'",
+    "ALTER TABLE published_versions ADD COLUMN featured_items TEXT NOT NULL DEFAULT '[]'",
+    "ALTER TABLE published_versions ADD COLUMN floorplan_rooms TEXT NOT NULL DEFAULT '[]'",
     "ALTER TABLE floorplan_rooms ADD COLUMN address_id TEXT",
     "ALTER TABLE floorplan_rooms ADD COLUMN x REAL",
     "ALTER TABLE floorplan_rooms ADD COLUMN y REAL",
     "ALTER TABLE floorplan_rooms ADD COLUMN polygon TEXT",
+    `CREATE TABLE IF NOT EXISTS featured_items (
+      id TEXT PRIMARY KEY, idea_id TEXT NOT NULL, task_id TEXT, source_url TEXT,
+      name TEXT NOT NULL, description TEXT, image_url TEXT, retailer_name TEXT,
+      observed_price REAL, currency TEXT NOT NULL DEFAULT 'USD', is_public INTEGER NOT NULL DEFAULT 0,
+      scraped_at TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (idea_id) REFERENCES ideas(id) ON DELETE CASCADE,
+      FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE SET NULL
+    )`,
   ];
 
   const postgresAlterStatements = [
@@ -465,16 +493,44 @@ async function applySchema() {
     "ALTER TABLE project_members ADD COLUMN IF NOT EXISTS scope TEXT",
     "ALTER TABLE project_invitations ADD COLUMN IF NOT EXISTS scope TEXT",
     "ALTER TABLE addresses ADD COLUMN IF NOT EXISTS floorplan_url TEXT",
+    "ALTER TABLE addresses ADD COLUMN IF NOT EXISTS show_name_public BOOLEAN NOT NULL DEFAULT TRUE",
+    "ALTER TABLE addresses ADD COLUMN IF NOT EXISTS show_street_public BOOLEAN NOT NULL DEFAULT FALSE",
+    "ALTER TABLE addresses ADD COLUMN IF NOT EXISTS show_city_public BOOLEAN NOT NULL DEFAULT TRUE",
+    "ALTER TABLE addresses ADD COLUMN IF NOT EXISTS show_state_public BOOLEAN NOT NULL DEFAULT TRUE",
+    "ALTER TABLE addresses ADD COLUMN IF NOT EXISTS show_zip_code_public BOOLEAN NOT NULL DEFAULT FALSE",
+    "ALTER TABLE addresses ADD COLUMN IF NOT EXISTS show_country_public BOOLEAN NOT NULL DEFAULT FALSE",
     "ALTER TABLE projects ADD COLUMN IF NOT EXISTS use_address_floorplan BOOLEAN NOT NULL DEFAULT TRUE",
     "ALTER TABLE projects ADD COLUMN IF NOT EXISTS is_default BOOLEAN NOT NULL DEFAULT FALSE",
     "ALTER TABLE project_visibility_settings ADD COLUMN IF NOT EXISTS show_footer_public BOOLEAN NOT NULL DEFAULT TRUE",
+    "ALTER TABLE project_visibility_settings ADD COLUMN IF NOT EXISTS show_phases_public BOOLEAN NOT NULL DEFAULT TRUE",
+    "ALTER TABLE project_visibility_settings ADD COLUMN IF NOT EXISTS show_tasks_public BOOLEAN NOT NULL DEFAULT TRUE",
+    "ALTER TABLE project_visibility_settings ADD COLUMN IF NOT EXISTS show_ideas_public BOOLEAN NOT NULL DEFAULT TRUE",
+    "ALTER TABLE project_visibility_settings ADD COLUMN IF NOT EXISTS show_vendors_public BOOLEAN NOT NULL DEFAULT FALSE",
+    "ALTER TABLE project_visibility_settings ADD COLUMN IF NOT EXISTS show_cost_items_public BOOLEAN NOT NULL DEFAULT FALSE",
+    "ALTER TABLE project_visibility_settings ADD COLUMN IF NOT EXISTS show_floorplan_public BOOLEAN NOT NULL DEFAULT TRUE",
     "ALTER TABLE project_visibility_settings ADD COLUMN IF NOT EXISTS footer_contact_email TEXT",
     "ALTER TABLE project_visibility_settings ADD COLUMN IF NOT EXISTS footer_instagram_url TEXT",
     "ALTER TABLE project_visibility_settings ADD COLUMN IF NOT EXISTS footer_pinterest_url TEXT",
+    "ALTER TABLE idea_visibility_overrides ADD COLUMN IF NOT EXISTS show_dates BOOLEAN",
+    "ALTER TABLE ideas ADD COLUMN IF NOT EXISTS planned_date TIMESTAMP",
+    "ALTER TABLE ideas ADD COLUMN IF NOT EXISTS reported_at TIMESTAMP",
+    "ALTER TABLE published_versions ADD COLUMN IF NOT EXISTS project_snapshot JSONB NOT NULL DEFAULT '{}'::jsonb",
+    "ALTER TABLE published_versions ADD COLUMN IF NOT EXISTS cost_items JSONB NOT NULL DEFAULT '[]'::jsonb",
+    "ALTER TABLE published_versions ADD COLUMN IF NOT EXISTS task_costs JSONB NOT NULL DEFAULT '[]'::jsonb",
+    "ALTER TABLE published_versions ADD COLUMN IF NOT EXISTS featured_items JSONB NOT NULL DEFAULT '[]'::jsonb",
+    "ALTER TABLE published_versions ADD COLUMN IF NOT EXISTS floorplan_rooms JSONB NOT NULL DEFAULT '[]'::jsonb",
     "ALTER TABLE floorplan_rooms ADD COLUMN IF NOT EXISTS address_id TEXT",
     "ALTER TABLE floorplan_rooms ADD COLUMN IF NOT EXISTS x DOUBLE PRECISION",
     "ALTER TABLE floorplan_rooms ADD COLUMN IF NOT EXISTS y DOUBLE PRECISION",
     "ALTER TABLE floorplan_rooms ADD COLUMN IF NOT EXISTS polygon TEXT",
+    `CREATE TABLE IF NOT EXISTS featured_items (
+      id TEXT PRIMARY KEY, idea_id TEXT NOT NULL REFERENCES ideas(id) ON DELETE CASCADE,
+      task_id TEXT REFERENCES tasks(id) ON DELETE SET NULL, source_url TEXT, name TEXT NOT NULL,
+      description TEXT, image_url TEXT, retailer_name TEXT, observed_price NUMERIC(12,2),
+      currency VARCHAR(3) NOT NULL DEFAULT 'USD', is_public BOOLEAN NOT NULL DEFAULT FALSE,
+      scraped_at TIMESTAMP, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`,
   ];
 
   if (connections.libsql) {
@@ -494,7 +550,7 @@ async function applySchema() {
     await migrateSqliteProjectVisibilitySettings();
     await migrateSqliteVisibilityOverrides();
     await connections.libsql.execute(
-      "UPDATE published_versions SET phases = COALESCE(phases, '[]'), tasks = COALESCE(tasks, '[]'), ideas = COALESCE(ideas, '[]'), visibility_settings = COALESCE(visibility_settings, '{}'), phase_overrides = COALESCE(phase_overrides, '{}'), task_overrides = COALESCE(task_overrides, '{}'), idea_overrides = COALESCE(idea_overrides, '{}'), is_snapshot = COALESCE(is_snapshot, 0), is_latest_published = COALESCE(is_latest_published, 0), version_number = COALESCE(version_number, 1)",
+      "UPDATE published_versions SET phases = COALESCE(phases, '[]'), tasks = COALESCE(tasks, '[]'), ideas = COALESCE(ideas, '[]'), visibility_settings = COALESCE(visibility_settings, '{}'), phase_overrides = COALESCE(phase_overrides, '{}'), task_overrides = COALESCE(task_overrides, '{}'), idea_overrides = COALESCE(idea_overrides, '{}'), project_snapshot = COALESCE(project_snapshot, '{}'), cost_items = COALESCE(cost_items, '[]'), task_costs = COALESCE(task_costs, '[]'), floorplan_rooms = COALESCE(floorplan_rooms, '[]'), is_snapshot = COALESCE(is_snapshot, 0), is_latest_published = COALESCE(is_latest_published, 0), version_number = COALESCE(version_number, 1)",
     );
     await connections.libsql.execute(
       "UPDATE users SET name = COALESCE(name, 'User'), email_verified = COALESCE(email_verified, 0)",
@@ -533,7 +589,7 @@ async function applySchema() {
     }
     await migratePostgresVisibilityTables();
     await connections.pgPool.query(
-      "UPDATE published_versions SET phases = COALESCE(phases, '[]'::jsonb), tasks = COALESCE(tasks, '[]'::jsonb), ideas = COALESCE(ideas, '[]'::jsonb), visibility_settings = COALESCE(visibility_settings, '{}'::jsonb), phase_overrides = COALESCE(phase_overrides, '{}'::jsonb), task_overrides = COALESCE(task_overrides, '{}'::jsonb), idea_overrides = COALESCE(idea_overrides, '{}'::jsonb), is_snapshot = COALESCE(is_snapshot, FALSE), is_latest_published = COALESCE(is_latest_published, FALSE), version_number = COALESCE(version_number, 1)",
+      "UPDATE published_versions SET phases = COALESCE(phases, '[]'::jsonb), tasks = COALESCE(tasks, '[]'::jsonb), ideas = COALESCE(ideas, '[]'::jsonb), visibility_settings = COALESCE(visibility_settings, '{}'::jsonb), phase_overrides = COALESCE(phase_overrides, '{}'::jsonb), task_overrides = COALESCE(task_overrides, '{}'::jsonb), idea_overrides = COALESCE(idea_overrides, '{}'::jsonb), project_snapshot = COALESCE(project_snapshot, '{}'::jsonb), cost_items = COALESCE(cost_items, '[]'::jsonb), task_costs = COALESCE(task_costs, '[]'::jsonb), floorplan_rooms = COALESCE(floorplan_rooms, '[]'::jsonb), is_snapshot = COALESCE(is_snapshot, FALSE), is_latest_published = COALESCE(is_latest_published, FALSE), version_number = COALESCE(version_number, 1)",
     );
     await connections.pgPool.query(
       "UPDATE users SET name = COALESCE(name, 'User'), email_verified = COALESCE(email_verified, FALSE)",

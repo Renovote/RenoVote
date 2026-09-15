@@ -18,6 +18,7 @@ import {
   insertProjectSchema, 
   insertPhaseSchema, 
   insertIdeaSchema,
+  insertFeaturedItemSchema,
   insertVoteSchema,
   insertFloorplanRoomSchema,
   insertCostItemSchema,
@@ -30,6 +31,7 @@ import {
   insertTaskCostSchema,
   insertTaskVisibilityOverrideSchema,
   projects,
+  addresses,
   phases,
   ideas,
   tasks,
@@ -58,6 +60,7 @@ import {
   roleHasPermission,
 } from "./rbac";
 import { readAsset, removeManagedAssets, storeUploadedAsset } from "./services/assets";
+import { fieldIsPublic, projectPublicCosts, projectPublicFloorplanRooms, projectPublicItems, projectPublicProject, projectPublicSettings, publicBoolean, snapshotArray, snapshotRecord } from "./services/public-projection";
 
 const serverStartedAt = new Date();
 const AUTH_BASE_PATH = process.env.BETTER_AUTH_BASE_PATH ?? "/api/auth";
@@ -632,6 +635,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
                      $('meta[name="twitter:image"]').attr('content') || 
                      '';
 
+      let price = $('meta[property="product:price:amount"]').attr('content') || '';
+      let currency = $('meta[property="product:price:currency"]').attr('content') || '';
+      let retailerName = $('meta[property="og:site_name"]').attr('content') || '';
+      $('script[type="application/ld+json"]').each((_, element) => {
+        if (price && retailerName) return;
+        try {
+          const parsed = JSON.parse($(element).text());
+          const candidates = Array.isArray(parsed) ? parsed : parsed?.['@graph'] || [parsed];
+          const product = candidates.find((entry: any) => entry?.['@type'] === 'Product');
+          const offer = Array.isArray(product?.offers) ? product.offers[0] : product?.offers;
+          price ||= String(offer?.price ?? offer?.lowPrice ?? '');
+          currency ||= String(offer?.priceCurrency ?? 'USD');
+          retailerName ||= String(product?.brand?.name ?? product?.brand ?? '');
+        } catch {
+          // Invalid third-party JSON-LD should not prevent metadata scraping.
+        }
+      });
+
       // Clean up title and description
       title = title.trim();
       description = description.trim();
@@ -640,6 +661,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         title,
         description,
         imageUrl,
+        price: price || null,
+        currency: currency || 'USD',
+        retailerName: retailerName.trim() || null,
       });
     } catch (error: any) {
       console.error("Error scraping URL:", error);
@@ -1531,6 +1555,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           showPricesPublic: true,
           showProgressPublic: true,
           showDatesPublic: true,
+          showPhasesPublic: true,
+          showTasksPublic: true,
+          showIdeasPublic: true,
+          showVendorsPublic: false,
+          showCostItemsPublic: false,
+          showFloorplanPublic: true,
           showFooterPublic: true,
           footerContactEmail: null,
           footerInstagramUrl: null,
@@ -1547,7 +1577,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put("/api/projects/:projectId/visibility-settings", isAuthenticated, async (req, res) => {
     try {
+      const current = await storage.getVisibilitySettings(req.params.projectId);
       const data = insertProjectVisibilitySettingsSchema.parse({
+        ...(current ?? {}),
         projectId: req.params.projectId,
         ...req.body,
       });
@@ -1563,12 +1595,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const [latest] = await (db as any).select({ visibilitySettings: publishedVersions.visibilitySettings })
         .from(publishedVersions)
-        .where(and(eq(publishedVersions.projectId, req.params.projectId), eq(publishedVersions.isLatestPublished, true)))
+        .innerJoin(projects, eq(projects.id, publishedVersions.projectId))
+        .where(and(eq(publishedVersions.projectId, req.params.projectId), eq(publishedVersions.isLatestPublished, true), eq(projects.isPublic, true)))
         .limit(1);
-      res.json(latest?.visibilitySettings ?? { showFooterPublic: true });
+      res.json(projectPublicSettings(latest?.visibilitySettings));
     } catch (error) {
       console.error("Error fetching public showcase settings:", error);
       res.status(500).json({ message: "Failed to fetch showcase settings" });
+    }
+  });
+
+  app.get("/api/showcase/:projectId/vendors", async (req, res) => {
+    try {
+      const [latest] = await (db as any).select({ visibilitySettings: publishedVersions.visibilitySettings })
+        .from(publishedVersions)
+        .innerJoin(projects, eq(projects.id, publishedVersions.projectId))
+        .where(and(eq(publishedVersions.projectId, req.params.projectId), eq(publishedVersions.isLatestPublished, true), eq(projects.isPublic, true)))
+        .limit(1);
+      const settings = projectPublicSettings(latest?.visibilitySettings);
+      if (settings.showVendorsPublic !== true) return res.json([]);
+      const vendors = await storage.getVendorsByProjectId(req.params.projectId);
+      return res.json(vendors.map(({ id, businessName, contactName, email, phone, website, logoUrl, description }) => ({ id, businessName, contactName, email, phone, website, logoUrl, description })));
+    } catch (error) {
+      console.error("Error fetching public vendors:", error);
+      return res.status(500).json({ message: "Failed to fetch public vendors" });
     }
   });
 
@@ -1642,6 +1692,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/tasks/:taskId/visibility-override", isAuthenticated, async (req, res) => {
+    try {
+      res.json(await storage.getTaskVisibilityOverride(req.params.taskId) ?? null);
+    } catch (error) {
+      console.error("Error fetching task visibility override:", error);
+      res.status(500).json({ message: "Failed to fetch visibility override" });
+    }
+  });
+
+  app.put("/api/tasks/:taskId/visibility-override", isAuthenticated, async (req, res) => {
+    try {
+      const data = insertTaskVisibilityOverrideSchema.parse({ taskId: req.params.taskId, ...req.body });
+      res.json(await storage.upsertTaskVisibilityOverride(data));
+    } catch (error) {
+      console.error("Error updating task visibility override:", error);
+      res.status(400).json({ message: "Failed to update visibility override" });
+    }
+  });
+
+  app.delete("/api/tasks/:taskId/visibility-override", isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteTaskVisibilityOverride(req.params.taskId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting task visibility override:", error);
+      res.status(500).json({ message: "Failed to delete visibility override" });
+    }
+  });
+
   // Batch routes to get all overrides for a project
   app.get("/api/projects/:projectId/phase-visibility-overrides", isAuthenticated, async (req, res) => {
     try {
@@ -1660,6 +1739,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching idea visibility overrides:", error);
       res.status(500).json({ message: "Failed to fetch idea visibility overrides" });
+    }
+  });
+
+  app.get("/api/projects/:projectId/task-visibility-overrides", isAuthenticated, async (req, res) => {
+    try {
+      const overrides = await (db as any).select().from(taskVisibilityOverrides).innerJoin(tasks, eq(taskVisibilityOverrides.taskId, tasks.id)).where(eq(tasks.projectId, req.params.projectId));
+      res.json(overrides.map((o: any) => o.task_visibility_overrides));
+    } catch (error) {
+      console.error("Error fetching task visibility overrides:", error);
+      res.status(500).json({ message: "Failed to fetch task visibility overrides" });
     }
   });
 
@@ -1791,16 +1880,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  const capturePublicSnapshotSources = async (projectId: string) => {
+    const project = await storage.getProject(projectId);
+    if (!project) throw new Error("Project not found");
+    const [phases, tasks, ideas, settings] = await Promise.all([
+      storage.getPhasesByProjectId(projectId),
+      storage.getTasksByProjectId(projectId),
+      storage.getIdeasByProjectId(projectId),
+      storage.getVisibilitySettings(projectId),
+    ]);
+    const [costItems, taskCosts, featuredItems, taskPhotoGroups, addressRooms, projectRooms] = await Promise.all([
+      Promise.all(phases.map(phase => storage.getCostItemsByPhaseId(phase.id))).then(groups => groups.flat()),
+      Promise.all(tasks.map(task => storage.getTaskCosts(task.id))).then(groups => groups.flat()),
+      storage.getFeaturedItemsByProjectId(projectId),
+      Promise.all(tasks.map(task => storage.getTaskPhotos(task.id))),
+      storage.getAddressFloorplanRooms(project.addressId),
+      storage.getFloorplanRoomsByProjectId(project.id),
+    ]);
+    const tasksWithBeforePhotos = tasks.map((task, index) => ({ ...task, beforePhotoUrl: taskPhotoGroups[index]?.[0]?.photoUrl ?? null }));
+    const floorplanRooms = project.useAddressFloorplan || (projectRooms.length === 0 && addressRooms.length > 0) ? addressRooms : projectRooms;
+    return { project, phases, tasks: tasksWithBeforePhotos, ideas, settings, costItems, taskCosts, featuredItems, floorplanRooms };
+  };
+
   app.post("/api/projects/:projectId/publish", isAuthenticated, async (req: AuthRequest, res) => {
     try {
       const projectId = req.params.projectId;
       const { description } = req.body;
       
       // Get current state
-      const currentPhases = await storage.getPhasesByProjectId(projectId);
-      const currentTasks = await storage.getTasksByProjectId(projectId);
-      const currentIdeas = await storage.getIdeasByProjectId(projectId);
-      const settings = await storage.getVisibilitySettings(projectId);
+      const snapshotSources = await capturePublicSnapshotSources(projectId);
+      const { phases: currentPhases, tasks: currentTasks, ideas: currentIdeas, settings } = snapshotSources;
       const phaseOverrides = await (db as any).select().from(phaseVisibilityOverrides)
         .innerJoin(phases, eq(phaseVisibilityOverrides.phaseId, phases.id))
         .where(eq(phases.projectId, projectId));
@@ -1836,6 +1945,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         phaseOverrides: phaseOverrides.map((o: any) => o.phase_visibility_overrides),
         taskOverrides: taskOverrides.map((o: any) => o.task_visibility_overrides),
         ideaOverrides: ideaOverrides.map((o: any) => o.idea_visibility_overrides),
+        projectSnapshot: snapshotSources.project,
+        costItems: snapshotSources.costItems,
+        taskCosts: snapshotSources.taskCosts,
+        featuredItems: snapshotSources.featuredItems,
+        floorplanRooms: snapshotSources.floorplanRooms,
       });
 
       res.json(version);
@@ -1851,10 +1965,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { description } = req.body;
       
       // Get current state
-      const currentPhases = await storage.getPhasesByProjectId(projectId);
-      const currentTasks = await storage.getTasksByProjectId(projectId);
-      const currentIdeas = await storage.getIdeasByProjectId(projectId);
-      const settings = await storage.getVisibilitySettings(projectId);
+      const snapshotSources = await capturePublicSnapshotSources(projectId);
+      const { phases: currentPhases, tasks: currentTasks, ideas: currentIdeas, settings } = snapshotSources;
       const phaseOverrides = await (db as any).select().from(phaseVisibilityOverrides)
         .innerJoin(phases, eq(phaseVisibilityOverrides.phaseId, phases.id))
         .where(eq(phases.projectId, projectId));
@@ -1885,6 +1997,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         phaseOverrides: phaseOverrides.map((o: any) => o.phase_visibility_overrides),
         taskOverrides: taskOverrides.map((o: any) => o.task_visibility_overrides),
         ideaOverrides: ideaOverrides.map((o: any) => o.idea_visibility_overrides),
+        projectSnapshot: snapshotSources.project,
+        costItems: snapshotSources.costItems,
+        taskCosts: snapshotSources.taskCosts,
+        featuredItems: snapshotSources.featuredItems,
+        floorplanRooms: snapshotSources.floorplanRooms,
       });
 
       res.json(version);
@@ -2016,6 +2133,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
 
+  app.get("/api/public-addresses", async (_req, res) => {
+    try {
+      res.set("Cache-Control", "no-store");
+      res.json(await storage.getPublicAddresses());
+    } catch (error) {
+      console.error("Error fetching public addresses:", error);
+      res.status(500).json({ message: "Failed to fetch public addresses" });
+    }
+  });
+
   app.get("/api/public-projects", async (req, res) => {
     try {
       // Prevent caching to ensure latest published content is always shown
@@ -2026,23 +2153,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get all projects that have published versions and are marked as public
       const publishedProjects = await (db as any)
         .select({
-          id: projects.id,
-          name: projects.name,
-          description: projects.description,
-          ownerId: projects.ownerId,
-          ownerFirstName: users.firstName,
-          ownerLastName: users.lastName,
+          project: publishedVersions.projectSnapshot,
+          fallbackProject: projects,
           publishedAt: publishedVersions.createdAt,
         })
         .from(publishedVersions)
         .innerJoin(projects, eq(publishedVersions.projectId, projects.id))
-        .innerJoin(users, eq(projects.ownerId, users.id))
         .where(and(
           eq(publishedVersions.isLatestPublished, true),
           eq(projects.isPublic, true)
         ));
       
-      res.json(publishedProjects);
+      res.json(publishedProjects.flatMap((row: any) => {
+        const project = projectPublicProject(row.project) ?? projectPublicProject(row.fallbackProject);
+        return project ? [{ ...project, publishedAt: row.publishedAt }] : [];
+      }));
     } catch (error) {
       console.error("Error fetching public projects:", error);
       res.status(500).json({ message: "Failed to fetch public projects" });
@@ -2054,7 +2179,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/showcase/:projectId", async (req, res) => {
     try {
       const [project] = await (db as any)
-        .select({ project: projects })
+        .select({ project: projects, projectSnapshot: publishedVersions.projectSnapshot })
         .from(projects)
         .innerJoin(publishedVersions, and(
           eq(publishedVersions.projectId, projects.id),
@@ -2064,7 +2189,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .limit(1);
       if (!project) return res.status(404).json({ message: "Public project not found" });
       res.set("Cache-Control", "no-cache, no-store, must-revalidate");
-      res.json(project.project);
+      const projected = projectPublicProject(project.projectSnapshot) ?? projectPublicProject(project.project);
+      if (!projected) return res.status(404).json({ message: "Public project not found" });
+      res.json(projected);
     } catch (error) {
       console.error("Error fetching showcase project:", error);
       res.status(500).json({ message: "Failed to fetch project" });
@@ -2088,9 +2215,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           phaseOverrides: publishedVersions.phaseOverrides,
         })
         .from(publishedVersions)
+        .innerJoin(projects, eq(projects.id, publishedVersions.projectId))
         .where(and(
           eq(publishedVersions.projectId, projectId),
-          eq(publishedVersions.isLatestPublished, true)
+          eq(publishedVersions.isLatestPublished, true),
+          eq(projects.isPublic, true)
         ))
         .limit(1);
       
@@ -2098,45 +2227,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json([]);
       }
       
-      const snapshotPhases = (latestPublished.phases as any[]) || [];
-      const snapshotSettings = latestPublished.visibilitySettings as any;
-      const snapshotPhaseOverrides = (latestPublished.phaseOverrides as any[]) || [];
-      
-      // Filter only public phases from the snapshot
-      const publicPhases = snapshotPhases.filter((p: any) => p.isPublic);
-      
-      // Apply visibility settings to filter what fields public can see
-      const filteredPhases = publicPhases.map((phase: any) => {
-        const filtered: any = { ...phase };
-        const override = snapshotPhaseOverrides.find((o: any) => o.phaseId === phase.id);
-        
-        const showPrice = override && override.showPrice !== null 
-          ? override.showPrice 
-          : (snapshotSettings?.showPricesPublic ?? true);
-        if (!showPrice) {
-          filtered.estimatedCost = "0";
-          filtered.actualCost = "0";
-        }
-        
-        const showProgress = override && override.showProgress !== null 
-          ? override.showProgress 
-          : (snapshotSettings?.showProgressPublic ?? true);
-        if (!showProgress) {
-          filtered.progress = 0;
-        }
-        
-        const showDates = override && override.showDates !== null 
-          ? override.showDates 
-          : (snapshotSettings?.showDatesPublic ?? true);
-        if (!showDates) {
-          filtered.startDate = null;
-          filtered.endDate = null;
-        }
-        
-        return filtered;
-      });
-      
-      res.json(filteredPhases);
+      res.json(projectPublicItems("phase", latestPublished.phases, latestPublished.visibilitySettings, latestPublished.phaseOverrides));
     } catch (error) {
       console.error("Error fetching showcase phases:", error);
       res.status(500).json({ message: "Failed to fetch phases" });
@@ -2160,9 +2251,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           ideaOverrides: publishedVersions.ideaOverrides,
         })
         .from(publishedVersions)
+        .innerJoin(projects, eq(projects.id, publishedVersions.projectId))
         .where(and(
           eq(publishedVersions.projectId, projectId),
-          eq(publishedVersions.isLatestPublished, true)
+          eq(publishedVersions.isLatestPublished, true),
+          eq(projects.isPublic, true)
         ))
         .limit(1);
       
@@ -2170,37 +2263,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json([]);
       }
       
-      const snapshotIdeas = (latestPublished.ideas as any[]) || [];
-      const snapshotSettings = latestPublished.visibilitySettings as any;
-      const snapshotIdeaOverrides = (latestPublished.ideaOverrides as any[]) || [];
-      
-      // Filter only public ideas from the snapshot
-      const publicIdeas = snapshotIdeas.filter((i: any) => i.isPublic);
-      
-      // Apply visibility settings to filter what fields public can see
+      const publicIdeas = projectPublicItems("idea", latestPublished.ideas, latestPublished.visibilitySettings, latestPublished.ideaOverrides);
       const ideasWithVotes = await Promise.all(
         publicIdeas.map(async (idea: any) => {
           const votes = await storage.getVotesByIdeaId(idea.id);
           const totalVotes = votes.reduce((sum, vote) => sum + vote.value, 0);
-          const ideaWithVotes: any = { ...idea, votes: totalVotes };
-          const override = snapshotIdeaOverrides.find((o: any) => o.ideaId === idea.id);
-          
-          const showPrice = override && override.showPrice !== null 
-            ? override.showPrice 
-            : (snapshotSettings?.showPricesPublic ?? true);
-          if (!showPrice) {
-            ideaWithVotes.estimatedCost = "0";
-            ideaWithVotes.actualCost = "0";
-          }
-          
-          const showDates = override && override.showDates !== null 
-            ? override.showDates 
-            : (snapshotSettings?.showDatesPublic ?? true);
-          if (!showDates) {
-            ideaWithVotes.plannedDate = null;
-          }
-          
-          return ideaWithVotes;
+          return { ...idea, votes: totalVotes };
         })
       );
       res.json(ideasWithVotes);
@@ -2217,30 +2285,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.set('Pragma', 'no-cache');
       res.set('Expires', '0');
       
-      const { projectId } = req.params;
-      const project = await storage.getProject(projectId);
-      if (!project) {
-        return res.status(404).json({ message: "Project not found" });
-      }
-
-      const address = await storage.getAddress(project.addressId);
-      if (!address) {
-        return res.status(404).json({ message: "Address not found" });
-      }
-
-      const [addressRooms, projectRooms] = await Promise.all([
-        storage.getAddressFloorplanRooms(project.addressId),
-        storage.getFloorplanRoomsByProjectId(project.id),
-      ]);
-
-      const useAddressRooms =
-        project.useAddressFloorplan || (projectRooms.length === 0 && addressRooms.length > 0);
-
-      res.json(useAddressRooms ? addressRooms : projectRooms);
+      const [published] = await (db as any).select({
+        rooms: publishedVersions.floorplanRooms,
+        phases: publishedVersions.phases,
+        settings: publishedVersions.visibilitySettings,
+        overrides: publishedVersions.phaseOverrides,
+      }).from(publishedVersions).innerJoin(projects, eq(projects.id, publishedVersions.projectId)).innerJoin(addresses, eq(addresses.id, projects.addressId)).where(and(
+        eq(publishedVersions.projectId, req.params.projectId),
+        eq(publishedVersions.isLatestPublished, true),
+        eq(projects.isPublic, true),
+        eq(addresses.isPublic, true),
+      )).limit(1);
+      if (!published) return res.json([]);
+      const publicPhaseIds = new Set(projectPublicItems("phase", published.phases, published.settings, published.overrides).map(phase => phase.id));
+      res.json(projectPublicFloorplanRooms(published.rooms, published.settings, publicPhaseIds));
     } catch (error) {
       console.error("Error fetching showcase floorplan rooms:", error);
       res.status(500).json({ message: "Failed to fetch floorplan rooms" });
     }
+  });
+
+  app.get("/api/showcase/:projectId/floorplan-background", async (req, res) => {
+    const [row] = await (db as any).select({ projectFloorplanUrl: projects.floorplanUrl, useAddressFloorplan: projects.useAddressFloorplan, addressFloorplanUrl: addresses.floorplanUrl })
+      .from(projects).innerJoin(addresses, eq(addresses.id, projects.addressId))
+      .where(and(eq(projects.id, req.params.projectId), eq(projects.isPublic, true), eq(addresses.isPublic, true))).limit(1);
+    if (!row) return res.json({ effectiveFloorplanUrl: null });
+    res.json({ effectiveFloorplanUrl: row.useAddressFloorplan ? (row.addressFloorplanUrl ?? row.projectFloorplanUrl ?? null) : (row.projectFloorplanUrl ?? null) });
   });
 
   app.get("/api/showcase/:projectId/tasks", async (req, res) => {
@@ -2256,21 +2326,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ))
         .limit(1);
       if (!published) return res.json([]);
-      const settings = (published.settings as any) || {};
-      const overrides = (published.overrides as any[]) || [];
-      const tasks = ((published.tasks as any[]) || [])
-        .filter((task: any) => task.isPublic)
-        .map((task: any) => {
-          const override = overrides.find((item: any) => item.taskId === task.id);
-          const showProgress = override?.showProgress ?? settings.showProgressPublic ?? true;
-          const showDates = override?.showDates ?? settings.showDatesPublic ?? true;
-          return {
-            ...task,
-            ...(showProgress ? {} : { progress: 0 }),
-            ...(showDates ? {} : { startDate: null, dueDate: null, completedAt: null }),
-          };
-        });
-      res.json(tasks);
+      res.json(projectPublicItems("task", published.tasks, published.settings, published.overrides));
     } catch (error) {
       console.error("Error fetching showcase tasks:", error);
       res.status(500).json({ message: "Failed to fetch tasks" });
@@ -2282,7 +2338,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     return (await Promise.all(projectPhases.map((phase) => storage.getCostItemsByPhaseId(phase.id)))).flat();
   };
 
-  app.get("/api/projects/:projectId/cost-items", async (req, res) => {
+  app.get("/api/projects/:projectId/cost-items", isAuthenticated, async (req, res) => {
     try {
       res.json(await getProjectCostItems(req.params.projectId));
     } catch (error) {
@@ -2294,7 +2350,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/showcase/:projectId/cost-items", async (req, res) => {
     try {
       const [published] = await (db as any)
-        .select({ phases: publishedVersions.phases, settings: publishedVersions.visibilitySettings })
+        .select({ phases: publishedVersions.phases, costs: publishedVersions.costItems, settings: publishedVersions.visibilitySettings, overrides: publishedVersions.phaseOverrides })
         .from(publishedVersions)
         .innerJoin(projects, eq(projects.id, publishedVersions.projectId))
         .where(and(
@@ -2304,20 +2360,87 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ))
         .limit(1);
       if (!published) return res.json([]);
-      const publicPhaseIds = new Set(((published.phases as any[]) || []).filter((phase: any) => phase.isPublic).map((phase: any) => phase.id));
-      const settings = (published.settings as any) || {};
-      const items = (await getProjectCostItems(req.params.projectId)).filter((item: any) => publicPhaseIds.has(item.phaseId));
-      res.json(settings.showPricesPublic === false
-        ? items.map((item: any) => ({ ...item, estimatedCost: "0", actualCost: "0" }))
-        : items);
+      res.json(projectPublicCosts("phase", published.phases, published.costs, published.settings, published.overrides));
     } catch (error) {
       console.error("Error fetching showcase cost items:", error);
       res.status(500).json({ message: "Failed to fetch cost items" });
     }
   });
 
+  app.get("/api/showcase/:projectId/task-costs", async (req, res) => {
+    try {
+      const [published] = await (db as any)
+        .select({ tasks: publishedVersions.tasks, costs: publishedVersions.taskCosts, settings: publishedVersions.visibilitySettings, overrides: publishedVersions.taskOverrides })
+        .from(publishedVersions)
+        .innerJoin(projects, eq(projects.id, publishedVersions.projectId))
+        .where(and(eq(publishedVersions.projectId, req.params.projectId), eq(publishedVersions.isLatestPublished, true), eq(projects.isPublic, true)))
+        .limit(1);
+      if (!published) return res.json([]);
+      res.json(projectPublicCosts("task", published.tasks, published.costs, published.settings, published.overrides));
+    } catch (error) {
+      console.error("Error fetching showcase task costs:", error);
+      res.status(500).json({ message: "Failed to fetch task costs" });
+    }
+  });
+
+  app.get("/api/showcase/:projectId/featured-items", async (req, res) => {
+    try {
+      const [published] = await (db as any)
+        .select({ ideas: publishedVersions.ideas, items: publishedVersions.featuredItems, settings: publishedVersions.visibilitySettings, overrides: publishedVersions.ideaOverrides })
+        .from(publishedVersions)
+        .innerJoin(projects, eq(projects.id, publishedVersions.projectId))
+        .where(and(eq(publishedVersions.projectId, req.params.projectId), eq(publishedVersions.isLatestPublished, true), eq(projects.isPublic, true)))
+        .limit(1);
+      if (!published) return res.json([]);
+      const publicIdeaIds = new Set(projectPublicItems("idea", published.ideas, published.settings, []).map((idea) => idea.id));
+      const settings = snapshotRecord(published.settings);
+      const overrides = snapshotArray(published.overrides);
+      const items = snapshotArray(published.items)
+        .filter((item) => publicIdeaIds.has(item.ideaId) && publicBoolean(item.isPublic))
+        .map(({ id, ideaId, taskId, sourceUrl, name, description, imageUrl, retailerName, observedPrice, currency, scrapedAt }) => {
+          const result: Record<string, unknown> = { id, ideaId, taskId, sourceUrl, name, description, imageUrl, retailerName, currency, scrapedAt };
+          const override = overrides.find((candidate) => candidate.ideaId === ideaId);
+          if (fieldIsPublic("price", settings, override)) result.observedPrice = observedPrice;
+          return result;
+        });
+      res.json(items);
+    } catch (error) {
+      console.error("Error fetching showcase featured items:", error);
+      res.status(500).json({ message: "Failed to fetch featured items" });
+    }
+  });
+
+  app.get("/api/projects/:projectId/featured-items", isAuthenticated, async (req, res) => {
+    res.json(await storage.getFeaturedItemsByProjectId(req.params.projectId));
+  });
+
+  app.post("/api/ideas/:ideaId/featured-items", isAuthenticated, async (req, res) => {
+    try {
+      const idea = await storage.getIdea(req.params.ideaId);
+      if (!idea) return res.status(404).json({ message: "Idea not found" });
+      const parsed = insertFeaturedItemSchema.parse({ ...req.body, ideaId: idea.id });
+      res.status(201).json(await storage.createFeaturedItem(parsed));
+    } catch (error) {
+      res.status(400).json({ message: "Failed to create featured item" });
+    }
+  });
+
+  app.patch("/api/featured-items/:id", isAuthenticated, async (req, res) => {
+    try {
+      const parsed = insertFeaturedItemSchema.partial().parse(req.body);
+      res.json(await storage.updateFeaturedItem(req.params.id, parsed));
+    } catch (error) {
+      res.status(400).json({ message: "Failed to update featured item" });
+    }
+  });
+
+  app.delete("/api/featured-items/:id", isAuthenticated, async (req, res) => {
+    await storage.deleteFeaturedItem(req.params.id);
+    res.json({ success: true });
+  });
+
   // Phase routes
-  app.get("/api/projects/:projectId/phases", async (req, res) => {
+  app.get("/api/projects/:projectId/phases", isAuthenticated, async (req, res) => {
     try {
       const phases = await storage.getPhasesByProjectId(req.params.projectId);
       res.json(phases);
@@ -2327,7 +2450,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/projects/:projectId/budget-summary", async (req, res) => {
+  app.get("/api/projects/:projectId/budget-summary", isAuthenticated, async (req, res) => {
     try {
       const projectId = req.params.projectId;
       const [phases, tasks, vendors] = await Promise.all([
@@ -2574,7 +2697,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Task routes
-  app.get("/api/projects/:projectId/tasks", async (req, res) => {
+  app.get("/api/projects/:projectId/tasks", isAuthenticated, async (req, res) => {
     try {
       const tasks = await storage.getTasksByProjectId(req.params.projectId);
       res.json(tasks);
@@ -2584,7 +2707,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/phases/:phaseId/tasks", async (req, res) => {
+  app.get("/api/phases/:phaseId/tasks", isAuthenticated, async (req, res) => {
     try {
       const tasks = await storage.getTasksByPhaseId(req.params.phaseId);
       res.json(tasks);
@@ -2594,7 +2717,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/tasks/:id", async (req, res) => {
+  app.get("/api/tasks/:id", isAuthenticated, async (req, res) => {
     try {
       const task = await storage.getTask(req.params.id);
       if (!task) {
@@ -2670,7 +2793,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Task room routes
-  app.get("/api/tasks/:taskId/rooms", async (req, res) => {
+  app.get("/api/tasks/:taskId/rooms", isAuthenticated, async (req, res) => {
     try {
       const taskRooms = await storage.getTaskRooms(req.params.taskId);
       res.json(taskRooms);
@@ -2705,7 +2828,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Task photo routes
-  app.get("/api/tasks/:taskId/photos", async (req, res) => {
+  app.get("/api/tasks/:taskId/photos", isAuthenticated, async (req, res) => {
     try {
       const photos = await storage.getTaskPhotos(req.params.taskId);
       res.json(photos);
@@ -2774,7 +2897,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Task cost routes
-  app.get("/api/tasks/:taskId/costs", async (req, res) => {
+  app.get("/api/tasks/:taskId/costs", isAuthenticated, async (req, res) => {
     try {
       const costs = await storage.getTaskCosts(req.params.taskId);
       res.json(costs);
@@ -2846,7 +2969,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get ideas for a task
-  app.get("/api/tasks/:taskId/ideas", async (req, res) => {
+  app.get("/api/tasks/:taskId/ideas", isAuthenticated, async (req, res) => {
     try {
       const ideas = await storage.getIdeasByTaskId(req.params.taskId);
       const ideasWithVotes = await Promise.all(
@@ -2864,7 +2987,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Idea routes
-  app.get("/api/projects/:projectId/ideas", async (req, res) => {
+  app.get("/api/projects/:projectId/ideas", isAuthenticated, async (req, res) => {
     try {
       const ideas = await storage.getIdeasByProjectId(req.params.projectId);
       const ideasWithVotes = await Promise.all(
@@ -2881,7 +3004,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/projects/:projectId/verified-ideas", async (req, res) => {
+  app.get("/api/projects/:projectId/verified-ideas", isAuthenticated, async (req, res) => {
     try {
       const ideas = await storage.getVerifiedIdeasByProjectId(req.params.projectId);
       const ideasWithVotes = await Promise.all(
@@ -3093,7 +3216,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Vendor routes
-  app.get("/api/projects/:projectId/vendors", async (req, res) => {
+  app.get("/api/projects/:projectId/vendors", isAuthenticated, async (req, res) => {
     try {
       const { projectId } = req.params;
       // Validate projectId as UUID (simple regex) and not "None"
@@ -3144,7 +3267,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Floorplan room routes
-  app.get("/api/projects/:projectId/floorplan-rooms", async (req, res) => {
+  app.get("/api/projects/:projectId/floorplan-rooms", isAuthenticated, async (req, res) => {
     try {
       const project = await storage.getProject(req.params.projectId);
       if (!project) {
@@ -3237,7 +3360,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Cost item routes
-  app.get("/api/phases/:phaseId/cost-items", async (req, res) => {
+  app.get("/api/phases/:phaseId/cost-items", isAuthenticated, async (req, res) => {
     try {
       const items = await storage.getCostItemsByPhaseId(req.params.phaseId);
       res.json(items);

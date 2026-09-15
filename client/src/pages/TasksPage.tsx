@@ -11,12 +11,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Upload, DollarSign, Calendar, Image as ImageIcon, X, Edit } from "lucide-react";
+import { Plus, Upload, DollarSign, Calendar, Image as ImageIcon, X, Edit, Settings } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { resolveAssetUrl } from "@/lib/assetUrls";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import type { Phase, Task, TaskCost, Idea } from "@contracts/models";
+import type { Phase, Task, TaskCost, Idea, TaskVisibilityOverride } from "@contracts/models";
+import { ItemVisibilitySettings } from "@/components/ItemVisibilitySettings";
 import type { FloorplanSummary } from "@/types/floorplan";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -946,12 +947,17 @@ function TaskIdeasDialog({ open, onOpenChange, task }: { open: boolean; onOpenCh
 }
 
 function TaskCard({ task, onEdit, onAddCost, onViewIdeas }: { task: Task; onEdit: (task: Task) => void; onAddCost: (task: Task) => void; onViewIdeas: (task: Task) => void }) {
+  const [visibilityOpen, setVisibilityOpen] = useState(false);
   const { data: costs } = useQuery<TaskCost[]>({
     queryKey: ["/api/tasks", task.id, "costs"],
   });
 
   const { data: ideas } = useQuery<Idea[]>({
     queryKey: ["/api/tasks", task.id, "ideas"],
+  });
+
+  const { data: visibilityOverride } = useQuery<TaskVisibilityOverride | null>({
+    queryKey: ["/api/tasks", task.id, "visibility-override"],
   });
 
   const totalCost = costs?.reduce((sum, cost) => sum + Number(cost.amount), 0) || 0;
@@ -995,6 +1001,10 @@ function TaskCard({ task, onEdit, onAddCost, onViewIdeas }: { task: Task; onEdit
           <Edit className="h-4 w-4 mr-2" />
           Edit
         </Button>
+        <Button size="sm" variant="outline" onClick={() => setVisibilityOpen(true)} data-testid={`button-task-visibility-${task.id}`}>
+          <Settings data-icon="inline-start" />
+          Sharing
+        </Button>
         <Button size="sm" variant="outline" onClick={() => onViewIdeas(task)} data-testid={`button-view-ideas-${task.id}`}>
           <ImageIcon className="h-4 w-4 mr-2" />
           View Ideas
@@ -1004,6 +1014,14 @@ function TaskCard({ task, onEdit, onAddCost, onViewIdeas }: { task: Task; onEdit
           Add Cost
         </Button>
       </CardFooter>
+      <ItemVisibilitySettings
+        open={visibilityOpen}
+        onClose={() => setVisibilityOpen(false)}
+        type="task"
+        item={task}
+        override={visibilityOverride ?? null}
+        projectId={task.projectId}
+      />
     </Card>
   );
 }

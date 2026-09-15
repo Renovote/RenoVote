@@ -4,7 +4,6 @@ import { useAuth } from "@/hooks/useAuth";
 import { useProject } from "@/contexts/ProjectContext";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   Form,
@@ -17,7 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
-import { Loader2, Mail, Pencil, Phone, Plus, Trash2, User, Globe } from "lucide-react";
+import { Loader2, Plus } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
@@ -27,6 +26,7 @@ import type { InsertVendor, Vendor } from "@contracts/models";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
+import { VendorCard } from "@/components/VendorCard";
 
 export default function VendorsPage() {
   const [vendorDialogOpen, setVendorDialogOpen] = useState(false);
@@ -257,74 +257,12 @@ export default function VendorsPage() {
       ) : hasVendors ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {vendorList.map((vendor) => (
-            <Card key={vendor.id} data-testid={`card-vendor-${vendor.id}`}>
-              <CardHeader>
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-2">
-                    <User className="h-5 w-5 text-muted-foreground" />
-                    <CardTitle data-testid={`text-vendor-name-${vendor.id}`}>{vendor.businessName}</CardTitle>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => openEditDialog(vendor)}
-                      data-testid={`button-edit-vendor-${vendor.id}`}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => deleteVendorMutation.mutate(vendor.id)}
-                      data-testid={`button-delete-vendor-${vendor.id}`}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              </CardHeader>
-              {(vendor.description ||
-                vendor.contactName ||
-                vendor.phone ||
-                vendor.email ||
-                vendor.website) && (
-                <CardContent className="space-y-3">
-                  {vendor.description && (
-                    <p className="text-sm text-muted-foreground whitespace-pre-wrap">
-                      {vendor.description}
-                    </p>
-                  )}
-                  <div className="space-y-2 text-sm text-muted-foreground" data-testid={`text-vendor-contact-${vendor.id}`}>
-                    {vendor.contactName && (
-                      <div>
-                        <span className="font-semibold">Contact:</span> {vendor.contactName}
-                      </div>
-                    )}
-                    {vendor.phone && (
-                      <div className="flex items-center gap-2">
-                        <Phone className="h-4 w-4" />
-                        <span>{vendor.phone}</span>
-                      </div>
-                    )}
-                    {vendor.email && (
-                      <div className="flex items-center gap-2">
-                        <Mail className="h-4 w-4" />
-                        <span>{vendor.email}</span>
-                      </div>
-                    )}
-                    {vendor.website && (
-                      <div className="flex items-center gap-2">
-                        <Globe className="h-4 w-4" />
-                        <a href={vendor.website} target="_blank" rel="noopener noreferrer" className="underline">
-                          {vendor.website}
-                        </a>
-                      </div>
-                    )}
-                  </div>
-                </CardContent>
-              )}
-            </Card>
+            <VendorCard
+              key={vendor.id}
+              vendor={vendor}
+              onEdit={openEditDialog}
+              onDelete={(selectedVendor) => deleteVendorMutation.mutate(selectedVendor.id)}
+            />
           ))}
         </div>
       ) : (

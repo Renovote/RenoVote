@@ -31,6 +31,7 @@ import {
   EMPTY_FORM_VALUES,
   type AddressFormValues,
 } from "@/components/profile/addressForm";
+import { AddressDisclosureFields } from "@/components/profile/AddressDisclosureFields";
 
 interface CreateAddressDialogProps {
   trigger?: ReactNode;
@@ -219,6 +220,7 @@ export function CreateAddressDialog({ trigger, open, onOpenChange }: CreateAddre
                 </FormItem>
               )}
             />
+            <AddressDisclosureFields control={form.control} />
             <div className="flex justify-end gap-2">
               <Button
                 type="button"

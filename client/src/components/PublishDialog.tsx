@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import {
@@ -44,7 +44,19 @@ interface ChangesSummary {
 
 export function PublishDialog({ projectId, open, onOpenChange }: PublishDialogProps) {
   const [description, setDescription] = useState("");
+  const [propertiesDirty, setPropertiesDirty] = useState(false);
+  const [propertyChanges, setPropertyChanges] = useState<Array<{ label: string; from: string; to: string }>>([]);
   const { toast } = useToast();
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const detail = (event as CustomEvent<{ dirty?: boolean; changes?: Array<{ label: string; from: string; to: string }> }>).detail;
+      setPropertiesDirty(detail?.dirty === true);
+      setPropertyChanges(detail?.changes ?? []);
+    };
+    window.addEventListener("renovote:showcase-dirty", handler);
+    return () => window.removeEventListener("renovote:showcase-dirty", handler);
+  }, []);
 
   const { data: changes, isLoading: loadingChanges } = useQuery<ChangesSummary>({
     queryKey: ["/api/projects", projectId, "changes-summary"],
@@ -66,6 +78,7 @@ export function PublishDialog({ projectId, open, onOpenChange }: PublishDialogPr
         description: "Your changes are now live on the public showcase.",
       });
       setDescription("");
+      window.dispatchEvent(new CustomEvent("renovote:showcase-dirty", { detail: false }));
       onOpenChange(false);
     },
     onError: (error: Error) => {
@@ -81,7 +94,7 @@ export function PublishDialog({ projectId, open, onOpenChange }: PublishDialogPr
     publishMutation.mutate();
   };
 
-  const hasChanges = (changes?.totalChanges ?? 0) > 0;
+  const hasChanges = propertiesDirty || (changes?.totalChanges ?? 0) > 0;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -105,11 +118,12 @@ export function PublishDialog({ projectId, open, onOpenChange }: PublishDialogPr
                 No changes detected. Your public showcase is already up to date.
               </AlertDescription>
             </Alert>
-          ) : changes ? (
+          ) : changes || propertiesDirty ? (
             <div className="space-y-3">
               <div className="text-sm font-medium">Changes to Publish:</div>
+              {propertyChanges.length > 0 ? propertyChanges.map((change) => <div key={change.label} className="rounded-md bg-muted/50 p-2 text-sm"><span className="font-medium">{change.label}:</span> {change.from || "Empty"} → {change.to}</div>) : propertiesDirty && <div className="rounded-md bg-muted/50 p-2 text-sm"><span className="font-medium">Showcase properties</span> updated</div>}
               
-              {changes.changes && changes.changes.length > 0 ? (
+              {changes?.changes && changes.changes.length > 0 ? (
                 <div className="space-y-2 max-h-[300px] overflow-y-auto pr-2">
                   {changes.changes.map((change) => (
                     <div 
@@ -182,7 +196,7 @@ export function PublishDialog({ projectId, open, onOpenChange }: PublishDialogPr
                 </div>
               )}
 
-              {changes.settingsChanged && (
+              {changes.settingsChanged && !propertiesDirty && (
                 <div className="flex items-center gap-2 mt-2" data-testid="text-visibility-changed">
                   <span className="text-sm text-muted-foreground">Visibility settings updated</span>
                 </div>

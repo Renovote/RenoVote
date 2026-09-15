@@ -3,10 +3,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { VoteButton } from "./VoteButton";
+import { Progress } from "@/components/ui/progress";
 import { StatusBadge, type Status } from "./StatusBadge";
 import { DollarSign, MapPin, Trash2, Edit, X, Upload, Plus, Globe, Lock, Settings, CheckCircle, Calendar } from "lucide-react";
 import { usePreviewMode } from "@/contexts/PreviewModeContext";
-import type { Idea, IdeaVisibilityOverride } from "@contracts/models";
+import type { FeaturedItem, Idea, IdeaVisibilityOverride } from "@contracts/models";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -42,6 +43,7 @@ import { resolveAssetUrl } from "@/lib/assetUrls";
 import { useToast } from "@/hooks/use-toast";
 import type { Phase, FloorplanRoom, Task } from "@contracts/models";
 import type { FloorplanSummary } from "@/types/floorplan";
+import { FeaturedItemCard } from "./FeaturedItemCard";
 
 interface IdeaCardProps {
   id: string;
@@ -62,6 +64,11 @@ interface IdeaCardProps {
   onRoomClick?: (room: string) => void;
   showPrice?: boolean;
   showDates?: boolean;
+  className?: string;
+  showVoting?: boolean;
+  progress?: number | null;
+  contextLabel?: string | null;
+  featuredItems?: FeaturedItem[];
 }
 
 export function IdeaCard({ 
@@ -83,6 +90,11 @@ export function IdeaCard({
   onRoomClick,
   showPrice = true,
   showDates = true,
+  className,
+  showVoting = true,
+  progress,
+  contextLabel,
+  featuredItems = [],
 }: IdeaCardProps) {
   const [showDeleteAlert, setShowDeleteAlert] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
@@ -489,7 +501,7 @@ export function IdeaCard({
 
   return (
     <>
-      <Card className="overflow-hidden hover-elevate transition-all break-inside-avoid mb-4" data-testid={`card-idea-${id}`}>
+      <Card className={`overflow-hidden hover-elevate transition-all break-inside-avoid mb-4 ${className ?? ""}`} data-testid={`card-idea-${id}`}>
         <div className="relative aspect-[4/3] overflow-hidden">
           {imageUrls && imageUrls.length > 0 ? (
             <img
@@ -512,14 +524,12 @@ export function IdeaCard({
           )}
           <div className="absolute top-3 left-3 flex flex-wrap items-center gap-2">
             {projectId && (
-              <>
                 <Badge variant={isPublic ? "default" : "secondary"} className="gap-1">
                   {isPublic ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
                   {isPublic ? "Public" : "Private"}
                 </Badge>
-                <StatusBadge status={status} />
-              </>
             )}
+            <StatusBadge status={status} />
             {verified && (
               <Badge variant="default" className="gap-1 bg-green-600 hover:bg-green-700">
                 <CheckCircle className="h-3 w-3" />
@@ -589,6 +599,21 @@ export function IdeaCard({
       </CardHeader>
       
       <CardContent className="space-y-3 pb-3">
+        {contextLabel && <div className="flex items-center gap-2 text-sm text-muted-foreground"><MapPin className="h-4 w-4" /><span>{contextLabel}</span></div>}
+        {progress !== undefined && progress !== null && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>Progress</span><span className="font-medium text-foreground">{Math.max(0, Math.min(100, progress))}%</span>
+            </div>
+            <Progress value={Math.max(0, Math.min(100, progress))} />
+          </div>
+        )}
+        {showDates && (startDate || endDate) && (
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Calendar className="h-3.5 w-3.5" />
+            <span>{startDate ? new Date(startDate).toLocaleDateString() : ""}{startDate && endDate ? " – " : ""}{endDate ? new Date(endDate).toLocaleDateString() : ""}</span>
+          </div>
+        )}
         {rooms.length > 0 && (
           <div className="flex items-start gap-2">
             <MapPin className="h-4 w-4 text-muted-foreground mt-0.5 flex-shrink-0" />
@@ -617,6 +642,12 @@ export function IdeaCard({
           </div>
         )}
 
+        {featuredItems.length > 0 && (
+          <div className="flex flex-col gap-3">
+            {featuredItems.map((item) => <FeaturedItemCard key={item.id} item={item} showPrice={showPrice} compact />)}
+          </div>
+        )}
+
         {projectId && (
           <div className="flex items-center justify-between pt-2 border-t">
             <div className="flex items-center gap-2 text-sm">
@@ -641,9 +672,9 @@ export function IdeaCard({
         )}
       </CardContent>
       
-      <CardFooter className="pt-0">
+      {showVoting && <CardFooter className="pt-0">
         <VoteButton ideaId={id} initialVotes={votes} />
-      </CardFooter>
+      </CardFooter>}
     </Card>
 
     <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
