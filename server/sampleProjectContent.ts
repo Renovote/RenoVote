@@ -294,19 +294,6 @@ export async function seedSampleProjectContent({
         { x: 34, y: 28 },
       ],
     },
-    {
-      name: "Primary Suite",
-      x: "58.00",
-      y: "16.00",
-      color: "#34d399",
-      phaseName: "Finish",
-      polygon: [
-        { x: 56, y: 6 },
-        { x: 70, y: 6 },
-        { x: 70, y: 22 },
-        { x: 56, y: 22 },
-      ],
-    },
   ];
 
   for (const sample of roomSamples) {
@@ -341,7 +328,7 @@ export async function seedSampleProjectContent({
       { taskName: "Adjust Framing and Openings", roomName: "Living Room" },
       { taskName: "Run Electrical and Plumbing", roomName: "Kitchen" },
       { taskName: "Install Cabinetry and Tile", roomName: "Kitchen" },
-      { taskName: "Paint, Fixtures, and Final Styling", roomName: "Primary Suite" },
+      { taskName: "Paint, Fixtures, and Final Styling", roomName: "Kitchen" },
     ];
 
     for (const sample of taskRoomSamples) {
@@ -542,6 +529,30 @@ export async function seedSampleProjectContent({
       taskName: "Run Electrical and Plumbing",
       plannedDaysFromNow: 7, reportedDaysFromNow: -30, isPublic: true,
     },
+    {
+      title: "Clean Worksite Layout",
+      description: "Keep the cleared kitchen efficient with protected floors, labeled salvage, and a simple trade staging plan.",
+      status: "approved", verified: true, estimatedCost: "950", actualCost: "950", imageUrls: [],
+      taskName: "Clear and Prepare the Kitchen", plannedDaysFromNow: -65, reportedDaysFromNow: -78, isPublic: true,
+    },
+    {
+      title: "Softened Opening Option",
+      description: "Compare a wider cased opening with a clean oak trim detail before the framing work is closed.",
+      status: "rejected", verified: true, estimatedCost: "1200", actualCost: "0", imageUrls: [],
+      taskName: "Adjust Framing and Openings", plannedDaysFromNow: -50, reportedDaysFromNow: -61, isPublic: true,
+    },
+    {
+      title: "Quiet Appliance Circuit Route",
+      description: "Route the appliance circuits cleanly through the service wall while preserving future access.",
+      status: "rejected", verified: false, estimatedCost: "700", actualCost: "0", imageUrls: [],
+      taskName: "Run Electrical and Plumbing", plannedDaysFromNow: 5, reportedDaysFromNow: -20, isPublic: true,
+    },
+    {
+      title: "Warm Oak Hardware Set",
+      description: "Use slim aged-brass pulls and warm oak accents to finish the cabinetry without visual clutter.",
+      status: "pending", verified: false, estimatedCost: "1800", actualCost: "0", imageUrls: [],
+      taskName: "Paint, Fixtures, and Final Styling", plannedDaysFromNow: 55, reportedDaysFromNow: -5, isPublic: true,
+    },
   ];
 
   for (const sample of ideaSamples) {
@@ -627,6 +638,10 @@ export async function seedSampleProjectContent({
       purchasedPrice: "35.00",
       imageUrl: null,
     },
+    { ideaTitle: "Clean Worksite Layout", taskName: "Clear and Prepare the Kitchen", name: "DustShield Floor Runner", description: "Reusable protective runner for the cleared kitchen.", sourceUrl: "https://example.com/demo/dustshield-floor-runner", retailerName: "Demo Supply", observedPrice: "180.00", purchasedPrice: "0.00", imageUrl: null },
+    { ideaTitle: "Softened Opening Option", taskName: "Adjust Framing and Openings", name: "Field Oak Trim Sample", description: "Fictional oak casing sample for the widened opening.", sourceUrl: "https://example.com/demo/field-oak-trim", retailerName: "Demo Millwork", observedPrice: "240.00", purchasedPrice: null, imageUrl: null },
+    { ideaTitle: "Quiet Appliance Circuit Route", taskName: "Run Electrical and Plumbing", name: "FlexRoute Cable Guide", description: "Fictional low-profile cable guide for service-wall planning.", sourceUrl: "https://example.com/demo/flexroute-guide", retailerName: "Demo Electrical", observedPrice: "38.00", purchasedPrice: null, imageUrl: null },
+    { ideaTitle: "Warm Oak Hardware Set", taskName: "Paint, Fixtures, and Final Styling", name: "Arc Brass Pull Set", description: "Fictional slim aged-brass cabinet pull set.", sourceUrl: "https://example.com/demo/arc-brass-pulls", retailerName: "Demo Hardware", observedPrice: "260.00", purchasedPrice: null, imageUrl: null },
     {
       ideaTitle: "Lighting & Fixture Rough-In Plan",
       taskName: "Run Electrical and Plumbing",

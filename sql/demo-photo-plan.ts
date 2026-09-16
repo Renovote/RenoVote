@@ -47,9 +47,9 @@ export const DEMO_TASK_PHOTO_PLAN: ReadonlyArray<{
     after: { assetKey: "taskCabinetryAfter", caption: "Cabinetry and tile installation complete" },
   },
   {
-    taskName: "Paint, Fixtures, and Final Styling", roomName: "Primary Suite", viewpoint: "wide view toward bed wall", ready: true,
-    before: { assetKey: "taskStylingBefore", caption: "Primary suite before paint, fixtures, and styling" },
-    after: { assetKey: "taskStylingAfter", caption: "Primary suite after final styling" },
+    taskName: "Paint, Fixtures, and Final Styling", roomName: "Kitchen", viewpoint: "wide view toward finished kitchen", ready: true,
+    before: { assetKey: "taskStylingBefore", caption: "Kitchen before final paint, fixtures, and styling" },
+    after: { assetKey: "taskStylingAfter", caption: "Kitchen after final styling" },
   },
 ];
 
