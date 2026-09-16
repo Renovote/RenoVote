@@ -1,67 +1,79 @@
-# RenoVote mobile readiness
+# RenoVote product backlog
 
-The first photo-first rewrite is implemented. This checklist distinguishes
-automated Chromium coverage from the remaining physical-device and form work.
+The first mobile-first/public-showcase pass is in place. This checklist tracks
+the remaining device QA, accessibility, and product-polish work instead of
+relisting completed refactors.
 
-## P0 — shell and responsive geometry
+## P0 — mobile shell and navigation
 
-- [x] Rework the left navigation for small screens: use a deliberate mobile
-  drawer/bottom navigation pattern, preserve the current route, and close the
-  drawer after navigation.
-- [x] Define shell breakpoints and layout states for phone, tablet, and desktop;
-  do not rely on ad hoc `sm`/`lg` changes per page.
-- [x] Make the main content region calculate its available width correctly when
-  the navigation is open, collapsed, or hidden. No horizontal page scrolling at
-  320px, 390px, 768px, or 1280px viewport widths in fixture-backed Chromium tests.
-- [x] Make the top workspace bar reactive: address/project selectors should
-  stack or become a compact control row instead of competing with actions.
+- [x] Use a responsive/collapsible workspace navigation that preserves the
+  current route and closes after navigation.
+- [x] Make the workspace header selectors and actions adapt to narrow layouts.
+- [x] Reset the page to the top when navigating to a new route.
 - [ ] Verify safe-area padding, sticky headers, keyboard focus, and scroll
   locking on iOS Safari and Android Chrome.
-- [x] Add viewport smoke coverage for the shell at 320px, 390px, 768px, and
-  1280px, including navigation open/close behavior.
+- [ ] Confirm there is no horizontal page overflow at 320px, 390px, 768px,
+  and 1280px in a real browser pass.
 
-## P1 — page layout and density
+## P1 — public showcase
 
-- [x] Make the journal the landing page, add image-led idea tiles and photo
-  dialogs, and move statistics to `/overview`.
-- [x] Add an explicit two-photo comparison with touch and keyboard controls.
-- [ ] Persist before/after pairings and distinguish progress photos from idea
-  images in the data model. The current viewer is session-only.
-- [ ] Standardize page containers, mobile gutters, section gaps, and heading
-  scales through shared layout primitives.
-- [ ] Audit dashboard, projects, phases, tasks, ideas, vendors, budget, profile,
-  user management, floorplan, and public preview at phone widths.
-- [ ] Replace dense desktop grids with mobile cards or stacked sections where
-  data cannot remain legible in columns.
-- [ ] Ensure tables and ledger views use intentional contained scrolling or a
-  mobile card representation; never allow the body to overflow horizontally.
-- [ ] Make all page headers wrap actions predictably, with primary actions still
-  reachable and at least a 44px touch target.
+- [x] Persist task photos separately from task featured images, with optional
+  before/after classification and public filtering.
+- [x] Replace the old before/after cards with a responsive, click-driven,
+  autoplaying accordion gallery.
+- [x] Allow the gallery to be selected as the public hero from Showcase
+  Settings, with a static-hero fallback when no complete pairs exist.
+- [x] Seed a complete public demo with task photos, vendors, cost items,
+  featured items, phases, and timeline dates.
+- [x] Keep the gallery hero edge-to-edge and prevent the global progress card
+  from overlapping it.
+- [ ] Add captions/alt-text editing for task photos and expose captions in the
+  public gallery.
+- [ ] Finish the public address/project presentation and confirm every field
+  follows the universal visibility policy.
+- [ ] Verify published snapshots always reflect hero mode, task photos, and
+  optional sections after editing and publishing.
+
+## P1 — responsive page layout and density
+
+- [ ] Standardize shared page containers, gutters, section gaps, and heading
+  scales through layout primitives.
+- [ ] Audit dashboard, projects, phases, tasks, ideas, vendors, budget,
+  profile, user management, floorplan, and public preview at phone widths.
+- [ ] Replace dense desktop grids with stacked cards where columns become hard
+  to scan.
+- [ ] Give tables and ledger views intentional contained scrolling or a mobile
+  card representation; never let the body overflow horizontally.
+- [ ] Make all page headers wrap actions predictably with 44px touch targets.
+- [ ] Keep the compact global completion card readable while preserving the
+  phase breakdown at wider breakpoints.
 
 ## P1 — dialogs, sheets, and forms
 
 - [ ] Make every dialog and sheet fit the viewport with usable internal scroll,
-  visible titles, and actions that remain reachable above the keyboard.
-- [ ] Convert every multi-column form to one-column-first and verify date,
-  select, upload, and textarea controls on touch devices.
+  visible titles, and actions reachable above the keyboard.
+- [ ] Convert multi-column forms to one-column-first and verify date, select,
+  upload, and textarea controls on touch devices.
 - [ ] Review image galleries, floorplan editing, and drawing controls for a
   touch-first interaction model (drag, pinch/zoom, and cancellation).
 
-## P2 — interaction and visual QA
+## P2 — interaction, accessibility, and QA
 
-- [ ] Add responsive empty/loading/error states, not just responsive success
-  states.
-- [ ] Verify motion does not interfere with scrolling or reduced-motion users.
-- [ ] Run a real-device pass (or browser emulation with touch enabled) and record
-  screenshots for each route at phone and tablet widths.
-- [ ] Run `bun run test`, `bun run build`, and `git diff --check` before closing
-  this backlog.
+- [ ] Add responsive empty, loading, and error states for every public-facing
+  section.
+- [ ] Verify all motion honors reduced-motion preferences and does not interfere
+  with scrolling or keyboard navigation.
+- [ ] Add focused tests for hero-mode settings, snapshot publication, and the
+  public task-photo projection.
+- [ ] Run a real-device or touch-enabled browser pass and record screenshots for
+  each route at phone and tablet widths.
+- [x] Run `bun run test`, `bun run build`, and `git diff --check` for the current
+  implementation.
 
 ## Definition of done
 
-- The shell has an intentional mobile navigation pattern and no accidental
-  horizontal overflow at the target phone widths.
-- Every route listed above is usable with one hand: navigation, primary action,
-  forms, dialogs, scrolling, and back behavior are all clear.
-- Responsive behavior is covered by automated viewport checks plus a documented
-  touch-device review.
+- The shell and public showcase work one-handed at the target phone widths.
+- Public data is driven by the persisted visibility policy and published
+  snapshot, with no private task/photo leakage.
+- Gallery, timeline, forms, dialogs, and navigation have automated coverage
+  plus a documented touch-device review.
