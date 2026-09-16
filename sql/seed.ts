@@ -446,6 +446,7 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
           visibilitySettings: currentVisibility,
           phases: currentPhases,
           tasks: currentTasks,
+          ideas: currentIdeas,
           costItems: currentCostItems,
           taskCosts: currentTaskCosts,
           featuredItems: currentFeaturedItems,

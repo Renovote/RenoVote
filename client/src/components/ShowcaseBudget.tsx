@@ -1,0 +1,113 @@
+import type { FeaturedItem } from "@contracts/models";
+import { useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
+import { Cell, Label, Pie, PieChart } from "recharts";
+import { FeaturedItemCard } from "@/components/FeaturedItemCard";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Card, CardContent } from "@/components/ui/card";
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
+
+export interface BudgetGroup {
+  id: string;
+  name: string;
+  rows: { id: string; name: string; amount: number }[];
+  products: { item: FeaturedItem; showPrice: boolean }[];
+}
+
+export interface BudgetPhase {
+  id: string;
+  name: string;
+  total: number;
+  groups: BudgetGroup[];
+}
+
+const money = (amount: number) => `$${amount.toLocaleString()}`;
+const phaseColors = ["hsl(var(--chart-1))", "hsl(var(--chart-2))", "hsl(var(--chart-3))", "hsl(var(--chart-4))", "hsl(var(--chart-5))"];
+
+export function ShowcaseBudget({ phases, showPrices, showItems }: {
+  phases: BudgetPhase[];
+  showPrices: boolean;
+  showItems: boolean;
+}) {
+  const [openPhaseId, setOpenPhaseId] = useState("");
+  const reduceMotion = useReducedMotion();
+  const total = phases.reduce((sum, phase) => sum + phase.total, 0);
+  const activePhase = phases.find((phase) => phase.id === openPhaseId);
+  const chartData = phases.filter((phase) => phase.total > 0).map((phase, index) => ({
+    id: phase.id,
+    name: phase.name,
+    value: phase.total,
+    fill: phaseColors[index % phaseColors.length],
+  }));
+  const chartConfig = Object.fromEntries(chartData.map((phase) => [phase.id, { label: phase.name, color: phase.fill }])) satisfies ChartConfig;
+  const highlightedAmount = activePhase?.total ?? total;
+  const highlightedLabel = activePhase?.name ?? "Total shared";
+
+  return (
+    <Card data-testid="card-overview-budget" className="overflow-hidden">
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <CardContent className="pt-4 sm:pt-6">
+          {showPrices && chartData.length > 0 ? <ChartContainer config={chartConfig} className="mx-auto aspect-square h-[min(17rem,70vw)] w-full max-w-[17rem]">
+            <PieChart accessibilityLayer>
+              <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel formatter={(value, _name, item) => <div className="flex min-w-32 items-center justify-between gap-4"><span className="text-muted-foreground">{item.payload.name}</span><span className="font-mono font-medium tabular-nums">{money(Number(value))}</span></div>} />} />
+              <Pie data={chartData} dataKey="value" nameKey="name" innerRadius="62%" outerRadius="88%" paddingAngle={2} strokeWidth={0}>
+                {chartData.map((phase) => <Cell key={phase.id} fill={phase.fill} opacity={!openPhaseId || phase.id === openPhaseId ? 1 : 0.25} className="transition-opacity duration-200" />)}
+                <Label position="center" content={({ viewBox }) => {
+                  if (!viewBox || !("cx" in viewBox) || !("cy" in viewBox)) return null;
+                  return <text x={viewBox.cx} y={viewBox.cy} textAnchor="middle" dominantBaseline="middle">
+                    <tspan x={viewBox.cx} dy="-0.2em" className="fill-foreground text-xl font-semibold tabular-nums">{money(highlightedAmount)}</tspan>
+                    <tspan x={viewBox.cx} dy="1.6em" className="fill-muted-foreground text-[10px]">{highlightedLabel}</tspan>
+                  </text>;
+                }} />
+              </Pie>
+            </PieChart>
+          </ChartContainer> : <div className="py-2 text-4xl font-semibold tracking-tight tabular-nums">{showPrices ? money(total) : "Private"}</div>}
+          {showPrices && <p className="sr-only" aria-live="polite" data-testid="budget-chart-selection">{highlightedLabel}: {money(highlightedAmount)}</p>}
+        </CardContent>
+        <CardContent className="min-w-0 lg:pt-6">
+          {phases.length === 0 ? <p className="py-4 text-sm text-muted-foreground">No shared cost data</p> : (
+            <Accordion type="single" collapsible value={openPhaseId} onValueChange={setOpenPhaseId} data-testid="costs-accordion">
+              {phases.map((phase, index) => {
+                const hasDetails = showItems && phase.groups.length > 0;
+                const summary = <span className="flex min-w-0 flex-1 items-center gap-3 pr-3 text-left">
+                  <span className="text-xs tabular-nums text-muted-foreground">{String(index + 1).padStart(2, "0")}</span>
+                  <span className="min-w-0 flex-1 break-words">{phase.name}</span>
+                  <span className="shrink-0 tabular-nums">{showPrices ? money(phase.total) : "—"}</span>
+                </span>;
+                return <AccordionItem key={phase.id} value={phase.id} className="last:border-b-0">
+                  {hasDetails ? <AccordionTrigger className="min-h-14 gap-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{summary}</AccordionTrigger> : <div className="flex min-h-14 items-center pr-6 text-sm font-medium">{summary}</div>}
+                  {hasDetails && <AccordionContent>
+                    {openPhaseId === phase.id && <motion.div
+                      initial={reduceMotion ? false : { opacity: 0, y: -10, scale: 0.985 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 340, damping: 25, mass: 0.75 }}
+                      className="flex origin-top flex-col gap-4"
+                      data-testid={`task-cost-groups-${phase.id}`}
+                    >
+                      {phase.groups.map((group) => <section key={group.id} className="min-w-0">
+                        <div className="flex items-baseline justify-between gap-3 text-sm">
+                          <h4 className="font-medium">{group.name}</h4>
+                          {showPrices && group.rows.length > 1 && <span className="shrink-0 tabular-nums">{money(group.rows.reduce((sum, row) => sum + row.amount, 0))}</span>}
+                        </div>
+                        <dl className="mt-1 text-sm text-muted-foreground">
+                          {group.rows.map((row) => <div key={row.id} className="flex items-baseline justify-between gap-4 py-1">
+                            <dt className="min-w-0 break-words">{row.name}</dt>
+                            <dd className="shrink-0 tabular-nums">{showPrices ? money(row.amount) : "—"}</dd>
+                          </div>)}
+                        </dl>
+                        {group.products.length > 0 && <div className="mt-3 flex flex-col gap-2">
+                          {group.products.map(({ item, showPrice }) => <FeaturedItemCard key={item.id} item={item} showPrice={showPrice} compact />)}
+                        </div>}
+                      </section>)}
+                      {phase.groups.some((group) => group.products.length > 0) && <p className="text-xs text-muted-foreground">Featured selections are not included in these costs.</p>}
+                    </motion.div>}
+                  </AccordionContent>}
+                </AccordionItem>;
+              })}
+            </Accordion>
+          )}
+        </CardContent>
+      </div>
+    </Card>
+  );
+}

@@ -536,15 +536,17 @@ export async function seedSampleProjectContent({
 
   const ideaSamples = [
     {
-      title: "Warm Oak Cabinet Finish",
-      description: "A natural oak finish that keeps the new cabinetry warm, durable, and visually quiet.",
+      title: "Selective Demolition & Salvage Plan",
+      legacyTitle: "Warm Oak Cabinet Finish",
+      description: "Protect the rooms that remain, salvage reusable material, and keep selective demolition clean and controlled.",
       status: "approved", verified: true, estimatedCost: "14500", actualCost: "0",
       imageUrls: [resolveSampleAsset("ideaKitchen")],
-      taskName: "Install Cabinetry and Tile",
-      plannedDaysFromNow: 18, reportedDaysFromNow: -42, isPublic: true,
+      taskName: "Protect Site and Remove Old Finishes",
+      plannedDaysFromNow: -92, reportedDaysFromNow: -110, isPublic: true,
     },
     {
       title: "Handmade Backsplash Tile",
+      legacyTitle: null,
       description: "Softly varied cream tile with warm grout for texture without overwhelming the kitchen.",
       status: "in_progress", verified: true, estimatedCost: "3200", actualCost: "600",
       imageUrls: [resolveSampleAsset("ideaBacksplash")],
@@ -552,12 +554,13 @@ export async function seedSampleProjectContent({
       plannedDaysFromNow: 30, reportedDaysFromNow: -24, isPublic: true,
     },
     {
-      title: "Aged Brass Fixture Package",
-      description: "Coordinated lighting, cabinet hardware, and plumbing trim in a restrained aged-brass finish.",
+      title: "Lighting & Fixture Rough-In Plan",
+      legacyTitle: "Aged Brass Fixture Package",
+      description: "Coordinate fixture locations, dimming, and plumbing trim before the walls are closed.",
       status: "pending", verified: false, estimatedCost: "6800", actualCost: "0",
       imageUrls: [resolveSampleAsset("ideaBathroom")],
-      taskName: "Paint, Fixtures, and Final Styling",
-      plannedDaysFromNow: 55, reportedDaysFromNow: -8, isPublic: true,
+      taskName: "Run Electrical and Plumbing",
+      plannedDaysFromNow: 7, reportedDaysFromNow: -30, isPublic: true,
     },
   ];
 
@@ -565,13 +568,23 @@ export async function seedSampleProjectContent({
     const reportedAt = sample.reportedDate
       ? sql`${sample.reportedDate.replace("T", " ").replace("Z", "")}`
       : daysFromNow(sample.reportedDaysFromNow);
-    const existingIdeaId = ideaMap.get(sample.title);
+    const existingIdeaId = ideaMap.get(sample.title) ?? (sample.legacyTitle ? ideaMap.get(sample.legacyTitle) : undefined);
     if (existingIdeaId) {
       // Keep an existing demo database useful after the seed evolves.
       await db.update(ideas).set({
+        taskId: taskMap.get(sample.taskName) ?? null,
+        title: sample.title,
+        description: sample.description,
+        status: sample.status,
+        verified: sample.verified ? 1 : 0,
+        estimatedCost: sample.estimatedCost,
+        actualCost: sample.actualCost,
         plannedDate: daysFromNow(sample.plannedDaysFromNow),
         reportedAt,
+        imageUrls: sample.imageUrls,
+        isPublic: sample.isPublic ? 1 : 0,
       }).where(eq(ideas.id, existingIdeaId));
+      ideaMap.set(sample.title, existingIdeaId);
       continue;
     }
     const ideaId = randomUUID();
@@ -598,19 +611,21 @@ export async function seedSampleProjectContent({
 
   const featuredItemSamples = [
     {
-      ideaTitle: "Warm Oak Cabinet Finish",
-      taskName: "Install Cabinetry and Tile",
-      name: "White Oak Finish Sample Kit",
-      description: "A set of natural white-oak finish samples used to compare tone and sheen before cabinet production.",
-      sourceUrl: "https://www.woodcraft.com/",
-      retailerName: "Woodcraft",
-      observedPrice: "34.99",
+      ideaTitle: "Selective Demolition & Salvage Plan",
+      taskName: "Protect Site and Remove Old Finishes",
+      name: "Cordless Oscillating Multi-Tool Kit",
+      legacyName: "White Oak Finish Sample Kit",
+      description: "A compact demolition tool featured for controlled trim cuts and fixture removal.",
+      sourceUrl: "https://www.dewalt.com/products/power-tools/oscillating-multi-tools",
+      retailerName: "DEWALT",
+      observedPrice: "149.00",
       imageUrl: resolveSampleAsset("ideaKitchen"),
     },
     {
       ideaTitle: "Handmade Backsplash Tile",
       taskName: "Install Cabinetry and Tile",
       name: "Handmade Cream Zellige Tile",
+      legacyName: null,
       description: "A sample box of softly varied cream tile selected for the kitchen backsplash vote.",
       sourceUrl: "https://www.tilebar.com/",
       retailerName: "TileBar",
@@ -618,35 +633,50 @@ export async function seedSampleProjectContent({
       imageUrl: resolveSampleAsset("ideaBacksplash"),
     },
     {
-      ideaTitle: "Aged Brass Fixture Package",
-      taskName: "Paint, Fixtures, and Final Styling",
-      name: "Cordless Oscillating Multi-Tool Kit",
-      description: "A compact demo tool featured for trim cuts, fixture prep, and final punch-list work.",
-      sourceUrl: "https://www.dewalt.com/products/power-tools/oscillating-multi-tools",
-      retailerName: "DEWALT",
-      observedPrice: "149.00",
+      ideaTitle: "Lighting & Fixture Rough-In Plan",
+      taskName: "Run Electrical and Plumbing",
+      name: "Aged Brass Fixture Sample",
+      legacyName: "Cordless Oscillating Multi-Tool Kit",
+      description: "A coordinated finish sample used to align lighting and plumbing rough-in locations.",
+      sourceUrl: "https://www.build.com/lighting/c108414",
+      retailerName: "Build.com",
+      observedPrice: "42.00",
       imageUrl: resolveSampleAsset("ideaBathroom"),
     },
     {
-      ideaTitle: "Aged Brass Fixture Package",
-      taskName: "Paint, Fixtures, and Final Styling",
-      name: "Aged Brass Cabinet Hardware Set",
-      description: "A coordinated pull and knob sample set used to confirm scale and finish against the oak cabinetry.",
-      sourceUrl: "https://www.build.com/cabinet-hardware/c108500",
-      retailerName: "Build.com",
-      observedPrice: "86.00",
+      ideaTitle: "Lighting & Fixture Rough-In Plan",
+      taskName: "Run Electrical and Plumbing",
+      name: "Smart Dimmer Starter Kit",
+      legacyName: "Aged Brass Cabinet Hardware Set",
+      description: "A dimmer kit used to validate switching, load compatibility, and the planned lighting scenes.",
+      sourceUrl: "https://www.lutron.com/en-US/Products/Pages/SingleRoomControls/CasetaWireless/Overview.aspx",
+      retailerName: "Lutron",
+      observedPrice: "119.95",
       imageUrl: resolveSampleAsset("ideaBathroom"),
     },
   ];
 
   if (ideaIds.length) {
     const existingFeaturedItems = await db.select().from(featuredItems).where(inArray(featuredItems.ideaId, ideaIds));
-    const featuredKeys = new Set(existingFeaturedItems.map((item: any) => `${item.ideaId}:${item.name}`));
     for (const sample of featuredItemSamples) {
       const ideaId = ideaMap.get(sample.ideaTitle);
       if (!ideaId) continue;
-      const key = `${ideaId}:${sample.name}`;
-      if (featuredKeys.has(key)) continue;
+      const existingItem = existingFeaturedItems.find((item: any) => item.ideaId === ideaId && (item.name === sample.name || item.name === sample.legacyName));
+      if (existingItem) {
+        await db.update(featuredItems).set({
+          taskId: taskMap.get(sample.taskName) ?? null,
+          name: sample.name,
+          description: sample.description,
+          sourceUrl: sample.sourceUrl,
+          retailerName: sample.retailerName,
+          observedPrice: sample.observedPrice,
+          imageUrl: sample.imageUrl,
+          currency: "USD",
+          isPublic: true,
+          scrapedAt: new Date(),
+        }).where(eq(featuredItems.id, existingItem.id));
+        continue;
+      }
       await db.insert(featuredItems).values({
         id: randomUUID(),
         ideaId,
@@ -661,7 +691,6 @@ export async function seedSampleProjectContent({
         isPublic: true,
         scrapedAt: new Date(),
       });
-      featuredKeys.add(key);
     }
   }
 
@@ -674,8 +703,8 @@ export async function seedSampleProjectContent({
     const voteKeys = new Set<string>(existingVotesArr.map((vote: any) => `${vote.ideaId}:${vote.userId}`));
 
     const voteSamples = [
-      { ideaTitle: "Warm Oak Cabinet Finish", userId: ownerUserId, value: 1 },
-      { ideaTitle: "Warm Oak Cabinet Finish", userId: collaboratorId, value: 1 },
+      { ideaTitle: "Selective Demolition & Salvage Plan", userId: ownerUserId, value: 1 },
+      { ideaTitle: "Selective Demolition & Salvage Plan", userId: collaboratorId, value: 1 },
       { ideaTitle: "Handmade Backsplash Tile", userId: collaboratorId, value: 1 },
     ];
 

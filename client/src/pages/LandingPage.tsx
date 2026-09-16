@@ -1,6 +1,6 @@
 import { PublicHeader } from "@/components/PublicHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { ShowcaseBudget } from "@/components/ShowcaseBudget";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -25,7 +25,7 @@ import type {
 import type { FloorplanSummary } from "@/types/floorplan";
 import { resolveAssetUrl } from "@/lib/assetUrls";
 import { usePreviewMode } from "@/contexts/PreviewModeContext";
-import { Settings, CheckSquare, DollarSign, ExternalLink } from "lucide-react";
+import { Settings, CheckSquare } from "lucide-react";
 import { cn, ensureArray, normalizeCostItems, safeAverage, safeVotes, toNumberOrZero } from "@/lib/utils";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
@@ -374,7 +374,6 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
     }, 0) + taskCosts.reduce((sum, cost: any) => sum + toNumberOrZero(cost?.amount), 0);
     return { phase, phaseItems, phaseTasks, taskCosts, value };
   }), [sortedPhases, costItemsList, tasksList, taskCostsList]);
-  const costBreakdownMax = Math.max(...costBreakdown.map((entry) => entry.value), 0);
 
   // Filter ideas (no room filtering since ideas don't have rooms in schema)
   const filteredIdeas = useMemo(() => publicIdeas, [publicIdeas]);
@@ -517,88 +516,34 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
             </OverviewSlot>
           )}
 
-          {/* Budget Card */}
-          <OverviewSlot slots={3}><Card className="h-full hover-elevate transition-all" data-testid="card-overview-budget">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <DollarSign className="h-5 w-5" />
-                Budget &amp; shared costs
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {showPublicPrices ? <div className="flex flex-col gap-4">
-                <div><div className="text-2xl font-bold">${costBreakdown.reduce((sum, entry) => sum + entry.value, 0).toLocaleString()}</div><p className="text-sm text-muted-foreground">Shared cost by phase</p></div>
-                {costBreakdown.length === 0 && <p className="text-sm text-muted-foreground">No shared cost data</p>}
-              </div> : <><div className="text-2xl font-bold">Private</div><p className="text-sm text-muted-foreground">Budget details hidden</p></>}
-              {effectiveGlobalSettings?.showCostItemsPublic === true && normalizedPublicCostItems.length + taskCostsList.length > 0 && (
-                <div className="flex flex-col gap-2 pt-2">
-                  <Accordion type="single" collapsible className="w-full" data-testid="costs-accordion">
-                    {costBreakdown.map(({ phase, phaseItems, phaseTasks, taskCosts, value }) => (
-                      <AccordionItem value={phase.id} key={phase.id}>
-                        <AccordionTrigger className="py-3 text-sm hover:no-underline">
-                          <span className="flex min-w-0 flex-1 flex-col gap-1.5 pr-3 text-left">
-                            <span className="flex items-center justify-between gap-3">
-                              <span className="truncate">{phase.name}</span>
-                              <span className="shrink-0 font-mono text-xs font-semibold">{showPublicPrices ? `$${value.toLocaleString()}` : "Shared costs"}</span>
-                            </span>
-                            <span className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                              <span className="block h-full rounded-full bg-primary transition-all" style={{ width: `${showPublicPrices && costBreakdownMax > 0 ? Math.max(4, (value / costBreakdownMax) * 100) : 0}%` }} />
-                            </span>
-                          </span>
-                        </AccordionTrigger>
-                        <AccordionContent>
-                          <div className="overflow-hidden rounded-md border">
-                            {phaseItems.map((item: any) => <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b px-3 py-2 text-sm" key={item.id}>
-                              <div className="min-w-0">
-                                <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Phase item</span>
-                                <p className="truncate font-medium">{item.category || item.description || "Cost item"}</p>
-                              </div>
-                              <span className="font-mono text-xs font-semibold">{showPublicPrices ? `$${(toNumberOrZero(item.actualCost) || toNumberOrZero(item.estimatedCost)).toLocaleString()}` : "—"}</span>
-                            </div>)}
-                            {phaseTasks.some((task) => taskCosts.some((cost: any) => cost.taskId === task.id) || visibleFeaturedItems.some((item) => item.taskId === task.id)) && <div data-testid={`task-cost-groups-${phase.id}`}>
-                              {phaseTasks.filter((task) => taskCosts.some((cost: any) => cost.taskId === task.id) || visibleFeaturedItems.some((item) => item.taskId === task.id)).map((task) => {
-                                const taskItems = taskCosts.filter((cost: any) => cost.taskId === task.id);
-                                const taskTotal = taskItems.reduce((sum, cost: any) => sum + toNumberOrZero(cost.amount), 0);
-                                const taskFeaturedItems = visibleFeaturedItems.filter((item) => item.taskId === task.id);
-                                return <div className="border-b last:border-b-0" key={task.id}>
-                                  <div className="flex items-center justify-between gap-3 bg-muted/40 px-3 py-2 text-sm">
-                                    <span className="truncate font-medium">{task.name}</span>
-                                    <span className="shrink-0 font-mono text-xs font-semibold">{taskItems.length > 0 ? (showPublicPrices ? `$${taskTotal.toLocaleString()}` : "Shared costs") : `${taskFeaturedItems.length} featured`}</span>
-                                  </div>
-                                    {taskItems.map((cost: any) => <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t px-3 py-2 text-sm" key={cost.id}>
-                                      <span className="truncate text-muted-foreground">{cost.description || "Task cost"}</span>
-                                      <span className="font-mono text-xs">{showPublicPrices ? `$${toNumberOrZero(cost.amount).toLocaleString()}` : "—"}</span>
-                                    </div>)}
-                                    {taskFeaturedItems.length > 0 && <div>
-                                      {taskFeaturedItems.map((item) => {
-                                        const idea = publicIdeas.find((candidate) => candidate.id === item.ideaId);
-                                        const showFeaturedPrice = idea ? getEffectiveVisibility(idea.id, "idea").showPrice : false;
-                                        return <div key={item.id} className="flex items-center justify-between gap-3 border-t px-3 py-2">
-                                          <div className="min-w-0">
-                                            <p className="truncate text-sm font-medium">{item.name}</p>
-                                            <p className="truncate text-xs text-muted-foreground">{[item.retailerName, showFeaturedPrice && item.observedPrice ? `${item.currency ?? "USD"} ${toNumberOrZero(item.observedPrice).toLocaleString()}` : null, "Featured · not in budget"].filter(Boolean).join(" · ")}</p>
-                                          </div>
-                                          {item.sourceUrl && <Button variant="ghost" size="sm" className="shrink-0" asChild><a href={item.sourceUrl} target="_blank" rel="noreferrer"><ExternalLink data-icon="inline-start" />View</a></Button>}
-                                        </div>;
-                                      })}
-                                    </div>}
-                                </div>;
-                              })}
-                            </div>}
-                          </div>
-                        </AccordionContent>
-                      </AccordionItem>
-                    ))}
-                  </Accordion>
-                </div>
-              )}
-              {showPublicPrices && !(effectiveGlobalSettings?.showCostItemsPublic === true && normalizedPublicCostItems.length + taskCostsList.length > 0) && costBreakdown.length > 0 && (
-                <div className="flex flex-col gap-3 pt-2" data-testid="budget-phase-chart">
-                  {costBreakdown.map(({ phase, value }) => <div key={phase.id} className="flex flex-col gap-1"><div className="flex items-center justify-between gap-2 text-xs"><span className="truncate">{phase.name}</span><span className="font-medium">${value.toLocaleString()}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${costBreakdownMax > 0 ? Math.max(4, (value / costBreakdownMax) * 100) : 0}%` }} /></div></div>)}
-                </div>
-              )}
-            </CardContent>
-          </Card></OverviewSlot>
+          <OverviewSlot slots={3}>
+            <ShowcaseBudget
+              showPrices={showPublicPrices}
+              showItems={effectiveGlobalSettings?.showCostItemsPublic === true}
+              phases={costBreakdown.map(({ phase, phaseItems, phaseTasks, taskCosts, value }) => ({
+                id: phase.id,
+                name: phase.name,
+                total: value,
+                groups: [
+                  ...(phaseItems.length ? [{
+                    id: phase.id,
+                    name: "Phase costs",
+                    rows: phaseItems.map((item) => ({ id: item.id, name: item.description || item.category || "Cost item", amount: toNumberOrZero(item.actualCost) || toNumberOrZero(item.estimatedCost) })),
+                    products: [],
+                  }] : []),
+                  ...phaseTasks.map((task) => ({
+                    id: task.id,
+                    name: task.name,
+                    rows: taskCosts.filter((cost) => cost.taskId === task.id).map((cost) => ({ id: cost.id, name: cost.description || "Task cost", amount: toNumberOrZero(cost.amount) })),
+                    products: visibleFeaturedItems.filter((item) => item.taskId === task.id).map((item) => {
+                      const idea = publicIdeas.find((candidate) => candidate.id === item.ideaId);
+                      return { item, showPrice: idea ? getEffectiveVisibility(idea.id, "idea").showPrice : false };
+                    }),
+                  })).filter((group) => group.rows.length > 0 || group.products.length > 0),
+                ],
+              }))}
+            />
+          </OverviewSlot>
         </div>
       </section>
 
