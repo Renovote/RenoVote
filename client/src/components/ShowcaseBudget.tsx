@@ -3,6 +3,9 @@ import { useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Cell, Label, Pie, PieChart } from "recharts";
 import { FeaturedItemCard } from "@/components/FeaturedItemCard";
+import { Badge } from "@/components/ui/badge";
+import { Wrench, Package } from "lucide-react";
+import { taskSavings } from "@/lib/taskSavings";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Card, CardContent } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
@@ -10,6 +13,10 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 export interface BudgetGroup {
   id: string;
   name: string;
+  isDiy?: boolean;
+  diySavings?: number;
+  showPrice?: boolean;
+  completed?: boolean;
   rows: { id: string; name: string; amount: number }[];
   products: { item: FeaturedItem; showPrice: boolean }[];
 }
@@ -24,7 +31,7 @@ export interface BudgetPhase {
   groups: BudgetGroup[];
 }
 
-const money = (amount: number) => `$${amount.toLocaleString()}`;
+const money = (amount: number) => `${amount < 0 ? "−" : ""}$${Math.abs(amount).toLocaleString()}`;
 const phaseColors = ["hsl(var(--chart-1))", "hsl(var(--chart-2))", "hsl(var(--chart-3))", "hsl(var(--chart-4))", "hsl(var(--chart-5))"];
 
 export function ShowcaseBudget({ phases, showPrices, showItems }: {
@@ -91,21 +98,26 @@ export function ShowcaseBudget({ phases, showPrices, showItems }: {
                       className="flex origin-top flex-col gap-4"
                       data-testid={`task-cost-groups-${phase.id}`}
                     >
-                      {phase.groups.map((group) => <section key={group.id} className="min-w-0 border-l-2 border-border/60 pl-3">
-                        {group.name && <div className="flex items-baseline justify-between gap-3 text-sm">
-                          <h4 className="font-medium">{group.name}</h4>
-                          {showPrices && group.rows.length > 1 && <span className="shrink-0 tabular-nums">{money(group.rows.reduce((sum, row) => sum + row.amount, 0))}</span>}
+                      {phase.groups.map((group) => {
+                        const pricesVisible = showPrices && group.showPrice !== false;
+                        const material = taskSavings({ status: "completed" }, group.products.filter((product) => product.showPrice).map((product) => product.item)).confirmed;
+                        return <section key={group.id} className="min-w-0 border-l-2 border-border/60 pl-3">
+                        {group.name && <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2 text-sm">
+                          <h4 className="min-w-0 font-medium">{group.name}</h4>
+                          {group.isDiy && <Badge variant="secondary" className={pricesVisible && (group.diySavings || 0) > 0 ? "gap-1 border-emerald-600/20 bg-emerald-500/10 text-[10px] text-emerald-800 dark:text-emerald-300" : "gap-1 text-[10px]"}><Wrench className="size-3" aria-hidden="true" />{pricesVisible && (group.diySavings || 0) > 0 ? `${group.completed ? "DIY savings" : "Projected DIY savings"} · ${money(group.diySavings!)}` : "DIY"}</Badge>}
+                          {pricesVisible && material > 0 && <Badge variant="outline" className="gap-1 border-emerald-600/20 bg-emerald-500/10 text-[10px] text-emerald-800 dark:text-emerald-300"><Package className="size-3" aria-hidden="true" />{group.completed ? "Material savings" : "Projected material savings"} · {money(material)}</Badge>}
+                          {pricesVisible && (group.isDiy || material > 0) && group.rows.length === 0 && <span className="ml-auto text-xs tabular-nums">{group.completed ? "Final" : "Expected cost"} <span className="font-semibold">{money(0)}</span></span>}
                         </div>}
                         <dl className="mt-1 text-sm text-muted-foreground">
                           {group.rows.map((row) => <div key={row.id} className="flex items-baseline justify-between gap-4 py-1">
                             <dt className="min-w-0 break-words">{row.name}</dt>
-                            <dd className="shrink-0 tabular-nums">{showPrices ? money(row.amount) : "—"}</dd>
+                            <dd className={`shrink-0 tabular-nums ${pricesVisible && row.amount < 0 ? "font-medium text-emerald-700 dark:text-emerald-400" : ""}`}>{pricesVisible ? money(row.amount) : "—"}</dd>
                           </div>)}
                         </dl>
                         {group.products.length > 0 && <div className="mt-3 flex flex-col gap-2">
                           {group.products.map(({ item, showPrice }) => <FeaturedItemCard key={item.id} item={item} showPrice={showPrice} compact />)}
                         </div>}
-                      </section>)}
+                      </section>; })}
                     </motion.div>}
                   </AccordionContent>}
                 </AccordionItem>;

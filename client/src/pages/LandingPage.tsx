@@ -544,7 +544,11 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
                   }] : []),
                   ...phaseTasks.map((task) => ({
                     id: task.id,
-                    name: `${task.name}${task.isDiy ? " · DIY" : ""}`,
+                    name: task.name,
+                    isDiy: task.isDiy,
+                    showPrice: getEffectiveVisibility(task.id, "task").showPrice,
+                    completed: task.status === "completed",
+                    diySavings: task.isDiy && getEffectiveVisibility(task.id, "task").showPrice ? toNumberOrZero(task.diySavings) : 0,
                     rows: taskCosts.filter((cost) => cost.taskId === task.id).map((cost) => ({ id: cost.id, name: cost.description || "Task cost", amount: toNumberOrZero(cost.amount) })),
                     products: visibleFeaturedItems.filter((item) => {
                       const idea = publicIdeas.find((candidate) => candidate.id === item.ideaId);
@@ -553,7 +557,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
                       const idea = publicIdeas.find((candidate) => candidate.id === item.ideaId);
                       return { item, showPrice: idea ? getEffectiveVisibility(idea.id, "idea").showPrice : false };
                     }),
-                  })).filter((group) => group.rows.length > 0 || group.products.length > 0),
+                  })).filter((group) => group.isDiy || group.rows.length > 0 || group.products.length > 0),
                 ],
               }))}
             />
