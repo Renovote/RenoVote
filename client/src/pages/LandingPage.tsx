@@ -3,8 +3,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 import { IdeaCard } from "@/components/IdeaCard";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { 
   Phase, 
@@ -17,24 +18,44 @@ import type {
   CostItem,
   Task,
   TaskCost,
+  TaskPhoto,
   Vendor,
   FeaturedItem,
 } from "@contracts/models";
 import type { FloorplanSummary } from "@/types/floorplan";
 import { resolveAssetUrl } from "@/lib/assetUrls";
 import { usePreviewMode } from "@/contexts/PreviewModeContext";
-import { Settings, Home, CheckSquare, DollarSign, Receipt } from "lucide-react";
-import { ensureArray, normalizeCostItems, safeAverage, safeVotes, toNumberOrZero } from "@/lib/utils";
+import { Settings, CheckSquare, DollarSign, Receipt } from "lucide-react";
+import { cn, ensureArray, normalizeCostItems, safeAverage, safeVotes, toNumberOrZero } from "@/lib/utils";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 import { PublicFooter } from "@/components/PublicFooter";
 import { ShowcaseTimeline } from "@/components/ShowcaseTimeline";
 import { VendorCard } from "@/components/VendorCard";
-import { FeaturedItemCard } from "@/components/FeaturedItemCard";
+import { FeaturedItemsCarousel } from "@/components/FeaturedItemsCarousel";
+import { groupFeaturedItems } from "@/lib/featuredItemGrouping";
+import { BeforeAfterGallery, type BeforeAfterPair } from "@/components/BeforeAfterGallery";
 
 interface LandingPageProps {
   projectId?: string;
   editorOverrides?: { heroTitle?: string; heroDescription?: string; overviewTitle?: string; overviewDescription?: string; timelineTitle?: string; timelineDescription?: string; ideasTitle?: string; ideasDescription?: string; visibility?: Partial<ProjectVisibilitySettings> };
+}
+
+function OverviewSlot({ slots = 1, className, testId, children }: {
+  slots?: 1 | 2 | 3;
+  className?: string;
+  testId?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={cn("min-w-0", slots >= 2 && "md:col-span-2", slots === 3 && "lg:col-span-3", className)}
+      data-overview-slots={slots}
+      data-testid={testId}
+    >
+      {children}
+    </div>
+  );
 }
 
 export default function LandingPage({ projectId, editorOverrides }: LandingPageProps = {}) {
@@ -180,6 +201,17 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
     retry: false,
   });
 
+  const { data: publicTaskPhotos = [] } = useQuery<TaskPhoto[]>({
+    queryKey: projectId ? (inPreviewMode ? ["/api/projects", projectId, "task-photos"] : ["/api/showcase", projectId, "task-photos"]) : [],
+    queryFn: async () => {
+      const endpoint = inPreviewMode ? `/api/projects/${projectId}/task-photos` : `/api/showcase/${projectId}/task-photos`;
+      const response = await fetch(endpoint);
+      if (!response.ok) throw new Error("Failed to fetch task photos");
+      return response.json();
+    },
+    enabled: !!projectId,
+  });
+
   const { data: publicTaskCosts } = useQuery<TaskCost[]>({
     queryKey: ["/api/showcase", projectId, "task-costs"],
     queryFn: async () => { const res = await fetch(`/api/showcase/${projectId}/task-costs`); if (!res.ok) throw new Error("Failed to fetch task costs"); return res.json(); },
@@ -257,6 +289,15 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
     return tasksList.filter((task) => task?.isPublic);
   }, [tasksList, inPreviewMode]);
 
+  const beforeAfterPairs = useMemo<BeforeAfterPair[]>(() => publicTasksList.flatMap((task) => {
+    const taskPhotos = publicTaskPhotos.filter((photo) => photo.taskId === task.id);
+    const beforeUrls = taskPhotos.filter((photo) => photo.photoType === "before").map((photo) => photo.photoUrl);
+    const afterUrls = taskPhotos.filter((photo) => photo.photoType === "after").map((photo) => photo.photoUrl);
+    if (!beforeUrls.length || !afterUrls.length) return [];
+    const phaseName = publicPhases.find((phase) => phase.id === task.phaseId)?.name;
+    return [{ id: task.id, title: task.name, phaseName, beforeUrls, afterUrls }];
+  }), [publicTasksList, publicTaskPhotos, publicPhases]);
+
   const publicCostItems = useMemo(() => {
     if (!inPreviewMode) return costItemsList;
     const visiblePhaseIds = new Set(publicPhases.map((phase) => phase.id));
@@ -269,6 +310,11 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
     const publicIdeaIds = new Set(publicIdeas.map((idea) => idea.id));
     return featuredItems.filter((item) => item.isPublic && publicIdeaIds.has(item.ideaId));
   }, [featuredItems, inPreviewMode, publicIdeas]);
+  const featuredItemGroups = useMemo(() => groupFeaturedItems(
+    visibleFeaturedItems,
+    [...publicPhases].sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0)),
+    publicTasksList,
+  ), [visibleFeaturedItems, publicPhases, publicTasksList]);
   const showPublicPrices = !inPreviewMode || effectiveGlobalSettings?.showPricesPublic !== false;
 
   // Helper function to get effective visibility settings for an item
@@ -370,7 +416,10 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
     ...timelineTasks.map(task => ({ kind: "task" as const, dateValue: task.status === "completed" ? task.endDate : task.startDate, task })),
     ...phaseTransitions,
   ].sort((a, b) => new Date(a.dateValue ?? 0).getTime() - new Date(b.dateValue ?? 0).getTime());
+  const overallProgress = Math.round(safeAverage(sortedPhases.map((phase) => (phase as any)?.progress)));
+  const activePhase = sortedPhases.find((phase) => Number((phase as any)?.progress ?? 0) < 100) ?? sortedPhases.at(-1);
   const plannedIdeas = filteredIdeas.filter(idea => ideaStatus(idea) === "pending");
+  const showGalleryHero = effectiveGlobalSettings?.heroDisplayMode === "gallery" && beforeAfterPairs.length > 0;
   const checklist = PAGE_CHECKLISTS.LandingPage;
 
   return (
@@ -387,7 +436,11 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
       )}
 
       {/* Hero Section */}
-      <section data-showcase-section="hero" className="public-journal-hero relative flex items-center justify-center overflow-hidden mt-16">
+      {showGalleryHero ? (
+        <div data-showcase-section="hero" className="mt-16">
+          <BeforeAfterGallery pairs={beforeAfterPairs} />
+        </div>
+      ) : <section data-showcase-section="hero" className="public-journal-hero relative flex items-center justify-center overflow-hidden mt-16">
         <div 
           className="absolute inset-0 bg-cover bg-center"
           style={publicIdeas[0]?.imageUrls?.[0] ? { backgroundImage: `url(${resolveAssetUrl(publicIdeas[0].imageUrls[0])})` } : undefined}
@@ -402,7 +455,53 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
             {editorOverrides?.heroDescription || publicProject?.description || 'The inspiration, the details, and the transformation.'}
           </p>
         </div>
-      </section>
+      </section>}
+
+      {effectiveGlobalSettings?.showProgressPublic && sortedPhases.length > 0 && (
+        <section
+          data-showcase-section="progress"
+          className={cn(
+            "relative z-20 mx-auto w-full max-w-7xl px-4 sm:px-6",
+            showGalleryHero ? "py-4" : "-mt-8",
+          )}
+        >
+          <Card className="relative overflow-hidden border-primary/20 shadow-xl">
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-primary/10 via-background to-accent/10" aria-hidden="true" />
+            <CardContent className="relative flex flex-col gap-3 p-4 sm:px-5 sm:py-4">
+              <div className="flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">Overall progress</p>
+                  {activePhase && <p className="truncate text-sm font-medium">{activePhase.name}</p>}
+                </div>
+                <div className="shrink-0 font-mono text-3xl font-bold tracking-tight" data-testid="text-overall-progress">
+                  {overallProgress}<span className="text-base text-muted-foreground">%</span>
+                </div>
+              </div>
+              <Progress value={overallProgress} className="h-2" aria-label={`Project ${overallProgress}% complete`} />
+              <div className="hidden gap-2 sm:grid sm:grid-cols-3">
+                {sortedPhases.map((phase) => {
+                  const phaseProgress = Math.max(0, Math.min(100, Number((phase as any)?.progress ?? 0)));
+                  return (
+                    <div key={phase.id} className="flex min-w-0 items-center gap-2 rounded-lg border bg-background/70 p-2">
+                      <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 font-mono text-[10px] font-semibold text-primary">
+                        {phaseProgress}%
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-medium">{phase.name}</p>
+                        <p className="text-[10px] text-muted-foreground">
+                          {phaseProgress >= 100 ? "Complete" : phaseProgress > 0 ? "In progress" : "Upcoming"}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        </section>
+      )}
+
+      {!showGalleryHero && <BeforeAfterGallery pairs={beforeAfterPairs} />}
 
       {/* Project Overview Cards */}
       <section data-showcase-section="overview" className="max-w-7xl mx-auto px-4 py-12 sm:px-6">
@@ -411,45 +510,15 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
           <p className="text-muted-foreground">{editorOverrides?.overviewDescription || "Explore all aspects of this renovation"}</p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {/* Project Card */}
-          <Card className="hover-elevate transition-all" data-testid="card-overview-project">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Home className="h-5 w-5" />
-                Project
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                <div className="text-2xl font-bold">{publicProject?.name || "Renovation"}</div>
-                <p className="text-sm text-muted-foreground line-clamp-2">{publicProject?.description || "Transform your space"}</p>
-                {effectiveGlobalSettings?.showProgressPublic && sortedPhases.length > 0 && (
-                  <div className="mt-4">
-                    <div className="flex items-center justify-between text-sm mb-1">
-                      <span className="text-muted-foreground">Progress</span>
-                      <span className="font-medium">{Math.round(safeAverage(sortedPhases.map((phase) => (phase as any)?.progress)))}%</span>
-                    </div>
-                    <div className="h-2 bg-muted rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-primary transition-all"
-                        style={{ width: `${Math.round(safeAverage(sortedPhases.map((phase) => (phase as any)?.progress)))}%` }}
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {effectiveGlobalSettings?.showVendorsPublic !== false && publicVendors.length > 0 && (
-            <div className="grid gap-4 md:col-span-2 md:grid-cols-2" data-testid="card-overview-vendors">
+            <OverviewSlot slots={2} className="grid gap-4 md:grid-cols-2" testId="card-overview-vendors">
               {publicVendors.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)}
-            </div>
+            </OverviewSlot>
           )}
 
           {/* Budget Card */}
-          <Card className="hover-elevate transition-all" data-testid="card-overview-budget">
+          <OverviewSlot><Card className="h-full hover-elevate transition-all" data-testid="card-overview-budget">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <DollarSign className="h-5 w-5" />
@@ -464,10 +533,10 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
                 </div> : <p className="text-sm text-muted-foreground">No shared cost data</p>}
               </div> : <><div className="text-2xl font-bold">Private</div><p className="text-sm text-muted-foreground">Budget details hidden</p></>}
             </CardContent>
-          </Card>
+          </Card></OverviewSlot>
 
           {/* Shared cost items */}
-          {effectiveGlobalSettings?.showCostItemsPublic === true && normalizedPublicCostItems.length + taskCostsList.length > 0 && <Card className="hover-elevate transition-all" data-testid="card-overview-costs">
+          {effectiveGlobalSettings?.showCostItemsPublic === true && normalizedPublicCostItems.length + taskCostsList.length > 0 && <OverviewSlot slots={3}><Card className="hover-elevate transition-all" data-testid="card-overview-costs">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Receipt className="h-5 w-5" />
@@ -482,7 +551,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
                 ])}
               </TableBody></Table>
             </CardContent>
-          </Card>}
+          </Card></OverviewSlot>}
         </div>
       </section>
 
@@ -508,14 +577,24 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
             <h2 className="mb-2 text-3xl font-bold">Featured Items</h2>
             <p className="text-muted-foreground">Products and materials considered for this renovation</p>
           </div>
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {visibleFeaturedItems.map((item) => {
-              const idea = publicIdeas.find((candidate) => candidate.id === item.ideaId);
-              const task = publicTasksList.find((candidate) => candidate.id === item.taskId);
-              const context = [idea?.title, task?.name].filter(Boolean).join(" · ");
-              const visibility = idea ? getEffectiveVisibility(idea.id, "idea") : { showPrice: false };
-              return <FeaturedItemCard key={item.id} item={item} contextLabel={context || undefined} showPrice={visibility.showPrice} />;
-            })}
+          <div className="flex flex-col gap-12">
+            {featuredItemGroups.map((group) => (
+              <FeaturedItemsCarousel
+                key={group.id}
+                id={group.id}
+                label={group.label}
+                items={group.items}
+                contextFor={(item) => {
+                  const idea = publicIdeas.find((candidate) => candidate.id === item.ideaId);
+                  const task = publicTasksList.find((candidate) => candidate.id === item.taskId);
+                  return [idea?.title, task?.name].filter(Boolean).join(" · ") || undefined;
+                }}
+                showPriceFor={(item) => {
+                  const idea = publicIdeas.find((candidate) => candidate.id === item.ideaId);
+                  return idea ? getEffectiveVisibility(idea.id, "idea").showPrice : false;
+                }}
+              />
+            ))}
           </div>
         </section>
       )}
@@ -612,7 +691,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
             };
             const task = event.task;
             const phaseName = publicPhases.find(phase => phase.id === task.phaseId)?.name ?? null;
-            const taskImages = (task as Task & { beforePhotoUrl?: string | null }).beforePhotoUrl ? [(task as Task & { beforePhotoUrl?: string | null }).beforePhotoUrl!] : null;
+            const taskImages = task.featuredPhotoUrl ? [task.featuredPhotoUrl] : null;
             const disclosedCost = taskCostsList.filter(cost => cost.taskId === task.id).reduce((sum, cost) => sum + toNumberOrZero(cost.amount), 0);
             return {
               title: task.name,

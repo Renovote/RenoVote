@@ -56,6 +56,18 @@ function ShowcaseRoute({ projectId }: { projectId: string }) {
   );
 }
 
+function RouteScrollReset() {
+  const [location] = useLocation();
+  const pathname = location.split(/[?#]/, 1)[0];
+
+  useEffect(() => {
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [pathname]);
+
+  return null;
+}
+
 function PublicDefaultRoute() {
   const { data: projects, isLoading } = useQuery<Array<{ id: string }>>({
     queryKey: ["/api/public-projects"],
@@ -255,6 +267,7 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
+        <RouteScrollReset />
         <ThemeInitializer />
         <GlobalLoader />
         <Toaster />

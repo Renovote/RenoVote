@@ -10,13 +10,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Upload, DollarSign, Calendar, Image as ImageIcon, X, Edit, Settings } from "lucide-react";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Plus, Upload, DollarSign, Calendar, Image as ImageIcon, X, Edit, Settings, Trash2 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { resolveAssetUrl } from "@/lib/assetUrls";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import type { Phase, Task, TaskCost, Idea, TaskVisibilityOverride } from "@contracts/models";
+import type { Phase, Task, TaskCost, Idea, TaskPhoto, TaskVisibilityOverride } from "@contracts/models";
 import { ItemVisibilitySettings } from "@/components/ItemVisibilitySettings";
 import type { FloorplanSummary } from "@/types/floorplan";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";
@@ -28,6 +28,7 @@ export default function TasksPage() {
   const [addTaskDialogOpen, setAddTaskDialogOpen] = useState(false);
   const [addCostDialogOpen, setAddCostDialogOpen] = useState(false);
   const [taskIdeasDialogOpen, setTaskIdeasDialogOpen] = useState(false);
+  const [taskPhotosDialogOpen, setTaskPhotosDialogOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [taskName, setTaskName] = useState("");
@@ -373,6 +374,7 @@ export default function TasksPage() {
               onEdit={handleEditTask}
               onAddCost={(t) => { setSelectedTask(t); setAddCostDialogOpen(true); }}
               onViewIdeas={(t) => { setSelectedTask(t); setTaskIdeasDialogOpen(true); }}
+              onManagePhotos={(t) => { setSelectedTask(t); setTaskPhotosDialogOpen(true); }}
             />
           ))}
         </div>
@@ -394,6 +396,8 @@ export default function TasksPage() {
           </div>
         </div>
       )}
+
+      <TaskPhotosDialog open={taskPhotosDialogOpen} onOpenChange={setTaskPhotosDialogOpen} task={selectedTask} />
 
       {currentProject && (
         <>
@@ -650,6 +654,110 @@ export default function TasksPage() {
         </>
       )}
     </div>
+  );
+}
+
+function TaskPhotosDialog({ open, onOpenChange, task }: { open: boolean; onOpenChange: (open: boolean) => void; task: Task | null }) {
+  const [files, setFiles] = useState<File[]>([]);
+  const [photoType, setPhotoType] = useState<"before" | "after" | "none">("none");
+  const [caption, setCaption] = useState("");
+  const [featuredFile, setFeaturedFile] = useState<File | null>(null);
+  const { toast } = useToast();
+  const { data: photos = [] } = useQuery<TaskPhoto[]>({
+    queryKey: ["/api/tasks", task?.id, "photos"],
+    enabled: open && !!task,
+  });
+
+  const uploadPhotos = useMutation({
+    mutationFn: async () => {
+      if (!task) return;
+      await Promise.all(files.map(async (file, index) => {
+        const body = new FormData();
+        body.append("photo", file);
+        body.append("caption", caption);
+        body.append("photoType", photoType === "none" ? "" : photoType);
+        body.append("order", String(photos.length + index));
+        const response = await fetch(`/api/tasks/${task.id}/photos`, { method: "POST", credentials: "include", body });
+        if (!response.ok) throw new Error("Failed to upload task photo");
+      }));
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks", task?.id, "photos"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", task?.projectId, "task-photos"] });
+      setFiles([]);
+      setCaption("");
+      toast({ title: "Task photos added" });
+    },
+    onError: () => toast({ title: "Failed to add task photos", variant: "destructive" }),
+  });
+
+  const uploadFeatured = useMutation({
+    mutationFn: async () => {
+      if (!task || !featuredFile) return;
+      const body = new FormData();
+      body.append("photo", featuredFile);
+      const response = await fetch(`/api/tasks/${task.id}/featured-photo`, { method: "POST", credentials: "include", body });
+      if (!response.ok) throw new Error("Failed to upload featured photo");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", task?.projectId, "tasks"] });
+      setFeaturedFile(null);
+      toast({ title: "Task display image updated" });
+    },
+    onError: () => toast({ title: "Failed to update task display image", variant: "destructive" }),
+  });
+
+  const updatePhotoType = async (photo: TaskPhoto, value: string) => {
+    await apiRequest("PATCH", `/api/task-photos/${photo.id}`, { photoType: value === "none" ? null : value });
+    queryClient.invalidateQueries({ queryKey: ["/api/tasks", task?.id, "photos"] });
+  };
+
+  const deletePhoto = async (photo: TaskPhoto) => {
+    await apiRequest("DELETE", `/api/task-photos/${photo.id}`);
+    queryClient.invalidateQueries({ queryKey: ["/api/tasks", task?.id, "photos"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/projects", task?.projectId, "task-photos"] });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>Task photos</DialogTitle>
+          <DialogDescription>Manage the display image and mark gallery photos as before or after for {task?.name ?? "this task"}.</DialogDescription>
+        </DialogHeader>
+
+        <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-3 rounded-lg border p-4">
+            <div>
+              <h3 className="font-medium">Featured display image</h3>
+              <p className="text-sm text-muted-foreground">Used on the task card and timeline. It is separate from before-and-after photos.</p>
+            </div>
+            {task?.featuredPhotoUrl && <img src={resolveAssetUrl(task.featuredPhotoUrl)} alt="Current task display" className="h-36 w-full rounded-lg object-cover" />}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <div className="flex-1"><Label htmlFor="task-featured-photo">Choose display image</Label><Input id="task-featured-photo" type="file" accept="image/*" onChange={(event) => setFeaturedFile(event.target.files?.[0] ?? null)} /></div>
+              <Button onClick={() => uploadFeatured.mutate()} disabled={!featuredFile || uploadFeatured.isPending}><Upload data-icon="inline-start" />Update display image</Button>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-3 rounded-lg border p-4">
+            <div>
+              <h3 className="font-medium">Before-and-after collection</h3>
+              <p className="text-sm text-muted-foreground">Upload multiple photos together and optionally classify the batch.</p>
+            </div>
+            <Input type="file" accept="image/*" multiple onChange={(event) => setFiles(Array.from(event.target.files ?? []))} data-testid="input-task-photos" />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div><Label>Photo type</Label><Select value={photoType} onValueChange={(value) => setPhotoType(value as typeof photoType)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem value="none">Unclassified</SelectItem><SelectItem value="before">Before</SelectItem><SelectItem value="after">After</SelectItem></SelectGroup></SelectContent></Select></div>
+              <div><Label htmlFor="task-photo-caption">Caption</Label><Input id="task-photo-caption" value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="Optional shared caption" /></div>
+            </div>
+            <Button className="self-end" onClick={() => uploadPhotos.mutate()} disabled={!files.length || uploadPhotos.isPending}><Upload data-icon="inline-start" />Upload {files.length || ""} photo{files.length === 1 ? "" : "s"}</Button>
+          </div>
+
+          {photos.length > 0 && <div className="grid gap-4 sm:grid-cols-2">
+            {photos.map((photo) => <Card key={photo.id} className="overflow-hidden"><img src={resolveAssetUrl(photo.photoUrl)} alt={photo.caption || "Task photo"} className="h-40 w-full object-cover" /><CardContent className="flex flex-col gap-3 p-4"><p className="line-clamp-2 text-sm text-muted-foreground">{photo.caption || "No caption"}</p><div className="flex items-center gap-2"><Select value={photo.photoType || "none"} onValueChange={(value) => updatePhotoType(photo, value)}><SelectTrigger className="flex-1"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem value="none">Unclassified</SelectItem><SelectItem value="before">Before</SelectItem><SelectItem value="after">After</SelectItem></SelectGroup></SelectContent></Select><Button variant="ghost" size="icon" onClick={() => deletePhoto(photo)} aria-label="Delete photo"><Trash2 /></Button></div></CardContent></Card>)}
+          </div>}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -946,7 +1054,7 @@ function TaskIdeasDialog({ open, onOpenChange, task }: { open: boolean; onOpenCh
   );
 }
 
-function TaskCard({ task, onEdit, onAddCost, onViewIdeas }: { task: Task; onEdit: (task: Task) => void; onAddCost: (task: Task) => void; onViewIdeas: (task: Task) => void }) {
+function TaskCard({ task, onEdit, onAddCost, onViewIdeas, onManagePhotos }: { task: Task; onEdit: (task: Task) => void; onAddCost: (task: Task) => void; onViewIdeas: (task: Task) => void; onManagePhotos: (task: Task) => void }) {
   const [visibilityOpen, setVisibilityOpen] = useState(false);
   const { data: costs } = useQuery<TaskCost[]>({
     queryKey: ["/api/tasks", task.id, "costs"],
@@ -964,6 +1072,7 @@ function TaskCard({ task, onEdit, onAddCost, onViewIdeas }: { task: Task; onEdit
 
   return (
     <Card data-testid={`card-task-${task.id}`}>
+      {task.featuredPhotoUrl && <img src={resolveAssetUrl(task.featuredPhotoUrl)} alt="" className="aspect-[16/9] w-full rounded-t-xl object-cover" />}
       <CardHeader>
         <div className="flex items-start justify-between">
           <CardTitle className="text-lg" data-testid={`text-task-name-${task.id}`}>{task.name}</CardTitle>
@@ -1008,6 +1117,10 @@ function TaskCard({ task, onEdit, onAddCost, onViewIdeas }: { task: Task; onEdit
         <Button size="sm" variant="outline" onClick={() => onViewIdeas(task)} data-testid={`button-view-ideas-${task.id}`}>
           <ImageIcon className="h-4 w-4 mr-2" />
           View Ideas
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => onManagePhotos(task)} data-testid={`button-manage-photos-${task.id}`}>
+          <ImageIcon data-icon="inline-start" />
+          Photos
         </Button>
         <Button size="sm" variant="outline" onClick={() => onAddCost(task)} data-testid={`button-add-cost-${task.id}`}>
           <Upload className="h-4 w-4 mr-2" />

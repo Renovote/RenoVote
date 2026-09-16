@@ -64,7 +64,6 @@ export function WorkspaceShell({
   const { logout } = useAuth();
   useEffect(() => {
     setMenuOpen(false);
-    document.documentElement.scrollTop = 0;
   }, [location]);
   const active = (target: string) =>
     path === target || (target === "/dashboard" && path === "/");

@@ -181,41 +181,51 @@ export async function seedSampleProjectContent({
       description: "Protect adjacent rooms, disconnect fixtures, and complete selective demolition.",
       status: "completed", progress: 100, phaseName: "Demo & Prep",
       startDaysFromNow: -98, endDaysFromNow: -82, isPublic: true,
+      featuredPhotoUrl: resolveSampleAsset("ideaKitchen"),
     },
     {
       name: "Clear and Prepare the Kitchen",
       description: "Remove debris, repair the subfloor, and leave the room ready for rough-in trades.",
       status: "completed", progress: 100, phaseName: "Demo & Prep",
       startDaysFromNow: -81, endDaysFromNow: -60, isPublic: true,
+      featuredPhotoUrl: resolveSampleAsset("taskLayoutSketch"),
     },
     {
       name: "Adjust Framing and Openings",
       description: "Complete the new doorway framing and reinforce openings for the revised layout.",
       status: "completed", progress: 100, phaseName: "Rough-In",
       startDaysFromNow: -58, endDaysFromNow: -36, isPublic: true,
+      featuredPhotoUrl: resolveSampleAsset("ideaLivingRoom"),
     },
     {
       name: "Run Electrical and Plumbing",
       description: "Relocate circuits and supply lines for the new appliance and fixture plan.",
       status: "in_progress", progress: 55, phaseName: "Rough-In",
       startDaysFromNow: -35, endDaysFromNow: 14, isPublic: true,
+      featuredPhotoUrl: resolveSampleAsset("taskElectrical"),
     },
     {
       name: "Install Cabinetry and Tile",
       description: "Install millwork, countertops, and the selected handmade backsplash tile.",
       status: "pending", progress: 0, phaseName: "Finish",
       startDaysFromNow: 15, endDaysFromNow: 48, isPublic: true,
+      featuredPhotoUrl: resolveSampleAsset("ideaBacksplash"),
     },
     {
       name: "Paint, Fixtures, and Final Styling",
       description: "Complete paint, lighting, plumbing trim, hardware, and final styling.",
       status: "pending", progress: 0, phaseName: "Finish",
       startDaysFromNow: 49, endDaysFromNow: 75, isPublic: true,
+      featuredPhotoUrl: resolveSampleAsset("ideaBathroom"),
     },
   ];
 
   for (const sample of taskSamples) {
-    if (taskMap.has(sample.name)) continue;
+    const existingTaskId = taskMap.get(sample.name);
+    if (existingTaskId) {
+      await db.update(tasks).set({ featuredPhotoUrl: sample.featuredPhotoUrl }).where(eq(tasks.id, existingTaskId));
+      continue;
+    }
     const phaseId = phaseMap.get(sample.phaseName);
     if (!phaseId) continue;
     const taskId = randomUUID();
@@ -227,6 +237,7 @@ export async function seedSampleProjectContent({
       description: sample.description,
       status: sample.status,
       progress: sample.progress,
+      featuredPhotoUrl: sample.featuredPhotoUrl,
       startDate: daysFromNow(sample.startDaysFromNow),
       endDate: daysFromNow(sample.endDaysFromNow),
       isPublic: sample.isPublic,
@@ -339,25 +350,31 @@ export async function seedSampleProjectContent({
   }
 
   const taskPhotoSamples = [
-    { taskName: "Protect Site and Remove Old Finishes", photoUrl: resolveSampleAsset("ideaKitchen"), caption: "Original kitchen before selective demolition", order: 0 },
-    { taskName: "Clear and Prepare the Kitchen", photoUrl: resolveSampleAsset("taskLayoutSketch"), caption: "Room cleared and ready for structural preparation", order: 0 },
-    { taskName: "Adjust Framing and Openings", photoUrl: resolveSampleAsset("ideaLivingRoom"), caption: "Existing opening before framing adjustments", order: 0 },
+    { taskName: "Protect Site and Remove Old Finishes", photoUrl: resolveSampleAsset("ideaKitchen"), caption: "Original kitchen before selective demolition", photoType: "before", order: 0 },
+    { taskName: "Protect Site and Remove Old Finishes", photoUrl: resolveSampleAsset("taskLayoutSketch"), caption: "Kitchen opened up after selective demolition", photoType: "after", order: 1 },
+    { taskName: "Clear and Prepare the Kitchen", photoUrl: resolveSampleAsset("taskLayoutSketch"), caption: "Room cleared and ready for structural preparation", photoType: "before", order: 0 },
+    { taskName: "Clear and Prepare the Kitchen", photoUrl: resolveSampleAsset("ideaKitchen"), caption: "Prepared kitchen ready for rough-in", photoType: "after", order: 1 },
+    { taskName: "Adjust Framing and Openings", photoUrl: resolveSampleAsset("ideaLivingRoom"), caption: "Existing opening before framing adjustments", photoType: "before", order: 0 },
+    { taskName: "Adjust Framing and Openings", photoUrl: resolveSampleAsset("taskElectrical"), caption: "Reframed opening ready for finish work", photoType: "after", order: 1 },
     {
       taskName: "Run Electrical and Plumbing",
       photoUrl: resolveSampleAsset("taskLayoutSketch"),
       caption: "Open walls documented before new electrical and plumbing runs",
+      photoType: "before",
       order: 0,
     },
     {
       taskName: "Install Cabinetry and Tile",
       photoUrl: resolveSampleAsset("taskElectrical"),
       caption: "Prepared kitchen documented before cabinetry and tile installation",
+      photoType: "before",
       order: 0,
     },
     {
       taskName: "Paint, Fixtures, and Final Styling",
       photoUrl: resolveSampleAsset("taskLayoutSketch"),
       caption: "Color samples taped for final approval",
+      photoType: null,
       order: 1,
     },
   ];
@@ -371,21 +388,26 @@ export async function seedSampleProjectContent({
       .select()
       .from(taskPhotos)
       .where(inArray(taskPhotos.taskId, targetPhotoTaskIds));
-    const existingPhotoKeys = new Set<string>(existingTaskPhotosArr.map((photo: any) => `${photo.taskId}:${photo.photoUrl}`));
+    const existingPhotoMap = new Map<string, any>(existingTaskPhotosArr.map((photo: any) => [`${photo.taskId}:${photo.photoUrl}`, photo]));
 
     for (const sample of taskPhotoSamples) {
       const taskId = taskMap.get(sample.taskName);
       if (!taskId) continue;
       const key = `${taskId}:${sample.photoUrl}`;
-      if (existingPhotoKeys.has(key)) continue;
+      const existingPhoto = existingPhotoMap.get(key);
+      if (existingPhoto) {
+        await db.update(taskPhotos).set({ caption: sample.caption, photoType: sample.photoType, order: sample.order }).where(eq(taskPhotos.id, existingPhoto.id));
+        continue;
+      }
       await db.insert(taskPhotos).values({
         id: randomUUID(),
         taskId,
         photoUrl: sample.photoUrl,
         caption: sample.caption,
+        photoType: sample.photoType,
         order: sample.order,
       });
-      existingPhotoKeys.add(key);
+      existingPhotoMap.set(key, { id: key });
     }
   }
 
@@ -603,6 +625,16 @@ export async function seedSampleProjectContent({
       sourceUrl: "https://www.dewalt.com/products/power-tools/oscillating-multi-tools",
       retailerName: "DEWALT",
       observedPrice: "149.00",
+      imageUrl: resolveSampleAsset("ideaBathroom"),
+    },
+    {
+      ideaTitle: "Aged Brass Fixture Package",
+      taskName: "Paint, Fixtures, and Final Styling",
+      name: "Aged Brass Cabinet Hardware Set",
+      description: "A coordinated pull and knob sample set used to confirm scale and finish against the oak cabinetry.",
+      sourceUrl: "https://www.build.com/cabinet-hardware/c108500",
+      retailerName: "Build.com",
+      observedPrice: "86.00",
       imageUrl: resolveSampleAsset("ideaBathroom"),
     },
   ];

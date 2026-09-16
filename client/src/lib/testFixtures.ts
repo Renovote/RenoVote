@@ -600,6 +600,7 @@ const sampleVisibilitySettings: ProjectVisibilitySettings[] = [
     showIdeasPublic: true,
     showFloorplanPublic: true,
     showFooterPublic: true,
+    heroDisplayMode: "static",
     footerContactEmail: "hello@renovote.app",
     footerInstagramUrl: null,
     footerPinterestUrl: null,

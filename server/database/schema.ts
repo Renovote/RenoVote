@@ -289,6 +289,7 @@ export const tasks = pgTable("tasks", {
   description: text("description"),
   status: varchar("status", { length: 50 }).notNull().default("pending"),
   progress: integer("progress").notNull().default(0),
+  featuredPhotoUrl: text("featured_photo_url"),
   startDate: timestamp("start_date"),
   endDate: timestamp("end_date"),
   isPublic: boolean("is_public").notNull().default(false),
@@ -330,6 +331,7 @@ export const taskPhotos = pgTable("task_photos", {
   taskId: varchar("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
   photoUrl: text("photo_url").notNull(),
   caption: text("caption"),
+  photoType: varchar("photo_type", { length: 20 }),
   order: integer("order").notNull().default(0),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
 });
@@ -337,6 +339,8 @@ export const taskPhotos = pgTable("task_photos", {
 export const insertTaskPhotoSchema = createInsertSchema(taskPhotos).omit({
   id: true,
   createdAt: true,
+}).extend({
+  photoType: z.enum(["before", "after"]).optional().nullable(),
 });
 
 export type InsertTaskPhoto = z.infer<typeof insertTaskPhotoSchema>;
@@ -542,6 +546,7 @@ export const projectVisibilitySettings = pgTable("project_visibility_settings", 
   showCostItemsPublic: boolean("show_cost_items_public").notNull().default(false),
   showFloorplanPublic: boolean("show_floorplan_public").notNull().default(true),
   showFooterPublic: boolean("show_footer_public").notNull().default(true),
+  heroDisplayMode: varchar("hero_display_mode", { length: 20 }).notNull().default("static"),
   footerContactEmail: varchar("footer_contact_email", { length: 255 }),
   footerInstagramUrl: varchar("footer_instagram_url", { length: 500 }),
   footerPinterestUrl: varchar("footer_pinterest_url", { length: 500 }),
@@ -635,6 +640,7 @@ export const publishedVersions = pgTable("published_versions", {
   projectSnapshot: jsonb("project_snapshot").notNull().default({}),
   costItems: jsonb("cost_items").notNull().default([]),
   taskCosts: jsonb("task_costs").notNull().default([]),
+  taskPhotos: jsonb("task_photos").notNull().default([]),
   featuredItems: jsonb("featured_items").notNull().default([]),
   floorplanRooms: jsonb("floorplan_rooms").notNull().default([]),
   publishedBy: varchar("published_by").notNull().references(() => users.id, { onDelete: "cascade" }),

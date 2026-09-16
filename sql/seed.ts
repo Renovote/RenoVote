@@ -362,7 +362,7 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
   if (demoVisibility[0]) {
     await (db as any)
       .update(projectVisibilitySettings)
-      .set({ showVendorsPublic: true, showCostItemsPublic: true, updatedAt: new Date() })
+      .set({ showVendorsPublic: true, showCostItemsPublic: true, heroDisplayMode: "gallery", updatedAt: new Date() })
       .where(eq(projectVisibilitySettings.projectId, projectId));
   } else {
     await (db as any).insert(projectVisibilitySettings).values({
@@ -370,7 +370,7 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
       showPricesPublic: true, showProgressPublic: true, showDatesPublic: true,
       showPhasesPublic: true, showTasksPublic: true, showIdeasPublic: true,
       showVendorsPublic: true, showCostItemsPublic: true, showFloorplanPublic: true,
-      showFooterPublic: true,
+      showFooterPublic: true, heroDisplayMode: "gallery",
     });
   }
 
@@ -390,7 +390,6 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
     const seededCostItems = (await Promise.all(seededPhases.map((phase: any) => (db as any).select().from(costItems).where(eq(costItems.phaseId, phase.id))))).flat();
     const seededTaskCosts = (await Promise.all(seededTasks.map((task: any) => (db as any).select().from(taskCosts).where(eq(taskCosts.taskId, task.id))))).flat();
     const seededTaskPhotoGroups = await Promise.all(seededTasks.map((task: any) => (db as any).select().from(taskPhotos).where(eq(taskPhotos.taskId, task.id)).orderBy(taskPhotos.order)));
-    const seededTasksWithBeforePhotos = seededTasks.map((task: any, index: number) => ({ ...task, beforePhotoUrl: seededTaskPhotoGroups[index]?.[0]?.photoUrl ?? null }));
     const seededRooms = await (db as any).select().from(floorplanRooms).where(eq(floorplanRooms.addressId, addressId));
     const visibilitySettings = await (db as any)
       .select()
@@ -405,7 +404,7 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
       label: "Initial local demo",
       description: "Initial public share of the local renovation demo.",
       phases: seededPhases,
-      tasks: seededTasksWithBeforePhotos,
+      tasks: seededTasks,
       ideas: seededIdeas,
       visibilitySettings: visibilitySettings[0] ?? {},
       phaseOverrides: [],
@@ -415,6 +414,7 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
       costItems: seededCostItems,
       taskCosts: seededTaskCosts,
       featuredItems: seededFeaturedItems,
+      taskPhotos: seededTaskPhotoGroups.flat(),
       floorplanRooms: seededRooms,
       publishedBy: defaultUserId,
     });
@@ -435,6 +435,8 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
         (db as any).select().from(costItems).where(eq(costItems.phaseId, phase.id))))).flat();
       const currentTaskCosts = (await Promise.all(currentTasks.map((task: any) =>
         (db as any).select().from(taskCosts).where(eq(taskCosts.taskId, task.id))))).flat();
+      const currentTaskPhotos = (await Promise.all(currentTasks.map((task: any) =>
+        (db as any).select().from(taskPhotos).where(eq(taskPhotos.taskId, task.id)).orderBy(taskPhotos.order)))).flat();
       const currentIdeas = await (db as any).select().from(ideas).where(eq(ideas.projectId, projectId));
       const currentFeaturedItems = (await Promise.all(currentIdeas.map((idea: any) =>
         (db as any).select().from(featuredItems).where(eq(featuredItems.ideaId, idea.id))))).flat();
@@ -447,6 +449,7 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
           costItems: currentCostItems,
           taskCosts: currentTaskCosts,
           featuredItems: currentFeaturedItems,
+          taskPhotos: currentTaskPhotos,
         })
         .where(eq(publishedVersions.id, latestPublished.id));
       console.log("Updated public demo snapshot visibility settings.");

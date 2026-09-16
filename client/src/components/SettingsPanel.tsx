@@ -5,6 +5,7 @@ import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { ProjectVisibilitySettings } from "@contracts/models";
@@ -28,6 +29,7 @@ export function SettingsPanel({ projectId, visibilitySettings }: SettingsPanelPr
     showCostItemsPublic: false,
     showFloorplanPublic: true,
     showFooterPublic: true,
+    heroDisplayMode: "static",
     footerContactEmail: "",
     footerInstagramUrl: "",
     footerPinterestUrl: "",
@@ -47,6 +49,7 @@ export function SettingsPanel({ projectId, visibilitySettings }: SettingsPanelPr
         showCostItemsPublic: visibilitySettings.showCostItemsPublic ?? false,
         showFloorplanPublic: visibilitySettings.showFloorplanPublic ?? true,
         showFooterPublic: visibilitySettings.showFooterPublic ?? true,
+        heroDisplayMode: visibilitySettings.heroDisplayMode === "gallery" ? "gallery" : "static",
         footerContactEmail: visibilitySettings.footerContactEmail ?? "",
         footerInstagramUrl: visibilitySettings.footerInstagramUrl ?? "",
         footerPinterestUrl: visibilitySettings.footerPinterestUrl ?? "",
@@ -97,6 +100,31 @@ export function SettingsPanel({ projectId, visibilitySettings }: SettingsPanelPr
         <p className="text-sm text-muted-foreground">
           Control what information is visible on your public showcase
         </p>
+      </div>
+
+      <Separator />
+
+      <div className="flex flex-col gap-3">
+        <div>
+          <h4 className="text-sm font-medium">Showcase hero</h4>
+          <p className="text-sm text-muted-foreground">Choose what visitors see at the top of this project.</p>
+        </div>
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          value={settings.heroDisplayMode}
+          onValueChange={(value) => {
+            if (value !== "static" && value !== "gallery") return;
+            const next = { ...settings, heroDisplayMode: value };
+            setSettings(next);
+            updateSettings.mutate(next);
+          }}
+          className="grid grid-cols-2"
+          aria-label="Showcase hero style"
+        >
+          <ToggleGroupItem value="static" aria-label="Static hero">Static image</ToggleGroupItem>
+          <ToggleGroupItem value="gallery" aria-label="Before and after gallery">Gallery</ToggleGroupItem>
+        </ToggleGroup>
       </div>
 
       <Separator />

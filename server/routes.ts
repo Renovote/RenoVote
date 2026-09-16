@@ -1562,6 +1562,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           showCostItemsPublic: false,
           showFloorplanPublic: true,
           showFooterPublic: true,
+          heroDisplayMode: "static",
           footerContactEmail: null,
           footerInstagramUrl: null,
           footerPinterestUrl: null,
@@ -1897,9 +1898,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       storage.getAddressFloorplanRooms(project.addressId),
       storage.getFloorplanRoomsByProjectId(project.id),
     ]);
-    const tasksWithBeforePhotos = tasks.map((task, index) => ({ ...task, beforePhotoUrl: taskPhotoGroups[index]?.[0]?.photoUrl ?? null }));
     const floorplanRooms = project.useAddressFloorplan || (projectRooms.length === 0 && addressRooms.length > 0) ? addressRooms : projectRooms;
-    return { project, phases, tasks: tasksWithBeforePhotos, ideas, settings, costItems, taskCosts, featuredItems, floorplanRooms };
+    return { project, phases, tasks, ideas, settings, costItems, taskCosts, featuredItems, taskPhotos: taskPhotoGroups.flat(), floorplanRooms };
   };
 
   app.post("/api/projects/:projectId/publish", isAuthenticated, async (req: AuthRequest, res) => {
@@ -1949,6 +1949,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         costItems: snapshotSources.costItems,
         taskCosts: snapshotSources.taskCosts,
         featuredItems: snapshotSources.featuredItems,
+        taskPhotos: snapshotSources.taskPhotos,
         floorplanRooms: snapshotSources.floorplanRooms,
       });
 
@@ -2001,6 +2002,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         costItems: snapshotSources.costItems,
         taskCosts: snapshotSources.taskCosts,
         featuredItems: snapshotSources.featuredItems,
+        taskPhotos: snapshotSources.taskPhotos,
         floorplanRooms: snapshotSources.floorplanRooms,
       });
 
@@ -2410,6 +2412,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/showcase/:projectId/task-photos", async (req, res) => {
+    try {
+      const [published] = await (db as any)
+        .select({ tasks: publishedVersions.tasks, photos: publishedVersions.taskPhotos, settings: publishedVersions.visibilitySettings, overrides: publishedVersions.taskOverrides })
+        .from(publishedVersions)
+        .innerJoin(projects, eq(projects.id, publishedVersions.projectId))
+        .where(and(eq(publishedVersions.projectId, req.params.projectId), eq(publishedVersions.isLatestPublished, true), eq(projects.isPublic, true)))
+        .limit(1);
+      if (!published) return res.json([]);
+      const publicTaskIds = new Set(projectPublicItems("task", published.tasks, published.settings, published.overrides).map((task) => task.id));
+      res.json(snapshotArray(published.photos)
+        .filter((photo) => publicTaskIds.has(photo.taskId) && (photo.photoType === "before" || photo.photoType === "after"))
+        .map(({ id, taskId, photoUrl, caption, photoType, order }) => ({ id, taskId, photoUrl, caption, photoType, order })));
+    } catch (error) {
+      console.error("Error fetching public task photos:", error);
+      res.status(500).json({ message: "Failed to fetch task photos" });
+    }
+  });
+
+  app.get("/api/projects/:projectId/task-photos", isAuthenticated, async (req, res) => {
+    const tasks = await storage.getTasksByProjectId(req.params.projectId);
+    const photos = await Promise.all(tasks.map((task) => storage.getTaskPhotos(task.id)));
+    res.json(photos.flat());
+  });
+
   app.get("/api/projects/:projectId/featured-items", isAuthenticated, async (req, res) => {
     res.json(await storage.getFeaturedItemsByProjectId(req.params.projectId));
   });
@@ -2764,6 +2791,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         storage.getIdeasByTaskId(task.id),
       ]);
       const rollbackAssets = await removeManagedAssets([
+        task.featuredPhotoUrl,
         ...photos.map((photo) => photo.photoUrl),
         ...costs.flatMap((cost) => cost.receiptUrls ?? []),
         ...ideas.flatMap((idea) => idea.imageUrls ?? []),
@@ -2855,6 +2883,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         taskId: req.params.taskId,
         photoUrl,
         caption: req.body.caption,
+        photoType: req.body.photoType || null,
         order: parseInt(req.body.order || '0'),
       });
       const photo = await storage.createTaskPhoto(data);
@@ -2862,6 +2891,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error adding task photo:", error);
       res.status(400).json({ message: "Failed to add task photo" });
+    }
+  });
+
+  app.post("/api/tasks/:taskId/featured-photo", isAuthenticated, upload.single("photo"), async (req: AuthRequest, res) => {
+    if (!req.file) return res.status(400).json({ message: "Photo is required" });
+    const task = await storage.getTask(req.params.taskId);
+    if (!task) return res.status(404).json({ message: "Task not found" });
+    const uploaded = await storeUploadedAsset("tasks/featured", req.file, { projectId: task.projectId, uploadedBy: req.user?.claims.sub });
+    const restoreOld = await removeManagedAssets([task.featuredPhotoUrl]);
+    try {
+      res.json(await storage.updateTask(task.id, { featuredPhotoUrl: uploaded.url }));
+    } catch (error) {
+      await restoreOld();
+      await removeManagedAssets([uploaded.url]);
+      throw error;
     }
   });
 

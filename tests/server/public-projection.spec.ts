@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { projectPublicCosts, projectPublicFloorplanRooms, projectPublicItems, projectPublicProject } from "../../server/services/public-projection";
+import { projectPublicCosts, projectPublicFloorplanRooms, projectPublicItems, projectPublicProject, projectPublicSettings } from "../../server/services/public-projection";
 
 describe("public item projection", () => {
   it("uses item overrides over global field visibility and omits hidden fields", () => {
@@ -33,5 +33,10 @@ describe("public item projection", () => {
       .toEqual({ id: "project", name: "Kitchen", description: null });
     expect(projectPublicFloorplanRooms([{ id: "room", name: "Kitchen", phaseId: "public", addressId: "secret", projectId: "secret", x: 1, y: 2 }], {}, new Set(["public"])))
       .toEqual([{ id: "room", name: "Kitchen", x: 1, y: 2, polygon: null, color: null, phaseId: "public" }]);
+  });
+
+  it("publishes the configured hero presentation with a static fallback", () => {
+    expect(projectPublicSettings({ heroDisplayMode: "gallery" }).heroDisplayMode).toBe("gallery");
+    expect(projectPublicSettings({ heroDisplayMode: "unsupported" }).heroDisplayMode).toBe("static");
   });
 });

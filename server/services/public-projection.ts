@@ -66,7 +66,7 @@ function omit(record: JsonRecord, fields: string[]): JsonRecord {
 
 const itemFields: Record<PublicItemKind, string[]> = {
   phase: ["id", "projectId", "name", "description", "status", "progress", "estimatedCost", "actualCost", "order", "startDate", "endDate", "isPublic", "createdAt", "updatedAt"],
-  task: ["id", "projectId", "phaseId", "name", "description", "status", "progress", "startDate", "endDate", "dueDate", "completedAt", "beforePhotoUrl", "isPublic", "createdAt", "updatedAt"],
+  task: ["id", "projectId", "phaseId", "name", "description", "status", "progress", "startDate", "endDate", "dueDate", "completedAt", "featuredPhotoUrl", "isPublic", "createdAt", "updatedAt"],
   idea: ["id", "projectId", "taskId", "title", "description", "imageUrls", "status", "verified", "estimatedCost", "actualCost", "plannedDate", "reportedAt", "isPublic", "createdAt", "updatedAt"],
 };
 
@@ -120,6 +120,7 @@ export function projectPublicSettings(rawSettings: unknown): JsonRecord {
     showCostItemsPublic: settings.showCostItemsPublic === undefined ? false : publicBoolean(settings.showCostItemsPublic),
     showFloorplanPublic: settings.showFloorplanPublic === undefined ? true : publicBoolean(settings.showFloorplanPublic),
     showFooterPublic: settings.showFooterPublic === undefined ? true : publicBoolean(settings.showFooterPublic),
+    heroDisplayMode: settings.heroDisplayMode === "gallery" ? "gallery" : "static",
     footerContactEmail: settings.footerContactEmail ?? null,
     footerInstagramUrl: settings.footerInstagramUrl ?? null,
     footerPinterestUrl: settings.footerPinterestUrl ?? null,
