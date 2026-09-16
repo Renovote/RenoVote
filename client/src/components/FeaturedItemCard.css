@@ -1,0 +1,26 @@
+.featured-link-text-only {
+  container-type: inline-size;
+}
+
+@container (min-width: 30rem) {
+  .featured-link-text-only > .featured-link-content {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+  }
+
+  .featured-link-text-only > .featured-link-content > div:first-child {
+    flex: 1;
+    min-width: 10rem;
+    align-items: center;
+  }
+
+  .featured-link-text-only > .featured-link-content > div:nth-child(2) {
+    margin-top: 0;
+  }
+
+  .featured-link-text-only > .featured-link-content > p {
+    flex-basis: 100%;
+  }
+}

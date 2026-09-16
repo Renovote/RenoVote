@@ -13,6 +13,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, Upload, DollarSign, Calendar, Image as ImageIcon, X, Edit, Settings, Trash2 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { ProductPriceEditor } from "@/components/ProductPriceEditor";
+import type { FeaturedItem } from "@contracts/models";
 import { resolveAssetUrl } from "@/lib/assetUrls";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
@@ -35,6 +37,8 @@ export default function TasksPage() {
   const [taskDescription, setTaskDescription] = useState("");
   const [taskPhaseId, setTaskPhaseId] = useState("");
   const [taskStatus, setTaskStatus] = useState("pending");
+  const [isDiy, setIsDiy] = useState(false);
+  const [diySavings, setDiySavings] = useState("0");
   const [taskStartDate, setTaskStartDate] = useState("");
   const [taskEndDate, setTaskEndDate] = useState("");
   const [selectedIdeaIds, setSelectedIdeaIds] = useState<string[]>([]);
@@ -53,12 +57,18 @@ export default function TasksPage() {
     setTaskDescription("");
     setTaskPhaseId("");
     setTaskStatus("pending");
+    setIsDiy(false);
+    setDiySavings("0");
     setTaskStartDate("");
     setTaskEndDate("");
     setSelectedIdeaIds([]);
     setSelectedRoomIds([]);
     setVendorId("");
   };
+  const { data: featuredProducts = [] } = useQuery<FeaturedItem[]>({
+    queryKey: ["/api/projects", currentProject?.id, "featured-items"],
+    enabled: !!currentProject,
+  });
 
   const { data: phases } = useQuery<Phase[]>({
     queryKey: ["/api/projects", currentProject?.id, "phases"],
@@ -162,6 +172,8 @@ export default function TasksPage() {
     setTaskDescription(task.description || "");
     setTaskPhaseId(task.phaseId);
     setTaskStatus(task.status);
+    setIsDiy(task.isDiy ?? false);
+    setDiySavings(String(task.diySavings ?? "0"));
     setTaskStartDate(task.startDate ? new Date(task.startDate).toISOString().split('T')[0] : "");
     setTaskEndDate(task.endDate ? new Date(task.endDate).toISOString().split('T')[0] : "");
     
@@ -188,6 +200,8 @@ export default function TasksPage() {
         description: taskDescription,
         phaseId: taskPhaseId,
         status: taskStatus,
+        isDiy,
+        diySavings: isDiy ? diySavings || "0" : "0",
       };
 
       if (taskStartDate) data.startDate = new Date(taskStartDate).toISOString();
@@ -239,6 +253,8 @@ export default function TasksPage() {
         phaseId: taskPhaseId,
         projectId: currentProject.id,
         status: taskStatus,
+        isDiy,
+        diySavings: isDiy ? diySavings || "0" : "0",
         ideaIds: selectedIdeaIds,
       };
 
@@ -450,6 +466,11 @@ export default function TasksPage() {
             </div>
             <div>
               <Label htmlFor="task-status">Status</Label>
+              <div className="mb-3 space-y-2">
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={isDiy} onChange={(event) => setIsDiy(event.target.checked)} />DIY task</label>
+                {isDiy && <div><Label htmlFor="task-diy-savings">Estimated DIY savings ($)</Label><Input id="task-diy-savings" type="number" min="0" step="0.01" value={diySavings} onChange={(event) => setDiySavings(event.target.value)} /></div>}
+              </div>
+              {editingTask && featuredProducts.filter((item) => item.taskId === editingTask.id).map((item) => <ProductPriceEditor key={item.id} item={item} />)}
               <Select value={taskStatus} onValueChange={setTaskStatus}>
                 <SelectTrigger data-testid="select-task-status">
                   <SelectValue />

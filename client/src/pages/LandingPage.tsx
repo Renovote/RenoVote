@@ -34,6 +34,7 @@ import { ShowcaseTimeline } from "@/components/ShowcaseTimeline";
 import { VendorCard } from "@/components/VendorCard";
 import { FeaturedItemsCarousel } from "@/components/FeaturedItemsCarousel";
 import { groupFeaturedItems } from "@/lib/featuredItemGrouping";
+import { taskSavings } from "@/lib/taskSavings";
 import { BeforeAfterGallery, type BeforeAfterPair } from "@/components/BeforeAfterGallery";
 
 interface LandingPageProps {
@@ -366,14 +367,14 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
 
   const costBreakdown = useMemo(() => sortedPhases.map((phase) => {
     const phaseItems = costItemsList.filter((item: any) => item?.phaseId === phase.id);
-    const phaseTasks = tasksList.filter((task) => task?.phaseId === phase.id);
+    const phaseTasks = publicTasksList.filter((task) => task?.phaseId === phase.id);
     const taskCosts = phaseTasks.flatMap((task) => taskCostsList.filter((cost: any) => cost?.taskId === task.id));
     const value = phaseItems.reduce((sum, item: any) => {
       const actual = toNumberOrZero(item?.actualCost);
       return sum + (actual > 0 ? actual : toNumberOrZero(item?.estimatedCost));
     }, 0) + taskCosts.reduce((sum, cost: any) => sum + toNumberOrZero(cost?.amount), 0);
     return { phase, phaseItems, phaseTasks, taskCosts, value };
-  }), [sortedPhases, costItemsList, tasksList, taskCostsList]);
+  }), [sortedPhases, costItemsList, publicTasksList, taskCostsList]);
 
   // Filter ideas (no room filtering since ideas don't have rooms in schema)
   const filteredIdeas = useMemo(() => publicIdeas, [publicIdeas]);
@@ -524,18 +525,31 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
                 id: phase.id,
                 name: phase.name,
                 total: value,
+                diySavings: phaseTasks.reduce((sum, task) => {
+                  if (!getEffectiveVisibility(task.id, "task").showPrice) return sum;
+                  const products = visibleFeaturedItems.filter((item) => (item.taskId || publicIdeas.find((idea) => idea.id === item.ideaId)?.taskId) === task.id && getEffectiveVisibility(item.ideaId, "idea").showPrice);
+                  return sum + taskSavings(task, products).confirmed;
+                }, 0),
+                projectedSavings: phaseTasks.reduce((sum, task) => {
+                  if (!getEffectiveVisibility(task.id, "task").showPrice) return sum;
+                  return sum + taskSavings(task, visibleFeaturedItems.filter((item) => (item.taskId || publicIdeas.find((idea) => idea.id === item.ideaId)?.taskId) === task.id && getEffectiveVisibility(item.ideaId, "idea").showPrice)).projected;
+                }, 0),
+                upcomingCosts: phaseItems.reduce((sum, item) => sum + (toNumberOrZero(item.actualCost) > 0 ? 0 : toNumberOrZero(item.estimatedCost)), 0) + phaseTasks.filter((task) => task.status !== "completed").reduce((sum, task) => sum + taskCosts.filter((cost) => cost.taskId === task.id).reduce((total, cost) => total + toNumberOrZero(cost.amount), 0), 0),
                 groups: [
                   ...(phaseItems.length ? [{
                     id: phase.id,
-                    name: "Phase costs",
+                    name: "",
                     rows: phaseItems.map((item) => ({ id: item.id, name: item.description || item.category || "Cost item", amount: toNumberOrZero(item.actualCost) || toNumberOrZero(item.estimatedCost) })),
                     products: [],
                   }] : []),
                   ...phaseTasks.map((task) => ({
                     id: task.id,
-                    name: task.name,
+                    name: `${task.name}${task.isDiy ? " · DIY" : ""}`,
                     rows: taskCosts.filter((cost) => cost.taskId === task.id).map((cost) => ({ id: cost.id, name: cost.description || "Task cost", amount: toNumberOrZero(cost.amount) })),
-                    products: visibleFeaturedItems.filter((item) => item.taskId === task.id).map((item) => {
+                    products: visibleFeaturedItems.filter((item) => {
+                      const idea = publicIdeas.find((candidate) => candidate.id === item.ideaId);
+                      return (item.taskId || idea?.taskId) === task.id;
+                    }).map((item) => {
                       const idea = publicIdeas.find((candidate) => candidate.id === item.ideaId);
                       return { item, showPrice: idea ? getEffectiveVisibility(idea.id, "idea").showPrice : false };
                     }),

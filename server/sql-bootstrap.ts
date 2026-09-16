@@ -444,6 +444,8 @@ async function applySchema() {
     "ALTER TABLE projects ADD COLUMN use_address_floorplan INTEGER NOT NULL DEFAULT 1",
     "ALTER TABLE projects ADD COLUMN is_default INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE tasks ADD COLUMN featured_photo_url TEXT",
+    "ALTER TABLE tasks ADD COLUMN is_diy INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE tasks ADD COLUMN diy_savings REAL NOT NULL DEFAULT 0",
     "ALTER TABLE task_photos ADD COLUMN photo_type TEXT",
     "ALTER TABLE project_visibility_settings ADD COLUMN show_footer_public INTEGER NOT NULL DEFAULT 1",
     "ALTER TABLE project_visibility_settings ADD COLUMN hero_display_mode TEXT NOT NULL DEFAULT 'static'",
@@ -477,6 +479,8 @@ async function applySchema() {
       FOREIGN KEY (idea_id) REFERENCES ideas(id) ON DELETE CASCADE,
       FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE SET NULL
     )`,
+    "ALTER TABLE featured_items ADD COLUMN renovote_affiliate INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE featured_items ADD COLUMN purchased_price REAL",
   ];
 
   const postgresAlterStatements = [
@@ -507,6 +511,8 @@ async function applySchema() {
     "ALTER TABLE projects ADD COLUMN IF NOT EXISTS use_address_floorplan BOOLEAN NOT NULL DEFAULT TRUE",
     "ALTER TABLE projects ADD COLUMN IF NOT EXISTS is_default BOOLEAN NOT NULL DEFAULT FALSE",
     "ALTER TABLE tasks ADD COLUMN IF NOT EXISTS featured_photo_url TEXT",
+    "ALTER TABLE tasks ADD COLUMN IF NOT EXISTS is_diy BOOLEAN NOT NULL DEFAULT FALSE",
+    "ALTER TABLE tasks ADD COLUMN IF NOT EXISTS diy_savings NUMERIC(12,2) NOT NULL DEFAULT 0",
     "ALTER TABLE task_photos ADD COLUMN IF NOT EXISTS photo_type TEXT",
     "ALTER TABLE project_visibility_settings ADD COLUMN IF NOT EXISTS show_footer_public BOOLEAN NOT NULL DEFAULT TRUE",
     "ALTER TABLE project_visibility_settings ADD COLUMN IF NOT EXISTS hero_display_mode TEXT NOT NULL DEFAULT 'static'",
@@ -540,6 +546,8 @@ async function applySchema() {
       scraped_at TIMESTAMP, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )`,
+    "ALTER TABLE featured_items ADD COLUMN IF NOT EXISTS renovote_affiliate BOOLEAN NOT NULL DEFAULT FALSE",
+    "ALTER TABLE featured_items ADD COLUMN IF NOT EXISTS purchased_price NUMERIC(12,2)",
   ];
 
   if (connections.libsql) {

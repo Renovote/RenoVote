@@ -59,6 +59,9 @@ relisting completed refactors.
 
 ## P2 — interaction, accessibility, and QA
 
+- [ ] Evaluate a ShopSavvy integration for optional product price and
+  availability enrichment; keep it behind the product-metadata adapter and
+  preserve the saved snapshot when the provider is unavailable.
 - [ ] Add responsive empty, loading, and error states for every public-facing
   section.
 - [ ] Verify all motion honors reduced-motion preferences and does not interfere

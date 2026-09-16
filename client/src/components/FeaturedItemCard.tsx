@@ -4,6 +4,8 @@ import { Card } from "@/components/ui/card";
 import { ExternalLink } from "lucide-react";
 import { resolveAssetUrl } from "@/lib/assetUrls";
 import { cn } from "@/lib/utils";
+import { isAffiliateLink } from "@/lib/affiliateLinks";
+import "./FeaturedItemCard.css";
 
 interface FeaturedItemCardProps {
   item: FeaturedItem;
@@ -13,14 +15,15 @@ interface FeaturedItemCardProps {
 }
 
 export function FeaturedItemCard({ item, contextLabel, showPrice = true, compact = false }: FeaturedItemCardProps) {
+  const affiliate = isAffiliateLink(item.sourceUrl);
   const content = (
     <>
       {item.imageUrl && (
-        <div className={cn("overflow-hidden bg-muted", compact ? "size-16 shrink-0 rounded-md" : "aspect-[4/3] w-full")}>
-          <img src={resolveAssetUrl(item.imageUrl)} alt={item.name} className="size-full object-cover transition-transform duration-300 group-hover:scale-105" />
+        <div className={cn("relative overflow-hidden bg-muted", compact ? "min-h-16 w-16 shrink-0 self-stretch rounded-md" : "aspect-[4/3] w-full")}>
+          <img src={resolveAssetUrl(item.imageUrl)} alt={item.name} className="absolute inset-0 size-full object-cover transition-transform duration-300 group-hover:scale-105" />
         </div>
       )}
-      <div className={cn("min-w-0 flex flex-1 flex-col", compact ? "gap-1" : "gap-3 p-5")}>
+      <div className={cn("featured-link-content min-w-0 flex flex-1 flex-col", compact ? "gap-1" : "gap-3 p-5")}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             {contextLabel && <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{contextLabel}</p>}
@@ -32,13 +35,15 @@ export function FeaturedItemCard({ item, contextLabel, showPrice = true, compact
         <div className="mt-auto flex flex-wrap items-center gap-2">
           {item.retailerName && <Badge variant="outline">{item.retailerName}</Badge>}
           {showPrice && item.observedPrice != null && <Badge variant="secondary">Observed at ${Number(item.observedPrice).toLocaleString()}</Badge>}
+          {showPrice && item.purchasedPrice != null && <Badge variant="outline">Purchased at ${Number(item.purchasedPrice).toLocaleString()}</Badge>}
         </div>
+        {affiliate && <p className="border-t border-border/60 pt-1.5 text-[10px] leading-snug text-muted-foreground">{item.renovoteAffiliate ? "RenoVote" : "The project owner"} may earn commissions or receive payment for featuring this product.</p>}
       </div>
     </>
   );
 
   if (compact) {
-    return <a href={item.sourceUrl || undefined} target={item.sourceUrl ? "_blank" : undefined} rel={item.sourceUrl ? "noopener noreferrer" : undefined} className="group flex gap-3 rounded-lg border bg-muted/30 p-3 hover-elevate" data-testid={`featured-item-${item.id}`}>{content}</a>;
+    return <a href={item.sourceUrl || undefined} target={item.sourceUrl ? "_blank" : undefined} rel={item.sourceUrl ? "noopener noreferrer" : undefined} className={cn("group flex gap-3 rounded-lg border bg-muted/30 p-3 hover-elevate", !item.imageUrl && "featured-link-text-only")} data-testid={`featured-item-${item.id}`}>{content}</a>;
   }
 
   return (

@@ -47,9 +47,8 @@ import { databaseAdapter, db } from "./db";
 import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import multer from "multer";
-import axios from "axios";
-import * as cheerio from "cheerio";
 import { seedSampleProjectContent } from "./sampleProjectContent";
+import { fetchLinkMetadata, linkMetadataErrorMessage } from "./adapters/link-metadata";
 import {
   assertPredefinedRole,
   buildAddressScope,
@@ -600,77 +599,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // URL Scraper route
+  // Product/link metadata preview. Fetching stays behind the adapter boundary.
   app.post("/api/scrape-url", isAuthenticated, async (req: AuthRequest, res) => {
     try {
       const { url } = req.body;
-      
-      if (!url) {
-        return res.status(400).json({ message: "URL is required" });
-      }
-
-      // Fetch the webpage
-      const response = await axios.get(url, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
-        },
-        timeout: 10000,
-      });
-
-      const html = response.data;
-      const $ = cheerio.load(html);
-
-      // Extract metadata
-      let title = $('meta[property="og:title"]').attr('content') || 
-                  $('meta[name="twitter:title"]').attr('content') || 
-                  $('title').text() || 
-                  '';
-
-      let description = $('meta[property="og:description"]').attr('content') || 
-                        $('meta[name="twitter:description"]').attr('content') || 
-                        $('meta[name="description"]').attr('content') || 
-                        '';
-
-      let imageUrl = $('meta[property="og:image"]').attr('content') || 
-                     $('meta[name="twitter:image"]').attr('content') || 
-                     '';
-
-      let price = $('meta[property="product:price:amount"]').attr('content') || '';
-      let currency = $('meta[property="product:price:currency"]').attr('content') || '';
-      let retailerName = $('meta[property="og:site_name"]').attr('content') || '';
-      $('script[type="application/ld+json"]').each((_, element) => {
-        if (price && retailerName) return;
-        try {
-          const parsed = JSON.parse($(element).text());
-          const candidates = Array.isArray(parsed) ? parsed : parsed?.['@graph'] || [parsed];
-          const product = candidates.find((entry: any) => entry?.['@type'] === 'Product');
-          const offer = Array.isArray(product?.offers) ? product.offers[0] : product?.offers;
-          price ||= String(offer?.price ?? offer?.lowPrice ?? '');
-          currency ||= String(offer?.priceCurrency ?? 'USD');
-          retailerName ||= String(product?.brand?.name ?? product?.brand ?? '');
-        } catch {
-          // Invalid third-party JSON-LD should not prevent metadata scraping.
-        }
-      });
-
-      // Clean up title and description
-      title = title.trim();
-      description = description.trim();
-
-      res.json({
-        title,
-        description,
-        imageUrl,
-        price: price || null,
-        currency: currency || 'USD',
-        retailerName: retailerName.trim() || null,
-      });
+      if (typeof url !== "string" || !url.trim()) return res.status(400).json({ message: "URL is required" });
+      const metadata = await fetchLinkMetadata(url);
+      res.json({ ...metadata, imageUrl: metadata.imageUrl ?? "" });
     } catch (error: any) {
-      console.error("Error scraping URL:", error);
-      res.status(500).json({ 
-        message: "Failed to scrape URL", 
-        error: error.message 
-      });
+      console.warn("Product metadata unavailable:", linkMetadataErrorMessage(error));
+      res.status(422).json({ message: linkMetadataErrorMessage(error) });
     }
   });
 
@@ -2399,10 +2337,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const overrides = snapshotArray(published.overrides);
       const items = snapshotArray(published.items)
         .filter((item) => publicIdeaIds.has(item.ideaId) && publicBoolean(item.isPublic))
-        .map(({ id, ideaId, taskId, sourceUrl, name, description, imageUrl, retailerName, observedPrice, currency, scrapedAt }) => {
-          const result: Record<string, unknown> = { id, ideaId, taskId, sourceUrl, name, description, imageUrl, retailerName, currency, scrapedAt };
+        .map(({ id, ideaId, taskId, sourceUrl, name, description, imageUrl, retailerName, observedPrice, purchasedPrice, currency, scrapedAt, renovoteAffiliate }) => {
+          const result: Record<string, unknown> = { id, ideaId, taskId, sourceUrl, name, description, imageUrl, retailerName, currency, scrapedAt, renovoteAffiliate: publicBoolean(renovoteAffiliate) };
           const override = overrides.find((candidate) => candidate.ideaId === ideaId);
-          if (fieldIsPublic("price", settings, override)) result.observedPrice = observedPrice;
+          if (fieldIsPublic("price", settings, override)) {
+            result.observedPrice = observedPrice;
+            result.purchasedPrice = purchasedPrice;
+          }
           return result;
         });
       res.json(items);

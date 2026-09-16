@@ -66,7 +66,7 @@ function omit(record: JsonRecord, fields: string[]): JsonRecord {
 
 const itemFields: Record<PublicItemKind, string[]> = {
   phase: ["id", "projectId", "name", "description", "status", "progress", "estimatedCost", "actualCost", "order", "startDate", "endDate", "isPublic", "createdAt", "updatedAt"],
-  task: ["id", "projectId", "phaseId", "name", "description", "status", "progress", "startDate", "endDate", "dueDate", "completedAt", "featuredPhotoUrl", "isPublic", "createdAt", "updatedAt"],
+  task: ["id", "projectId", "phaseId", "name", "description", "status", "progress", "startDate", "endDate", "dueDate", "completedAt", "featuredPhotoUrl", "isDiy", "diySavings", "isPublic", "createdAt", "updatedAt"],
   idea: ["id", "projectId", "taskId", "title", "description", "imageUrls", "status", "verified", "estimatedCost", "actualCost", "plannedDate", "reportedAt", "isPublic", "createdAt", "updatedAt"],
 };
 
@@ -90,7 +90,7 @@ export function projectPublicItems(
     .map(item => {
       const override = overrides.find(candidate => candidate[overrideId] === item.id);
       let projected = pick(item, itemFields[kind]);
-      if (!fieldIsPublic("price", settings, override)) projected = omit(projected, ["estimatedCost", "actualCost"]);
+      if (!fieldIsPublic("price", settings, override)) projected = omit(projected, ["estimatedCost", "actualCost", "diySavings"]);
       if (!fieldIsPublic("progress", settings, override)) projected = omit(projected, ["progress"]);
       if (!fieldIsPublic("dates", settings, override)) projected = omit(projected, ["startDate", "endDate", "dueDate", "completedAt", "plannedDate", "reportedAt"]);
       return projected;

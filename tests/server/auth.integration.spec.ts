@@ -196,6 +196,24 @@ describe("Better Auth email flow", () => {
     }
   });
 
+  it("publishes one unique before and after photo for every demo task", async () => {
+    const addresses = await fetch(`${baseUrl}/api/public-addresses`).then(response => response.json());
+    const projectId = addresses[0].projects[0].id;
+    const photos = await fetch(`${baseUrl}/api/showcase/${projectId}/task-photos`).then(response => response.json()) as Array<{
+      taskId: string;
+      photoUrl: string;
+      photoType: "before" | "after";
+    }>;
+    const photosByTask = Map.groupBy(photos, (photo) => photo.taskId);
+
+    expect(photos).toHaveLength(12);
+    expect(new Set(photos.map((photo) => photo.photoUrl)).size).toBe(photos.length);
+    expect(photosByTask.size).toBe(6);
+    for (const taskPhotos of photosByTask.values()) {
+      expect(taskPhotos.map((photo) => photo.photoType).sort()).toEqual(["after", "before"]);
+    }
+  });
+
   it("does not expose mutable project data through unauthenticated editing APIs", async () => {
     const addresses = await fetch(`${baseUrl}/api/public-addresses`).then(response => response.json());
     const projectId = addresses[0].projects[0].id;

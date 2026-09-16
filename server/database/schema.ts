@@ -290,6 +290,8 @@ export const tasks = pgTable("tasks", {
   status: varchar("status", { length: 50 }).notNull().default("pending"),
   progress: integer("progress").notNull().default(0),
   featuredPhotoUrl: text("featured_photo_url"),
+  isDiy: boolean("is_diy").notNull().default(false),
+  diySavings: decimal("diy_savings", { precision: 12, scale: 2 }).notNull().default("0"),
   startDate: timestamp("start_date"),
   endDate: timestamp("end_date"),
   isPublic: boolean("is_public").notNull().default(false),
@@ -304,6 +306,7 @@ export const insertTaskSchema = createInsertSchema(tasks).omit({
 }).extend({
   startDate: z.coerce.date().optional().nullable(),
   endDate: z.coerce.date().optional().nullable(),
+  diySavings: z.string().refine((value) => Number.isFinite(Number(value)) && Number(value) >= 0, "Savings must be nonnegative").optional(),
 });
 
 export type InsertTask = z.infer<typeof insertTaskSchema>;
@@ -406,11 +409,13 @@ export const featuredItems = pgTable("featured_items", {
   ideaId: varchar("idea_id").notNull().references(() => ideas.id, { onDelete: "cascade" }),
   taskId: varchar("task_id").references(() => tasks.id, { onDelete: "set null" }),
   sourceUrl: text("source_url"),
+  renovoteAffiliate: boolean("renovote_affiliate").notNull().default(false),
   name: varchar("name", { length: 255 }).notNull(),
   description: text("description"),
   imageUrl: text("image_url"),
   retailerName: varchar("retailer_name", { length: 255 }),
   observedPrice: decimal("observed_price", { precision: 12, scale: 2 }),
+  purchasedPrice: decimal("purchased_price", { precision: 12, scale: 2 }),
   currency: varchar("currency", { length: 3 }).notNull().default("USD"),
   isPublic: boolean("is_public").notNull().default(false),
   scrapedAt: timestamp("scraped_at"),
@@ -419,11 +424,13 @@ export const featuredItems = pgTable("featured_items", {
 });
 
 export const insertFeaturedItemSchema = createInsertSchema(featuredItems).omit({
+  renovoteAffiliate: true,
   id: true,
   createdAt: true,
   updatedAt: true,
 }).extend({
   scrapedAt: z.coerce.date().optional().nullable(),
+  purchasedPrice: z.string().refine((value) => Number.isFinite(Number(value)) && Number(value) >= 0, "Purchase price must be nonnegative").optional().nullable(),
 });
 
 export type InsertFeaturedItem = z.infer<typeof insertFeaturedItemSchema>;

@@ -110,6 +110,18 @@ export function WorkspaceShell({
           </div>
           <div className="workspace-header-actions">
             {actions}
+            <Button variant="ghost" size="icon" asChild>
+              <Link href="/" className="relative" data-testid="button-preview-public-site" aria-label="Preview public site" title="Preview public site">
+                <svg className="pointer-events-none absolute !h-8 !w-8" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                  <rect x="2" y="3" width="28" height="26" rx="3" />
+                  <path d="M2 10h28" />
+                  <circle cx="6" cy="6.5" r="0.65" fill="currentColor" stroke="none" />
+                  <circle cx="9" cy="6.5" r="0.65" fill="currentColor" stroke="none" />
+                  <circle cx="12" cy="6.5" r="0.65" fill="currentColor" stroke="none" />
+                </svg>
+                <Eye className="relative translate-y-1" aria-hidden="true" />
+              </Link>
+            </Button>
             <ThemeToggle />
           </div>
         </header>

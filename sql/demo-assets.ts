@@ -24,41 +24,21 @@ export const SAMPLE_ASSETS = {
     relativePath: "generated_images/idea-living-room.png",
     contentType: "image/png",
   },
-  floorplanLoft: {
-    objectKey: "floorplans/heritage-loft.png",
-    relativePath: "generated_images/floorplan-blueprint.png",
-    contentType: "image/png",
-  },
-  taskLayoutSketch: {
-    objectKey: "tasks/layout-sketch.png",
-    relativePath: "generated_images/floorplan-blueprint.png",
-    contentType: "image/png",
-  },
-  taskElectrical: {
-    objectKey: "tasks/electrical-progress.png",
-    relativePath: "generated_images/floorplan-blueprint.png",
-    contentType: "image/png",
-  },
-  ideaBacksplash: {
-    objectKey: "ideas/backsplash.png",
-    relativePath: "generated_images/idea-kitchen.png",
-    contentType: "image/png",
-  },
-  ideaBanquette: {
-    objectKey: "ideas/banquette.png",
-    relativePath: "generated_images/idea-living-room.png",
-    contentType: "image/png",
-  },
-  vendorArtisanLogo: {
-    objectKey: "vendors/artisan-logo.png",
-    relativePath: "generated_images/marketing-hero.png",
-    contentType: "image/png",
-  },
-  vendorLightingLogo: {
-    objectKey: "vendors/lighting-logo.png",
-    relativePath: "generated_images/marketing-hero.png",
-    contentType: "image/png",
-  },
+  ideaSalvagePlan: { objectKey: "ideas/salvage-plan.png", relativePath: "generated_images/idea-salvage-plan.png", contentType: "image/png" },
+  ideaBacksplashSelection: { objectKey: "ideas/backsplash-selection.png", relativePath: "generated_images/idea-backsplash-selection.png", contentType: "image/png" },
+  ideaRoughInPlan: { objectKey: "ideas/rough-in-plan.png", relativePath: "generated_images/idea-roughin-plan.png", contentType: "image/png" },
+  taskDemoBefore: { objectKey: "tasks/demo-before.png", relativePath: "generated_images/task-demo-before.png", contentType: "image/png" },
+  taskDemoAfter: { objectKey: "tasks/demo-after.png", relativePath: "generated_images/task-demo-after.png", contentType: "image/png" },
+  taskPrepBefore: { objectKey: "tasks/prep-before.png", relativePath: "generated_images/task-prep-before.png", contentType: "image/png" },
+  taskPrepAfter: { objectKey: "tasks/prep-after.png", relativePath: "generated_images/task-prep-after.png", contentType: "image/png" },
+  taskFramingBefore: { objectKey: "tasks/framing-before.png", relativePath: "generated_images/task-framing-before.png", contentType: "image/png" },
+  taskFramingAfter: { objectKey: "tasks/framing-after.png", relativePath: "generated_images/task-framing-after.png", contentType: "image/png" },
+  taskRoughInBefore: { objectKey: "tasks/rough-in-before.png", relativePath: "generated_images/task-roughin-before.png", contentType: "image/png" },
+  taskRoughInAfter: { objectKey: "tasks/rough-in-after.png", relativePath: "generated_images/task-roughin-after.png", contentType: "image/png" },
+  taskCabinetryBefore: { objectKey: "tasks/cabinetry-before.png", relativePath: "generated_images/task-cabinetry-before.png", contentType: "image/png" },
+  taskCabinetryAfter: { objectKey: "tasks/cabinetry-after.png", relativePath: "generated_images/task-cabinetry-after.png", contentType: "image/png" },
+  taskStylingBefore: { objectKey: "tasks/styling-before.png", relativePath: "generated_images/task-styling-before.png", contentType: "image/png" },
+  taskStylingAfter: { objectKey: "tasks/styling-after.png", relativePath: "generated_images/task-styling-after.png", contentType: "image/png" },
 } as const;
 
 export type SampleAssetKey = keyof typeof SAMPLE_ASSETS;

@@ -15,6 +15,8 @@ import {
 } from "@database/schema";
 import { eq, inArray, sql } from "drizzle-orm";
 import { SAMPLE_ASSETS, type SampleAssetKey } from "../sql/demo-assets";
+import { DEMO_IDEA_PHOTO_PLAN, DEMO_TASK_PHOTO_PLAN } from "../sql/demo-photo-plan";
+import { fetchLinkMetadata } from "./adapters/link-metadata";
 
 function resolveSampleAsset(key: SampleAssetKey): string {
   const asset = SAMPLE_ASSETS[key];
@@ -128,9 +130,9 @@ export async function seedSampleProjectContent({
     {
       phaseName: "Demo & Prep",
       category: "Demolition",
-      description: "Protection, disposal, and selective demolition",
+      description: "Protection, disposal, and selective demolition · DIY",
       estimatedCost: "18000",
-      actualCost: "17250",
+      actualCost: "750",
     },
     {
       phaseName: "Rough-In",
@@ -151,10 +153,13 @@ export async function seedSampleProjectContent({
   for (const sample of costItemSamples) {
     const phaseId = phaseMap.get(sample.phaseName);
     if (!phaseId) continue;
-    const exists = existingCostItemsArr.some(
+    const exists = existingCostItemsArr.find(
       (item: any) => item.phaseId === phaseId && item.category === sample.category,
     );
-    if (exists) continue;
+    if (exists) {
+      await db.update(costItems).set({ description: sample.description, estimatedCost: sample.estimatedCost, actualCost: sample.actualCost }).where(eq(costItems.id, exists.id));
+      continue;
+    }
     await db.insert(costItems).values({
       id: randomUUID(),
       phaseId,
@@ -178,52 +183,55 @@ export async function seedSampleProjectContent({
   const taskSamples = [
     {
       name: "Protect Site and Remove Old Finishes",
-      description: "Protect adjacent rooms, disconnect fixtures, and complete selective demolition.",
+      isDiy: true, diySavings: "17250",
+      description: "Protect adjacent rooms, remove finishes intact, and stage reusable materials for salvage.",
       status: "completed", progress: 100, phaseName: "Demo & Prep",
       startDaysFromNow: -98, endDaysFromNow: -82, isPublic: true,
-      featuredPhotoUrl: resolveSampleAsset("ideaKitchen"),
+      featuredPhotoUrl: resolveSampleAsset("taskDemoAfter"),
     },
     {
       name: "Clear and Prepare the Kitchen",
-      description: "Remove debris, repair the subfloor, and leave the room ready for rough-in trades.",
+      description: "Clear staged materials and debris, repair the subfloor, and leave the room ready for rough-in trades.",
       status: "completed", progress: 100, phaseName: "Demo & Prep",
       startDaysFromNow: -81, endDaysFromNow: -60, isPublic: true,
-      featuredPhotoUrl: resolveSampleAsset("taskLayoutSketch"),
+      featuredPhotoUrl: resolveSampleAsset("taskPrepAfter"),
     },
     {
       name: "Adjust Framing and Openings",
+      isDiy: true, diySavings: "800",
       description: "Complete the new doorway framing and reinforce openings for the revised layout.",
       status: "completed", progress: 100, phaseName: "Rough-In",
       startDaysFromNow: -58, endDaysFromNow: -36, isPublic: true,
-      featuredPhotoUrl: resolveSampleAsset("ideaLivingRoom"),
+      featuredPhotoUrl: resolveSampleAsset("taskFramingAfter"),
     },
     {
       name: "Run Electrical and Plumbing",
       description: "Relocate circuits and supply lines for the new appliance and fixture plan.",
       status: "in_progress", progress: 55, phaseName: "Rough-In",
       startDaysFromNow: -35, endDaysFromNow: 14, isPublic: true,
-      featuredPhotoUrl: resolveSampleAsset("taskElectrical"),
+      featuredPhotoUrl: resolveSampleAsset("taskRoughInAfter"),
     },
     {
       name: "Install Cabinetry and Tile",
       description: "Install millwork, countertops, and the selected handmade backsplash tile.",
       status: "pending", progress: 0, phaseName: "Finish",
       startDaysFromNow: 15, endDaysFromNow: 48, isPublic: true,
-      featuredPhotoUrl: resolveSampleAsset("ideaBacksplash"),
+      featuredPhotoUrl: resolveSampleAsset("taskCabinetryAfter"),
     },
     {
       name: "Paint, Fixtures, and Final Styling",
+      isDiy: true, diySavings: "1500",
       description: "Complete paint, lighting, plumbing trim, hardware, and final styling.",
       status: "pending", progress: 0, phaseName: "Finish",
       startDaysFromNow: 49, endDaysFromNow: 75, isPublic: true,
-      featuredPhotoUrl: resolveSampleAsset("ideaBathroom"),
+      featuredPhotoUrl: resolveSampleAsset("taskStylingAfter"),
     },
   ];
 
   for (const sample of taskSamples) {
     const existingTaskId = taskMap.get(sample.name);
     if (existingTaskId) {
-      await db.update(tasks).set({ featuredPhotoUrl: sample.featuredPhotoUrl }).where(eq(tasks.id, existingTaskId));
+      await db.update(tasks).set({ featuredPhotoUrl: sample.featuredPhotoUrl, isDiy: sample.isDiy ?? false, diySavings: sample.diySavings ?? "0" }).where(eq(tasks.id, existingTaskId));
       continue;
     }
     const phaseId = phaseMap.get(sample.phaseName);
@@ -238,6 +246,8 @@ export async function seedSampleProjectContent({
       status: sample.status,
       progress: sample.progress,
       featuredPhotoUrl: sample.featuredPhotoUrl,
+      isDiy: sample.isDiy ?? false,
+      diySavings: sample.diySavings ?? "0",
       startDate: daysFromNow(sample.startDaysFromNow),
       endDate: daysFromNow(sample.endDaysFromNow),
       isPublic: sample.isPublic,
@@ -349,56 +359,24 @@ export async function seedSampleProjectContent({
     }
   }
 
-  const taskPhotoSamples = [
-    { taskName: "Protect Site and Remove Old Finishes", photoUrl: resolveSampleAsset("ideaKitchen"), caption: "Original kitchen before selective demolition", photoType: "before", order: 0 },
-    { taskName: "Protect Site and Remove Old Finishes", photoUrl: resolveSampleAsset("taskLayoutSketch"), caption: "Kitchen opened up after selective demolition", photoType: "after", order: 1 },
-    { taskName: "Clear and Prepare the Kitchen", photoUrl: resolveSampleAsset("taskLayoutSketch"), caption: "Room cleared and ready for structural preparation", photoType: "before", order: 0 },
-    { taskName: "Clear and Prepare the Kitchen", photoUrl: resolveSampleAsset("ideaKitchen"), caption: "Prepared kitchen ready for rough-in", photoType: "after", order: 1 },
-    { taskName: "Adjust Framing and Openings", photoUrl: resolveSampleAsset("ideaLivingRoom"), caption: "Existing opening before framing adjustments", photoType: "before", order: 0 },
-    { taskName: "Adjust Framing and Openings", photoUrl: resolveSampleAsset("taskElectrical"), caption: "Reframed opening ready for finish work", photoType: "after", order: 1 },
-    {
-      taskName: "Run Electrical and Plumbing",
-      photoUrl: resolveSampleAsset("taskLayoutSketch"),
-      caption: "Open walls documented before new electrical and plumbing runs",
-      photoType: "before",
-      order: 0,
-    },
-    {
-      taskName: "Install Cabinetry and Tile",
-      photoUrl: resolveSampleAsset("taskElectrical"),
-      caption: "Prepared kitchen documented before cabinetry and tile installation",
-      photoType: "before",
-      order: 0,
-    },
-    {
-      taskName: "Paint, Fixtures, and Final Styling",
-      photoUrl: resolveSampleAsset("taskLayoutSketch"),
-      caption: "Color samples taped for final approval",
-      photoType: null,
-      order: 1,
-    },
-  ];
+  const taskPhotoSamples = DEMO_TASK_PHOTO_PLAN.flatMap((entry) => {
+    if (!entry.ready || !entry.before || !entry.after) return [];
+    return [
+      { taskName: entry.taskName, photoUrl: resolveSampleAsset(entry.before.assetKey), caption: entry.before.caption, photoType: "before", order: 0 },
+      { taskName: entry.taskName, photoUrl: resolveSampleAsset(entry.after.assetKey), caption: entry.after.caption, photoType: "after", order: 1 },
+    ];
+  });
 
-  const targetPhotoTaskIds = taskPhotoSamples
-    .map((sample) => taskMap.get(sample.taskName))
+  const targetPhotoTaskIds = DEMO_TASK_PHOTO_PLAN
+    .map((entry) => taskMap.get(entry.taskName))
     .filter((value): value is string => Boolean(value));
 
   if (targetPhotoTaskIds.length) {
-    const existingTaskPhotosArr = await db
-      .select()
-      .from(taskPhotos)
-      .where(inArray(taskPhotos.taskId, targetPhotoTaskIds));
-    const existingPhotoMap = new Map<string, any>(existingTaskPhotosArr.map((photo: any) => [`${photo.taskId}:${photo.photoUrl}`, photo]));
+    await db.delete(taskPhotos).where(inArray(taskPhotos.taskId, targetPhotoTaskIds));
 
     for (const sample of taskPhotoSamples) {
       const taskId = taskMap.get(sample.taskName);
       if (!taskId) continue;
-      const key = `${taskId}:${sample.photoUrl}`;
-      const existingPhoto = existingPhotoMap.get(key);
-      if (existingPhoto) {
-        await db.update(taskPhotos).set({ caption: sample.caption, photoType: sample.photoType, order: sample.order }).where(eq(taskPhotos.id, existingPhoto.id));
-        continue;
-      }
       await db.insert(taskPhotos).values({
         id: randomUUID(),
         taskId,
@@ -407,7 +385,6 @@ export async function seedSampleProjectContent({
         photoType: sample.photoType,
         order: sample.order,
       });
-      existingPhotoMap.set(key, { id: key });
     }
   }
 
@@ -430,7 +407,7 @@ export async function seedSampleProjectContent({
       website: "https://vendor.example.com",
       description: "Demo vendor for seeded project",
       userId: ownerUserId,
-      logoUrl: resolveSampleAsset("vendorArtisanLogo"),
+      logoUrl: null,
     },
     {
       businessName: "BrightSpark Electric",
@@ -440,7 +417,7 @@ export async function seedSampleProjectContent({
       website: "https://brightspark.example.com",
       description: "Licensed electricians specializing in remodels",
       userId: collaboratorId,
-      logoUrl: resolveSampleAsset("vendorLightingLogo"),
+      logoUrl: null,
     },
   ];
 
@@ -467,9 +444,7 @@ export async function seedSampleProjectContent({
       taskName: "Run Electrical and Plumbing",
       amount: "4200",
       description: "Electrical materials and licensed labor",
-      receiptUrls: [
-        resolveSampleAsset("taskElectrical"),
-      ],
+      receiptUrls: [],
       vendorName: "BrightSpark Electric",
       paidDaysFromNow: -2,
     },
@@ -533,6 +508,11 @@ export async function seedSampleProjectContent({
   for (const idea of existingIdeasArr) {
     ideaMap.set(idea.title, idea.id);
   }
+  const resolveIdeaPhoto = (ideaTitle: string) => {
+    const entry = DEMO_IDEA_PHOTO_PLAN.find((candidate) => candidate.ideaTitle === ideaTitle);
+    if (!entry) throw new Error(`Missing demo idea photo plan for ${ideaTitle}`);
+    return resolveSampleAsset(entry.assetKey);
+  };
 
   const ideaSamples = [
     {
@@ -540,7 +520,7 @@ export async function seedSampleProjectContent({
       legacyTitle: "Warm Oak Cabinet Finish",
       description: "Protect the rooms that remain, salvage reusable material, and keep selective demolition clean and controlled.",
       status: "approved", verified: true, estimatedCost: "14500", actualCost: "0",
-      imageUrls: [resolveSampleAsset("ideaKitchen")],
+      imageUrls: [resolveIdeaPhoto("Selective Demolition & Salvage Plan")],
       taskName: "Protect Site and Remove Old Finishes",
       plannedDaysFromNow: -92, reportedDaysFromNow: -110, isPublic: true,
     },
@@ -549,7 +529,7 @@ export async function seedSampleProjectContent({
       legacyTitle: null,
       description: "Softly varied cream tile with warm grout for texture without overwhelming the kitchen.",
       status: "in_progress", verified: true, estimatedCost: "3200", actualCost: "600",
-      imageUrls: [resolveSampleAsset("ideaBacksplash")],
+      imageUrls: [resolveIdeaPhoto("Handmade Backsplash Tile")],
       taskName: "Install Cabinetry and Tile",
       plannedDaysFromNow: 30, reportedDaysFromNow: -24, isPublic: true,
     },
@@ -558,7 +538,7 @@ export async function seedSampleProjectContent({
       legacyTitle: "Aged Brass Fixture Package",
       description: "Coordinate fixture locations, dimming, and plumbing trim before the walls are closed.",
       status: "pending", verified: false, estimatedCost: "6800", actualCost: "0",
-      imageUrls: [resolveSampleAsset("ideaBathroom")],
+      imageUrls: [resolveIdeaPhoto("Lighting & Fixture Rough-In Plan")],
       taskName: "Run Electrical and Plumbing",
       plannedDaysFromNow: 7, reportedDaysFromNow: -30, isPublic: true,
     },
@@ -616,10 +596,11 @@ export async function seedSampleProjectContent({
       name: "Cordless Oscillating Multi-Tool Kit",
       legacyName: "White Oak Finish Sample Kit",
       description: "A compact demolition tool featured for controlled trim cuts and fixture removal.",
-      sourceUrl: "https://www.dewalt.com/products/power-tools/oscillating-multi-tools",
+      sourceUrl: "https://www.homedepot.com/p/309250506",
       retailerName: "DEWALT",
       observedPrice: "149.00",
-      imageUrl: resolveSampleAsset("ideaKitchen"),
+      purchasedPrice: "119.00",
+      imageUrl: null,
     },
     {
       ideaTitle: "Handmade Backsplash Tile",
@@ -627,10 +608,12 @@ export async function seedSampleProjectContent({
       name: "Handmade Cream Zellige Tile",
       legacyName: null,
       description: "A sample box of softly varied cream tile selected for the kitchen backsplash vote.",
-      sourceUrl: "https://www.tilebar.com/",
+      // Fake referral identifier for exercising disclosures; preserves the product destination.
+      sourceUrl: "https://www.tilebar.com/product/montauk-sky-2x8-ceramic-wall-tile.html?affiliate_id=renovote-demo",
       retailerName: "TileBar",
-      observedPrice: "12.95",
-      imageUrl: resolveSampleAsset("ideaBacksplash"),
+      observedPrice: "45.73",
+      purchasedPrice: null,
+      imageUrl: null,
     },
     {
       ideaTitle: "Lighting & Fixture Rough-In Plan",
@@ -638,10 +621,11 @@ export async function seedSampleProjectContent({
       name: "Aged Brass Fixture Sample",
       legacyName: "Cordless Oscillating Multi-Tool Kit",
       description: "A coordinated finish sample used to align lighting and plumbing rough-in locations.",
-      sourceUrl: "https://www.build.com/lighting/c108414",
+      sourceUrl: "https://www.build.com/mitzi-hudson-valley-lighting-h899501/s1793577",
       retailerName: "Build.com",
       observedPrice: "42.00",
-      imageUrl: resolveSampleAsset("ideaBathroom"),
+      purchasedPrice: "35.00",
+      imageUrl: null,
     },
     {
       ideaTitle: "Lighting & Fixture Rough-In Plan",
@@ -649,10 +633,11 @@ export async function seedSampleProjectContent({
       name: "Smart Dimmer Starter Kit",
       legacyName: "Aged Brass Cabinet Hardware Set",
       description: "A dimmer kit used to validate switching, load compatibility, and the planned lighting scenes.",
-      sourceUrl: "https://www.lutron.com/en-US/Products/Pages/SingleRoomControls/CasetaWireless/Overview.aspx",
+      sourceUrl: "https://www.homedepot.com/p/321137062",
       retailerName: "Lutron",
       observedPrice: "119.95",
-      imageUrl: resolveSampleAsset("ideaBathroom"),
+      purchasedPrice: "89.95",
+      imageUrl: null,
     },
   ];
 
@@ -661,6 +646,12 @@ export async function seedSampleProjectContent({
     for (const sample of featuredItemSamples) {
       const ideaId = ideaMap.get(sample.ideaTitle);
       if (!ideaId) continue;
+      let previewImageUrl: string | null = null;
+      try {
+        previewImageUrl = (await fetchLinkMetadata(sample.sourceUrl)).imageUrl;
+      } catch {
+        // Keep demo seeding offline-safe when a retailer blocks automated previews.
+      }
       const existingItem = existingFeaturedItems.find((item: any) => item.ideaId === ideaId && (item.name === sample.name || item.name === sample.legacyName));
       if (existingItem) {
         await db.update(featuredItems).set({
@@ -668,9 +659,11 @@ export async function seedSampleProjectContent({
           name: sample.name,
           description: sample.description,
           sourceUrl: sample.sourceUrl,
+          renovoteAffiliate: true,
           retailerName: sample.retailerName,
           observedPrice: sample.observedPrice,
-          imageUrl: sample.imageUrl,
+          purchasedPrice: sample.purchasedPrice,
+          imageUrl: previewImageUrl ?? sample.imageUrl,
           currency: "USD",
           isPublic: true,
           scrapedAt: new Date(),
@@ -682,11 +675,13 @@ export async function seedSampleProjectContent({
         ideaId,
         taskId: taskMap.get(sample.taskName) ?? null,
         sourceUrl: sample.sourceUrl,
+        renovoteAffiliate: true,
         name: sample.name,
         description: sample.description,
-        imageUrl: sample.imageUrl,
+        imageUrl: previewImageUrl ?? sample.imageUrl,
         retailerName: sample.retailerName,
         observedPrice: sample.observedPrice,
+        purchasedPrice: sample.purchasedPrice,
         currency: "USD",
         isPublic: true,
         scrapedAt: new Date(),

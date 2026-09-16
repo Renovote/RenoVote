@@ -52,6 +52,7 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
   const [images, setImages] = useState<File[]>([]);
   const [scrapedImageUrls, setScrapedImageUrls] = useState<string[]>([]);
   const [urlToScrape, setUrlToScrape] = useState("");
+  const [lastAttemptedUrl, setLastAttemptedUrl] = useState<string | null>(null);
   const [isScrapingUrl, setIsScrapingUrl] = useState(false);
   const [scrapedFeaturedItem, setScrapedFeaturedItem] = useState<{ sourceUrl: string; name: string; description?: string; imageUrl?: string; retailerName?: string; observedPrice?: string; currency?: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -145,6 +146,7 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
     }
 
     setIsScrapingUrl(true);
+    setLastAttemptedUrl(urlToScrape.trim());
 
     try {
       const response = await fetch("/api/scrape-url", {
@@ -155,7 +157,15 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
       });
 
       if (!response.ok) {
-        throw new Error("Failed to scrape URL");
+        const errorBody = await response.json().catch(() => null);
+        const message = errorBody?.message || (response.status === 401
+          ? "Please sign in again to import product details."
+          : "The product page could not be read automatically.");
+        // Keep the URL so the user can still save it as a featured item and
+        // enter the product details manually.
+        setScrapedFeaturedItem({ sourceUrl: urlToScrape.trim(), name: "Featured product" });
+        toast({ title: "Details need manual entry", description: `${message} You can still save the link and fill in the details below.`, variant: "default" });
+        return;
       }
 
       const data = await response.json();
@@ -170,7 +180,7 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
         setScrapedImageUrls(prev => [...prev, data.imageUrl]);
       }
       setScrapedFeaturedItem({
-        sourceUrl: urlToScrape,
+        sourceUrl: urlToScrape.trim(),
         name: data.title || "Featured product",
         description: data.description || undefined,
         imageUrl: data.imageUrl || undefined,
@@ -184,11 +194,8 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
         description: "Title, description, and image have been extracted.",
       });
     } catch (error) {
-      toast({
-        variant: "destructive",
-        title: "Scraping failed",
-        description: "Unable to extract data from the URL. Please try manually.",
-      });
+      setScrapedFeaturedItem({ sourceUrl: urlToScrape.trim(), name: "Featured product" });
+      toast({ title: "Details need manual entry", description: "The product page could not be read automatically. You can still save the link and enter the details manually." });
     } finally {
       setIsScrapingUrl(false);
     }
@@ -357,7 +364,7 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
                   <Button
                     type="button"
                     onClick={handleScrapeUrl}
-                    disabled={isScrapingUrl || !urlToScrape.trim()}
+                    disabled={isScrapingUrl || !urlToScrape.trim() || lastAttemptedUrl === urlToScrape.trim()}
                     data-testid="button-scrape-url"
                   >
                     {isScrapingUrl ? "Scraping..." : "Import"}
