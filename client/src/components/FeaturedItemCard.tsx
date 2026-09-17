@@ -1,4 +1,5 @@
 import type { FeaturedItem } from "@contracts/models";
+import type { MouseEvent } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ExternalLink } from "lucide-react";
@@ -15,6 +16,13 @@ interface FeaturedItemCardProps {
 }
 
 export function FeaturedItemCard({ item, contextLabel, showPrice = true, compact = false }: FeaturedItemCardProps) {
+  const placeholderLink = item.sourceUrl === "#";
+  const linkProps = {
+    href: item.sourceUrl || undefined,
+    target: item.sourceUrl && !placeholderLink ? "_blank" : undefined,
+    rel: item.sourceUrl && !placeholderLink ? "noopener noreferrer" : undefined,
+    onClick: placeholderLink ? (event: MouseEvent<HTMLAnchorElement>) => event.preventDefault() : undefined,
+  };
   const affiliate = isAffiliateLink(item.sourceUrl);
   const content = (
     <>
@@ -43,12 +51,12 @@ export function FeaturedItemCard({ item, contextLabel, showPrice = true, compact
   );
 
   if (compact) {
-    return <a href={item.sourceUrl || undefined} target={item.sourceUrl ? "_blank" : undefined} rel={item.sourceUrl ? "noopener noreferrer" : undefined} className={cn("group flex gap-3 rounded-lg border bg-muted/30 p-3 hover-elevate", !item.imageUrl && "featured-link-text-only")} data-testid={`featured-item-${item.id}`}>{content}</a>;
+    return <a {...linkProps} className={cn("group flex gap-3 rounded-lg border bg-muted/30 p-3 hover-elevate", !item.imageUrl && "featured-link-text-only")} data-testid={`featured-item-${item.id}`}>{content}</a>;
   }
 
   return (
     <Card className="group h-full overflow-hidden hover-elevate" data-testid={`featured-item-${item.id}`}>
-      <a href={item.sourceUrl || undefined} target={item.sourceUrl ? "_blank" : undefined} rel={item.sourceUrl ? "noopener noreferrer" : undefined} className="flex h-full flex-col">
+      <a {...linkProps} className="flex h-full flex-col">
         {content}
       </a>
     </Card>

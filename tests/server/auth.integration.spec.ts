@@ -218,6 +218,28 @@ describe("Better Auth email flow", () => {
     expect(Number(demoTask.diySavings)).toBe(1750);
   });
 
+  it("publishes the five curated product images as readable assets", async () => {
+    const addresses = await fetch(`${baseUrl}/api/public-addresses`).then(response => response.json());
+    const projectId = addresses[0].projects[0].id;
+    const items = await fetch(`${baseUrl}/api/showcase/${projectId}/featured-items`).then(response => response.json());
+    expect(items.every((item: any) => item.sourceUrl === "#")).toBe(true);
+    const expected = [
+      ["Cordless Oscillating Multi-Tool Kit", "product-salvage-multitool.png"],
+      ["Field Oak Cabinet", "product-oak-cabinet.png"],
+      ["Handmade Cream Zellige Tile", "product-ivory-tile.png"],
+      ["Chalk Quartz Countertop", "product-limestone-counter.png"],
+      ["Harbor Reused Sink", "salvaged-harbor-sink.png"],
+    ];
+    for (const [name, filename] of expected) {
+      const item = items.find((candidate: any) => candidate.name === name);
+      expect(item?.imageUrl).toBe(`/assets/materials/${filename}`);
+      const image = await fetch(`${baseUrl}${item.imageUrl}`);
+      expect(image.status).toBe(200);
+      expect(image.headers.get("content-type")).toContain("image/png");
+      expect((await image.arrayBuffer()).byteLength).toBeGreaterThan(0);
+    }
+  });
+
   it("publishes one unique before and after photo for every demo task", async () => {
     const addresses = await fetch(`${baseUrl}/api/public-addresses`).then(response => response.json());
     const projectId = addresses[0].projects[0].id;

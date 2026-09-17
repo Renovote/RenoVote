@@ -1,4 +1,9 @@
 export const SAMPLE_ASSETS = {
+  productMultiTool: { objectKey: "materials/product-salvage-multitool.png", contentType: "image/png" },
+  productOakCabinet: { objectKey: "materials/product-oak-cabinet.png", contentType: "image/png" },
+  productCountertop: { objectKey: "materials/product-limestone-counter.png", contentType: "image/png" },
+  productIvoryTile: { objectKey: "materials/product-ivory-tile.png", contentType: "image/png" },
+  productReusedSink: { objectKey: "materials/salvaged-harbor-sink.png", contentType: "image/png" },
   marketingHero: {
     objectKey: "marketing/hero.png",
     contentType: "image/png",

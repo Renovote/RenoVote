@@ -16,7 +16,6 @@ import {
 import { eq, inArray, sql } from "drizzle-orm";
 import { SAMPLE_ASSETS, type SampleAssetKey } from "../sql/demo-assets";
 import { DEMO_IDEA_PHOTO_PLAN, DEMO_TASK_PHOTO_PLAN } from "../sql/demo-photo-plan";
-import { fetchLinkMetadata } from "./adapters/link-metadata";
 
 function resolveSampleAsset(key: SampleAssetKey): string {
   const asset = SAMPLE_ASSETS[key];
@@ -569,11 +568,11 @@ export async function seedSampleProjectContent({
       name: "Cordless Oscillating Multi-Tool Kit",
       legacyName: "White Oak Finish Sample Kit",
       description: "A compact demolition tool featured for controlled trim cuts and fixture removal.",
-      sourceUrl: "https://www.homedepot.com/p/309250506",
+      sourceUrl: "#",
       retailerName: "DEWALT",
       observedPrice: "149.00",
       purchasedPrice: "119.00",
-      imageUrl: null,
+      imageUrl: resolveSampleAsset("productMultiTool"),
     },
     {
       ideaTitle: "Handmade Backsplash Tile",
@@ -581,16 +580,17 @@ export async function seedSampleProjectContent({
       name: "Handmade Cream Zellige Tile",
       legacyName: null,
       description: "A sample box of softly varied cream tile selected for the kitchen backsplash vote.",
-      // Fake referral identifier for exercising disclosures; preserves the product destination.
-      sourceUrl: "https://www.tilebar.com/product/montauk-sky-2x8-ceramic-wall-tile.html?affiliate_id=renovote-demo",
+      sourceUrl: "#",
       retailerName: "TileBar",
       observedPrice: "45.73",
       purchasedPrice: null,
-      imageUrl: null,
+      imageUrl: resolveSampleAsset("productIvoryTile"),
     },
-    { ideaTitle: "Cabinet Layout and Wall Repair", taskName: "Place Cabinets and Repair Walls", name: "Field Oak Cabinet", description: "Fictional flat-panel oak cabinet with an aged-brass pull, fitted to the existing kitchen layout.", sourceUrl: "https://example.com/demo/field-oak-cabinet", retailerName: "Demo Millwork", observedPrice: "1200.00", purchasedPrice: "1100.00", imageUrl: null },
-    { ideaTitle: "Cabinet Layout and Wall Repair", taskName: "Place Cabinets and Repair Walls", name: "SmoothWall Repair Kit", description: "Fictional patching compound, mesh, and primer kit for wall repair after cabinet removal.", sourceUrl: "https://example.com/demo/smoothwall-repair-kit", retailerName: "Demo Supply", observedPrice: "180.00", purchasedPrice: "150.00", imageUrl: null },
-    { ideaTitle: "Appliance Selection", taskName: "Install Appliances", name: "Hearth Stainless Appliance Package", description: "Fictional range, refrigerator, and dishwasher package sized for the existing kitchen layout.", sourceUrl: "https://example.com/demo/hearth-appliance-package", retailerName: "Demo Appliances", observedPrice: "4000.00", purchasedPrice: null, imageUrl: null },
+    { ideaTitle: "Cabinet Layout and Wall Repair", taskName: "Place Cabinets and Repair Walls", name: "Field Oak Cabinet", description: "Fictional flat-panel oak cabinet with an aged-brass pull, fitted to the existing kitchen layout.", sourceUrl: "#", retailerName: "Demo Millwork", observedPrice: "1200.00", purchasedPrice: "1100.00", imageUrl: resolveSampleAsset("productOakCabinet") },
+    { ideaTitle: "Handmade Backsplash Tile", taskName: "Install Countertops and Backsplash", name: "Chalk Quartz Countertop", description: "Fictional warm off-white countertop with fine beige flecks and a matte finish.", sourceUrl: "#", retailerName: "Demo Surfaces", observedPrice: "2200.00", purchasedPrice: null, imageUrl: resolveSampleAsset("productCountertop") },
+    { ideaTitle: "Handmade Backsplash Tile", taskName: "Install Countertops and Backsplash", name: "Harbor Reused Sink", description: "The original porcelain sink, retained for reuse with the new countertops. No additional purchase cost.", sourceUrl: "#", retailerName: "Reused from this home", observedPrice: "0.00", purchasedPrice: "0.00", imageUrl: resolveSampleAsset("productReusedSink") },
+    { ideaTitle: "Cabinet Layout and Wall Repair", taskName: "Place Cabinets and Repair Walls", name: "SmoothWall Repair Kit", description: "Fictional patching compound, mesh, and primer kit for wall repair after cabinet removal.", sourceUrl: "#", retailerName: "Demo Supply", observedPrice: "180.00", purchasedPrice: "150.00", imageUrl: null },
+    { ideaTitle: "Appliance Selection", taskName: "Install Appliances", name: "Hearth Stainless Appliance Package", description: "Fictional range, refrigerator, and dishwasher package sized for the existing kitchen layout.", sourceUrl: "#", retailerName: "Demo Appliances", observedPrice: "4000.00", purchasedPrice: null, imageUrl: null },
   ];
 
   if (ideaIds.length) {
@@ -598,12 +598,6 @@ export async function seedSampleProjectContent({
     for (const sample of featuredItemSamples) {
       const ideaId = ideaMap.get(sample.ideaTitle);
       if (!ideaId) continue;
-      let previewImageUrl: string | null = null;
-      try {
-        previewImageUrl = (await fetchLinkMetadata(sample.sourceUrl)).imageUrl;
-      } catch {
-        // Keep demo seeding offline-safe when a retailer blocks automated previews.
-      }
       const existingItem = existingFeaturedItems.find((item: any) => item.ideaId === ideaId && (item.name === sample.name || item.name === sample.legacyName));
       if (existingItem) {
         await db.update(featuredItems).set({
@@ -615,7 +609,7 @@ export async function seedSampleProjectContent({
           retailerName: sample.retailerName,
           observedPrice: sample.observedPrice,
           purchasedPrice: sample.purchasedPrice,
-          imageUrl: previewImageUrl ?? sample.imageUrl,
+          imageUrl: sample.imageUrl,
           currency: "USD",
           isPublic: true,
           scrapedAt: new Date(),
@@ -630,7 +624,7 @@ export async function seedSampleProjectContent({
         renovoteAffiliate: true,
         name: sample.name,
         description: sample.description,
-        imageUrl: previewImageUrl ?? sample.imageUrl,
+        imageUrl: sample.imageUrl,
         retailerName: sample.retailerName,
         observedPrice: sample.observedPrice,
         purchasedPrice: sample.purchasedPrice,
