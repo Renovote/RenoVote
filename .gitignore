@@ -9,3 +9,4 @@ vite.config.ts.*
 .env
 .env.*
 sql/bucket-id.json
+data/assets/
