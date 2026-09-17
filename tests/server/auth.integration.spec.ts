@@ -189,6 +189,7 @@ describe("Better Auth email flow", () => {
       expect(address.projects.length).toBeGreaterThan(0);
       for (const project of address.projects) {
         expect(Object.keys(project).sort()).toEqual(["description", "highlights", "id", "imageUrl", "name"]);
+        expect(project.imageUrl).toBe("/assets/images/project-feature-image.png");
       }
     }
   });
@@ -203,7 +204,7 @@ describe("Better Auth email flow", () => {
       fetch(`${baseUrl}/api/showcase/${projectId}/cost-items`).then(response => response.json()),
       fetch(`${baseUrl}/api/showcase/${projectId}/task-costs`).then(response => response.json()),
     ]);
-    expect(Object.keys(project).sort()).toEqual(["description", "id", "name"]);
+    expect(Object.keys(project).sort()).toEqual(["description", "featuredImageUrl", "id", "name"]);
     expect(settings).not.toHaveProperty("projectId");
     for (const room of rooms) {
       expect(room).not.toHaveProperty("addressId");
@@ -269,9 +270,9 @@ describe("Better Auth email flow", () => {
     }>;
     const photosByTask = Map.groupBy(photos, (photo) => photo.taskId);
 
-    expect(photos).toHaveLength(6);
+    expect(photos).toHaveLength(8);
     expect(new Set(photos.map((photo) => photo.photoUrl)).size).toBe(photos.length);
-    expect(photosByTask.size).toBe(3);
+    expect(photosByTask.size).toBe(4);
     for (const taskPhotos of photosByTask.values()) {
       expect(taskPhotos.map((photo) => photo.photoType).sort()).toEqual(["after", "before"]);
     }

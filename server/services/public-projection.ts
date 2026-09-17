@@ -104,6 +104,7 @@ export function projectPublicProject(rawProject: unknown): JsonRecord | null {
     id: project.id,
     name: project.name,
     description: project.description ?? null,
+    featuredImageUrl: typeof project.featuredImageUrl === "string" && project.featuredImageUrl.trim() ? project.featuredImageUrl : null,
   };
 }
 

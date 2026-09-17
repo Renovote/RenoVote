@@ -20,6 +20,10 @@ export const SAMPLE_ASSETS = {
   taskRoughAfter: { objectKey: "images/demo-finish.png", contentType: "image/png" },
   taskFinishBefore: { objectKey: "images/project-finished-2.png", contentType: "image/png" },
   taskFinishAfter: { objectKey: "images/projec-finished.png", contentType: "image/png" },
+  taskCountertopsBefore: { objectKey: "images/countertops-backsplash-before.png", contentType: "image/png" },
+  taskCountertopsAfter: { objectKey: "images/countertops-backsplash-after.png", contentType: "image/png" },
+  ideaDemolitionPlan: { objectKey: "images/idea-kitchen-demolition-plan.png", contentType: "image/png" },
+  ideaBacksplashTile: { objectKey: "images/idea-handmade-backsplash-tile.png", contentType: "image/png" },
 } as const;
 
 export type SampleAssetKey = keyof typeof SAMPLE_ASSETS;

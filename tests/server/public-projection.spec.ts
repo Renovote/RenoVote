@@ -30,7 +30,7 @@ describe("public item projection", () => {
 
   it("allowlists project and floorplan fields", () => {
     expect(projectPublicProject({ id: "project", name: "Kitchen", description: null, isPublic: true, ownerId: "secret", addressId: "secret" }))
-      .toEqual({ id: "project", name: "Kitchen", description: null });
+      .toEqual({ id: "project", name: "Kitchen", description: null, featuredImageUrl: null });
     expect(projectPublicFloorplanRooms([{ id: "room", name: "Kitchen", phaseId: "public", addressId: "secret", projectId: "secret", x: 1, y: 2 }], {}, new Set(["public"])))
       .toEqual([{ id: "room", name: "Kitchen", x: 1, y: 2, polygon: null, color: null, phaseId: "public" }]);
   });

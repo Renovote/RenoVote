@@ -212,7 +212,7 @@ export async function seedSampleProjectContent({
       description: "Fit the new quartz countertops and install the selected ivory backsplash tile over the repaired walls.",
       status: "in_progress", progress: 40, phaseName: "Finish",
       startDaysFromNow: -6, endDaysFromNow: 21, isPublic: true,
-      featuredPhotoUrl: resolveSampleAsset("taskFinishBefore"),
+      featuredPhotoUrl: resolveSampleAsset("taskCountertopsAfter"),
     },
     {
       name: "Install Appliances",

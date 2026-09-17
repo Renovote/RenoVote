@@ -49,6 +49,7 @@ describe("App route smoke tests", () => {
 
     expect(await screen.findByRole("heading", { name: "Projects" })).toBeInTheDocument();
     expect(await screen.findByTestId("card-project-proj-heritage-kitchen")).toHaveTextContent("Historic Loft Kitchen");
+    expect(await screen.findByRole("img", { name: "Historic Loft Kitchen" })).toHaveAttribute("src", expect.stringContaining("project-feature-image.png"));
     expect(await screen.findByTestId("card-project-proj-heritage-refresh")).toHaveTextContent("Loft Lighting Refresh");
   });
 

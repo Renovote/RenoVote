@@ -50,15 +50,7 @@ export function groupPublicAddresses(rows: PublicAddressRow[]): PublicAddress[] 
     const phases = projectPublicItems("phase", row.phases, row.visibilitySettings, row.phaseOverrides);
     const tasks = projectPublicItems("task", row.tasks, row.visibilitySettings, row.taskOverrides);
     const ideas = projectPublicItems("idea", row.ideas, row.visibilitySettings, row.ideaOverrides);
-    const imageUrl = ideas
-      .flatMap(idea => {
-        if (Array.isArray(idea.imageUrls)) return idea.imageUrls;
-        if (typeof idea.imageUrls === "string") {
-          try { const parsed = JSON.parse(idea.imageUrls); return Array.isArray(parsed) ? parsed : [idea.imageUrls]; } catch { return [idea.imageUrls]; }
-        }
-        return [];
-      })
-      .find(url => typeof url === "string" && url.trim()) ?? null;
+    const imageUrl = publishedProject.featuredImageUrl ?? null;
     const highlights = [
       phases.length ? { key: "phases", label: phases.length === 1 ? "Phase" : "Phases", value: String(phases.length) } : null,
       tasks.length ? { key: "tasks", label: tasks.length === 1 ? "Task" : "Tasks", value: String(tasks.length) } : null,

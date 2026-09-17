@@ -42,6 +42,7 @@ interface TestVoteSummary {
 interface TestPublicProject {
   id: string;
   name: string;
+  featuredImageUrl: string | null;
   description: string | null;
   ownerId: string;
   ownerFirstName: string | null;
@@ -154,6 +155,7 @@ const sampleProjects: Project[] = [
     addressId,
     ownerId: demoUser.id,
     name: "Historic Loft Kitchen",
+    featuredImageUrl: getSampleAssetUrl("marketingHero"),
     description: "Transform the loft kitchen with warm oak cabinetry and brass fixtures.",
     floorplanUrl: null,
     useAddressFloorplan: true,
@@ -167,6 +169,7 @@ const sampleProjects: Project[] = [
     addressId,
     ownerId: demoUser.id,
     name: "Loft Lighting Refresh",
+    featuredImageUrl: null,
     description: "Layered lighting plan to highlight exposed brick and new artwork.",
     floorplanUrl: null,
     useAddressFloorplan: true,
@@ -180,6 +183,7 @@ const sampleProjects: Project[] = [
     addressId: secondAddressId,
     ownerId: demoUser.id,
     name: "Lake Cottage Exterior",
+    featuredImageUrl: null,
     description: "Upgrade siding, windows, and outdoor living zones for the cottage.",
     floorplanUrl: null,
     useAddressFloorplan: true,
@@ -742,6 +746,7 @@ const samplePublicProjects: TestPublicProject[] = [
     id: heritageProjectId,
     name: "Historic Loft Kitchen",
     description: sampleProjects[0].description,
+    featuredImageUrl: sampleProjects[0].featuredImageUrl,
     ownerId: demoUser.id,
     ownerFirstName: demoUser.firstName,
     ownerLastName: demoUser.lastName,
@@ -967,6 +972,7 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       addressId: body.addressId,
       ownerId: body.ownerId ?? mutableState.user.id,
       name: body.name ?? "Untitled Project",
+      featuredImageUrl: body.featuredImageUrl ?? null,
       description: body.description ?? null,
       floorplanUrl: null,
       useAddressFloorplan: true,
@@ -988,6 +994,7 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
         id: project.id,
         name: project.name,
         description: project.description,
+        featuredImageUrl: project.featuredImageUrl,
         ownerId: project.ownerId,
         ownerFirstName: mutableState.user.firstName,
         ownerLastName: mutableState.user.lastName,
@@ -1014,6 +1021,7 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       const body = (payload ?? {}) as Record<string, any>;
       project.name = body.name ?? project.name;
       project.description = body.description ?? project.description;
+      if (Object.hasOwn(body, "featuredImageUrl")) project.featuredImageUrl = body.featuredImageUrl;
       const nextPublic = body.isPublic ?? project.isPublic;
       if (typeof body.isDefault === "boolean" && body.isDefault) {
         mutableState.projects.forEach((p) => {
@@ -1032,6 +1040,7 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
           id: project.id,
           name: project.name,
           description: project.description,
+          featuredImageUrl: project.featuredImageUrl,
           ownerId: project.ownerId,
           ownerFirstName: mutableState.user.firstName,
           ownerLastName: mutableState.user.lastName,
@@ -1799,7 +1808,7 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
         country: address.showCountryPublic ? address.country : null,
         projects: [],
       };
-      const imageUrl = mutableState.ideas.find(idea => idea.projectId === project.id && idea.isPublic && idea.imageUrls?.length)?.imageUrls?.[0] ?? null;
+      const imageUrl = project.featuredImageUrl ?? null;
       const phaseCount = mutableState.phases.filter(item => item.projectId === project.id && item.isPublic).length;
       const taskCount = mutableState.tasks.filter(item => item.projectId === project.id && item.isPublic).length;
       const ideaCount = mutableState.ideas.filter(item => item.projectId === project.id && item.isPublic).length;

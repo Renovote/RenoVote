@@ -117,6 +117,7 @@ CREATE TABLE IF NOT EXISTS projects (
   description TEXT,
   owner_id TEXT NOT NULL,
   floorplan_url TEXT,
+  featured_image_url TEXT,
   use_address_floorplan INTEGER NOT NULL DEFAULT 1,
   is_default INTEGER NOT NULL DEFAULT 0,
   is_public INTEGER NOT NULL DEFAULT 0,

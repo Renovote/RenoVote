@@ -32,7 +32,9 @@ export const DEMO_TASK_PHOTO_PLAN: ReadonlyArray<{
     after: { assetKey: "taskRoughAfter", caption: "Walls repaired and utilities roughed in, ready for cabinet installation" },
   },
   {
-    taskName: "Install Countertops and Backsplash", roomName: "Kitchen", viewpoint: "wide view toward range wall", ready: false,
+    taskName: "Install Countertops and Backsplash", roomName: "Kitchen", viewpoint: "wide view toward range wall", ready: true,
+    before: { assetKey: "taskCountertopsBefore", caption: "White shaker cabinets and oak island installed, with open cabinet tops and bare backsplash walls; range bay empty" },
+    after: { assetKey: "taskCountertopsAfter", caption: "Pale stone countertops, ivory tile backsplash, and sink installed; range bay remains empty" },
   },
   {
     taskName: "Install Appliances", roomName: "Kitchen", viewpoint: "wide view toward finished kitchen", ready: true,
@@ -46,4 +48,7 @@ export const DEMO_IDEA_PHOTO_PLAN: ReadonlyArray<{
   ideaTitle: string;
   assetKey: SampleAssetKey;
   role: "idea";
-}> = [];
+}> = [
+  { ideaTitle: "Kitchen Demolition Plan", assetKey: "ideaDemolitionPlan", role: "idea" },
+  { ideaTitle: "Handmade Backsplash Tile", assetKey: "ideaBacksplashTile", role: "idea" },
+];

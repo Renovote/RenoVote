@@ -239,6 +239,7 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
   const existingProject = existingProjectArr[0];
 
   let projectId = existingProject?.id ?? randomUUID();
+  const demoFeaturedImageUrl = `/assets/${SAMPLE_ASSETS.marketingHero.objectKey}`;
 
   if (!existingProject) {
     await (db as any).insert(projects).values({
@@ -246,6 +247,7 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
       addressId,
       name: "Sample Renovation Project",
       description: "Starter project seeded for local development",
+      featuredImageUrl: demoFeaturedImageUrl,
       ownerId: defaultUserId,
       useAddressFloorplan: true,
       isDefault: true,
@@ -254,6 +256,11 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
     console.log("Seeded sample project.");
   } else {
     projectId = existingProject.id;
+    if (!existingProject.featuredImageUrl) {
+      await (db as any).update(projects)
+        .set({ featuredImageUrl: demoFeaturedImageUrl, updatedAt: new Date() })
+        .where(eq(projects.id, projectId));
+    }
     if (existingProject.useAddressFloorplan === null || typeof existingProject.useAddressFloorplan === "undefined") {
       await (db as any)
         .update(projects)
@@ -449,10 +456,12 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
       const currentIdeas = await (db as any).select().from(ideas).where(eq(ideas.projectId, projectId));
       const currentFeaturedItems = (await Promise.all(currentIdeas.map((idea: any) =>
         (db as any).select().from(featuredItems).where(eq(featuredItems.ideaId, idea.id))))).flat();
+      const currentProject = (await (db as any).select().from(projects).where(eq(projects.id, projectId)))[0];
       await (db as any)
         .update(publishedVersions)
         .set({
           visibilitySettings: currentVisibility,
+          projectSnapshot: currentProject,
           phases: currentPhases,
           tasks: currentTasks,
           ideas: currentIdeas,

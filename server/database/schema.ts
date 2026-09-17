@@ -209,6 +209,7 @@ export const projects = pgTable("projects", {
   name: varchar("name", { length: 255 }).notNull(),
   description: text("description"),
   ownerId: varchar("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  featuredImageUrl: text("featured_image_url"),
   floorplanUrl: text("floorplan_url"),
   useAddressFloorplan: boolean("use_address_floorplan").notNull().default(true),
   isDefault: boolean("is_default").notNull().default(false),

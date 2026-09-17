@@ -25,6 +25,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useProject } from "@/contexts/ProjectContext";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
+import { resolveAssetUrl } from "@/lib/assetUrls";
+import { Field, FieldGroup, FieldLabel, FieldDescription } from "@/components/ui/field";
 
 export default function ProjectsPage() {
   const { user } = useAuth();
@@ -46,7 +48,7 @@ export default function ProjectsPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data: { name: string; description: string; isPublic: boolean; isDefault: boolean }) => {
+    mutationFn: async (data: { name: string; description: string; featuredImageUrl: string | null; isPublic: boolean; isDefault: boolean }) => {
       if (!currentAddressId) throw new Error("No address selected");
       const response = await apiRequest("POST", `/api/projects`, {
         addressId: currentAddressId,
@@ -76,10 +78,11 @@ export default function ProjectsPage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: async (data: { id: string; name: string; description: string; isPublic: boolean; isDefault: boolean }) => {
+    mutationFn: async (data: { id: string; name: string; description: string; featuredImageUrl: string | null; isPublic: boolean; isDefault: boolean }) => {
       const response = await apiRequest("PATCH", `/api/projects/${data.id}`, {
         name: data.name,
         description: data.description,
+        featuredImageUrl: data.featuredImageUrl,
         isPublic: data.isPublic,
         isDefault: data.isDefault,
       });
@@ -132,6 +135,7 @@ export default function ProjectsPage() {
     const data = {
       name: formData.get("name") as string,
       description: formData.get("description") as string,
+      featuredImageUrl: (formData.get("featuredImageUrl") as string)?.trim() || null,
       isPublic: formData.get("isPublic") === "on",
       isDefault: formData.get("isDefault") === "on",
     };
@@ -232,6 +236,18 @@ export default function ProjectsPage() {
                   data-testid="input-project-description"
                 />
               </div>
+              <FieldGroup>
+                <Field>
+                  <FieldLabel htmlFor="featuredImageUrl">Featured image URL</FieldLabel>
+                  <Input
+                    id="featuredImageUrl"
+                    name="featuredImageUrl"
+                    placeholder="https://example.com/project.jpg"
+                    defaultValue={editingProject?.featuredImageUrl ?? ""}
+                  />
+                  <FieldDescription>Shown on project cards. Publish the project to update its public image.</FieldDescription>
+                </Field>
+              </FieldGroup>
               <div className="flex items-center space-x-2">
                 <Switch
                   id="isPublic"
@@ -284,7 +300,15 @@ export default function ProjectsPage() {
       ) : projects && projects.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {projects.map((project) => (
-            <Card key={project.id} className="hover-elevate" data-testid={`card-project-${project.id}`}>
+            <Card key={project.id} className="overflow-hidden" data-testid={`card-project-${project.id}`}>
+              {project.featuredImageUrl && (
+                <img
+                  src={resolveAssetUrl(project.featuredImageUrl)}
+                  alt={project.name}
+                  className="aspect-video w-full object-cover"
+                  loading="lazy"
+                />
+              )}
               <CardHeader>
                 <div className="flex items-start justify-between">
                   <div className="space-y-1">
