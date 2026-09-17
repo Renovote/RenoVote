@@ -196,6 +196,28 @@ describe("Better Auth email flow", () => {
     }
   });
 
+  it("seeds four kitchen tasks across Demo, Rough, and Finish", async () => {
+    const addresses = await fetch(`${baseUrl}/api/public-addresses`).then(response => response.json());
+    const projectId = addresses[0].projects[0].id;
+    const [phases, tasks] = await Promise.all([
+      fetch(`${baseUrl}/api/showcase/${projectId}/phases`).then(response => response.json()),
+      fetch(`${baseUrl}/api/showcase/${projectId}/tasks`).then(response => response.json()),
+    ]);
+    expect(phases.map((phase: any) => phase.name)).toEqual(["Demo", "Rough", "Finish"]);
+    const phaseNames = new Map(phases.map((phase: any) => [phase.id, phase.name]));
+    expect(tasks.map((task: any) => [task.name, phaseNames.get(task.phaseId), task.status])).toEqual(expect.arrayContaining([
+      ["Remove Cabinets, Countertops, and Appliances", "Demo", "completed"],
+      ["Place Cabinets and Repair Walls", "Rough", "completed"],
+      ["Install Countertops and Backsplash", "Finish", "in_progress"],
+      ["Install Appliances", "Finish", "pending"],
+    ]));
+    expect(tasks).toHaveLength(4);
+    expect(phases.map((phase: any) => phase.status)).toEqual(["completed", "completed", "in_progress"]);
+    const demoTask = tasks.find((task: any) => task.name === "Remove Cabinets, Countertops, and Appliances");
+    expect(demoTask.isDiy).toBeTruthy();
+    expect(Number(demoTask.diySavings)).toBe(1750);
+  });
+
   it("publishes one unique before and after photo for every demo task", async () => {
     const addresses = await fetch(`${baseUrl}/api/public-addresses`).then(response => response.json());
     const projectId = addresses[0].projects[0].id;
@@ -206,9 +228,9 @@ describe("Better Auth email flow", () => {
     }>;
     const photosByTask = Map.groupBy(photos, (photo) => photo.taskId);
 
-    expect(photos).toHaveLength(12);
+    expect(photos).toHaveLength(8);
     expect(new Set(photos.map((photo) => photo.photoUrl)).size).toBe(photos.length);
-    expect(photosByTask.size).toBe(6);
+    expect(photosByTask.size).toBe(4);
     for (const taskPhotos of photosByTask.values()) {
       expect(taskPhotos.map((photo) => photo.photoType).sort()).toEqual(["after", "before"]);
     }

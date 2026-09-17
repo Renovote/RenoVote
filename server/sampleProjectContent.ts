@@ -63,42 +63,54 @@ export async function seedSampleProjectContent({
 
   const samplePhases = [
     {
-      name: "Demo & Prep",
-      description: "Protect the home, remove the old kitchen, and prepare clean working surfaces.",
+      name: "Demo",
+      description: "Protect the kitchen and remove existing cabinets, countertops, and appliances.",
       status: "completed",
       progress: 100,
-      estimatedCost: "18000",
+      estimatedCost: "2500",
       order: 1,
       startDaysFromNow: -100,
       endDaysFromNow: -60,
       isPublic: true,
     },
     {
-      name: "Rough-In",
-      description: "Complete framing adjustments and bring electrical and plumbing into their new positions.",
-      status: "in_progress",
-      progress: 55,
-      estimatedCost: "42000",
+      name: "Rough",
+      description: "Repair the walls and position and secure the new cabinets using the existing utility locations.",
+      status: "completed",
+      progress: 100,
+      estimatedCost: "19000",
       order: 2,
       startDaysFromNow: -59,
-      endDaysFromNow: 14,
+      endDaysFromNow: -7,
       isPublic: true,
     },
     {
       name: "Finish",
-      description: "Install cabinetry, tile, paint, fixtures, and the final details that make the space feel complete.",
-      status: "pending",
-      progress: 0,
-      estimatedCost: "38000",
+      description: "Install countertops, backsplash, and appliances to complete the kitchen.",
+      status: "in_progress",
+      progress: 20,
+      estimatedCost: "12000",
       order: 3,
-      startDaysFromNow: 15,
-      endDaysFromNow: 75,
+      startDaysFromNow: -6,
+      endDaysFromNow: 35,
       isPublic: true,
     },
   ];
 
   for (const sample of samplePhases) {
-    if (phaseMap.has(sample.name)) continue;
+    const existingPhaseId = phaseMap.get(sample.name);
+    if (existingPhaseId) {
+      await db.update(phases).set({
+        description: sample.description,
+        status: sample.status,
+        progress: sample.progress,
+        estimatedCost: sample.estimatedCost,
+        order: sample.order,
+        startDate: daysFromNow(sample.startDaysFromNow),
+        endDate: daysFromNow(sample.endDaysFromNow),
+      }).where(eq(phases.id, existingPhaseId));
+      continue;
+    }
     const phaseId = randomUUID();
     await db.insert(phases).values({
       id: phaseId,
@@ -128,24 +140,24 @@ export async function seedSampleProjectContent({
 
   const costItemSamples = [
     {
-      phaseName: "Demo & Prep",
-      category: "Demolition",
-      description: "Protection, disposal, and selective demolition · DIY",
+      phaseName: "Rough",
+      category: "Cabinetry",
+      description: "Oak cabinets and installation materials",
       estimatedCost: "18000",
-      actualCost: "750",
+      actualCost: "18000",
     },
     {
-      phaseName: "Rough-In",
-      category: "Electrical",
-      description: "Upgrade wiring and add dedicated appliance circuits",
-      estimatedCost: "8500",
+      phaseName: "Finish",
+      category: "Countertops and Backsplash",
+      description: "Quartz counters, ivory tile, and installation materials",
+      estimatedCost: "6000",
       actualCost: "0",
     },
     {
       phaseName: "Finish",
-      category: "Cabinetry",
-      description: "Custom built-ins and millwork",
-      estimatedCost: "18000",
+      category: "Appliances",
+      description: "Range, refrigerator, and dishwasher",
+      estimatedCost: "4000",
       actualCost: "0",
     },
   ];
@@ -182,48 +194,32 @@ export async function seedSampleProjectContent({
 
   const taskSamples = [
     {
-      name: "Protect Site and Remove Old Finishes",
-      isDiy: true, diySavings: "17250",
-      description: "Protect adjacent rooms, remove finishes intact, and stage reusable materials for salvage.",
-      status: "completed", progress: 100, phaseName: "Demo & Prep",
-      startDaysFromNow: -98, endDaysFromNow: -82, isPublic: true,
-      featuredPhotoUrl: resolveSampleAsset("taskDemoAfter"),
+      name: "Remove Cabinets, Countertops, and Appliances",
+      isDiy: true, diySavings: "1750",
+      description: "DIY removal of the old cabinets, countertops, and appliances, with floor protection and debris disposal.",
+      status: "completed", progress: 100, phaseName: "Demo",
+      startDaysFromNow: -98, endDaysFromNow: -60, isPublic: true,
+      featuredPhotoUrl: resolveSampleAsset("taskFinishAfter"),
     },
     {
-      name: "Clear and Prepare the Kitchen",
-      description: "Clear staged materials and debris, repair the subfloor, and leave the room ready for rough-in trades.",
-      status: "completed", progress: 100, phaseName: "Demo & Prep",
-      startDaysFromNow: -81, endDaysFromNow: -60, isPublic: true,
+      name: "Place Cabinets and Repair Walls",
+      description: "Patch and finish walls damaged during removal, then position, level, and secure the new cabinets. Keep existing electrical and plumbing locations.",
+      status: "completed", progress: 100, phaseName: "Rough",
+      startDaysFromNow: -59, endDaysFromNow: -7, isPublic: true,
       featuredPhotoUrl: resolveSampleAsset("taskPrepAfter"),
     },
     {
-      name: "Adjust Framing and Openings",
-      isDiy: true, diySavings: "800",
-      description: "Complete the new doorway framing and reinforce openings for the revised layout.",
-      status: "completed", progress: 100, phaseName: "Rough-In",
-      startDaysFromNow: -58, endDaysFromNow: -36, isPublic: true,
-      featuredPhotoUrl: resolveSampleAsset("taskFramingAfter"),
-    },
-    {
-      name: "Run Electrical and Plumbing",
-      description: "Relocate circuits and supply lines for the new appliance and fixture plan.",
-      status: "in_progress", progress: 55, phaseName: "Rough-In",
-      startDaysFromNow: -35, endDaysFromNow: 14, isPublic: true,
-      featuredPhotoUrl: resolveSampleAsset("taskRoughInAfter"),
-    },
-    {
-      name: "Install Cabinetry and Tile",
-      description: "Install millwork, countertops, and the selected handmade backsplash tile.",
-      status: "pending", progress: 0, phaseName: "Finish",
-      startDaysFromNow: 15, endDaysFromNow: 48, isPublic: true,
+      name: "Install Countertops and Backsplash",
+      description: "Fit the new quartz countertops and install the selected ivory backsplash tile over the repaired walls.",
+      status: "in_progress", progress: 40, phaseName: "Finish",
+      startDaysFromNow: -6, endDaysFromNow: 21, isPublic: true,
       featuredPhotoUrl: resolveSampleAsset("taskCabinetryAfter"),
     },
     {
-      name: "Paint, Fixtures, and Final Styling",
-      isDiy: true, diySavings: "1500",
-      description: "Complete paint, lighting, plumbing trim, hardware, and final styling.",
+      name: "Install Appliances",
+      description: "Install the range, refrigerator, and dishwasher in the existing locations and check their connections and operation.",
       status: "pending", progress: 0, phaseName: "Finish",
-      startDaysFromNow: 49, endDaysFromNow: 75, isPublic: true,
+      startDaysFromNow: 22, endDaysFromNow: 35, isPublic: true,
       featuredPhotoUrl: resolveSampleAsset("taskStylingAfter"),
     },
   ];
@@ -231,7 +227,17 @@ export async function seedSampleProjectContent({
   for (const sample of taskSamples) {
     const existingTaskId = taskMap.get(sample.name);
     if (existingTaskId) {
-      await db.update(tasks).set({ featuredPhotoUrl: sample.featuredPhotoUrl, isDiy: sample.isDiy ?? false, diySavings: sample.diySavings ?? "0" }).where(eq(tasks.id, existingTaskId));
+      await db.update(tasks).set({
+        phaseId: phaseMap.get(sample.phaseName),
+        description: sample.description,
+        status: sample.status,
+        progress: sample.progress,
+        startDate: daysFromNow(sample.startDaysFromNow),
+        endDate: daysFromNow(sample.endDaysFromNow),
+        featuredPhotoUrl: sample.featuredPhotoUrl,
+        isDiy: sample.isDiy ?? false,
+        diySavings: sample.diySavings ?? "0",
+      }).where(eq(tasks.id, existingTaskId));
       continue;
     }
     const phaseId = phaseMap.get(sample.phaseName);
@@ -273,25 +279,12 @@ export async function seedSampleProjectContent({
       x: "26.00",
       y: "18.00",
       color: "#fb923c",
-      phaseName: "Demo & Prep",
+      phaseName: "Demo",
       polygon: [
         { x: 12, y: 10 },
         { x: 32, y: 10 },
         { x: 32, y: 24 },
         { x: 12, y: 24 },
-      ],
-    },
-    {
-      name: "Living Room",
-      x: "42.00",
-      y: "24.00",
-      color: "#60a5fa",
-      phaseName: "Rough-In",
-      polygon: [
-        { x: 34, y: 12 },
-        { x: 54, y: 12 },
-        { x: 54, y: 28 },
-        { x: 34, y: 28 },
       ],
     },
   ];
@@ -323,12 +316,10 @@ export async function seedSampleProjectContent({
     const taskRoomKeys = new Set<string>(existingTaskRoomsArr.map((entry: any) => `${entry.taskId}:${entry.roomId}`));
 
     const taskRoomSamples = [
-      { taskName: "Protect Site and Remove Old Finishes", roomName: "Kitchen" },
-      { taskName: "Clear and Prepare the Kitchen", roomName: "Kitchen" },
-      { taskName: "Adjust Framing and Openings", roomName: "Living Room" },
-      { taskName: "Run Electrical and Plumbing", roomName: "Kitchen" },
-      { taskName: "Install Cabinetry and Tile", roomName: "Kitchen" },
-      { taskName: "Paint, Fixtures, and Final Styling", roomName: "Kitchen" },
+      { taskName: "Remove Cabinets, Countertops, and Appliances", roomName: "Kitchen" },
+      { taskName: "Place Cabinets and Repair Walls", roomName: "Kitchen" },
+      { taskName: "Install Countertops and Backsplash", roomName: "Kitchen" },
+      { taskName: "Install Appliances", roomName: "Kitchen" },
     ];
 
     for (const sample of taskRoomSamples) {
@@ -428,36 +419,28 @@ export async function seedSampleProjectContent({
 
   const taskCostSamples = [
     {
-      taskName: "Run Electrical and Plumbing",
-      amount: "4200",
-      description: "Electrical materials and licensed labor",
-      receiptUrls: [],
-      vendorName: "BrightSpark Electric",
-      paidDaysFromNow: -2,
+      taskName: "Remove Cabinets, Countertops, and Appliances",
+      amount: "750",
+      description: "Floor protection, disposal, and demolition supplies",
+      receiptUrls: [] as string[],
+      vendorName: "Demo Vendor",
+      paidDaysFromNow: -65,
     },
     {
-      taskName: "Install Cabinetry and Tile",
+      taskName: "Install Countertops and Backsplash",
       amount: "1800",
-      description: "Tile, countertop, and hardware samples",
+      description: "Countertop and backsplash samples",
       receiptUrls: [] as string[],
       vendorName: "Demo Vendor",
       paidDaysFromNow: -14,
     },
     {
-      taskName: "Clear and Prepare the Kitchen",
+      taskName: "Place Cabinets and Repair Walls",
       amount: "950",
-      description: "Dust protection, disposal, and prep materials",
+      description: "Wall patching, primer, and cabinet leveling supplies",
       receiptUrls: [] as string[],
       vendorName: "Demo Vendor",
       paidDaysFromNow: -28,
-    },
-    {
-      taskName: "Adjust Framing and Openings",
-      amount: "1250",
-      description: "Framing lumber and structural hardware",
-      receiptUrls: [] as string[],
-      vendorName: "Demo Vendor",
-      paidDaysFromNow: -10,
     },
   ];
 
@@ -503,12 +486,12 @@ export async function seedSampleProjectContent({
 
   const ideaSamples = [
     {
-      title: "Selective Demolition & Salvage Plan",
+      title: "Kitchen Demolition Plan",
       legacyTitle: "Warm Oak Cabinet Finish",
-      description: "Protect the rooms that remain, salvage reusable material, and keep selective demolition clean and controlled.",
-      status: "approved", verified: true, estimatedCost: "14500", actualCost: "0",
-      imageUrls: [resolveIdeaPhoto("Selective Demolition & Salvage Plan")],
-      taskName: "Protect Site and Remove Old Finishes",
+      description: "Protect the adjacent rooms and remove old cabinets, countertops, and appliances in a controlled DIY demolition.",
+      status: "approved", verified: true, estimatedCost: "2500", actualCost: "750",
+      imageUrls: [resolveIdeaPhoto("Kitchen Demolition Plan")],
+      taskName: "Remove Cabinets, Countertops, and Appliances",
       plannedDaysFromNow: -92, reportedDaysFromNow: -110, isPublic: true,
     },
     {
@@ -517,41 +500,20 @@ export async function seedSampleProjectContent({
       description: "Softly varied cream tile with warm grout for texture without overwhelming the kitchen.",
       status: "in_progress", verified: true, estimatedCost: "3200", actualCost: "600",
       imageUrls: [resolveIdeaPhoto("Handmade Backsplash Tile")],
-      taskName: "Install Cabinetry and Tile",
-      plannedDaysFromNow: 30, reportedDaysFromNow: -24, isPublic: true,
+      taskName: "Install Countertops and Backsplash",
+      plannedDaysFromNow: 14, reportedDaysFromNow: -24, isPublic: true,
     },
     {
-      title: "Lighting & Fixture Rough-In Plan",
-      legacyTitle: "Aged Brass Fixture Package",
-      description: "Coordinate fixture locations, dimming, and plumbing trim before the walls are closed.",
-      status: "pending", verified: false, estimatedCost: "6800", actualCost: "0",
-      imageUrls: [resolveIdeaPhoto("Lighting & Fixture Rough-In Plan")],
-      taskName: "Run Electrical and Plumbing",
-      plannedDaysFromNow: 7, reportedDaysFromNow: -30, isPublic: true,
+      title: "Cabinet Layout and Wall Repair",
+      description: "Reuse the existing kitchen layout with level oak cabinets and smoothly repaired walls, keeping utilities in place.",
+      status: "approved", verified: true, estimatedCost: "19000", actualCost: "18950", imageUrls: [],
+      taskName: "Place Cabinets and Repair Walls", plannedDaysFromNow: -7, reportedDaysFromNow: -58, isPublic: true,
     },
     {
-      title: "Clean Worksite Layout",
-      description: "Keep the cleared kitchen efficient with protected floors, labeled salvage, and a simple trade staging plan.",
-      status: "approved", verified: true, estimatedCost: "950", actualCost: "950", imageUrls: [],
-      taskName: "Clear and Prepare the Kitchen", plannedDaysFromNow: -65, reportedDaysFromNow: -78, isPublic: true,
-    },
-    {
-      title: "Softened Opening Option",
-      description: "Compare a wider cased opening with a clean oak trim detail before the framing work is closed.",
-      status: "rejected", verified: true, estimatedCost: "1200", actualCost: "0", imageUrls: [],
-      taskName: "Adjust Framing and Openings", plannedDaysFromNow: -50, reportedDaysFromNow: -61, isPublic: true,
-    },
-    {
-      title: "Quiet Appliance Circuit Route",
-      description: "Route the appliance circuits cleanly through the service wall while preserving future access.",
-      status: "rejected", verified: false, estimatedCost: "700", actualCost: "0", imageUrls: [],
-      taskName: "Run Electrical and Plumbing", plannedDaysFromNow: 5, reportedDaysFromNow: -20, isPublic: true,
-    },
-    {
-      title: "Warm Oak Hardware Set",
-      description: "Use slim aged-brass pulls and warm oak accents to finish the cabinetry without visual clutter.",
-      status: "pending", verified: false, estimatedCost: "1800", actualCost: "0", imageUrls: [],
-      taskName: "Paint, Fixtures, and Final Styling", plannedDaysFromNow: 55, reportedDaysFromNow: -5, isPublic: true,
+      title: "Appliance Selection",
+      description: "Choose a coordinated appliance package that fits the existing range, refrigerator, and dishwasher positions.",
+      status: "pending", verified: false, estimatedCost: "4000", actualCost: "0", imageUrls: [],
+      taskName: "Install Appliances", plannedDaysFromNow: 22, reportedDaysFromNow: -5, isPublic: true,
     },
   ];
 
@@ -602,8 +564,8 @@ export async function seedSampleProjectContent({
 
   const featuredItemSamples = [
     {
-      ideaTitle: "Selective Demolition & Salvage Plan",
-      taskName: "Protect Site and Remove Old Finishes",
+      ideaTitle: "Kitchen Demolition Plan",
+      taskName: "Remove Cabinets, Countertops, and Appliances",
       name: "Cordless Oscillating Multi-Tool Kit",
       legacyName: "White Oak Finish Sample Kit",
       description: "A compact demolition tool featured for controlled trim cuts and fixture removal.",
@@ -615,7 +577,7 @@ export async function seedSampleProjectContent({
     },
     {
       ideaTitle: "Handmade Backsplash Tile",
-      taskName: "Install Cabinetry and Tile",
+      taskName: "Install Countertops and Backsplash",
       name: "Handmade Cream Zellige Tile",
       legacyName: null,
       description: "A sample box of softly varied cream tile selected for the kitchen backsplash vote.",
@@ -626,34 +588,9 @@ export async function seedSampleProjectContent({
       purchasedPrice: null,
       imageUrl: null,
     },
-    {
-      ideaTitle: "Lighting & Fixture Rough-In Plan",
-      taskName: "Run Electrical and Plumbing",
-      name: "Aged Brass Fixture Sample",
-      legacyName: "Cordless Oscillating Multi-Tool Kit",
-      description: "A coordinated finish sample used to align lighting and plumbing rough-in locations.",
-      sourceUrl: "https://www.build.com/mitzi-hudson-valley-lighting-h899501/s1793577",
-      retailerName: "Build.com",
-      observedPrice: "42.00",
-      purchasedPrice: "35.00",
-      imageUrl: null,
-    },
-    { ideaTitle: "Clean Worksite Layout", taskName: "Clear and Prepare the Kitchen", name: "DustShield Floor Runner", description: "Reusable protective runner for the cleared kitchen.", sourceUrl: "https://example.com/demo/dustshield-floor-runner", retailerName: "Demo Supply", observedPrice: "180.00", purchasedPrice: "0.00", imageUrl: null },
-    { ideaTitle: "Softened Opening Option", taskName: "Adjust Framing and Openings", name: "Field Oak Trim Sample", description: "Fictional oak casing sample for the widened opening.", sourceUrl: "https://example.com/demo/field-oak-trim", retailerName: "Demo Millwork", observedPrice: "240.00", purchasedPrice: null, imageUrl: null },
-    { ideaTitle: "Quiet Appliance Circuit Route", taskName: "Run Electrical and Plumbing", name: "FlexRoute Cable Guide", description: "Fictional low-profile cable guide for service-wall planning.", sourceUrl: "https://example.com/demo/flexroute-guide", retailerName: "Demo Electrical", observedPrice: "38.00", purchasedPrice: null, imageUrl: null },
-    { ideaTitle: "Warm Oak Hardware Set", taskName: "Paint, Fixtures, and Final Styling", name: "Arc Brass Pull Set", description: "Fictional slim aged-brass cabinet pull set.", sourceUrl: "https://example.com/demo/arc-brass-pulls", retailerName: "Demo Hardware", observedPrice: "260.00", purchasedPrice: null, imageUrl: null },
-    {
-      ideaTitle: "Lighting & Fixture Rough-In Plan",
-      taskName: "Run Electrical and Plumbing",
-      name: "Smart Dimmer Starter Kit",
-      legacyName: "Aged Brass Cabinet Hardware Set",
-      description: "A dimmer kit used to validate switching, load compatibility, and the planned lighting scenes.",
-      sourceUrl: "https://www.homedepot.com/p/321137062",
-      retailerName: "Lutron",
-      observedPrice: "119.95",
-      purchasedPrice: "89.95",
-      imageUrl: null,
-    },
+    { ideaTitle: "Cabinet Layout and Wall Repair", taskName: "Place Cabinets and Repair Walls", name: "Field Oak Cabinet", description: "Fictional flat-panel oak cabinet with an aged-brass pull, fitted to the existing kitchen layout.", sourceUrl: "https://example.com/demo/field-oak-cabinet", retailerName: "Demo Millwork", observedPrice: "1200.00", purchasedPrice: "1100.00", imageUrl: null },
+    { ideaTitle: "Cabinet Layout and Wall Repair", taskName: "Place Cabinets and Repair Walls", name: "SmoothWall Repair Kit", description: "Fictional patching compound, mesh, and primer kit for wall repair after cabinet removal.", sourceUrl: "https://example.com/demo/smoothwall-repair-kit", retailerName: "Demo Supply", observedPrice: "180.00", purchasedPrice: "150.00", imageUrl: null },
+    { ideaTitle: "Appliance Selection", taskName: "Install Appliances", name: "Hearth Stainless Appliance Package", description: "Fictional range, refrigerator, and dishwasher package sized for the existing kitchen layout.", sourceUrl: "https://example.com/demo/hearth-appliance-package", retailerName: "Demo Appliances", observedPrice: "4000.00", purchasedPrice: null, imageUrl: null },
   ];
 
   if (ideaIds.length) {
@@ -713,8 +650,8 @@ export async function seedSampleProjectContent({
     const voteKeys = new Set<string>(existingVotesArr.map((vote: any) => `${vote.ideaId}:${vote.userId}`));
 
     const voteSamples = [
-      { ideaTitle: "Selective Demolition & Salvage Plan", userId: ownerUserId, value: 1 },
-      { ideaTitle: "Selective Demolition & Salvage Plan", userId: collaboratorId, value: 1 },
+      { ideaTitle: "Kitchen Demolition Plan", userId: ownerUserId, value: 1 },
+      { ideaTitle: "Kitchen Demolition Plan", userId: collaboratorId, value: 1 },
       { ideaTitle: "Handmade Backsplash Tile", userId: collaboratorId, value: 1 },
     ];
 

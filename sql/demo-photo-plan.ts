@@ -22,34 +22,24 @@ export const DEMO_TASK_PHOTO_PLAN: ReadonlyArray<{
   after?: PlannedPhoto;
 }> = [
   {
-    taskName: "Protect Site and Remove Old Finishes", roomName: "Kitchen", viewpoint: "wide view toward kitchen window", ready: true,
-    before: { assetKey: "taskDemoBefore", caption: "Kitchen before careful finish removal" },
-    after: { assetKey: "taskDemoAfter", caption: "Reusable finishes staged after careful removal" },
+    taskName: "Remove Cabinets, Countertops, and Appliances", roomName: "Kitchen", viewpoint: "wide view toward kitchen window", ready: true,
+    before: { assetKey: "taskFinishBefore", caption: "Original kitchen with old cabinets, countertops, and appliances" },
+    after: { assetKey: "taskFinishAfter", caption: "Old cabinets, countertops, and appliances removed; kitchen cleared" },
   },
   {
-    taskName: "Clear and Prepare the Kitchen", roomName: "Kitchen", viewpoint: "diagonal wide view toward kitchen utility wall", ready: true,
-    before: { assetKey: "taskPrepBefore", caption: "Reusable finishes staged before final clearing" },
-    after: { assetKey: "taskPrepAfter", caption: "Cleared kitchen ready for rough-in" },
+    taskName: "Place Cabinets and Repair Walls", roomName: "Kitchen", viewpoint: "diagonal wide view toward kitchen utility wall", ready: true,
+    before: { assetKey: "taskPrepBefore", caption: "Cleared kitchen with walls needing repair after removal" },
+    after: { assetKey: "taskPrepAfter", caption: "Repaired walls and new oak cabinets installed; no countertops or appliances" },
   },
   {
-    taskName: "Adjust Framing and Openings", roomName: "Living Room", viewpoint: "wide view toward cased opening", ready: true,
-    before: { assetKey: "taskFramingBefore", caption: "Living-room opening before framing changes" },
-    after: { assetKey: "taskFramingAfter", caption: "Widened opening after framing changes" },
+    taskName: "Install Countertops and Backsplash", roomName: "Kitchen", viewpoint: "wide view toward range wall", ready: true,
+    before: { assetKey: "taskCabinetryBefore", caption: "Oak cabinets in place before countertop and backsplash installation" },
+    after: { assetKey: "taskCabinetryAfter", caption: "Planned outcome: quartz countertops and ivory backsplash installed; appliances absent" },
   },
   {
-    taskName: "Run Electrical and Plumbing", roomName: "Kitchen", viewpoint: "wide view toward utility wall", ready: true,
-    before: { assetKey: "taskRoughInBefore", caption: "Open kitchen walls before rough-in" },
-    after: { assetKey: "taskRoughInAfter", caption: "Electrical and plumbing rough-in complete" },
-  },
-  {
-    taskName: "Install Cabinetry and Tile", roomName: "Kitchen", viewpoint: "wide view toward range wall", ready: true,
-    before: { assetKey: "taskCabinetryBefore", caption: "Kitchen before cabinetry and tile installation" },
-    after: { assetKey: "taskCabinetryAfter", caption: "Cabinetry and tile installation complete" },
-  },
-  {
-    taskName: "Paint, Fixtures, and Final Styling", roomName: "Kitchen", viewpoint: "wide view toward finished kitchen", ready: true,
-    before: { assetKey: "taskStylingBefore", caption: "Kitchen before final paint, fixtures, and styling" },
-    after: { assetKey: "taskStylingAfter", caption: "Kitchen after final styling" },
+    taskName: "Install Appliances", roomName: "Kitchen", viewpoint: "wide view toward finished kitchen", ready: true,
+    before: { assetKey: "taskStylingBefore", caption: "Finished cabinets, countertops, and backsplash with empty appliance bays" },
+    after: { assetKey: "taskStylingAfter", caption: "Planned outcome: range, refrigerator, and dishwasher installed in the completed kitchen" },
   },
 ];
 
@@ -59,7 +49,6 @@ export const DEMO_IDEA_PHOTO_PLAN: ReadonlyArray<{
   assetKey: SampleAssetKey;
   role: "idea";
 }> = [
-  { ideaTitle: "Selective Demolition & Salvage Plan", assetKey: "ideaSalvagePlan", role: "idea" },
+  { ideaTitle: "Kitchen Demolition Plan", assetKey: "ideaSalvagePlan", role: "idea" },
   { ideaTitle: "Handmade Backsplash Tile", assetKey: "ideaBacksplashSelection", role: "idea" },
-  { ideaTitle: "Lighting & Fixture Rough-In Plan", assetKey: "ideaRoughInPlan", role: "idea" },
 ];

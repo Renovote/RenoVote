@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { IdeaCard } from "@/components/IdeaCard";
-import { useState, useMemo, useEffect, type ReactNode } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { 
   Phase, 
@@ -39,24 +39,7 @@ import { BeforeAfterGallery, type BeforeAfterPair } from "@/components/BeforeAft
 
 interface LandingPageProps {
   projectId?: string;
-  editorOverrides?: { heroTitle?: string; heroDescription?: string; overviewTitle?: string; overviewDescription?: string; timelineTitle?: string; timelineDescription?: string; ideasTitle?: string; ideasDescription?: string; visibility?: Partial<ProjectVisibilitySettings> };
-}
-
-function OverviewSlot({ slots = 1, className, testId, children }: {
-  slots?: 1 | 2 | 3;
-  className?: string;
-  testId?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      className={cn("min-w-0", slots >= 2 && "md:col-span-2", slots === 3 && "lg:col-span-3", className)}
-      data-overview-slots={slots}
-      data-testid={testId}
-    >
-      {children}
-    </div>
-  );
+  editorOverrides?: { heroTitle?: string; heroDescription?: string; overviewTitle?: string; overviewDescription?: string; timelineTitle?: string; timelineDescription?: string; currentProgressTitle?: string; currentProgressDescription?: string; ideasTitle?: string; ideasDescription?: string; visibility?: Partial<ProjectVisibilitySettings> };
 }
 
 export default function LandingPage({ projectId, editorOverrides }: LandingPageProps = {}) {
@@ -503,21 +486,20 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
 
       {!showGalleryHero && <BeforeAfterGallery pairs={beforeAfterPairs} />}
 
-      {/* Project Overview Cards */}
-      <section data-showcase-section="overview" className="max-w-7xl mx-auto px-4 py-12 sm:px-6">
+      {effectiveGlobalSettings?.showVendorsPublic !== false && publicVendors.length > 0 && (
+      <section data-showcase-section="vendors" className="max-w-7xl mx-auto px-4 py-12 sm:px-6">
         <div className="mb-8">
-          <h2 className="text-3xl font-bold mb-2">{editorOverrides?.overviewTitle || "Project Overview"}</h2>
-          <p className="text-muted-foreground">{editorOverrides?.overviewDescription || "Explore all aspects of this renovation"}</p>
+          <h2 className="text-3xl font-bold mb-2">{editorOverrides?.overviewTitle || "Vendors"}</h2>
+          <p className="text-muted-foreground">{editorOverrides?.overviewDescription || "The people behind this renovation"}</p>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {effectiveGlobalSettings?.showVendorsPublic !== false && publicVendors.length > 0 && (
-            <OverviewSlot slots={2} className="grid gap-4 md:grid-cols-2" testId="card-overview-vendors">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3" data-testid="card-overview-vendors">
               {publicVendors.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)}
-            </OverviewSlot>
-          )}
+        </div>
+      </section>
+      )}
 
-          <OverviewSlot slots={3}>
+      <section data-showcase-section="costs" className="max-w-7xl mx-auto px-4 pb-16 sm:px-6">
             <ShowcaseBudget
               showPrices={showPublicPrices}
               showItems={effectiveGlobalSettings?.showCostItemsPublic === true}
@@ -561,8 +543,6 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
                 ],
               }))}
             />
-          </OverviewSlot>
-        </div>
       </section>
 
       {effectiveGlobalSettings?.showIdeasPublic !== false && plannedIdeas.length > 0 && (
@@ -682,10 +662,10 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
         </section>
 
       {/* Current project work */}
-      <section className="max-w-7xl mx-auto px-4 pb-16 sm:px-6">
+      <section data-showcase-section="current-progress" className="max-w-7xl mx-auto px-4 pb-16 sm:px-6">
         <div className="mb-8">
-          <h2 className="text-3xl font-bold mb-2">Current Progress</h2>
-          <p className="text-muted-foreground">Follow the renovation work currently underway</p>
+          <h2 className="text-3xl font-bold mb-2">{editorOverrides?.currentProgressTitle || "Current Progress"}</h2>
+          <p className="text-muted-foreground">{editorOverrides?.currentProgressDescription || "Follow the renovation work currently underway"}</p>
         </div>
         {progressEvents.length > 0 ? (
           <ShowcaseTimeline data={progressEvents.map((event) => {

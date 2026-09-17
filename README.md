@@ -44,6 +44,13 @@ For the seeded demo account, run `just dev demo` instead, then sign in as `demo@
 
 To deliberately wipe and reseed the repository-local database, use `just dev demo clean`. Normal `just dev` and `just dev demo` commands preserve existing local data.
 
+Demo placeholder images live in `data/assets/`, including generation materials
+and scene references in `materials/` and `references/`. The seed manifest in
+`sql/demo-assets.ts` uses paths relative to that directory as storage keys.
+Local storage uses those files directly; other storage providers receive copies
+through the asset adapter. Missing placeholders are skipped individually.
+`just dev demo clean` resets the database, preserving these image files.
+
 The app boots the database schema on startup and seeds demo data only when needed. Set `DB_FORCE_RESEED=true` in `.env` when you want it to wipe current data and repopulate the defaults.
 
 ### Switch to external services

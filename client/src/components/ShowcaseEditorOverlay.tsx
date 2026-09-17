@@ -20,7 +20,7 @@ export function ShowcaseEditorOverlay({ projectId }: { projectId: string }) {
   const [selectedSection, setSelectedSection] = useState<ShowcaseSection | null>(null);
   const [heroTitle, setHeroTitle] = useState("");
   const [heroDescription, setHeroDescription] = useState("");
-  const [sectionCopy, setSectionCopy] = useState({ overviewTitle: "", overviewDescription: "", timelineTitle: "", timelineDescription: "", ideasTitle: "", ideasDescription: "" });
+  const [sectionCopy, setSectionCopy] = useState({ overviewTitle: "", overviewDescription: "", timelineTitle: "", timelineDescription: "", currentProgressTitle: "", currentProgressDescription: "", ideasTitle: "", ideasDescription: "" });
   const { data: savedVisibility } = useQuery<ProjectVisibilitySettings>({
     queryKey: ["/api/projects", projectId, "visibility-settings"],
     queryFn: async () => { const response = await fetch(`/api/projects/${projectId}/visibility-settings`); if (!response.ok) throw new Error("Failed to load showcase settings"); return response.json(); },
@@ -50,11 +50,11 @@ export function ShowcaseEditorOverlay({ projectId }: { projectId: string }) {
         description: readDisplayedProperty(name, "Description"),
       };
     };
-    const overview = readSection("overview");
+    const overview = readSection("vendors");
     const timeline = readSection("timeline");
     const ideas = readSection("ideas");
     if (!overview.title && !timeline.title && !ideas.title) return;
-    setSectionCopy({ overviewTitle: overview.title, overviewDescription: overview.description, timelineTitle: timeline.title, timelineDescription: timeline.description, ideasTitle: ideas.title, ideasDescription: ideas.description });
+    setSectionCopy((current) => ({ ...current, overviewTitle: overview.title, overviewDescription: overview.description, timelineTitle: timeline.title, timelineDescription: timeline.description, ideasTitle: ideas.title, ideasDescription: ideas.description }));
     for (const [key, label, value] of [["overviewTitle", "Heading", overview.title], ["overviewDescription", "Description", overview.description], ["timelineTitle", "Heading", timeline.title], ["timelineDescription", "Description", timeline.description], ["ideasTitle", "Heading", ideas.title], ["ideasDescription", "Description", ideas.description]] as const) {
       propertyChangesRef.current.set(key, { label, from: value, to: value });
     }
@@ -66,6 +66,20 @@ export function ShowcaseEditorOverlay({ projectId }: { projectId: string }) {
       const sectionElement = target.closest<HTMLElement>("[data-showcase-section]");
       const section = sectionElement?.dataset.showcaseSection as ShowcaseSection | undefined;
       if (section) {
+        if (section === "vendors") {
+          const title = readDisplayedProperty(section, "Heading");
+          const description = readDisplayedProperty(section, "Description");
+          setSectionCopy((current) => ({ ...current, overviewTitle: title, overviewDescription: description }));
+          if (!propertyChangesRef.current.has("overviewTitle")) propertyChangesRef.current.set("overviewTitle", { label: "Vendor heading", from: title, to: title });
+          if (!propertyChangesRef.current.has("overviewDescription")) propertyChangesRef.current.set("overviewDescription", { label: "Vendor description", from: description, to: description });
+        }
+        if (section === "current-progress" && !propertyChangesRef.current.has("currentProgressTitle")) {
+          const title = readDisplayedProperty(section, "Heading");
+          const description = readDisplayedProperty(section, "Description");
+          setSectionCopy((current) => ({ ...current, currentProgressTitle: title, currentProgressDescription: description }));
+          propertyChangesRef.current.set("currentProgressTitle", { label: "Timeline heading", from: title, to: title });
+          propertyChangesRef.current.set("currentProgressDescription", { label: "Timeline description", from: description, to: description });
+        }
         document.querySelectorAll("[data-showcase-section][data-showcase-selected]").forEach((node) => node.removeAttribute("data-showcase-selected"));
         sectionElement?.setAttribute("data-showcase-selected", "true");
         setSelectedSection(section);
@@ -134,12 +148,14 @@ export function ShowcaseEditorOverlay({ projectId }: { projectId: string }) {
             <span>Properties</span>
           </div>
           <p className="eyebrow">SHOWCASE EDITOR</p>
-          <h2>{selectedSection ? `${selectedSection[0].toUpperCase()}${selectedSection.slice(1)} properties` : "Select a section"}</h2>
+          <h2>{selectedSection === "current-progress" ? "Current Progress properties" : selectedSection ? `${selectedSection[0].toUpperCase()}${selectedSection.slice(1)} properties` : "Select a section"}</h2>
           <p>{selectedSection ? "Edit the curated properties for this section here." : "Click a highlighted section in the preview to edit its properties."}</p>
           {selectedSection === "hero" && <div className="showcase-inspector-fields"><label>Title<Input value={heroTitle} onChange={(event) => setHeroTitle(event.target.value)} placeholder="Project title" /></label><label>Description<Textarea value={heroDescription} onChange={(event) => setHeroDescription(event.target.value)} placeholder="A short project description" /></label></div>}
-          {selectedSection === "overview" && <div className="showcase-inspector-fields"><label>Heading<Input value={sectionCopy.overviewTitle} onChange={(event) => setSectionCopy((current) => ({ ...current, overviewTitle: event.target.value }))} placeholder="Project Overview" /></label><label>Description<Textarea value={sectionCopy.overviewDescription} onChange={(event) => setSectionCopy((current) => ({ ...current, overviewDescription: event.target.value }))} placeholder="Explore all aspects of this renovation" /></label></div>}
+          {selectedSection === "vendors" && <div className="showcase-inspector-fields"><label>Heading<Input id="overviewTitle" value={sectionCopy.overviewTitle} onChange={(event) => setSectionCopy((current) => ({ ...current, overviewTitle: event.target.value }))} placeholder="Vendors" /></label><label>Description<Textarea id="overviewDescription" value={sectionCopy.overviewDescription} onChange={(event) => setSectionCopy((current) => ({ ...current, overviewDescription: event.target.value }))} placeholder="The people behind this renovation" /></label></div>}
+          {selectedSection === "costs" && <p>Costs come from the project’s phases, tasks, and items. Configure public price and item visibility in Showcase settings.</p>}
           {selectedSection === "timeline" && <div className="showcase-inspector-fields"><label>Heading<Input value={sectionCopy.timelineTitle} onChange={(event) => setSectionCopy((current) => ({ ...current, timelineTitle: event.target.value }))} placeholder="Explore by Room" /></label><label>Description<Textarea value={sectionCopy.timelineDescription} onChange={(event) => setSectionCopy((current) => ({ ...current, timelineDescription: event.target.value }))} placeholder="Click on rooms to filter ideas by location" /></label></div>}
           {selectedSection === "ideas" && <div className="showcase-inspector-fields"><label>Heading<Input value={sectionCopy.ideasTitle} onChange={(event) => setSectionCopy((current) => ({ ...current, ideasTitle: event.target.value }))} placeholder="Renovation Ideas" /></label><label>Description<Textarea value={sectionCopy.ideasDescription} onChange={(event) => setSectionCopy((current) => ({ ...current, ideasDescription: event.target.value }))} placeholder="Browse ideas by project status" /></label></div>}
+          {selectedSection === "current-progress" && <div className="showcase-inspector-fields"><label>Heading<Input id="currentProgressTitle" value={sectionCopy.currentProgressTitle} onChange={(event) => setSectionCopy((current) => ({ ...current, currentProgressTitle: event.target.value }))} /></label><label>Description<Textarea id="currentProgressDescription" value={sectionCopy.currentProgressDescription} onChange={(event) => setSectionCopy((current) => ({ ...current, currentProgressDescription: event.target.value }))} /></label></div>}
         </aside>
       </div>
     </PreviewModeContext.Provider>
