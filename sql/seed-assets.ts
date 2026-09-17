@@ -4,9 +4,9 @@ import { fileURLToPath } from "node:url";
 import { SAMPLE_ASSETS } from "./demo-assets";
 import { assetStorage } from "../server/storage/index";
 
-const assetsRoot = fileURLToPath(new URL("../data/assets/", import.meta.url));
+const assetsRoot = fileURLToPath(new URL("../data/", import.meta.url));
 
-/** Seed story placeholders from data/assets through the configured adapter. */
+/** Seed bundled demo assets from data/images through the configured adapter. */
 export async function seedSampleAssets(options: { force?: boolean } = {}): Promise<void> {
   const { force = false } = options;
   let missingImages = 0;

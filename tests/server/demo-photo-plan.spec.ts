@@ -9,12 +9,12 @@ describe("demo task photo plan", () => {
     const readyPairs = DEMO_TASK_PHOTO_PLAN.filter((entry) => entry.ready);
     const assetKeys = readyPairs.flatMap((entry) => [entry.before?.assetKey, entry.after?.assetKey]);
 
-    expect(readyPairs).toHaveLength(4);
+    expect(readyPairs).toHaveLength(3);
     expect(assetKeys.every(Boolean)).toBe(true);
     expect(new Set(assetKeys).size).toBe(assetKeys.length);
     for (const key of assetKeys) {
       const asset = SAMPLE_ASSETS[key!];
-      expect(existsSync(path.resolve("data/assets", asset.objectKey))).toBe(true);
+      expect(existsSync(path.resolve("data", asset.objectKey))).toBe(true);
     }
   });
 

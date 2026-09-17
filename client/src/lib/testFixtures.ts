@@ -465,7 +465,7 @@ const sampleTaskCosts: TaskCost[] = [
     amount: "1200",
     description: "As-built measurements and CAD drafting",
     receiptUrls: [],
-    vendorId: "vendor-artisan",
+    vendorId: "vendor-clearsite",
     paidDate: daysFrom(baseDate, -48),
     createdAt: baseDate,
     updatedAt: baseDate,
@@ -476,7 +476,7 @@ const sampleTaskCosts: TaskCost[] = [
     amount: "6400",
     description: "Electrical contractors rough-in labor",
     receiptUrls: [],
-    vendorId: "vendor-lighting",
+    vendorId: "vendor-northline",
     paidDate: daysFrom(baseDate, 2),
     createdAt: baseDate,
     updatedAt: baseDate,
@@ -544,35 +544,35 @@ const sampleIdeaVotes: TestVoteSummary[] = [
   { ideaId: banquetteIdeaId, total: 3 },
 ];
 
-const artisanVendorId = "vendor-artisan";
-const lightingVendorId = "vendor-lighting";
+const clearSiteVendorId = "vendor-clearsite";
+const northlineVendorId = "vendor-northline";
 
 const sampleVendors: Vendor[] = [
   {
-    id: artisanVendorId,
+    id: clearSiteVendorId,
     userId: demoUser.id,
     projectId: heritageProjectId,
-    businessName: "Artisan Millwork Co.",
-    contactName: "Nora Patel",
-    email: "hello@artisanmillwork.co",
+    businessName: "ClearSite Demolition",
+    contactName: "Jane Doe",
+    email: "hello@clearsite.example.com",
     phone: "503-555-1070",
-    website: "https://artisanmillwork.example.com",
-    logoUrl: getSampleAssetUrl("vendorArtisanLogo"),
-    description: "Custom cabinetry and millwork specialists for heritage homes.",
+    website: "https://clearsite.example.com",
+    logoUrl: getSampleAssetUrl("vendorClearSiteLogo"),
+    description: "Residential interior demolition and site-preparation specialists for kitchen remodels.",
     createdAt: baseDate,
     updatedAt: baseDate,
   },
   {
-    id: lightingVendorId,
+    id: northlineVendorId,
     userId: demoUser.id,
     projectId: heritageProjectId,
-    businessName: "Beam & Glow Lighting",
-    contactName: "Marco Alvarez",
-    email: "projects@beamandglow.co",
+    businessName: "Northline Kitchens",
+    contactName: "Luis Alvarez",
+    email: "kitchens@example.com",
     phone: "503-555-8822",
-    website: "https://beamandglow.example.com",
-    logoUrl: getSampleAssetUrl("vendorLightingLogo"),
-    description: "Lighting designers crafting layered lighting schemes for modern lofts.",
+    website: "https://northlinekitchens.example.com",
+    logoUrl: getSampleAssetUrl("vendorNorthlineLogo"),
+    description: "Kitchen remodeling specialists in cabinet placement, wall repair, countertops, backsplash installation, and appliance fitting.",
     createdAt: baseDate,
     updatedAt: baseDate,
   },
@@ -582,7 +582,7 @@ const sampleIdeaVendors: IdeaVendor[] = [
   {
     id: "ideavendor-artisan",
     ideaId: kitchenIdeaId,
-    vendorId: artisanVendorId,
+    vendorId: clearSiteVendorId,
     createdAt: baseDate,
   },
 ];
@@ -1855,7 +1855,7 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       email: body.email ?? null,
       phone: body.phone ?? null,
       website: body.website ?? null,
-      logoUrl: body.logoUrl ?? getSampleAssetUrl("vendorArtisanLogo"),
+      logoUrl: body.logoUrl ?? getSampleAssetUrl("vendorClearSiteLogo"),
       description: body.description ?? null,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),

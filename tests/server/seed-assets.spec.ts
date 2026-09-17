@@ -20,7 +20,7 @@ describe("demo asset seeding", () => {
     vi.mocked(readFile).mockRejectedValueOnce(Object.assign(new Error("Missing"), { code: "ENOENT" }))
       .mockResolvedValueOnce(Buffer.from("image"));
     await seedSampleAssets({ force: true });
-    expect(readFile).toHaveBeenNthCalledWith(1, expect.stringMatching(/\/data\/assets\/missing\.png$/));
+    expect(readFile).toHaveBeenNthCalledWith(1, expect.stringMatching(/\/data\/missing\.png$/));
     expect(assetStorage.put).toHaveBeenCalledTimes(1);
     expect(assetStorage.put).toHaveBeenCalledWith({ key: "available.png", body: Buffer.from("image"), contentType: "image/png" });
   });

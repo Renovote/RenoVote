@@ -160,6 +160,25 @@ afterAll(async () => {
 });
 
 describe("Better Auth email flow", () => {
+  it("seeds named demolition and kitchen-remodeling vendors", async () => {
+    const { storage } = await import("../../server/storage");
+    const vendors = await storage.getVendorsByProjectId(defaultProjectId);
+    expect(vendors.some((vendor) => vendor.businessName === "Demo Vendor" || vendor.businessName === "BrightSpark Electric")).toBe(false);
+    expect(vendors).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        businessName: "ClearSite Demolition",
+        email: "hello@clearsite.example.com",
+        logoUrl: "/assets/images/ClearSite_Demolition_logo.jpeg",
+        description: expect.stringContaining("demolition"),
+      }),
+      expect.objectContaining({
+        businessName: "Northline Kitchens",
+        email: "kitchens@example.com",
+        logoUrl: "/assets/images/Northline_Kitchens_logo.jpeg",
+        description: expect.stringContaining("cabinet placement"),
+      }),
+    ]));
+  });
   it("serves public address cards without account or location metadata", async () => {
     const response = await fetch(`${baseUrl}/api/public-addresses`);
     expect(response.status).toBe(200);
@@ -232,7 +251,7 @@ describe("Better Auth email flow", () => {
     ];
     for (const [name, filename] of expected) {
       const item = items.find((candidate: any) => candidate.name === name);
-      expect(item?.imageUrl).toBe(`/assets/materials/${filename}`);
+      expect(item?.imageUrl).toBe(`/assets/images/${filename}`);
       const image = await fetch(`${baseUrl}${item.imageUrl}`);
       expect(image.status).toBe(200);
       expect(image.headers.get("content-type")).toContain("image/png");
@@ -240,7 +259,7 @@ describe("Better Auth email flow", () => {
     }
   });
 
-  it("publishes one unique before and after photo for every demo task", async () => {
+  it("publishes the available unique before-and-after task-photo pairs", async () => {
     const addresses = await fetch(`${baseUrl}/api/public-addresses`).then(response => response.json());
     const projectId = addresses[0].projects[0].id;
     const photos = await fetch(`${baseUrl}/api/showcase/${projectId}/task-photos`).then(response => response.json()) as Array<{
@@ -250,9 +269,9 @@ describe("Better Auth email flow", () => {
     }>;
     const photosByTask = Map.groupBy(photos, (photo) => photo.taskId);
 
-    expect(photos).toHaveLength(8);
+    expect(photos).toHaveLength(6);
     expect(new Set(photos.map((photo) => photo.photoUrl)).size).toBe(photos.length);
-    expect(photosByTask.size).toBe(4);
+    expect(photosByTask.size).toBe(3);
     for (const taskPhotos of photosByTask.values()) {
       expect(taskPhotos.map((photo) => photo.photoType).sort()).toEqual(["after", "before"]);
     }

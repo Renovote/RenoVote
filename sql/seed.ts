@@ -226,7 +226,7 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
     console.log("Seeded default address for demo user.");
   } else {
     addressId = existingAddress.id;
-    if (!existingAddress.floorplanUrl || !existingAddress.isPublic) {
+    if (!existingAddress.floorplanUrl || existingAddress.floorplanUrl === "/assets/designs/floorplan-blueprint.png" || !existingAddress.isPublic) {
       await (db as any)
         .update(addresses)
         .set({ floorplanUrl: demoFloorplanUrl, isPublic: true, updatedAt: new Date() })
@@ -284,6 +284,15 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
       url: demoFloorplanUrl,
     });
     console.log("Seeded sample floorplan asset.");
+  } else {
+    for (const asset of existingAssetArr) {
+      if (asset.url === "/assets/designs/floorplan-blueprint.png") {
+        await (db as any)
+          .update(floorplanAssets)
+          .set({ url: demoFloorplanUrl })
+          .where(eq(floorplanAssets.id, asset.id));
+      }
+    }
   }
 
   // Seed project member

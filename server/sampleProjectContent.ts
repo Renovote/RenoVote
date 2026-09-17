@@ -198,28 +198,28 @@ export async function seedSampleProjectContent({
       description: "DIY removal of the old cabinets, countertops, and appliances, with floor protection and debris disposal.",
       status: "completed", progress: 100, phaseName: "Demo",
       startDaysFromNow: -98, endDaysFromNow: -60, isPublic: true,
-      featuredPhotoUrl: resolveSampleAsset("taskFinishAfter"),
+      featuredPhotoUrl: resolveSampleAsset("taskDemolitionAfter"),
     },
     {
       name: "Place Cabinets and Repair Walls",
       description: "Patch and finish walls damaged during removal, then position, level, and secure the new cabinets. Keep existing electrical and plumbing locations.",
       status: "completed", progress: 100, phaseName: "Rough",
       startDaysFromNow: -59, endDaysFromNow: -7, isPublic: true,
-      featuredPhotoUrl: resolveSampleAsset("taskPrepAfter"),
+      featuredPhotoUrl: resolveSampleAsset("taskRoughAfter"),
     },
     {
       name: "Install Countertops and Backsplash",
       description: "Fit the new quartz countertops and install the selected ivory backsplash tile over the repaired walls.",
       status: "in_progress", progress: 40, phaseName: "Finish",
       startDaysFromNow: -6, endDaysFromNow: 21, isPublic: true,
-      featuredPhotoUrl: resolveSampleAsset("taskCabinetryAfter"),
+      featuredPhotoUrl: resolveSampleAsset("taskFinishBefore"),
     },
     {
       name: "Install Appliances",
       description: "Install the range, refrigerator, and dishwasher in the existing locations and check their connections and operation.",
       status: "pending", progress: 0, phaseName: "Finish",
       startDaysFromNow: 22, endDaysFromNow: 35, isPublic: true,
-      featuredPhotoUrl: resolveSampleAsset("taskStylingAfter"),
+      featuredPhotoUrl: resolveSampleAsset("taskFinishAfter"),
     },
   ];
 
@@ -377,29 +377,60 @@ export async function seedSampleProjectContent({
 
   const vendorSamples = [
     {
-      businessName: "Demo Vendor",
+      businessName: "ClearSite Demolition",
+      legacyNames: ["Demo Vendor"],
       contactName: "Jane Doe",
-      email: "vendor@example.com",
+      email: "hello@clearsite.example.com",
       phone: "555-1234",
-      website: "https://vendor.example.com",
-      description: "Demo vendor for seeded project",
+      website: "https://clearsite.example.com",
+      description: "Residential interior demolition and site-preparation specialists for kitchen remodels.",
       userId: ownerUserId,
-      logoUrl: null,
+      logoUrl: resolveSampleAsset("vendorClearSite"),
     },
     {
-      businessName: "BrightSpark Electric",
+      businessName: "Northline Kitchens",
+      legacyNames: ["Field & Hearth Kitchen Remodeling", "BrightSpark Electric"],
       contactName: "Luis Alvarez",
-      email: "electrical@example.com",
+      email: "kitchens@example.com",
       phone: "555-9876",
-      website: "https://brightspark.example.com",
-      description: "Licensed electricians specializing in remodels",
+      website: "https://northlinekitchens.example.com",
+      description: "Kitchen remodeling specialists in cabinet placement, wall repair, countertops, backsplash installation, and appliance fitting.",
       userId: collaboratorId,
-      logoUrl: null,
+      logoUrl: resolveSampleAsset("vendorNorthline"),
     },
   ];
 
   for (const sample of vendorSamples) {
-    if (vendorMap.has(sample.businessName)) continue;
+    if (vendorMap.has(sample.businessName)) {
+      const vendorId = vendorMap.get(sample.businessName)!;
+      await db.update(vendors).set({
+        contactName: sample.contactName,
+        email: sample.email,
+        phone: sample.phone,
+        website: sample.website,
+        description: sample.description,
+        logoUrl: sample.logoUrl,
+        updatedAt: new Date(),
+      }).where(eq(vendors.id, vendorId));
+      continue;
+    }
+    const legacyName = sample.legacyNames.find((name) => vendorMap.has(name));
+    const legacyVendorId = legacyName ? vendorMap.get(legacyName) : undefined;
+    if (legacyVendorId) {
+      await db.update(vendors).set({
+        businessName: sample.businessName,
+        contactName: sample.contactName,
+        email: sample.email,
+        phone: sample.phone,
+        website: sample.website,
+        description: sample.description,
+        logoUrl: sample.logoUrl,
+        updatedAt: new Date(),
+      }).where(eq(vendors.id, legacyVendorId));
+      vendorMap.delete(legacyName!);
+      vendorMap.set(sample.businessName, legacyVendorId);
+      continue;
+    }
     const vendorId = randomUUID();
     await db.insert(vendors).values({
       id: vendorId,
@@ -422,7 +453,7 @@ export async function seedSampleProjectContent({
       amount: "750",
       description: "Floor protection, disposal, and demolition supplies",
       receiptUrls: [] as string[],
-      vendorName: "Demo Vendor",
+      vendorName: "ClearSite Demolition",
       paidDaysFromNow: -65,
     },
     {
@@ -430,7 +461,7 @@ export async function seedSampleProjectContent({
       amount: "1800",
       description: "Countertop and backsplash samples",
       receiptUrls: [] as string[],
-      vendorName: "Demo Vendor",
+      vendorName: "Northline Kitchens",
       paidDaysFromNow: -14,
     },
     {
@@ -438,7 +469,7 @@ export async function seedSampleProjectContent({
       amount: "950",
       description: "Wall patching, primer, and cabinet leveling supplies",
       receiptUrls: [] as string[],
-      vendorName: "Demo Vendor",
+      vendorName: "Northline Kitchens",
       paidDaysFromNow: -28,
     },
   ];
@@ -479,8 +510,7 @@ export async function seedSampleProjectContent({
   }
   const resolveIdeaPhoto = (ideaTitle: string) => {
     const entry = DEMO_IDEA_PHOTO_PLAN.find((candidate) => candidate.ideaTitle === ideaTitle);
-    if (!entry) throw new Error(`Missing demo idea photo plan for ${ideaTitle}`);
-    return resolveSampleAsset(entry.assetKey);
+    return entry ? [resolveSampleAsset(entry.assetKey)] : [];
   };
 
   const ideaSamples = [
@@ -489,7 +519,7 @@ export async function seedSampleProjectContent({
       legacyTitle: "Warm Oak Cabinet Finish",
       description: "Protect the adjacent rooms and remove old cabinets, countertops, and appliances in a controlled DIY demolition.",
       status: "approved", verified: true, estimatedCost: "2500", actualCost: "750",
-      imageUrls: [resolveIdeaPhoto("Kitchen Demolition Plan")],
+      imageUrls: resolveIdeaPhoto("Kitchen Demolition Plan"),
       taskName: "Remove Cabinets, Countertops, and Appliances",
       plannedDaysFromNow: -92, reportedDaysFromNow: -110, isPublic: true,
     },
@@ -498,7 +528,7 @@ export async function seedSampleProjectContent({
       legacyTitle: null,
       description: "Softly varied cream tile with warm grout for texture without overwhelming the kitchen.",
       status: "in_progress", verified: true, estimatedCost: "3200", actualCost: "600",
-      imageUrls: [resolveIdeaPhoto("Handmade Backsplash Tile")],
+      imageUrls: resolveIdeaPhoto("Handmade Backsplash Tile"),
       taskName: "Install Countertops and Backsplash",
       plannedDaysFromNow: 14, reportedDaysFromNow: -24, isPublic: true,
     },
@@ -673,8 +703,8 @@ export async function seedSampleProjectContent({
     const ideaVendorKeys = new Set<string>(existingIdeaVendorsArr.map((row: any) => `${row.ideaId}:${row.vendorId}`));
 
     const ideaVendorSamples = [
-      { ideaTitle: "Open Shelving Concept", vendorName: "Demo Vendor" },
-      { ideaTitle: "Statement Lighting Plan", vendorName: "BrightSpark Electric" },
+      { ideaTitle: "Kitchen Demolition Plan", vendorName: "ClearSite Demolition" },
+      { ideaTitle: "Cabinet Layout and Wall Repair", vendorName: "Northline Kitchens" },
     ];
 
     for (const sample of ideaVendorSamples) {

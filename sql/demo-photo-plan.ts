@@ -23,23 +23,21 @@ export const DEMO_TASK_PHOTO_PLAN: ReadonlyArray<{
 }> = [
   {
     taskName: "Remove Cabinets, Countertops, and Appliances", roomName: "Kitchen", viewpoint: "wide view toward kitchen window", ready: true,
-    before: { assetKey: "taskFinishBefore", caption: "Original kitchen with old cabinets, countertops, and appliances" },
-    after: { assetKey: "taskFinishAfter", caption: "Old cabinets, countertops, and appliances removed; kitchen cleared" },
+    before: { assetKey: "taskDemolitionBefore", caption: "Original kitchen with old cabinets, countertops, and appliances" },
+    after: { assetKey: "taskDemolitionAfter", caption: "Kitchen opened to framing after demolition" },
   },
   {
     taskName: "Place Cabinets and Repair Walls", roomName: "Kitchen", viewpoint: "diagonal wide view toward kitchen utility wall", ready: true,
-    before: { assetKey: "taskPrepBefore", caption: "Cleared kitchen with walls needing repair after removal" },
-    after: { assetKey: "taskPrepAfter", caption: "Repaired walls and new oak cabinets installed; no countertops or appliances" },
+    before: { assetKey: "taskRoughBefore", caption: "Demolition in progress with the former island and wall framing exposed" },
+    after: { assetKey: "taskRoughAfter", caption: "Walls repaired and utilities roughed in, ready for cabinet installation" },
   },
   {
-    taskName: "Install Countertops and Backsplash", roomName: "Kitchen", viewpoint: "wide view toward range wall", ready: true,
-    before: { assetKey: "taskCabinetryBefore", caption: "Oak cabinets in place before countertop and backsplash installation" },
-    after: { assetKey: "taskCabinetryAfter", caption: "Planned outcome: quartz countertops and ivory backsplash installed; appliances absent" },
+    taskName: "Install Countertops and Backsplash", roomName: "Kitchen", viewpoint: "wide view toward range wall", ready: false,
   },
   {
     taskName: "Install Appliances", roomName: "Kitchen", viewpoint: "wide view toward finished kitchen", ready: true,
-    before: { assetKey: "taskStylingBefore", caption: "Finished cabinets, countertops, and backsplash with empty appliance bays" },
-    after: { assetKey: "taskStylingAfter", caption: "Planned outcome: range, refrigerator, and dishwasher installed in the completed kitchen" },
+    before: { assetKey: "taskFinishBefore", caption: "New cabinetry, stone counters, and range installed before final styling" },
+    after: { assetKey: "taskFinishAfter", caption: "Completed kitchen with appliances, open shelving, and final styling" },
   },
 ];
 
@@ -48,7 +46,4 @@ export const DEMO_IDEA_PHOTO_PLAN: ReadonlyArray<{
   ideaTitle: string;
   assetKey: SampleAssetKey;
   role: "idea";
-}> = [
-  { ideaTitle: "Kitchen Demolition Plan", assetKey: "ideaSalvagePlan", role: "idea" },
-  { ideaTitle: "Handmade Backsplash Tile", assetKey: "ideaBacksplashSelection", role: "idea" },
-];
+}> = [];

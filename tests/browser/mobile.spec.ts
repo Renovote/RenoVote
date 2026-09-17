@@ -31,14 +31,14 @@ test.beforeEach(async ({ page }) => {
       return originalFetch(input, init);
     };
   });
-  await page.route("**/*.png", async (route) => {
+  await page.route("**/*.{png,jpeg}", async (route) => {
     const relative = new URL(route.request().url()).pathname.replace(
       /^\/(assets\/)?/,
       "",
     );
-    const asset = path.resolve("data/assets", relative);
+    const asset = path.resolve("data", relative);
     if (
-      asset.startsWith(path.resolve("data/assets") + path.sep) &&
+      asset.startsWith(path.resolve("data") + path.sep) &&
       existsSync(asset)
     )
       return route.fulfill({ path: asset });

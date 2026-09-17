@@ -78,7 +78,7 @@ describe("App route smoke tests", () => {
     await renderAuthenticatedRoute("/vendors");
 
     expect(await screen.findByRole("heading", { name: "Vendors" })).toBeInTheDocument();
-    expect(await screen.findByText("Artisan Millwork Co.")).toBeInTheDocument();
+    expect(await screen.findByText("ClearSite Demolition")).toBeInTheDocument();
   });
 
   test("renders budget overview", async () => {
