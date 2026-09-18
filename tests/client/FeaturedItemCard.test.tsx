@@ -23,4 +23,13 @@ describe("featured product links", () => {
     expect(screen.getByRole("link").getAttribute("target")).toBe("_blank");
     expect(screen.getByRole("link").getAttribute("href")).toBe("https://example.com/product");
   });
+
+  it("discloses RenoVote demo affiliate placeholders without navigating", () => {
+    render(<FeaturedItemCard item={{ ...item, renovoteAffiliate: true }} />);
+    expect(screen.getByText(/RenoVote may earn commissions/i)).toBeInTheDocument();
+    const link = screen.getByRole("link");
+    const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+    link.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+  });
 });

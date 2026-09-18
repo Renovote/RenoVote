@@ -106,6 +106,11 @@ test("private showcase, editing, navigation and direct idea votes work on mobile
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByTestId("select-project").click();
   await page.getByRole("option", { name: "Historic Loft Kitchen" }).click();
+  const timelineTask = page.locator('[data-testid^="button-timeline-task-"]').first();
+  await expect(timelineTask).toBeVisible();
+  await timelineTask.click();
+  await expect(page.locator('[data-testid^="dialog-timeline-task-"]')).toBeVisible();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("link", { name: "Ideas", exact: true }).click();
   await expect(page.getByTestId("button-vote-up").first()).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);

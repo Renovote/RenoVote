@@ -49,4 +49,5 @@ export const DEMO_IDEA_PHOTO_PLAN: ReadonlyArray<{
   { ideaTitle: "Kitchen Demolition Plan", assetKey: "ideaDemolitionPlan", role: "idea" },
   { ideaTitle: "Handmade Backsplash Tile", assetKey: "ideaBacksplashTile", role: "idea" },
   { ideaTitle: "Appliance Selection", assetKey: "ideaApplianceSelection", role: "idea" },
+  { ideaTitle: "Cabinet Layout and Wall Repair", assetKey: "ideaCabinetLayoutWallRepair", role: "idea" },
 ];

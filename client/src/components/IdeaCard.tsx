@@ -96,6 +96,7 @@ export function IdeaCard({
   contextLabel,
   featuredItems = [],
 }: IdeaCardProps) {
+  const editableStatus: Status = status === "in_progress" ? "in-progress" : status;
   const [showDeleteAlert, setShowDeleteAlert] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [addRoomDialogOpen, setAddRoomDialogOpen] = useState(false);
@@ -104,6 +105,7 @@ export function IdeaCard({
   const [formData, setFormData] = useState({
     title: title,
     description: description,
+    status: editableStatus,
     actualCost: actualCost?.toString() || "",
     startDate: startDate ? new Date(startDate).toISOString().split('T')[0] : "",
     endDate: endDate ? new Date(endDate).toISOString().split('T')[0] : "",
@@ -399,6 +401,7 @@ export function IdeaCard({
     setFormData({
       title: title,
       description: description,
+      status: editableStatus,
       actualCost: actualCost?.toString() || "",
       startDate: startDate ? new Date(startDate).toISOString().split('T')[0] : "",
       endDate: endDate ? new Date(endDate).toISOString().split('T')[0] : "",
@@ -418,6 +421,7 @@ export function IdeaCard({
     const data = new FormData();
     data.append("title", formData.title);
     data.append("description", formData.description);
+    data.append("status", formData.status);
     data.append("actualCost", formData.actualCost || "0");
     data.append("startDate", formData.startDate || "");
     data.append("endDate", formData.endDate || "");
@@ -673,7 +677,11 @@ export function IdeaCard({
       </CardContent>
       
       {showVoting && <CardFooter className="pt-0">
-        <VoteButton ideaId={id} initialVotes={votes} />
+        <VoteButton
+          ideaId={id}
+          initialVotes={votes}
+          disabled={status === "approved" || status === "rejected"}
+        />
       </CardFooter>}
     </Card>
 
@@ -734,6 +742,28 @@ export function IdeaCard({
                 rows={3}
                 data-testid="input-edit-idea-description"
               />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="edit-status">Status</Label>
+              <Select
+                value={formData.status}
+                onValueChange={(value) => setFormData({ ...formData, status: value as Status })}
+              >
+                <SelectTrigger id="edit-status" data-testid="select-edit-idea-status">
+                  <SelectValue placeholder="Select status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="pending">Pending</SelectItem>
+                  <SelectItem value="approved">Approved</SelectItem>
+                  <SelectItem value="rejected">Rejected</SelectItem>
+                  <SelectItem value="in-progress">In Progress</SelectItem>
+                  <SelectItem value="completed">Completed</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Approved and rejected ideas no longer accept votes.
+              </p>
             </div>
 
             <div className="space-y-2">

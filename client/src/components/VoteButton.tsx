@@ -8,9 +8,10 @@ import { useAuth } from "@/hooks/useAuth";
 interface VoteButtonProps {
   ideaId: string;
   initialVotes?: number;
+  disabled?: boolean;
 }
 
-export function VoteButton({ ideaId, initialVotes = 0 }: VoteButtonProps) {
+export function VoteButton({ ideaId, initialVotes = 0, disabled = false }: VoteButtonProps) {
   const [votes, setVotes] = useState(initialVotes);
   const [userVote, setUserVote] = useState<"up" | "down" | null>(null);
   const { user } = useAuth();
@@ -31,7 +32,7 @@ export function VoteButton({ ideaId, initialVotes = 0 }: VoteButtonProps) {
   });
 
   const handleVote = (direction: "up" | "down") => {
-    if (!user) return;
+    if (!user || disabled) return;
 
     if (userVote === direction) {
       setVotes(votes + (direction === "up" ? -1 : 1));
@@ -47,14 +48,14 @@ export function VoteButton({ ideaId, initialVotes = 0 }: VoteButtonProps) {
   };
 
   return (
-    <div className="flex items-center gap-1 bg-muted rounded-lg p-1">
+    <div className="flex items-center gap-1 bg-muted rounded-lg p-1" data-voting-closed={disabled || undefined}>
       <Button
         variant="ghost"
         size="icon"
         className={`h-8 w-8 ${userVote === "up" ? "bg-accent text-accent-foreground" : ""}`}
         onClick={() => handleVote("up")}
         data-testid="button-vote-up"
-        disabled={!user}
+        disabled={!user || disabled}
       >
         <ThumbsUp className="h-4 w-4" />
       </Button>
@@ -69,10 +70,11 @@ export function VoteButton({ ideaId, initialVotes = 0 }: VoteButtonProps) {
         className={`h-8 w-8 ${userVote === "down" ? "bg-destructive text-destructive-foreground" : ""}`}
         onClick={() => handleVote("down")}
         data-testid="button-vote-down"
-        disabled={!user}
+        disabled={!user || disabled}
       >
         <ThumbsDown className="h-4 w-4" />
       </Button>
+      {disabled && <span className="px-2 text-xs text-muted-foreground">Voting closed</span>}
     </div>
   );
 }

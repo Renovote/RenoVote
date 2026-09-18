@@ -228,7 +228,9 @@ export default function IdeasPage() {
                       ? "approved"
                       : idea.status === "rejected"
                         ? "rejected"
-                        : "pending";
+                        : idea.status === "in_progress" || idea.status === "in-progress"
+                          ? "in-progress"
+                          : "pending";
                 const actualCost = toNumberOrZero((idea as any)?.actualCost);
                 return (
                       <IdeaCard

@@ -35,6 +35,14 @@ import { FeaturedItemsCarousel } from "@/components/FeaturedItemsCarousel";
 import { groupFeaturedItems } from "@/lib/featuredItemGrouping";
 import { taskSavings } from "@/lib/taskSavings";
 import { BeforeAfterGallery, type GalleryPhoto } from "@/components/BeforeAfterGallery";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 
 interface LandingPageProps {
   projectId?: string;
@@ -354,8 +362,15 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
     return { phase, phaseItems, phaseTasks, taskCosts, value };
   }), [sortedPhases, costItemsList, publicTasksList, taskCostsList]);
 
-  // Filter ideas (no room filtering since ideas don't have rooms in schema)
-  const filteredIdeas = useMemo(() => publicIdeas, [publicIdeas]);
+  // Room selection is a client-side presentation filter. Older ideas may not
+  // have rooms, so keep them visible until the user selects a room.
+  const filteredIdeas = useMemo(() => {
+    if (selectedRooms.length === 0) return publicIdeas;
+    return publicIdeas.filter((idea) => {
+      const rooms = ensureArray<string>((idea as any).rooms);
+      return rooms.length === 0 || rooms.some((room) => selectedRooms.includes(room));
+    });
+  }, [publicIdeas, selectedRooms]);
 
   // Organize ideas by status
   // The API/database uses snake_case while a few older client fixtures use
@@ -435,7 +450,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
         </div>
       </section>}
 
-      {effectiveGlobalSettings?.showProgressPublic && sortedPhases.length > 0 && (
+      {(showPrivateContent || effectiveGlobalSettings?.showProgressPublic) && sortedPhases.length > 0 && (
         <section
           data-showcase-section="progress"
           className={cn(
@@ -481,7 +496,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
 
       {!showGalleryHero && <BeforeAfterGallery progressPhotos={progressPhotos} />}
 
-      {effectiveGlobalSettings?.showVendorsPublic !== false && publicVendors.length > 0 && (
+      {(showPrivateContent || effectiveGlobalSettings?.showVendorsPublic !== false) && publicVendors.length > 0 && (
       <section data-showcase-section="vendors" className="max-w-7xl mx-auto px-4 py-12 sm:px-6">
         <div className="mb-8">
           <h2 className="text-3xl font-bold mb-2">{editorOverrides?.overviewTitle ?? publicProject?.showcaseCopy?.overviewTitle ?? "Vendors"}</h2>
@@ -499,7 +514,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
               estimatedBudget={publicProject?.estimatedBudget}
               actualBudget={publicProject?.actualBudget}
               showPrices={showPublicPrices}
-              showItems={effectiveGlobalSettings?.showCostItemsPublic === true}
+              showItems={showPrivateContent || effectiveGlobalSettings?.showCostItemsPublic === true}
               phases={costBreakdown.map(({ phase, phaseItems, phaseTasks, taskCosts, value }) => ({
                 id: phase.id,
                 name: phase.name,
@@ -542,7 +557,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
             />
       </section>
 
-      {effectiveGlobalSettings?.showIdeasPublic !== false && plannedIdeas.length > 0 && (
+      {(showPrivateContent || effectiveGlobalSettings?.showIdeasPublic !== false) && plannedIdeas.length > 0 && (
         <section data-showcase-section="ideas" className="max-w-7xl mx-auto px-4 pb-16 sm:px-6">
           <div className="mb-8">
             <h2 className="text-3xl font-bold mb-2">{editorOverrides?.ideasTitle ?? publicProject?.showcaseCopy?.ideasTitle ?? "Renovation Ideas"}</h2>
@@ -552,13 +567,13 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
             {plannedIdeas.map((idea) => {
               const visibility = getEffectiveVisibility(idea.id, "idea");
               const actualCost = toNumberOrZero((idea as any)?.actualCost);
-              return <div className="w-full max-w-5xl" key={idea.id}><IdeaCard id={idea.id} title={idea.title} description={idea.description || ""} imageUrls={idea.imageUrls || null} status="pending" votes={safeVotes(idea.votes)} actualCost={actualCost > 0 ? actualCost : undefined} showPrice={visibility.showPrice} featuredItems={featuredItems.filter((item) => item.ideaId === idea.id)} className="showcase-timeline-card" /></div>;
+              return <div className="w-full max-w-5xl" key={idea.id}><IdeaCard id={idea.id} title={idea.title} description={idea.description || ""} imageUrls={idea.imageUrls || null} status={ideaStatus(idea) as any} votes={safeVotes(idea.votes)} actualCost={actualCost > 0 ? actualCost : undefined} showPrice={visibility.showPrice} featuredItems={featuredItems.filter((item) => item.ideaId === idea.id)} rooms={ensureArray<string>((idea as any).rooms)} onRoomClick={toggleRoom} className="showcase-timeline-card" /></div>;
             })}
           </div>
         </section>
       )}
 
-      {effectiveGlobalSettings?.showIdeasPublic !== false && visibleFeaturedItems.length > 0 && (
+      {(showPrivateContent || effectiveGlobalSettings?.showIdeasPublic !== false) && visibleFeaturedItems.length > 0 && (
         <section data-showcase-section="featured-items" className="mx-auto w-full max-w-7xl px-4 pb-16 sm:px-6">
           <div className="mb-8">
             <h2 className="mb-2 text-3xl font-bold">Featured Items</h2>
@@ -680,13 +695,31 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
             const phaseName = publicPhases.find(phase => phase.id === task.phaseId)?.name ?? null;
             const taskImages = task.featuredPhotoUrl ? [task.featuredPhotoUrl] : null;
             const disclosedCost = taskCostsList.filter(cost => cost.taskId === task.id).reduce((sum, cost) => sum + toNumberOrZero(cost.amount), 0);
+            const taskIdeas = publicIdeas.filter((idea) => idea.taskId === task.id);
+            const taskCard = <IdeaCard id={task.id} title={task.name} description={task.description || ""} imageUrls={taskImages} status={ideaStatus(task as any) as any} votes={0} startDate={task.startDate ? new Date(task.startDate).toISOString() : null} endDate={task.endDate ? new Date(task.endDate).toISOString() : null} progress={task.progress} contextLabel={phaseName ? `Phase: ${phaseName}` : null} actualCost={disclosedCost || undefined} showVoting={false} showPrice={showPublicPrices} className="showcase-timeline-card" />;
             return {
               title: task.name,
               date: dateLabel,
               dateTime: hasValidTimelineDate ? timelineDate.toISOString() : null,
               isPending: ideaStatus(task as any) === "pending",
               isFuture,
-              content: <div className="max-w-2xl"><IdeaCard id={task.id} title={task.name} description={task.description || ""} imageUrls={taskImages} status={ideaStatus(task as any) as any} votes={0} startDate={task.startDate ? new Date(task.startDate).toISOString() : null} endDate={task.endDate ? new Date(task.endDate).toISOString() : null} progress={task.progress} contextLabel={phaseName ? `Phase: ${phaseName}` : null} actualCost={disclosedCost || undefined} showVoting={false} showPrice={showPublicPrices} className="showcase-timeline-card" /></div>,
+              content: <Dialog>
+                <DialogTrigger asChild>
+                  <button type="button" className="block w-full max-w-2xl rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={`button-timeline-task-${task.id}`}>
+                    {taskCard}
+                    <span className="mt-2 inline-flex text-sm font-medium text-primary">View {taskIdeas.length} {taskIdeas.length === 1 ? "idea" : "ideas"}</span>
+                  </button>
+                </DialogTrigger>
+                <DialogContent className="max-w-3xl" data-testid={`dialog-timeline-task-${task.id}`}>
+                  <DialogHeader>
+                    <DialogTitle>{task.name}</DialogTitle>
+                    <DialogDescription>Ideas assigned to this task that are currently visible in the showcase.</DialogDescription>
+                  </DialogHeader>
+                  {taskIdeas.length > 0 ? <div className="grid max-h-[60vh] gap-4 overflow-y-auto sm:grid-cols-2">
+                    {taskIdeas.map((idea) => <IdeaCard key={idea.id} id={idea.id} title={idea.title} description={idea.description || ""} imageUrls={idea.imageUrls || null} status={ideaStatus(idea) as any} votes={safeVotes(idea.votes)} actualCost={toNumberOrZero(idea.actualCost) || undefined} rooms={ensureArray<string>((idea as any).rooms)} showPrice={getEffectiveVisibility(idea.id, "idea").showPrice} featuredItems={featuredItems.filter((item) => item.ideaId === idea.id)} />)}
+                  </div> : <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">No public ideas are assigned to this task.</p>}
+                </DialogContent>
+              </Dialog>,
             };
           })} />
         ) : (

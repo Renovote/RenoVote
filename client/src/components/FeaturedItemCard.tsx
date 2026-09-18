@@ -23,7 +23,10 @@ export function FeaturedItemCard({ item, contextLabel, showPrice = true, compact
     rel: item.sourceUrl && !placeholderLink ? "noopener noreferrer" : undefined,
     onClick: placeholderLink ? (event: MouseEvent<HTMLAnchorElement>) => event.preventDefault() : undefined,
   };
-  const affiliate = isAffiliateLink(item.sourceUrl);
+  // Demo/catalog entries may intentionally use `#` as a safe non-navigating
+  // placeholder. Their persisted RenoVote affiliate flag still needs to show
+  // the same disclosure as a real affiliate URL.
+  const affiliate = item.renovoteAffiliate || isAffiliateLink(item.sourceUrl);
   const content = (
     <>
       {item.imageUrl && (

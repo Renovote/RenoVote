@@ -539,7 +539,7 @@ export async function seedSampleProjectContent({
     {
       title: "Cabinet Layout and Wall Repair",
       description: "Reuse the existing kitchen layout with level oak cabinets and smoothly repaired walls, keeping utilities in place.",
-      status: "approved", verified: true, estimatedCost: "19000", actualCost: "18950", imageUrls: [],
+      status: "approved", verified: true, estimatedCost: "19000", actualCost: "18950", imageUrls: resolveIdeaPhoto("Cabinet Layout and Wall Repair"),
       taskName: "Place Cabinets and Repair Walls", plannedDaysFromNow: -7, reportedDaysFromNow: -58, isPublic: true,
     },
     {
@@ -624,7 +624,7 @@ export async function seedSampleProjectContent({
     { ideaTitle: "Handmade Backsplash Tile", taskName: "Install Countertops and Backsplash", name: "Chalk Quartz Countertop", description: "Fictional warm off-white countertop with fine beige flecks and a matte finish.", sourceUrl: "#", retailerName: "Demo Surfaces", observedPrice: "2200.00", purchasedPrice: null, imageUrl: resolveSampleAsset("productCountertop") },
     { ideaTitle: "Handmade Backsplash Tile", taskName: "Install Countertops and Backsplash", name: "Harbor Reused Sink", description: "The original porcelain sink, retained for reuse with the new countertops. No additional purchase cost.", sourceUrl: "#", retailerName: "Reused from this home", observedPrice: "0.00", purchasedPrice: "0.00", imageUrl: resolveSampleAsset("productReusedSink") },
     { ideaTitle: "Cabinet Layout and Wall Repair", taskName: "Place Cabinets and Repair Walls", name: "SmoothWall Repair Kit", description: "Fictional patching compound, mesh, and primer kit for wall repair after cabinet removal.", sourceUrl: "#", retailerName: "Demo Supply", observedPrice: "180.00", purchasedPrice: "150.00", imageUrl: resolveSampleAsset("productSmoothwall") },
-    { ideaTitle: "Appliance Selection", taskName: "Install Appliances", name: "Hearth Stainless Appliance Package", description: "Fictional range, refrigerator, and dishwasher package sized for the existing kitchen layout.", sourceUrl: "#", retailerName: "Demo Appliances", observedPrice: "4000.00", purchasedPrice: null, imageUrl: null },
+    { ideaTitle: "Appliance Selection", taskName: "Install Appliances", name: "Hearth Stainless Appliance Package", description: "Fictional range, refrigerator, and dishwasher package sized for the existing kitchen layout.", sourceUrl: "#", retailerName: "Demo Appliances", observedPrice: "4000.00", purchasedPrice: null, imageUrl: resolveSampleAsset("productAppliancePackage") },
   ];
 
   if (ideaIds.length) {

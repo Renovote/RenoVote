@@ -238,7 +238,7 @@ describe("Better Auth email flow", () => {
     expect(Number(demoTask.diySavings)).toBe(1750);
   });
 
-  it("publishes the five curated product images as readable assets", async () => {
+  it("publishes the curated product images as readable assets", async () => {
     const addresses = await fetch(`${baseUrl}/api/public-addresses`).then(response => response.json());
     const projectId = addresses[0].projects[0].id;
     const items = await fetch(`${baseUrl}/api/showcase/${projectId}/featured-items`).then(response => response.json());
@@ -249,6 +249,7 @@ describe("Better Auth email flow", () => {
       ["Handmade Cream Zellige Tile", "product-ivory-tile.png"],
       ["Chalk Quartz Countertop", "product-limestone-counter.png"],
       ["Harbor Reused Sink", "salvaged-harbor-sink.png"],
+      ["Hearth Stainless Appliance Package", "product-appliance-package.png"],
     ];
     for (const [name, filename] of expected) {
       const item = items.find((candidate: any) => candidate.name === name);
@@ -266,6 +267,18 @@ describe("Better Auth email flow", () => {
     const ideas = await fetch(`${baseUrl}/api/showcase/${projectId}/ideas`).then(response => response.json());
     const idea = ideas.find((entry: any) => entry.title === "Appliance Selection");
     expect(idea?.imageUrls).toEqual(["/assets/images/idea-appliance-selection.png"]);
+    const image = await fetch(`${baseUrl}${idea.imageUrls[0]}`);
+    expect(image.status).toBe(200);
+    expect(image.headers.get("content-type")).toContain("image/png");
+    expect((await image.arrayBuffer()).byteLength).toBeGreaterThan(0);
+  });
+
+  it("publishes the cabinet-layout concept image as an idea photo", async () => {
+    const addresses = await fetch(`${baseUrl}/api/public-addresses`).then(response => response.json());
+    const projectId = addresses[0].projects[0].id;
+    const ideas = await fetch(`${baseUrl}/api/showcase/${projectId}/ideas`).then(response => response.json());
+    const idea = ideas.find((entry: any) => entry.title === "Cabinet Layout and Wall Repair");
+    expect(idea?.imageUrls).toEqual(["/assets/images/idea-cabinet-layout-wall-repair.png"]);
     const image = await fetch(`${baseUrl}${idea.imageUrls[0]}`);
     expect(image.status).toBe(200);
     expect(image.headers.get("content-type")).toContain("image/png");
@@ -324,6 +337,21 @@ describe("Better Auth email flow", () => {
 
     expect(signIn.response.status).toBe(200);
     expect(signIn.json?.user.email).toBe("demo@example.com");
+  });
+
+  it("closes voting mutations once an idea is approved or rejected", async () => {
+    const { storage } = await import("../../server/storage");
+    const candidate = (await storage.getIdeasByProjectId(defaultProjectId)).find(
+      (idea) => !["approved", "rejected"].includes(String(idea.status).toLowerCase()),
+    );
+    expect(candidate).toBeDefined();
+    const originalStatus = candidate!.status;
+    await storage.updateIdea(candidate!.id, { status: "approved" });
+
+    expect((await httpRequest("POST", "/api/votes", { ideaId: candidate!.id, value: 1 })).response.status).toBe(409);
+    expect((await httpRequest("DELETE", `/api/votes/${candidate!.id}`)).response.status).toBe(409);
+
+    await storage.updateIdea(candidate!.id, { status: originalStatus });
   });
 
   it("persists private showcase copy and independent budget overrides through publication", async () => {

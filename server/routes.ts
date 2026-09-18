@@ -3232,6 +3232,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/votes", isAuthenticated, async (req: AuthRequest, res) => {
     try {
       const userId = req.user!.claims.sub;
+      const idea = await storage.getIdea(String(req.body.ideaId));
+      if (!idea) return res.status(404).json({ message: "Idea not found" });
+      if (["approved", "rejected"].includes(String(idea.status).toLowerCase())) {
+        return res.status(409).json({ message: "Voting is closed for this idea" });
+      }
       const data = insertVoteSchema.parse({ ...req.body, userId });
       const vote = await storage.upsertVote(data);
       res.json(vote);
@@ -3244,6 +3249,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete("/api/votes/:ideaId", isAuthenticated, async (req: AuthRequest, res) => {
     try {
       const userId = req.user!.claims.sub;
+      const idea = await storage.getIdea(req.params.ideaId);
+      if (!idea) return res.status(404).json({ message: "Idea not found" });
+      if (["approved", "rejected"].includes(String(idea.status).toLowerCase())) {
+        return res.status(409).json({ message: "Voting is closed for this idea" });
+      }
       await storage.deleteVote(req.params.ideaId, userId);
       res.json({ success: true });
     } catch (error) {
