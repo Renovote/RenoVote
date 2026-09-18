@@ -18,7 +18,6 @@ import type {
   CostItem,
   Task,
   TaskCost,
-  TaskPhoto,
   Vendor,
   FeaturedItem,
 } from "@contracts/models";
@@ -35,7 +34,7 @@ import { VendorCard } from "@/components/VendorCard";
 import { FeaturedItemsCarousel } from "@/components/FeaturedItemsCarousel";
 import { groupFeaturedItems } from "@/lib/featuredItemGrouping";
 import { taskSavings } from "@/lib/taskSavings";
-import { BeforeAfterGallery, type BeforeAfterPair } from "@/components/BeforeAfterGallery";
+import { BeforeAfterGallery, type GalleryPhoto } from "@/components/BeforeAfterGallery";
 
 interface LandingPageProps {
   projectId?: string;
@@ -45,7 +44,7 @@ interface LandingPageProps {
 export default function LandingPage({ projectId, editorOverrides }: LandingPageProps = {}) {
 
   const [selectedRooms, setSelectedRooms] = useState<string[]>([]);
-  const { inPreviewMode, embeddedPreview, onEditPhase, onEditIdea } = usePreviewMode();
+  const { inPreviewMode, embeddedPreview, showPrivateContent, onEditPhase, onEditIdea } = usePreviewMode();
 
   const { data: phases } = useQuery<Phase[]>({
     queryKey: projectId 
@@ -101,8 +100,8 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
     retry: false,
   });
   const { data: floorplanBackground } = useQuery<{ effectiveFloorplanUrl: string | null }>({
-    queryKey: ["/api/showcase", projectId, "floorplan-background"],
-    queryFn: async () => { const res = await fetch(`/api/showcase/${projectId}/floorplan-background`); if (!res.ok) throw new Error("Failed to fetch floorplan background"); return res.json(); },
+    queryKey: [inPreviewMode ? "/api/projects" : "/api/showcase", projectId, "floorplan-background"],
+    queryFn: async () => { const res = await fetch(`${inPreviewMode ? "/api/projects" : "/api/showcase"}/${projectId}/floorplan-background`); if (!res.ok) throw new Error("Failed to fetch floorplan background"); return res.json(); },
     enabled: !!projectId,
   });
   const floorplanRooms = Array.isArray(floorplanData)
@@ -185,17 +184,6 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
     retry: false,
   });
 
-  const { data: publicTaskPhotos = [] } = useQuery<TaskPhoto[]>({
-    queryKey: projectId ? (inPreviewMode ? ["/api/projects", projectId, "task-photos"] : ["/api/showcase", projectId, "task-photos"]) : [],
-    queryFn: async () => {
-      const endpoint = inPreviewMode ? `/api/projects/${projectId}/task-photos` : `/api/showcase/${projectId}/task-photos`;
-      const response = await fetch(endpoint);
-      if (!response.ok) throw new Error("Failed to fetch task photos");
-      return response.json();
-    },
-    enabled: !!projectId,
-  });
-
   const { data: publicTaskCosts } = useQuery<TaskCost[]>({
     queryKey: ["/api/showcase", projectId, "task-costs"],
     queryFn: async () => { const res = await fetch(`/api/showcase/${projectId}/task-costs`); if (!res.ok) throw new Error("Failed to fetch task costs"); return res.json(); },
@@ -250,63 +238,70 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
   // Filter to only public items in preview mode (to match what public page shows)
   const publicPhases = useMemo(() => {
     if (phasesList.length === 0) return [];
-    if (inPreviewMode) {
-      // In preview mode, only show public items to match what public page will show
+    if (inPreviewMode && !showPrivateContent) {
       return phasesList.filter((phase) => phase?.isPublic);
     }
     // In actual public mode, backend already filtered to public only
     return phasesList;
-  }, [phasesList, inPreviewMode]);
+  }, [phasesList, inPreviewMode, showPrivateContent]);
 
   const publicIdeas = useMemo(() => {
     if (ideasList.length === 0) return [];
-    if (inPreviewMode) {
-      // In preview mode, only show public items to match what public page will show
+    if (inPreviewMode && !showPrivateContent) {
       return ideasList.filter((idea) => idea?.isPublic);
     }
     // In actual public mode, backend already filtered to public only
     return ideasList;
-  }, [ideasList, inPreviewMode]);
+  }, [ideasList, inPreviewMode, showPrivateContent]);
 
   const publicTasksList = useMemo(() => {
-    if (!inPreviewMode) return tasksList;
+    if (!inPreviewMode || showPrivateContent) return tasksList;
     return tasksList.filter((task) => task?.isPublic);
-  }, [tasksList, inPreviewMode]);
+  }, [tasksList, inPreviewMode, showPrivateContent]);
 
-  const beforeAfterPairs = useMemo<BeforeAfterPair[]>(() => publicTasksList.flatMap((task) => {
-    const taskPhotos = publicTaskPhotos.filter((photo) => photo.taskId === task.id);
-    const beforeUrls = taskPhotos.filter((photo) => photo.photoType === "before").map((photo) => photo.photoUrl);
-    const afterUrls = taskPhotos.filter((photo) => photo.photoType === "after").map((photo) => photo.photoUrl);
-    if (!beforeUrls.length || !afterUrls.length) return [];
-    const phaseName = publicPhases.find((phase) => phase.id === task.phaseId)?.name;
-    return [{ id: task.id, title: task.name, phaseName, beforeUrls, afterUrls }];
-  }), [publicTasksList, publicTaskPhotos, publicPhases]);
+  const progressPhotos = useMemo<GalleryPhoto[]>(() => {
+    const orderedTasks = [...publicTasksList].sort((a, b) =>
+      new Date(a.startDate ?? a.endDate ?? 0).getTime() - new Date(b.startDate ?? b.endDate ?? 0).getTime());
+    const photos: GalleryPhoto[] = publicProject?.startingImageUrl ? [{
+      id: "project-start", title: "Project starting photo", type: "Start", url: publicProject.startingImageUrl,
+    }] : [];
+    orderedTasks.forEach((task, index) => {
+      if (!task.featuredPhotoUrl) return;
+      photos.push({
+        id: task.id, title: task.name,
+        phaseName: publicPhases.find((phase) => phase.id === task.phaseId)?.name,
+        type: index === orderedTasks.length - 1 && orderedTasks.every((entry) => entry.status === "completed") ? "Finish" : "Progress",
+        url: task.featuredPhotoUrl,
+      });
+    });
+    return photos;
+  }, [publicTasksList, publicProject?.startingImageUrl, publicPhases]);
 
   const publicCostItems = useMemo(() => {
-    if (!inPreviewMode) return costItemsList;
+    if (!inPreviewMode || showPrivateContent) return costItemsList;
     const visiblePhaseIds = new Set(publicPhases.map((phase) => phase.id));
     return costItemsList.filter((item) => visiblePhaseIds.has(item.phaseId));
-  }, [costItemsList, publicPhases, inPreviewMode]);
+  }, [costItemsList, publicPhases, inPreviewMode, showPrivateContent]);
 
   const normalizedPublicCostItems = normalizeCostItems(publicCostItems);
   const visibleFeaturedItems = useMemo(() => {
-    if (!inPreviewMode) return featuredItems;
+    if (!inPreviewMode || showPrivateContent) return featuredItems;
     const publicIdeaIds = new Set(publicIdeas.map((idea) => idea.id));
     return featuredItems.filter((item) => item.isPublic && publicIdeaIds.has(item.ideaId));
-  }, [featuredItems, inPreviewMode, publicIdeas]);
+  }, [featuredItems, inPreviewMode, showPrivateContent, publicIdeas]);
   const featuredItemGroups = useMemo(() => groupFeaturedItems(
     visibleFeaturedItems,
     [...publicPhases].sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0)),
     publicTasksList,
   ), [visibleFeaturedItems, publicPhases, publicTasksList]);
-  const showPublicPrices = !inPreviewMode || effectiveGlobalSettings?.showPricesPublic !== false;
+  const showPublicPrices = showPrivateContent || !inPreviewMode || effectiveGlobalSettings?.showPricesPublic !== false;
 
   // Helper function to get effective visibility settings for an item
   const getEffectiveVisibility = (
     itemId: string,
     type: 'phase' | 'idea'
   ): { showPrice: boolean; showProgress?: boolean; showDates?: boolean } => {
-    if (!inPreviewMode || !effectiveGlobalSettings) {
+    if (showPrivateContent || !inPreviewMode || !effectiveGlobalSettings) {
       // In public mode, always show everything since backend already filtered
       return { showPrice: true, showProgress: true, showDates: true };
     }
@@ -402,7 +397,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
   const overallProgress = Math.round(safeAverage(sortedPhases.map((phase) => (phase as any)?.progress)));
   const activePhase = sortedPhases.find((phase) => Number((phase as any)?.progress ?? 0) < 100) ?? sortedPhases.at(-1);
   const plannedIdeas = filteredIdeas.filter(idea => ideaStatus(idea) === "pending");
-  const showGalleryHero = effectiveGlobalSettings?.heroDisplayMode === "gallery" && beforeAfterPairs.length > 0;
+  const showGalleryHero = effectiveGlobalSettings?.heroDisplayMode === "gallery" && progressPhotos.length > 0;
   const checklist = PAGE_CHECKLISTS.LandingPage;
 
   return (
@@ -421,21 +416,21 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
       {/* Hero Section */}
       {showGalleryHero ? (
         <div data-showcase-section="hero" className="mt-16">
-          <BeforeAfterGallery pairs={beforeAfterPairs} />
+          <BeforeAfterGallery progressPhotos={progressPhotos} />
         </div>
       ) : <section data-showcase-section="hero" className="public-journal-hero relative flex items-center justify-center overflow-hidden mt-16">
         <div 
           className="absolute inset-0 bg-cover bg-center"
-          style={publicIdeas[0]?.imageUrls?.[0] ? { backgroundImage: `url(${resolveAssetUrl(publicIdeas[0].imageUrls[0])})` } : undefined}
+          style={publicProject?.featuredImageUrl ? { backgroundImage: `url(${resolveAssetUrl(publicProject.featuredImageUrl)})` } : undefined}
         />
         <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/40 to-black/60" />
         
         <div className="relative z-10 max-w-5xl mx-auto px-4 text-center text-white sm:px-6">
           <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold mb-4 leading-tight">
-            {editorOverrides?.heroTitle || publicProject?.name || 'A home in the making'}
+            {editorOverrides?.heroTitle ?? publicProject?.name ?? 'A home in the making'}
           </h1>
           <p className="text-xl md:text-2xl text-white/90 max-w-3xl mx-auto">
-            {editorOverrides?.heroDescription || publicProject?.description || 'The inspiration, the details, and the transformation.'}
+            {editorOverrides?.heroDescription ?? publicProject?.description ?? 'The inspiration, the details, and the transformation.'}
           </p>
         </div>
       </section>}
@@ -484,16 +479,16 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
         </section>
       )}
 
-      {!showGalleryHero && <BeforeAfterGallery pairs={beforeAfterPairs} />}
+      {!showGalleryHero && <BeforeAfterGallery progressPhotos={progressPhotos} />}
 
       {effectiveGlobalSettings?.showVendorsPublic !== false && publicVendors.length > 0 && (
       <section data-showcase-section="vendors" className="max-w-7xl mx-auto px-4 py-12 sm:px-6">
         <div className="mb-8">
-          <h2 className="text-3xl font-bold mb-2">{editorOverrides?.overviewTitle || "Vendors"}</h2>
-          <p className="text-muted-foreground">{editorOverrides?.overviewDescription || "The people behind this renovation"}</p>
+          <h2 className="text-3xl font-bold mb-2">{editorOverrides?.overviewTitle ?? publicProject?.showcaseCopy?.overviewTitle ?? "Vendors"}</h2>
+          <p className="text-muted-foreground">{editorOverrides?.overviewDescription ?? publicProject?.showcaseCopy?.overviewDescription ?? "The people behind this renovation"}</p>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3" data-testid="card-overview-vendors">
+        <div className="flex flex-wrap gap-4" data-testid="card-overview-vendors">
               {publicVendors.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)}
         </div>
       </section>
@@ -501,6 +496,8 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
 
       <section data-showcase-section="costs" className="max-w-7xl mx-auto px-4 pb-16 sm:px-6">
             <ShowcaseBudget
+              estimatedBudget={publicProject?.estimatedBudget}
+              actualBudget={publicProject?.actualBudget}
               showPrices={showPublicPrices}
               showItems={effectiveGlobalSettings?.showCostItemsPublic === true}
               phases={costBreakdown.map(({ phase, phaseItems, phaseTasks, taskCosts, value }) => ({
@@ -548,8 +545,8 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
       {effectiveGlobalSettings?.showIdeasPublic !== false && plannedIdeas.length > 0 && (
         <section data-showcase-section="ideas" className="max-w-7xl mx-auto px-4 pb-16 sm:px-6">
           <div className="mb-8">
-            <h2 className="text-3xl font-bold mb-2">{editorOverrides?.ideasTitle || "Renovation Ideas"}</h2>
-            <p className="text-muted-foreground">{editorOverrides?.ideasDescription || "Ideas to explore as the renovation takes shape"}</p>
+            <h2 className="text-3xl font-bold mb-2">{editorOverrides?.ideasTitle ?? publicProject?.showcaseCopy?.ideasTitle ?? "Renovation Ideas"}</h2>
+            <p className="text-muted-foreground">{editorOverrides?.ideasDescription ?? publicProject?.showcaseCopy?.ideasDescription ?? "Ideas to explore as the renovation takes shape"}</p>
           </div>
           <div className="flex flex-col items-center gap-6">
             {plannedIdeas.map((idea) => {
@@ -592,8 +589,8 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
       {/* Interactive Floorplan */}
       <section data-showcase-section="timeline" className="max-w-7xl mx-auto px-4 py-12 sm:px-6">
         <div className="mb-8">
-          <h2 className="text-3xl font-bold mb-2">{editorOverrides?.timelineTitle || "Explore by Room"}</h2>
-          <p className="text-muted-foreground">{editorOverrides?.timelineDescription || "Click on rooms to filter ideas by location"}</p>
+          <h2 className="text-3xl font-bold mb-2">{editorOverrides?.timelineTitle ?? publicProject?.showcaseCopy?.timelineTitle ?? "Explore by Room"}</h2>
+          <p className="text-muted-foreground">{editorOverrides?.timelineDescription ?? publicProject?.showcaseCopy?.timelineDescription ?? "Click on rooms to filter ideas by location"}</p>
         </div>
 
         <Card className="overflow-hidden">
@@ -664,8 +661,8 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
       {/* Current project work */}
       <section data-showcase-section="current-progress" className="max-w-7xl mx-auto px-4 pb-16 sm:px-6">
         <div className="mb-8">
-          <h2 className="text-3xl font-bold mb-2">{editorOverrides?.currentProgressTitle || "Current Progress"}</h2>
-          <p className="text-muted-foreground">{editorOverrides?.currentProgressDescription || "Follow the renovation work currently underway"}</p>
+          <h2 className="text-3xl font-bold mb-2">{editorOverrides?.currentProgressTitle ?? publicProject?.showcaseCopy?.currentProgressTitle ?? "Current Progress"}</h2>
+          <p className="text-muted-foreground">{editorOverrides?.currentProgressDescription ?? publicProject?.showcaseCopy?.currentProgressDescription ?? "Follow the renovation work currently underway"}</p>
         </div>
         {progressEvents.length > 0 ? (
           <ShowcaseTimeline data={progressEvents.map((event) => {

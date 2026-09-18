@@ -76,9 +76,9 @@ export default function NotFound() {
   const quickLinks: QuickLink[] = useMemo(
     () => [
       {
-        label: "Dashboard",
-        description: "High-level overview of your renovation",
-        path: "/dashboard",
+        label: "Showcase",
+        description: "Explore your renovation showcase",
+        path: "/public-preview",
         icon: Home,
       },
       {

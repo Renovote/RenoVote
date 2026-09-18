@@ -76,9 +76,7 @@ for (const width of [320, 390, 768, 1280]) {
       "/public-preview",
     ]) {
       await page.goto(`${route}?testMode=1`);
-      await expect(
-        page.getByRole("button", { name: "Switch workspace" }),
-      ).toContainText("Historic Loft Kitchen");
+      await expect(page.getByTestId("select-project")).toContainText("Historic Loft Kitchen");
       await page.evaluate(() => document.fonts.ready);
       await expect(page.getByTestId("page-checklist")).toHaveCount(0);
       await expect
@@ -93,87 +91,42 @@ for (const width of [320, 390, 768, 1280]) {
   });
 }
 
-test("mobile navigation, workspace picker, photo viewer, and comparison work", async ({
-  page,
-}) => {
+test("private showcase, editing, navigation and direct idea votes work on mobile", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/dashboard?testMode=1");
-  await expect(
-    page.getByRole("heading", { name: "Your renovation, in pictures." }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Switch workspace" }).click();
-  await expect(page.getByTestId("select-project")).toBeVisible();
+  await page.goto("/public-preview?testMode=1");
+  await expect(page.getByRole("button", { name: "Edit showcase" })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Section properties" })).toHaveCount(0);
+  await page.screenshot({ path: "test-results/mobile-showcase.png", fullPage: true });
   await page.getByTestId("select-project").click();
   await page.getByRole("option", { name: "Loft Lighting Refresh" }).click();
-  await page.getByRole("button", { name: "Done", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "Switch workspace" }),
-  ).toContainText("Loft Lighting Refresh");
-  await page.getByRole("button", { name: "Switch workspace" }).click();
+  await expect(page.getByText("Private showcase", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit showcase" })).toBeEnabled();
+  await page.getByRole("button", { name: "Edit showcase" }).click();
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Loft Lighting Refresh");
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByTestId("select-project").click();
   await page.getByRole("option", { name: "Historic Loft Kitchen" }).click();
-  await page.getByRole("button", { name: "Done", exact: true }).click();
-  await page.locator(".photo-tile").first().click();
-  await expect(page.locator(".lightbox-image")).toBeVisible();
-  await page.getByRole("button", { name: "Close", exact: true }).click();
-  await page.getByRole("button", { name: "Compare photos" }).click();
-  await page.getByLabel("Before photo", { exact: true }).click();
-  await page.getByRole("option").first().click();
-  await page.getByLabel("After photo", { exact: true }).click();
-  await page.getByRole("option").first().click();
-  const slider = page.getByRole("slider", { name: "Before and after reveal" });
-  await expect(slider).toHaveValue("50");
-  await slider.focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(slider).toHaveValue("51");
-  const bounds = await slider.boundingBox();
-  await page.touchscreen.tap(
-    bounds!.x + bounds!.width * 0.75,
-    bounds!.y + bounds!.height / 2,
-  );
-  await expect
-    .poll(async () => Number(await slider.inputValue()))
-    .toBeGreaterThan(60);
-  await page.screenshot({ path: "test-results/mobile-comparison.png" });
-  await page.getByRole("button", { name: "Close", exact: true }).click();
-  await page
-    .getByRole("navigation", { name: "Mobile navigation" })
-    .getByRole("button", { name: "More" })
-    .click();
-  await page
-    .getByRole("navigation", { name: "Project tools" })
-    .getByRole("link", { name: "Budget", exact: true })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: "Budget Analysis" }),
-  ).toBeVisible();
+  await page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("link", { name: "Ideas", exact: true }).click();
+  await expect(page.getByTestId("button-vote-up").first()).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page
-    .getByRole("navigation", { name: "Mobile navigation" })
-    .getByRole("link", { name: "Journal", exact: true })
-    .click();
-  await page.screenshot({
-    path: "test-results/mobile-journal.png",
-    fullPage: true,
-  });
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.screenshot({
-    path: "test-results/desktop-journal.png",
-    fullPage: true,
-  });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page
-    .getByRole("navigation", { name: "Mobile navigation" })
-    .getByRole("link", { name: "Ideas", exact: true })
-    .tap();
-  await expect(page.locator(".photo-tile").first()).toBeVisible();
-  await page.screenshot({
-    path: "test-results/mobile-ideas.png",
-    fullPage: true,
-  });
-  await page.locator(".photo-tile").first().tap();
+  await page.getByTestId("button-vote-up").first().click();
+  await page.locator('[data-testid^="button-edit-idea-"]').first().click();
   await expect(page.getByRole("dialog")).toBeVisible();
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
-    .toBeLessThanOrEqual(390);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("navigation brand stays on one line across desktop routes", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  for (const route of ["ideas", "phases", "tasks", "budget", "public-preview"]) {
+    await page.goto(`/${route}?testMode=1`);
+    const brand = page.locator(".workspace-brand");
+    await expect(brand).toBeVisible();
+    const bounds = await brand.evaluate(el => {
+      const icon = el.querySelector("svg")!.getBoundingClientRect();
+      const text = el.querySelector("strong")!.getBoundingClientRect();
+      return { iconY: icon.y, textY: text.y, height: el.getBoundingClientRect().height };
+    });
+    expect(Math.abs(bounds.iconY - bounds.textY)).toBeLessThan(10);
+    expect(bounds.height).toBeLessThan(40);
+  }
 });

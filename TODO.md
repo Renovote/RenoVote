@@ -1,15 +1,10 @@
 # RenoVote product backlog
 
 The first mobile-first/public-showcase pass is in place. This checklist tracks
-the remaining device QA, accessibility, and product-polish work instead of
-relisting completed refactors.
+the remaining device QA, accessibility, and product-polish work.
 
 ## P0 — mobile shell and navigation
 
-- [x] Use a responsive/collapsible workspace navigation that preserves the
-  current route and closes after navigation.
-- [x] Make the workspace header selectors and actions adapt to narrow layouts.
-- [x] Reset the page to the top when navigating to a new route.
 - [ ] Verify safe-area padding, sticky headers, keyboard focus, and scroll
   locking on iOS Safari and Android Chrome.
 - [ ] Confirm there is no horizontal page overflow at 320px, 390px, 768px,
@@ -17,16 +12,6 @@ relisting completed refactors.
 
 ## P1 — public showcase
 
-- [x] Persist task photos separately from task featured images, with optional
-  before/after classification and public filtering.
-- [x] Replace the old before/after cards with a responsive, click-driven,
-  autoplaying accordion gallery.
-- [x] Allow the gallery to be selected as the public hero from Showcase
-  Settings, with a static-hero fallback when no complete pairs exist.
-- [x] Seed a complete public demo with task photos, vendors, cost items,
-  featured items, phases, and timeline dates.
-- [x] Keep the gallery hero edge-to-edge and prevent the global progress card
-  from overlapping it.
 - [ ] Add captions/alt-text editing for task photos and expose captions in the
   public gallery.
 - [ ] Finish the public address/project presentation and confirm every field
@@ -70,8 +55,6 @@ relisting completed refactors.
   public task-photo projection.
 - [ ] Run a real-device or touch-enabled browser pass and record screenshots for
   each route at phone and tablet widths.
-- [x] Run `bun run test`, `bun run build`, and `git diff --check` for the current
-  implementation.
 
 ## Definition of done
 

@@ -1,3 +1,4 @@
+import { canAccessProject } from "./services/project-access";
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
@@ -312,6 +313,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   await setupAuth(app);
+
+  app.use("/api/projects/:projectId", isAuthenticated, async (req: AuthRequest, res, next) => {
+    try {
+      if (!await canAccessProject(req.params.projectId, req.user!.claims.sub, !["GET", "HEAD"].includes(req.method))) {
+        return res.status(403).json({ message: "Project access denied" });
+      }
+      next();
+    } catch (error) { next(error); }
+  });
+
 
   app.get("/api/session/status", async (req, res) => {
     const authReq = req as AuthRequest;
@@ -1400,6 +1411,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } = req.body as Record<string, unknown>;
 
       const updates: Record<string, unknown> = { ...projectUpdates };
+      delete updates.ownerId;
+      delete updates.addressId;
+      delete updates.id;
+      for (const key of ["estimatedBudget", "actualBudget"]) {
+        if (updates[key] !== undefined) updates[key] = z.union([z.null(), z.string().regex(/^\d{1,10}(\.\d{1,2})?$/)]).parse(updates[key]);
+      }
+      if (updates.showcaseCopy !== undefined) {
+        updates.showcaseCopy = z.object(Object.fromEntries(["overviewTitle", "overviewDescription", "timelineTitle", "timelineDescription", "currentProgressTitle", "currentProgressDescription", "ideasTitle", "ideasDescription"].map(key => [key, z.string().max(10000).optional()]))).strict().parse(updates.showcaseCopy);
+      }
+
 
       let addressFloorplanUrlToApply: string | null = null;
 
@@ -1747,13 +1768,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
               item: i
             }))
           ],
-          totalChanges: publicPhases.length + publicIdeas.length,
+          totalChanges: Math.max(1, publicPhases.length + publicIdeas.length),
         });
       }
 
       const publishedPhases = latestVersion.phases as any[];
       const publishedIdeas = latestVersion.ideas as any[];
       const publishedSettings = latestVersion.visibilitySettings;
+      const currentSnapshot = await capturePublicSnapshotSources(projectId);
+      const contentChanged = Object.entries({
+        projectSnapshot: currentSnapshot.project, phases: currentSnapshot.phases,
+        tasks: currentSnapshot.tasks, ideas: currentSnapshot.ideas,
+        visibilitySettings: currentSnapshot.settings || {}, costItems: currentSnapshot.costItems,
+        taskCosts: currentSnapshot.taskCosts, taskPhotos: currentSnapshot.taskPhotos,
+        featuredItems: currentSnapshot.featuredItems, floorplanRooms: currentSnapshot.floorplanRooms,
+      }).some(([key, value]) => JSON.stringify(value) !== JSON.stringify((latestVersion as any)[key]));
       
       // Compare phases
       const newPhases = currentPhases.filter(p => 
@@ -1811,7 +1840,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         newIdeas,
         removedIdeas,
         settingsChanged: JSON.stringify(currentSettings) !== JSON.stringify(publishedSettings),
-        totalChanges: newPhases.length + removedPhases.length + newIdeas.length + removedIdeas.length,
+        totalChanges: newPhases.length + removedPhases.length + newIdeas.length + removedIdeas.length + (contentChanged ? 1 : 0),
       });
     } catch (error) {
       console.error("Error getting changes summary:", error);
@@ -2119,7 +2148,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/showcase/:projectId", async (req, res) => {
     try {
       const [project] = await (db as any)
-        .select({ project: projects, projectSnapshot: publishedVersions.projectSnapshot })
+        .select({ project: projects, projectSnapshot: publishedVersions.projectSnapshot, settings: publishedVersions.visibilitySettings })
         .from(projects)
         .innerJoin(publishedVersions, and(
           eq(publishedVersions.projectId, projects.id),
@@ -2129,7 +2158,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .limit(1);
       if (!project) return res.status(404).json({ message: "Public project not found" });
       res.set("Cache-Control", "no-cache, no-store, must-revalidate");
-      const projected = projectPublicProject(project.projectSnapshot) ?? projectPublicProject(project.project);
+      const projected = projectPublicProject(project.projectSnapshot, project.settings) ?? projectPublicProject(project.project, project.settings);
       if (!projected) return res.status(404).json({ message: "Public project not found" });
       res.json(projected);
     } catch (error) {
@@ -2243,6 +2272,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Error fetching showcase floorplan rooms:", error);
       res.status(500).json({ message: "Failed to fetch floorplan rooms" });
     }
+  });
+
+  app.get("/api/projects/:projectId/floorplan-background", isAuthenticated, async (req, res) => {
+    const project = await storage.getProject(req.params.projectId);
+    const address = project ? await storage.getAddress(project.addressId) : undefined;
+    res.json({ effectiveFloorplanUrl: project?.useAddressFloorplan ? (address?.floorplanUrl ?? project.floorplanUrl ?? null) : (project?.floorplanUrl ?? null) });
   });
 
   app.get("/api/showcase/:projectId/floorplan-background", async (req, res) => {
@@ -2364,7 +2399,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!published) return res.json([]);
       const publicTaskIds = new Set(projectPublicItems("task", published.tasks, published.settings, published.overrides).map((task) => task.id));
       res.json(snapshotArray(published.photos)
-        .filter((photo) => publicTaskIds.has(photo.taskId) && (photo.photoType === "before" || photo.photoType === "after"))
+        .filter((photo) => publicTaskIds.has(photo.taskId))
         .map(({ id, taskId, photoUrl, caption, photoType, order }) => ({ id, taskId, photoUrl, caption, photoType, order })));
     } catch (error) {
       console.error("Error fetching public task photos:", error);
@@ -2395,7 +2430,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/featured-items/:id", isAuthenticated, async (req, res) => {
     try {
-      const parsed = insertFeaturedItemSchema.partial().parse(req.body);
+      const item = await storage.getFeaturedItem(req.params.id);
+      const idea = item ? await storage.getIdea(item.ideaId) : undefined;
+      if (!idea || !await canAccessProject(idea.projectId, (req as AuthRequest).user!.claims.sub, true)) return res.status(403).json({ message: "Item access denied" });
+      const parsed = insertFeaturedItemSchema.partial().omit({ ideaId: true, taskId: true }).parse(req.body);
+      for (const value of [parsed.observedPrice, parsed.purchasedPrice]) {
+        if (value != null && (!Number.isFinite(Number(value)) || Number(value) < 0)) return res.status(400).json({ message: "Invalid price" });
+      }
       res.json(await storage.updateFeaturedItem(req.params.id, parsed));
     } catch (error) {
       res.status(400).json({ message: "Failed to update featured item" });
@@ -2896,6 +2937,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const receiptUrls: string[] = [];
       const task = await storage.getTask(req.params.taskId);
+      if (!task || !await canAccessProject(task.projectId, req.user!.claims.sub, true)) return res.status(403).json({ message: "Task access denied" });
+      if (!/^\d{1,10}(\.\d{1,2})?$/.test(String(req.body.amount))) return res.status(400).json({ message: "Invalid amount" });
+      if (req.body.vendorId) {
+        const vendors = await storage.getVendorsByProjectId(task.projectId);
+        if (!vendors.some(vendor => vendor.id === req.body.vendorId)) return res.status(400).json({ message: "Vendor does not belong to this project" });
+      }
       
       if (req.files && Array.isArray(req.files)) {
         for (const file of req.files) {
@@ -2924,7 +2971,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/task-costs/:id", isAuthenticated, async (req, res) => {
     try {
-      const data = insertTaskCostSchema.partial().parse(req.body);
+      const existing = await storage.getTaskCost(req.params.id);
+      const task = existing ? await storage.getTask(existing.taskId) : undefined;
+      if (!task || !await canAccessProject(task.projectId, (req as AuthRequest).user!.claims.sub, true)) return res.status(403).json({ message: "Task access denied" });
+      const data = insertTaskCostSchema.partial().omit({ taskId: true }).parse(req.body);
+      if (data.amount != null && (!Number.isFinite(Number(data.amount)) || Number(data.amount) < 0)) return res.status(400).json({ message: "Invalid amount" });
+      if (data.vendorId && !(await storage.getVendorsByProjectId(task.projectId)).some(vendor => vendor.id === data.vendorId)) return res.status(400).json({ message: "Invalid vendor" });
       const cost = await storage.updateTaskCost(req.params.id, data);
       res.json(cost);
     } catch (error) {
@@ -3368,7 +3420,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/cost-items/:id", isAuthenticated, async (req, res) => {
     try {
-      const item = await storage.updateCostItem(req.params.id, req.body);
+      const existing = await storage.getCostItem(req.params.id);
+      const phase = existing ? await storage.getPhase(existing.phaseId) : undefined;
+      if (!phase || !await canAccessProject(phase.projectId, (req as AuthRequest).user!.claims.sub, true)) return res.status(403).json({ message: "Cost access denied" });
+      const data = insertCostItemSchema.partial().omit({ phaseId: true }).parse(req.body);
+      for (const value of [data.estimatedCost, data.actualCost]) {
+        if (value != null && (!Number.isFinite(Number(value)) || Number(value) < 0)) return res.status(400).json({ message: "Invalid amount" });
+      }
+      const item = await storage.updateCostItem(req.params.id, data);
       res.json(item);
     } catch (error) {
       console.error("Error updating cost item:", error);

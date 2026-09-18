@@ -3,6 +3,19 @@ import { describe, expect, test, vi } from "vitest";
 import { BeforeAfterGallery } from "../../client/src/components/BeforeAfterGallery";
 
 describe("BeforeAfterGallery", () => {
+  test("shows a starting photo followed by single task results without requiring pairs", () => {
+    render(<BeforeAfterGallery progressPhotos={[
+      { id: "start", title: "Original room", type: "Start", url: "/start.png" },
+      { id: "demo", title: "Demolition", type: "Progress", url: "/demo.png" },
+      { id: "finish", title: "Appliances", type: "Finish", url: "/finish.png" },
+    ]} />);
+    expect(screen.getByRole("region", { name: "Renovation progress gallery" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Original room, Start" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Demolition, Progress" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Appliances, Finish" })).toBeInTheDocument();
+    expect(screen.queryByText("Before")).not.toBeInTheDocument();
+    expect(screen.queryByText("After")).not.toBeInTheDocument();
+  });
   test("shows task context and expands a photo on click", () => {
     render(<BeforeAfterGallery pairs={[{
       id: "task-kitchen",

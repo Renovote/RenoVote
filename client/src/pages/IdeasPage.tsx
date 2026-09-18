@@ -231,35 +231,6 @@ export default function IdeasPage() {
                         : "pending";
                 const actualCost = toNumberOrZero((idea as any)?.actualCost);
                 return (
-                  <Dialog key={`${currentProject.id}:${idea.id}`}>
-                    <DialogTrigger asChild>
-                      <button
-                        className="photo-tile"
-                        aria-label={`Open idea: ${idea.title}`}
-                      >
-                        {idea.imageUrls?.[0] ? (
-                          <img
-                            src={resolveAssetUrl(idea.imageUrls[0])}
-                            alt=""
-                            loading="lazy"
-                          />
-                        ) : (
-                          <div className="photo-placeholder">Add a photo</div>
-                        )}
-                        <span>{idea.title}</span>
-                        <small>
-                          {safeVotes(idea.votes)} votes ·{" "}
-                          {idea.isPublic ? "Public" : "Private"}
-                        </small>
-                      </button>
-                    </DialogTrigger>
-                    <DialogContent className="photo-dialog">
-                      <DialogHeader>
-                        <DialogTitle>{idea.title}</DialogTitle>
-                        <DialogDescription>
-                          Explore this idea, vote, and manage its details.
-                        </DialogDescription>
-                      </DialogHeader>
                       <IdeaCard
                         key={idea.id}
                         id={idea.id}
@@ -287,8 +258,7 @@ export default function IdeasPage() {
                         verified={(idea as any).verified || false}
                         onRoomClick={handleRoomClick}
                       />
-                    </DialogContent>
-                  </Dialog>
+
                 );
               })}
             </div>

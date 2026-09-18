@@ -202,6 +202,8 @@ export const authVerifications = pgTable(
 export type AuthVerification = typeof authVerifications.$inferSelect;
 export type InsertAuthVerification = typeof authVerifications.$inferInsert;
 
+export type ShowcaseCopy = Partial<Record<"overviewTitle" | "overviewDescription" | "timelineTitle" | "timelineDescription" | "currentProgressTitle" | "currentProgressDescription" | "ideasTitle" | "ideasDescription", string>>;
+
 // Projects
 export const projects = pgTable("projects", {
   id: varchar("id").$defaultFn(generateId).primaryKey(),
@@ -210,6 +212,10 @@ export const projects = pgTable("projects", {
   description: text("description"),
   ownerId: varchar("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   featuredImageUrl: text("featured_image_url"),
+  startingImageUrl: text("starting_image_url"),
+  estimatedBudget: decimal("estimated_budget", { precision: 12, scale: 2 }),
+  actualBudget: decimal("actual_budget", { precision: 12, scale: 2 }),
+  showcaseCopy: jsonb("showcase_copy").$type<ShowcaseCopy>(),
   floorplanUrl: text("floorplan_url"),
   useAddressFloorplan: boolean("use_address_floorplan").notNull().default(true),
   isDefault: boolean("is_default").notNull().default(false),

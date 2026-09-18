@@ -593,7 +593,7 @@ export function IdeaCard({
       
       <CardHeader className="pb-3">
         <h3 className="font-semibold text-lg leading-tight">{title}</h3>
-        <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
+        <p className="text-sm text-muted-foreground whitespace-pre-wrap mt-1">
           {description}
         </p>
       </CardHeader>

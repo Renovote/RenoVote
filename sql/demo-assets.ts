@@ -1,4 +1,5 @@
 export const SAMPLE_ASSETS = {
+  productSmoothwall: { objectKey: "images/product-smoothwall-repair-kit.png", contentType: "image/png" },
   vendorClearSite: { objectKey: "images/ClearSite_Demolition_logo.jpeg", contentType: "image/jpeg" },
   vendorNorthline: { objectKey: "images/Northline_Kitchens_logo.jpeg", contentType: "image/jpeg" },
   productMultiTool: { objectKey: "images/product-salvage-multitool.png", contentType: "image/png" },
@@ -24,6 +25,7 @@ export const SAMPLE_ASSETS = {
   taskCountertopsAfter: { objectKey: "images/countertops-backsplash-after.png", contentType: "image/png" },
   ideaDemolitionPlan: { objectKey: "images/idea-kitchen-demolition-plan.png", contentType: "image/png" },
   ideaBacksplashTile: { objectKey: "images/idea-handmade-backsplash-tile.png", contentType: "image/png" },
+  ideaApplianceSelection: { objectKey: "images/idea-appliance-selection.png", contentType: "image/png" },
 } as const;
 
 export type SampleAssetKey = keyof typeof SAMPLE_ASSETS;

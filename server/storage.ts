@@ -224,6 +224,7 @@ export interface IStorage {
   deleteIdea(id: string): Promise<void>;
 
   // Featured product/material references attached to ideas (not budget data)
+  getFeaturedItem(id: string): Promise<FeaturedItem | undefined>;
   getFeaturedItemsByIdeaId(ideaId: string): Promise<FeaturedItem[]>;
   getFeaturedItemsByProjectId(projectId: string): Promise<FeaturedItem[]>;
   createFeaturedItem(item: InsertFeaturedItem): Promise<FeaturedItem>;
@@ -252,6 +253,7 @@ export interface IStorage {
   deleteFloorplanAsset(id: string): Promise<void>;
 
   // Cost item operations
+  getCostItem(id: string): Promise<CostItem | undefined>;
   getCostItemsByPhaseId(phaseId: string): Promise<CostItem[]>;
   createCostItem(item: InsertCostItem): Promise<CostItem>;
   updateCostItem(id: string, item: Partial<InsertCostItem>): Promise<CostItem>;
@@ -1038,6 +1040,11 @@ export class DatabaseStorage implements IStorage {
     await db.delete(ideas).where(eq(ideas.id, id));
   }
 
+  async getFeaturedItem(id: string): Promise<FeaturedItem | undefined> {
+    const [item] = await db.select().from(featuredItems).where(eq(featuredItems.id, id));
+    return item;
+  }
+
   async getFeaturedItemsByIdeaId(ideaId: string): Promise<FeaturedItem[]> {
     return db.select().from(featuredItems).where(eq(featuredItems.ideaId, ideaId));
   }
@@ -1176,6 +1183,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Cost item operations
+  async getCostItem(id: string): Promise<CostItem | undefined> {
+    const [item] = await db.select().from(costItems).where(eq(costItems.id, id));
+    return item;
+  }
+
   async getCostItemsByPhaseId(phaseId: string): Promise<CostItem[]> {
     return db.select().from(costItems).where(eq(costItems.phaseId, phaseId));
   }

@@ -36,12 +36,13 @@ describe("App route smoke tests", () => {
     expect(screen.getByDisplayValue("viewer@example.com")).toBeInTheDocument();
   });
 
-  test("renders project dashboard stats with fixture data", async () => {
-    await renderAuthenticatedRoute("/overview");
-
-    expect(await screen.findByRole("heading", { name: "Project Overview" })).toBeInTheDocument();
-    expect(await screen.findByText("$105K")).toBeInTheDocument();
-    expect(await screen.findByTestId("select-project")).toHaveTextContent("Historic Loft Kitchen");
+  test.each(["/overview", "/dashboard"])("redirects retired %s to interactive Showcase", async route => {
+    await renderAuthenticatedRoute(route);
+    await waitFor(() => expect(window.location.pathname).toBe("/public-preview"));
+    expect(await screen.findByRole("button", { name: "Edit showcase" })).toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Section properties" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Journal" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Overview" })).not.toBeInTheDocument();
   });
 
   test("renders projects list", async () => {
@@ -80,6 +81,12 @@ describe("App route smoke tests", () => {
 
     expect(await screen.findByRole("heading", { name: "Vendors" })).toBeInTheDocument();
     expect(await screen.findByText("ClearSite Demolition")).toBeInTheDocument();
+    const vendorList = screen.getByTestId("vendor-card-list");
+    expect(vendorList).toHaveClass("flex", "flex-wrap", "gap-4");
+    vendorList.querySelectorAll('[data-testid^="card-vendor-"]').forEach((card) => {
+      expect(card).toHaveClass("grow", "basis-full", "md:basis-[calc((100%_-_1rem)/2)]", "lg:basis-[calc((100%_-_2rem)/3)]");
+      expect(card).not.toHaveClass("h-full");
+    });
   });
 
   test("renders budget overview", async () => {

@@ -12,17 +12,17 @@ export interface BeforeAfterPair {
   afterUrls: string[];
 }
 
-interface GalleryPhoto {
+export interface GalleryPhoto {
   id: string;
   title: string;
   phaseName?: string;
-  type: "Before" | "After";
+  type: "Before" | "After" | "Start" | "Progress" | "Finish";
   url: string;
 }
 
 const AUTOPLAY_INTERVAL = 5_000;
 
-export function BeforeAfterGallery({ pairs }: { pairs: BeforeAfterPair[] }) {
+export function BeforeAfterGallery({ pairs = [], progressPhotos }: { pairs?: BeforeAfterPair[]; progressPhotos?: GalleryPhoto[] }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
@@ -35,7 +35,7 @@ export function BeforeAfterGallery({ pairs }: { pairs: BeforeAfterPair[] }) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [focusPaused, setFocusPaused] = useState(false);
 
-  const photos = useMemo<GalleryPhoto[]>(() => pairs.flatMap((pair) => [
+  const photos = useMemo<GalleryPhoto[]>(() => progressPhotos ?? pairs.flatMap((pair) => [
     ...pair.beforeUrls.map((url, index) => ({
       id: `${pair.id}-before-${index}`,
       title: pair.title,
@@ -50,7 +50,7 @@ export function BeforeAfterGallery({ pairs }: { pairs: BeforeAfterPair[] }) {
       type: "After" as const,
       url,
     })),
-  ]), [pairs]);
+  ]), [pairs, progressPhotos]);
 
   useLayoutEffect(() => {
     const container = containerRef.current;
@@ -109,7 +109,7 @@ export function BeforeAfterGallery({ pairs }: { pairs: BeforeAfterPair[] }) {
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocusPaused(false);
       }}
-      aria-label="Before and after renovation gallery"
+      aria-label={progressPhotos ? "Renovation progress gallery" : "Before and after renovation gallery"}
     >
           <AnimatePresence initial={false} custom={direction}>
           {visiblePhotos.map(({ photo, virtualIndex, position }) => {

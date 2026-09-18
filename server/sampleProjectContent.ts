@@ -13,7 +13,7 @@ import {
   vendors,
   ideaVendors,
 } from "@database/schema";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { SAMPLE_ASSETS, type SampleAssetKey } from "../sql/demo-assets";
 import { DEMO_IDEA_PHOTO_PLAN, DEMO_TASK_PHOTO_PLAN } from "../sql/demo-photo-plan";
 
@@ -205,7 +205,7 @@ export async function seedSampleProjectContent({
       description: "Patch and finish walls damaged during removal, then position, level, and secure the new cabinets. Keep existing electrical and plumbing locations.",
       status: "completed", progress: 100, phaseName: "Rough",
       startDaysFromNow: -59, endDaysFromNow: -7, isPublic: true,
-      featuredPhotoUrl: resolveSampleAsset("taskRoughAfter"),
+      featuredPhotoUrl: resolveSampleAsset("taskCountertopsBefore"),
     },
     {
       name: "Install Countertops and Backsplash",
@@ -336,20 +336,24 @@ export async function seedSampleProjectContent({
     }
   }
 
-  const taskPhotoSamples = DEMO_TASK_PHOTO_PLAN.flatMap((entry) => {
-    if (!entry.ready || !entry.before || !entry.after) return [];
-    return [
-      { taskName: entry.taskName, photoUrl: resolveSampleAsset(entry.before.assetKey), caption: entry.before.caption, photoType: "before", order: 0 },
-      { taskName: entry.taskName, photoUrl: resolveSampleAsset(entry.after.assetKey), caption: entry.after.caption, photoType: "after", order: 1 },
-    ];
-  });
+  const taskPhotoSamples = DEMO_TASK_PHOTO_PLAN.map((entry) => ({
+    taskName: entry.taskName,
+    photoUrl: resolveSampleAsset(entry.photo.assetKey),
+    caption: entry.photo.caption,
+    photoType: null,
+    order: 0,
+  }));
 
   const targetPhotoTaskIds = DEMO_TASK_PHOTO_PLAN
     .map((entry) => taskMap.get(entry.taskName))
     .filter((value): value is string => Boolean(value));
 
   if (targetPhotoTaskIds.length) {
-    await db.delete(taskPhotos).where(inArray(taskPhotos.taskId, targetPhotoTaskIds));
+    // Replace bundled demo frames without removing extra user-uploaded photos.
+    await db.delete(taskPhotos).where(and(
+      inArray(taskPhotos.taskId, targetPhotoTaskIds),
+      inArray(taskPhotos.photoUrl, Object.values(SAMPLE_ASSETS).map((asset) => `/assets/${asset.objectKey}`)),
+    ));
 
     for (const sample of taskPhotoSamples) {
       const taskId = taskMap.get(sample.taskName);
@@ -541,7 +545,7 @@ export async function seedSampleProjectContent({
     {
       title: "Appliance Selection",
       description: "Choose a coordinated appliance package that fits the existing range, refrigerator, and dishwasher positions.",
-      status: "pending", verified: false, estimatedCost: "4000", actualCost: "0", imageUrls: [],
+      status: "pending", verified: false, estimatedCost: "4000", actualCost: "0", imageUrls: resolveIdeaPhoto("Appliance Selection"),
       taskName: "Install Appliances", plannedDaysFromNow: 22, reportedDaysFromNow: -5, isPublic: true,
     },
   ];
@@ -619,7 +623,7 @@ export async function seedSampleProjectContent({
     { ideaTitle: "Cabinet Layout and Wall Repair", taskName: "Place Cabinets and Repair Walls", name: "Field Oak Cabinet", description: "Fictional flat-panel oak cabinet with an aged-brass pull, fitted to the existing kitchen layout.", sourceUrl: "#", retailerName: "Demo Millwork", observedPrice: "1200.00", purchasedPrice: "1100.00", imageUrl: resolveSampleAsset("productOakCabinet") },
     { ideaTitle: "Handmade Backsplash Tile", taskName: "Install Countertops and Backsplash", name: "Chalk Quartz Countertop", description: "Fictional warm off-white countertop with fine beige flecks and a matte finish.", sourceUrl: "#", retailerName: "Demo Surfaces", observedPrice: "2200.00", purchasedPrice: null, imageUrl: resolveSampleAsset("productCountertop") },
     { ideaTitle: "Handmade Backsplash Tile", taskName: "Install Countertops and Backsplash", name: "Harbor Reused Sink", description: "The original porcelain sink, retained for reuse with the new countertops. No additional purchase cost.", sourceUrl: "#", retailerName: "Reused from this home", observedPrice: "0.00", purchasedPrice: "0.00", imageUrl: resolveSampleAsset("productReusedSink") },
-    { ideaTitle: "Cabinet Layout and Wall Repair", taskName: "Place Cabinets and Repair Walls", name: "SmoothWall Repair Kit", description: "Fictional patching compound, mesh, and primer kit for wall repair after cabinet removal.", sourceUrl: "#", retailerName: "Demo Supply", observedPrice: "180.00", purchasedPrice: "150.00", imageUrl: null },
+    { ideaTitle: "Cabinet Layout and Wall Repair", taskName: "Place Cabinets and Repair Walls", name: "SmoothWall Repair Kit", description: "Fictional patching compound, mesh, and primer kit for wall repair after cabinet removal.", sourceUrl: "#", retailerName: "Demo Supply", observedPrice: "180.00", purchasedPrice: "150.00", imageUrl: resolveSampleAsset("productSmoothwall") },
     { ideaTitle: "Appliance Selection", taskName: "Install Appliances", name: "Hearth Stainless Appliance Package", description: "Fictional range, refrigerator, and dishwasher package sized for the existing kitchen layout.", sourceUrl: "#", retailerName: "Demo Appliances", observedPrice: "4000.00", purchasedPrice: null, imageUrl: null },
   ];
 

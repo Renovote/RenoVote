@@ -97,14 +97,17 @@ export function projectPublicItems(
     });
 }
 
-export function projectPublicProject(rawProject: unknown): JsonRecord | null {
+export function projectPublicProject(rawProject: unknown, settings?: unknown): JsonRecord | null {
   const project = snapshotRecord(rawProject);
   if (!project.id || !publicBoolean(project.isPublic)) return null;
   return {
     id: project.id,
     name: project.name,
     description: project.description ?? null,
+    showcaseCopy: Object.fromEntries(Object.entries(snapshotRecord(project.showcaseCopy)).filter(([key, value]) => ["overviewTitle", "overviewDescription", "timelineTitle", "timelineDescription", "currentProgressTitle", "currentProgressDescription", "ideasTitle", "ideasDescription"].includes(key) && typeof value === "string")),
+    ...(settings && fieldIsPublic("price", snapshotRecord(settings)) ? { estimatedBudget: project.estimatedBudget ?? null, actualBudget: project.actualBudget ?? null } : {}),
     featuredImageUrl: typeof project.featuredImageUrl === "string" && project.featuredImageUrl.trim() ? project.featuredImageUrl : null,
+    startingImageUrl: typeof project.startingImageUrl === "string" && project.startingImageUrl.trim() ? project.startingImageUrl : null,
   };
 }
 

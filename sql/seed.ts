@@ -240,6 +240,7 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
 
   let projectId = existingProject?.id ?? randomUUID();
   const demoFeaturedImageUrl = `/assets/${SAMPLE_ASSETS.marketingHero.objectKey}`;
+  const demoStartingImageUrl = `/assets/${SAMPLE_ASSETS.taskDemolitionBefore.objectKey}`;
 
   if (!existingProject) {
     await (db as any).insert(projects).values({
@@ -248,6 +249,7 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
       name: "Sample Renovation Project",
       description: "Starter project seeded for local development",
       featuredImageUrl: demoFeaturedImageUrl,
+      startingImageUrl: demoStartingImageUrl,
       ownerId: defaultUserId,
       useAddressFloorplan: true,
       isDefault: true,
@@ -256,6 +258,11 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
     console.log("Seeded sample project.");
   } else {
     projectId = existingProject.id;
+    if (!existingProject.startingImageUrl) {
+      await (db as any).update(projects)
+        .set({ startingImageUrl: demoStartingImageUrl, updatedAt: new Date() })
+        .where(eq(projects.id, projectId));
+    }
     if (!existingProject.featuredImageUrl) {
       await (db as any).update(projects)
         .set({ featuredImageUrl: demoFeaturedImageUrl, updatedAt: new Date() })

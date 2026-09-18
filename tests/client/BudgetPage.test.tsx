@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { describe, test, expect, beforeEach, vi } from "vitest";
 
 import BudgetPage from "@/pages/BudgetPage";
+vi.mock("@/components/BudgetEntryEditor", () => ({ BudgetEntryEditor: () => null }));
+vi.mock("@/components/BudgetManagement", () => ({ BudgetManagement: () => null }));
 
 type BudgetLedgerEntry = {
   id: string;

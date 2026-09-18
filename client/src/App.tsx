@@ -1,4 +1,4 @@
-import { Switch, Route, useLocation } from "wouter";
+import { Switch, Route, Redirect, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -9,7 +9,6 @@ import { ProjectProvider, useProject } from "@/contexts/ProjectContext";
 import HomePage from "@/pages/HomePage";
 import LandingPage from "@/pages/LandingPage";
 import LoginPage from "@/pages/LoginPage";
-import ProjectDashboard from "@/pages/ProjectDashboard";
 import ProjectsPage from "@/pages/ProjectsPage";
 import PublicPreviewPage from "@/pages/PublicPreviewPage";
 import PhasesPage from "@/pages/PhasesPage";
@@ -23,7 +22,6 @@ import BudgetPage from "@/pages/BudgetPage";
 import NotFound from "@/pages/not-found";
 import AcceptInvitationPage from "@/pages/AcceptInvitationPage";
 import { WorkspaceShell } from '@/components/WorkspaceShell';
-import JournalPage from '@/pages/JournalPage';
 import { GlobalLoader } from "@/components/GlobalLoader";
 import { Settings, History, Upload, ClipboardList } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -50,7 +48,7 @@ function ShowcaseRoute({ projectId }: { projectId: string }) {
   }
 
   return (
-    <PreviewModeContext.Provider value={{ inPreviewMode: true, embeddedPreview: true }}>
+    <PreviewModeContext.Provider value={{ inPreviewMode: true, embeddedPreview: true, showPrivateContent: true }}>
       {page}
     </PreviewModeContext.Provider>
   );
@@ -97,7 +95,6 @@ function PreviewHeaderControls() {
   const [publishDialogOpen, setPublishDialogOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [projectsManagementOpen, setProjectsManagementOpen] = useState(false);
-  const [propertiesDirty, setPropertiesDirty] = useState(false);
   const { currentAddressId } = useAddress();
   const { currentProject } = useProject();
   
@@ -109,14 +106,6 @@ function PreviewHeaderControls() {
     queryKey: ["/api/projects", currentProject?.id, "changes-summary"],
     enabled: !!currentProject,
   });
-  useEffect(() => {
-    const handler = (event: Event) => {
-      const detail = (event as CustomEvent<{ dirty?: boolean } | boolean>).detail;
-      setPropertiesDirty(typeof detail === "boolean" ? detail : detail?.dirty === true);
-    };
-    window.addEventListener("renovote:showcase-dirty", handler);
-    return () => window.removeEventListener("renovote:showcase-dirty", handler);
-  }, []);
 
   if (!currentProject) return null;
 
@@ -175,7 +164,7 @@ function PreviewHeaderControls() {
       <Button 
         variant="default"
         onClick={() => setPublishDialogOpen(true)}
-        disabled={changesLoading || (!propertiesDirty && (changesSummary?.totalChanges ?? 0) === 0)}
+        disabled={changesLoading || (changesSummary?.totalChanges ?? 0) === 0}
         data-testid="button-publish-header"
       >
         <Upload className="h-4 w-4 mr-2" />
@@ -241,9 +230,9 @@ function Router() {
       <ProjectProvider>
         <WorkspaceShell actions={isPreviewPage ? <PreviewHeaderControls /> : undefined}>
           <Switch>
-            <Route path="/" component={JournalPage} />
-            <Route path="/dashboard" component={JournalPage} />
-            <Route path="/overview" component={ProjectDashboard} />
+
+            <Route path="/dashboard"><Redirect to="/public-preview" /></Route>
+            <Route path="/overview"><Redirect to="/public-preview" /></Route>
             <Route path="/public-preview" component={PublicPreviewPage} />
             <Route path="/floorplan" component={FloorplanPage} />
             <Route path="/projects" component={ProjectsPage} />

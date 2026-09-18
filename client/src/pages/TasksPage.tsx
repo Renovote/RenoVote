@@ -28,7 +28,6 @@ import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 
 export default function TasksPage() {
   const [addTaskDialogOpen, setAddTaskDialogOpen] = useState(false);
-  const [addCostDialogOpen, setAddCostDialogOpen] = useState(false);
   const [taskIdeasDialogOpen, setTaskIdeasDialogOpen] = useState(false);
   const [taskPhotosDialogOpen, setTaskPhotosDialogOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
@@ -43,9 +42,6 @@ export default function TasksPage() {
   const [taskEndDate, setTaskEndDate] = useState("");
   const [selectedIdeaIds, setSelectedIdeaIds] = useState<string[]>([]);
   const [selectedRoomIds, setSelectedRoomIds] = useState<string[]>([]);
-  const [costDescription, setCostDescription] = useState("");
-  const [costAmount, setCostAmount] = useState("");
-  const [receiptFiles, setReceiptFiles] = useState<File[]>([]);
   const [vendorId, setVendorId] = useState("");
   const { user } = useAuth();
   const { currentProject, isLoading: loadingProjects } = useProject();
@@ -143,28 +139,6 @@ export default function TasksPage() {
     },
   });
 
-  const createCostMutation = useMutation({
-    mutationFn: async (formData: FormData) => {
-      const response = await fetch(`/api/tasks/${selectedTask?.id}/costs`, {
-        method: "POST",
-        body: formData,
-      });
-      if (!response.ok) throw new Error("Failed to add cost");
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/tasks", selectedTask?.id, "costs"] });
-      setAddCostDialogOpen(false);
-      setCostDescription("");
-      setCostAmount("");
-      setReceiptFiles([]);
-      setVendorId("");
-      toast({ title: "Cost added successfully" });
-    },
-    onError: () => {
-      toast({ title: "Failed to add cost", variant: "destructive" });
-    },
-  });
 
   const handleEditTask = async (task: Task) => {
     setEditingTask(task);
@@ -286,21 +260,6 @@ export default function TasksPage() {
     );
   };
 
-  const handleAddCost = () => {
-    if (!selectedTask || !costDescription || !costAmount) return;
-
-    const formData = new FormData();
-    formData.append("description", costDescription);
-    formData.append("amount", costAmount);
-    if (vendorId) {
-      formData.append("vendorId", vendorId);
-    }
-    receiptFiles.forEach(file => {
-      formData.append("receipts", file);
-    });
-
-    createCostMutation.mutate(formData);
-  };
 
   if (loadingProjects) {
     return (
@@ -388,7 +347,6 @@ export default function TasksPage() {
               key={task.id} 
               task={task} 
               onEdit={handleEditTask}
-              onAddCost={(t) => { setSelectedTask(t); setAddCostDialogOpen(true); }}
               onViewIdeas={(t) => { setSelectedTask(t); setTaskIdeasDialogOpen(true); }}
               onManagePhotos={(t) => { setSelectedTask(t); setTaskPhotosDialogOpen(true); }}
             />
@@ -594,79 +552,6 @@ export default function TasksPage() {
             </DialogContent>
           </Dialog>
 
-          <Dialog open={addCostDialogOpen} onOpenChange={setAddCostDialogOpen}>
-            <DialogContent data-testid="dialog-add-cost">
-              <DialogHeader>
-                <DialogTitle>Add Cost & Receipt</DialogTitle>
-                <DialogDescription>Record a cost for {selectedTask?.name}</DialogDescription>
-              </DialogHeader>
-              <div className="space-y-4">
-            <div>
-              <Label htmlFor="cost-description">Description</Label>
-              <Input
-                id="cost-description"
-                value={costDescription}
-                onChange={(e) => setCostDescription(e.target.value)}
-                placeholder="Enter cost description"
-                data-testid="input-cost-description"
-              />
-            </div>
-            <div>
-              <Label htmlFor="cost-amount">Amount ($)</Label>
-              <Input
-                id="cost-amount"
-                type="number"
-                step="0.01"
-                value={costAmount}
-                onChange={(e) => setCostAmount(e.target.value)}
-                placeholder="0.00"
-                data-testid="input-cost-amount"
-              />
-            </div>
-            <div>
-              <Label htmlFor="vendor-select">Vendor (optional)</Label>
-              <Select value={vendorId || "_none"} onValueChange={(value) => setVendorId(value === "_none" ? "" : value)}>
-                <SelectTrigger id="vendor-select" data-testid="select-vendor">
-                  <SelectValue placeholder="Select a vendor" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="_none">No Vendor</SelectItem>
-                  {vendors?.map((vendor) => (
-                    <SelectItem key={vendor.id} value={vendor.id}>
-                      {vendor.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label htmlFor="receipt-file">Receipts (optional)</Label>
-              <Input
-                id="receipt-file"
-                type="file"
-                accept="image/*,.pdf"
-                multiple
-                onChange={(e) => setReceiptFiles(Array.from(e.target.files || []))}
-                data-testid="input-receipt-file"
-              />
-              {receiptFiles.length > 0 && (
-                <p className="text-xs text-muted-foreground mt-1">
-                  {receiptFiles.length} file{receiptFiles.length > 1 ? 's' : ''} selected
-                </p>
-              )}
-              </div>
-              </div>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setAddCostDialogOpen(false)} data-testid="button-cancel-cost">
-                  Cancel
-                </Button>
-                <Button onClick={handleAddCost} disabled={!costDescription || !costAmount} data-testid="button-save-cost">
-                  Add Cost
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-
           <TaskIdeasDialog
             open={taskIdeasDialogOpen}
             onOpenChange={setTaskIdeasDialogOpen}
@@ -744,14 +629,14 @@ function TaskPhotosDialog({ open, onOpenChange, task }: { open: boolean; onOpenC
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Task photos</DialogTitle>
-          <DialogDescription>Manage the display image and mark gallery photos as before or after for {task?.name ?? "this task"}.</DialogDescription>
+          <DialogDescription>Choose one featured result photo and add any extra photos for {task?.name ?? "this task"}.</DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-6">
           <div className="flex flex-col gap-3 rounded-lg border p-4">
             <div>
               <h3 className="font-medium">Featured display image</h3>
-              <p className="text-sm text-muted-foreground">Used on the task card and timeline. It is separate from before-and-after photos.</p>
+              <p className="text-sm text-muted-foreground">Shows this task’s result on the task card, timeline, and project progress gallery.</p>
             </div>
             {task?.featuredPhotoUrl && <img src={resolveAssetUrl(task.featuredPhotoUrl)} alt="Current task display" className="h-36 w-full rounded-lg object-cover" />}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -762,7 +647,7 @@ function TaskPhotosDialog({ open, onOpenChange, task }: { open: boolean; onOpenC
 
           <div className="flex flex-col gap-3 rounded-lg border p-4">
             <div>
-              <h3 className="font-medium">Before-and-after collection</h3>
+              <h3 className="font-medium">Additional task photos</h3>
               <p className="text-sm text-muted-foreground">Upload multiple photos together and optionally classify the batch.</p>
             </div>
             <Input type="file" accept="image/*" multiple onChange={(event) => setFiles(Array.from(event.target.files ?? []))} data-testid="input-task-photos" />
@@ -1075,7 +960,7 @@ function TaskIdeasDialog({ open, onOpenChange, task }: { open: boolean; onOpenCh
   );
 }
 
-function TaskCard({ task, onEdit, onAddCost, onViewIdeas, onManagePhotos }: { task: Task; onEdit: (task: Task) => void; onAddCost: (task: Task) => void; onViewIdeas: (task: Task) => void; onManagePhotos: (task: Task) => void }) {
+function TaskCard({ task, onEdit, onViewIdeas, onManagePhotos }: { task: Task; onEdit: (task: Task) => void; onViewIdeas: (task: Task) => void; onManagePhotos: (task: Task) => void }) {
   const [visibilityOpen, setVisibilityOpen] = useState(false);
   const { data: costs } = useQuery<TaskCost[]>({
     queryKey: ["/api/tasks", task.id, "costs"],
@@ -1143,10 +1028,7 @@ function TaskCard({ task, onEdit, onAddCost, onViewIdeas, onManagePhotos }: { ta
           <ImageIcon data-icon="inline-start" />
           Photos
         </Button>
-        <Button size="sm" variant="outline" onClick={() => onAddCost(task)} data-testid={`button-add-cost-${task.id}`}>
-          <Upload className="h-4 w-4 mr-2" />
-          Add Cost
-        </Button>
+
       </CardFooter>
       <ItemVisibilitySettings
         open={visibilityOpen}

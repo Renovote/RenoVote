@@ -34,12 +34,10 @@ import { cn } from "@/lib/utils";
 import { RenoVoteBrand } from "@/components/RenoVoteBrand";
 
 const primary = [
-  { path: "/dashboard", label: "Journal", icon: Images },
   { path: "/ideas", label: "Ideas", icon: Lightbulb },
   { path: "/public-preview", label: "Showcase", icon: Eye },
 ];
 const tools = [
-  { path: "/overview", label: "Overview", icon: LayoutDashboard },
   { path: "/projects", label: "Projects", icon: Folder },
   { path: "/phases", label: "Phases", icon: Layers },
   { path: "/tasks", label: "Tasks", icon: CheckSquare },

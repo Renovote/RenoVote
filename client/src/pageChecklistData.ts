@@ -348,44 +348,6 @@ export const PAGE_CHECKLISTS: Record<string, PageChecklistEntry> = {
       },
     ],
   },
-  ProjectDashboard: {
-    intent:
-      "Summarize key metrics for the active project in a living command center that spotlights progress, ideas, costs, and risks through real-time visualizations.",
-    title: "Dashboard TODOs",
-    className: "px-6",
-    todos: [
-      {
-        id: "dashboard-phase-navigation",
-        label:
-          "Wire PhaseCard onClick handlers to navigate to the selected phase, animating a route transition that keeps context about the active project.",
-        completed: false,
-      },
-      {
-        id: "dashboard-error-state",
-        label:
-          "Add dedicated error UI for phase and idea queries with alert banners, inline retry controls, and logging hooks so the overview doesn't silently fail when data cannot load.",
-        completed: false,
-      },
-      {
-        id: "dashboard-empty-widgets",
-        label:
-          "Show meaningful placeholders in the stats cards when no project is selected, using CTA buttons that drive users to create or select a project.",
-        completed: false,
-      },
-      {
-        id: "dashboard-live-refresh",
-        label:
-          "Introduce live refresh toggles that periodically refetch metrics, showing subtle shimmer states to indicate background updates.",
-        completed: false,
-      },
-      {
-        id: "dashboard-deep-dive-modal",
-        label:
-          "Allow clicking any metric card to open a modal with charts, trendlines, and contextual actions such as creating a follow-up task.",
-        completed: false,
-      },
-    ],
-  },
   ProjectsPage: {
     intent:
       "Manage renovation projects for the selected address with tools to create, configure visibility, and prioritize workspaces through engaging, data-rich interactions.",

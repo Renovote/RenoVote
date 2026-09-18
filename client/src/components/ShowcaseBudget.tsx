@@ -34,7 +34,9 @@ export interface BudgetPhase {
 const money = (amount: number) => `${amount < 0 ? "−" : ""}$${Math.abs(amount).toLocaleString()}`;
 const phaseColors = ["hsl(var(--chart-1))", "hsl(var(--chart-2))", "hsl(var(--chart-3))", "hsl(var(--chart-4))", "hsl(var(--chart-5))"];
 
-export function ShowcaseBudget({ phases, showPrices, showItems }: {
+export function ShowcaseBudget({ phases, showPrices, showItems, estimatedBudget, actualBudget }: {
+  estimatedBudget?: string | null;
+  actualBudget?: string | null;
   phases: BudgetPhase[];
   showPrices: boolean;
   showItems: boolean;
@@ -59,6 +61,10 @@ export function ShowcaseBudget({ phases, showPrices, showItems }: {
     <Card data-testid="card-overview-budget" className="overflow-hidden">
       <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <CardContent className="pt-4 sm:pt-6">
+          {showPrices && (estimatedBudget != null || actualBudget != null) && <dl className="mb-4 flex flex-col gap-2 text-sm">
+            {estimatedBudget != null && <div><dt>Estimated project budget</dt><dd>{money(Number(estimatedBudget))}</dd></div>}
+            {actualBudget != null && <div><dt>Actual project cost</dt><dd>{money(Number(actualBudget))}</dd></div>}
+          </dl>}
           {showPrices && chartData.length > 0 ? <ChartContainer config={chartConfig} className="mx-auto aspect-square h-[min(17rem,70vw)] w-full max-w-[17rem]">
             <PieChart accessibilityLayer>
               <defs><pattern id="budget-upcoming" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="hsl(var(--muted))" /><path d="M0 0v8" stroke="hsl(var(--muted-foreground))" strokeWidth="2" /></pattern></defs>

@@ -48,7 +48,7 @@ export default function ProjectsPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data: { name: string; description: string; featuredImageUrl: string | null; isPublic: boolean; isDefault: boolean }) => {
+    mutationFn: async (data: { name: string; description: string; featuredImageUrl: string | null; startingImageUrl: string | null; isPublic: boolean; isDefault: boolean }) => {
       if (!currentAddressId) throw new Error("No address selected");
       const response = await apiRequest("POST", `/api/projects`, {
         addressId: currentAddressId,
@@ -78,11 +78,12 @@ export default function ProjectsPage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: async (data: { id: string; name: string; description: string; featuredImageUrl: string | null; isPublic: boolean; isDefault: boolean }) => {
+    mutationFn: async (data: { id: string; name: string; description: string; featuredImageUrl: string | null; startingImageUrl: string | null; isPublic: boolean; isDefault: boolean }) => {
       const response = await apiRequest("PATCH", `/api/projects/${data.id}`, {
         name: data.name,
         description: data.description,
         featuredImageUrl: data.featuredImageUrl,
+        startingImageUrl: data.startingImageUrl,
         isPublic: data.isPublic,
         isDefault: data.isDefault,
       });
@@ -136,6 +137,7 @@ export default function ProjectsPage() {
       name: formData.get("name") as string,
       description: formData.get("description") as string,
       featuredImageUrl: (formData.get("featuredImageUrl") as string)?.trim() || null,
+      startingImageUrl: (formData.get("startingImageUrl") as string)?.trim() || null,
       isPublic: formData.get("isPublic") === "on",
       isDefault: formData.get("isDefault") === "on",
     };
@@ -246,6 +248,11 @@ export default function ProjectsPage() {
                     defaultValue={editingProject?.featuredImageUrl ?? ""}
                   />
                   <FieldDescription>Shown on project cards. Publish the project to update its public image.</FieldDescription>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="startingImageUrl">Starting photo URL</FieldLabel>
+                  <Input id="startingImageUrl" name="startingImageUrl" defaultValue={editingProject?.startingImageUrl ?? ""} placeholder="https://example.com/project-start.jpg" />
+                  <FieldDescription>The original room before work began. Shown before task results in the published gallery.</FieldDescription>
                 </Field>
               </FieldGroup>
               <div className="flex items-center space-x-2">

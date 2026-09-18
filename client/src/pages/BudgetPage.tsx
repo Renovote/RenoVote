@@ -1,3 +1,5 @@
+import { BudgetEntryEditor } from "@/components/BudgetEntryEditor";
+import { BudgetManagement } from "@/components/BudgetManagement";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion, animate, useMotionValue } from "framer-motion";
@@ -317,6 +319,7 @@ export default function BudgetPage() {
         </div>
       ) : (
         <>
+          <BudgetManagement key={`${currentProject.id}:${currentProject.estimatedBudget}:${currentProject.actualBudget}`} project={currentProject} />
           <div className="flex flex-wrap items-center gap-3">
             <FilterChip
               label="All phases"
@@ -587,6 +590,7 @@ export default function BudgetPage() {
                             </div>
                             <div className="font-medium text-foreground sm:text-right">
                               {formatCurrency(entry.amount)}
+                              <BudgetEntryEditor entry={entry} />
                             </div>
                             <div className="space-y-1 text-xs text-muted-foreground sm:text-right">
                               {entry.taskName && entry.type === "taskCost" ? (

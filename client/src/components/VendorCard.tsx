@@ -57,7 +57,7 @@ export function VendorCard({ vendor, onEdit, onDelete }: VendorCardProps) {
   const initials = vendor.businessName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
 
   return (
-    <Card className="flex h-full flex-col overflow-hidden hover-elevate" data-testid={`card-vendor-${vendor.id}`}>
+    <Card className="flex min-w-0 grow basis-full flex-col overflow-hidden hover-elevate md:basis-[calc((100%_-_1rem)/2)] lg:basis-[calc((100%_-_2rem)/3)]" data-testid={`card-vendor-${vendor.id}`}>
       <div className="h-2 bg-primary" aria-hidden="true" />
       <CardHeader className="flex flex-row items-start gap-4">
         <Avatar className="size-14 rounded-xl border">

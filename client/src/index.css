@@ -351,7 +351,7 @@ html { position: relative; }
 .workspace-content > * { min-width: 0; }
 .workspace-header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; }
 .workspace-header-actions > div { flex-wrap: wrap; }
-.workspace-bottom { position: fixed; bottom: 0; inset-inline: 0; z-index: 40; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: hsl(var(--background) / .97); backdrop-filter: blur(18px); border-top: 1px solid hsl(var(--border)); }
+.workspace-bottom { position: fixed; bottom: 0; inset-inline: 0; z-index: 40; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: hsl(var(--background) / .97); backdrop-filter: blur(18px); border-top: 1px solid hsl(var(--border)); }
 .workspace-link { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 10px 12px; border-radius: 10px; color: hsl(var(--muted-foreground)); font-size: 14px; text-decoration: none; }
 .workspace-link svg { width: 20px; height: 20px; flex-shrink: 0; }
 .workspace-link.is-active { color: hsl(var(--primary)); background: hsl(var(--primary) / .09); font-weight: 600; }
@@ -646,4 +646,19 @@ html { position: relative; }
   .border.hover-elevate:not(.no-hover-interaction-elevate)::after {
     inset: -1px;
   }
+}
+
+/* Keep the brand and rail control within the fixed navigation column. */
+.workspace-brand { flex-wrap: nowrap; white-space: nowrap; }
+@media (min-width: 1024px) {
+  .workspace-rail-header .workspace-brand { padding-inline: 0; gap: 6px; }
+  .workspace-rail-header { gap: 4px; }
+  .workspace-rail-header .renovote-brand-copy strong { font-size: 17px; }
+}
+@media (max-width: 767px) {
+  .workspace-header { flex-wrap: wrap; }
+  .workspace-header-selectors { flex-basis: 100%; }
+  .workspace-header-selectors > * { flex: 1; }
+  .workspace-header-selectors [role=combobox] { width: 100%; }
+  .workspace-header-actions { width: 100%; flex-wrap: wrap; }
 }

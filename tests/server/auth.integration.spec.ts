@@ -204,7 +204,7 @@ describe("Better Auth email flow", () => {
       fetch(`${baseUrl}/api/showcase/${projectId}/cost-items`).then(response => response.json()),
       fetch(`${baseUrl}/api/showcase/${projectId}/task-costs`).then(response => response.json()),
     ]);
-    expect(Object.keys(project).sort()).toEqual(["description", "featuredImageUrl", "id", "name"]);
+    expect(Object.keys(project).sort()).toEqual(["actualBudget", "description", "estimatedBudget", "featuredImageUrl", "id", "name", "showcaseCopy", "startingImageUrl"]);
     expect(settings).not.toHaveProperty("projectId");
     for (const room of rooms) {
       expect(room).not.toHaveProperty("addressId");
@@ -260,21 +260,38 @@ describe("Better Auth email flow", () => {
     }
   });
 
-  it("publishes the available unique before-and-after task-photo pairs", async () => {
+  it("publishes the appliance-selection concept image as an idea photo", async () => {
+    const addresses = await fetch(`${baseUrl}/api/public-addresses`).then(response => response.json());
+    const projectId = addresses[0].projects[0].id;
+    const ideas = await fetch(`${baseUrl}/api/showcase/${projectId}/ideas`).then(response => response.json());
+    const idea = ideas.find((entry: any) => entry.title === "Appliance Selection");
+    expect(idea?.imageUrls).toEqual(["/assets/images/idea-appliance-selection.png"]);
+    const image = await fetch(`${baseUrl}${idea.imageUrls[0]}`);
+    expect(image.status).toBe(200);
+    expect(image.headers.get("content-type")).toContain("image/png");
+    expect((await image.arrayBuffer()).byteLength).toBeGreaterThan(0);
+  });
+
+  it("publishes one unique result photo per demo task", async () => {
     const addresses = await fetch(`${baseUrl}/api/public-addresses`).then(response => response.json());
     const projectId = addresses[0].projects[0].id;
     const photos = await fetch(`${baseUrl}/api/showcase/${projectId}/task-photos`).then(response => response.json()) as Array<{
       taskId: string;
       photoUrl: string;
-      photoType: "before" | "after";
+      photoType: null;
     }>;
     const photosByTask = Map.groupBy(photos, (photo) => photo.taskId);
+    const project = await fetch(`${baseUrl}/api/showcase/${projectId}`).then(response => response.json());
+    const tasks = await fetch(`${baseUrl}/api/showcase/${projectId}/tasks`).then(response => response.json()) as Array<{ id: string; featuredPhotoUrl: string }>;
 
-    expect(photos).toHaveLength(8);
+    expect(project.startingImageUrl).toBe("/assets/images/project-start.png");
+    expect(photos.some((photo) => photo.photoUrl === project.startingImageUrl)).toBe(false);
+    expect(photos).toHaveLength(4);
     expect(new Set(photos.map((photo) => photo.photoUrl)).size).toBe(photos.length);
     expect(photosByTask.size).toBe(4);
     for (const taskPhotos of photosByTask.values()) {
-      expect(taskPhotos.map((photo) => photo.photoType).sort()).toEqual(["after", "before"]);
+      expect(taskPhotos.map((photo) => photo.photoType)).toEqual([null]);
+      expect(tasks.find((task) => task.id === taskPhotos[0].taskId)?.featuredPhotoUrl).toBe(taskPhotos[0].photoUrl);
     }
   });
 
@@ -307,6 +324,74 @@ describe("Better Auth email flow", () => {
 
     expect(signIn.response.status).toBe(200);
     expect(signIn.json?.user.email).toBe("demo@example.com");
+  });
+
+  it("persists private showcase copy and independent budget overrides through publication", async () => {
+    const { storage } = await import("../../server/storage");
+    const original = await storage.getProject(defaultProjectId);
+    const saved = await httpRequest<any>("PATCH", `/api/projects/${defaultProjectId}`, {
+      isPublic: false, estimatedBudget: "0", actualBudget: "123.45",
+      description: "Updated project description", showcaseCopy: { ideasTitle: "Our ideas", ideasDescription: "" },
+    });
+    expect(saved.response.status).toBe(200);
+    const privatePreview = await httpRequest<any>("GET", `/api/projects/${defaultProjectId}`);
+    expect(Number(privatePreview.json.estimatedBudget)).toBe(0);
+    expect(Number(privatePreview.json.actualBudget)).toBe(123.45);
+    expect(privatePreview.json.showcaseCopy).toEqual({ ideasTitle: "Our ideas", ideasDescription: "" });
+    expect((await fetch(`${baseUrl}/api/showcase/${defaultProjectId}`)).status).toBe(404);
+    const cleared = await httpRequest<any>("PATCH", `/api/projects/${defaultProjectId}`, { estimatedBudget: null, actualBudget: null });
+    expect(cleared.json.estimatedBudget).toBeNull();
+    expect(cleared.json.actualBudget).toBeNull();
+    expect((await httpRequest("PATCH", `/api/projects/${defaultProjectId}`, { actualBudget: "-10" })).response.status).toBe(400);
+    await httpRequest("PATCH", `/api/projects/${defaultProjectId}`, { isPublic: true });
+    expect((await httpRequest<any>("GET", `/api/projects/${defaultProjectId}/changes-summary`)).json.totalChanges).toBeGreaterThan(0);
+    expect((await httpRequest("POST", `/api/projects/${defaultProjectId}/publish`, {})).response.status).toBe(200);
+    const published = await fetch(`${baseUrl}/api/showcase/${defaultProjectId}`).then(response => response.json());
+    expect(published.showcaseCopy).toEqual({ ideasTitle: "Our ideas", ideasDescription: "" });
+    expect((await httpRequest<any>("GET", `/api/projects/${defaultProjectId}/changes-summary`)).json.totalChanges).toBe(0);
+    await storage.updateProject(defaultProjectId, { description: original!.description, isPublic: original!.isPublic, showcaseCopy: null });
+  });
+
+  it("denies private project data and budget edits to nonmembers", async () => {
+    const { storage } = await import("../../server/storage");
+    const address = await storage.createAddress({ userId: "demo-collaborator", name: "Private address", street: "1 Private Street", city: "Test", country: "US" });
+    const project = await storage.createProject({ ownerId: "demo-collaborator", addressId: address.id, name: "Private project", isPublic: false });
+    for (const suffix of ["", "/budget-summary", "/ideas", "/tasks", "/floorplan-background"]) {
+      expect((await httpRequest("GET", `/api/projects/${project.id}${suffix}`)).response.status).toBe(403);
+    }
+    expect((await httpRequest("PATCH", `/api/projects/${project.id}`, { actualBudget: "100" })).response.status).toBe(403);
+  });
+
+  it("saves and clears the text displayed for ideas, tasks and phases", async () => {
+    const { storage } = await import("../../server/storage");
+    const [idea] = await storage.getIdeasByProjectId(defaultProjectId);
+    const [task] = await storage.getTasksByProjectId(defaultProjectId);
+    const [phase] = await storage.getPhasesByProjectId(defaultProjectId);
+    for (const [resource, entity] of [["ideas", idea], ["tasks", task], ["phases", phase]] as const) {
+      expect((await httpRequest("PATCH", `/api/${resource}/${entity.id}`, { description: "New display text" })).response.status).toBe(200);
+      const records = await httpRequest<any[]>("GET", `/api/projects/${defaultProjectId}/${resource}`);
+      expect(records.json?.find(record => record.id === entity.id)?.description).toBe("New display text");
+      expect((await httpRequest("PATCH", `/api/${resource}/${entity.id}`, { description: "" })).response.status).toBe(200);
+      const cleared = await httpRequest<any[]>("GET", `/api/projects/${defaultProjectId}/${resource}`);
+      expect(cleared.json?.find(record => record.id === entity.id)?.description).toBe("");
+    }
+  });
+
+  it("records and updates Budget ledger costs and item prices", async () => {
+    const { storage } = await import("../../server/storage");
+    const [task] = await storage.getTasksByProjectId(defaultProjectId);
+    const created = await httpRequest<any>("POST", `/api/tasks/${task.id}/costs`, { description: "Budget expense", amount: "45.25" });
+    expect(created.response.status).toBe(200);
+    const updated = await httpRequest<any>("PATCH", `/api/task-costs/${created.json.id}`, { description: "Confirmed expense", amount: "42.00" });
+    expect(updated.response.status).toBe(200);
+    expect(Number(updated.json.amount)).toBe(42);
+    const ledger = await httpRequest<any>("GET", `/api/projects/${defaultProjectId}/budget-summary`);
+    expect(ledger.json.phases.flatMap((phase: any) => phase.ledger).find((entry: any) => entry.id === created.json.id).amount).toBe(42);
+    const [item] = await storage.getFeaturedItemsByProjectId(defaultProjectId);
+    const priced = await httpRequest<any>("PATCH", `/api/featured-items/${item.id}`, { observedPrice: "99.00", purchasedPrice: "89.00" });
+    expect(priced.response.status).toBe(200);
+    expect(Number(priced.json.purchasedPrice)).toBe(89);
+    expect((await httpRequest("PATCH", `/api/featured-items/${item.id}`, { purchasedPrice: "-1" })).response.status).toBe(400);
   });
 
   it("signs up, signs out, and signs back in with persisted cookies", async () => {

@@ -40,9 +40,13 @@ interface TestVoteSummary {
 }
 
 interface TestPublicProject {
+  estimatedBudget?: string | null;
+  actualBudget?: string | null;
+  showcaseCopy?: Project["showcaseCopy"];
   id: string;
   name: string;
   featuredImageUrl: string | null;
+  startingImageUrl: string | null;
   description: string | null;
   ownerId: string;
   ownerFirstName: string | null;
@@ -156,6 +160,8 @@ const sampleProjects: Project[] = [
     ownerId: demoUser.id,
     name: "Historic Loft Kitchen",
     featuredImageUrl: getSampleAssetUrl("marketingHero"),
+    estimatedBudget: null, actualBudget: null, showcaseCopy: null,
+    startingImageUrl: getSampleAssetUrl("taskDemolitionBefore"),
     description: "Transform the loft kitchen with warm oak cabinetry and brass fixtures.",
     floorplanUrl: null,
     useAddressFloorplan: true,
@@ -170,6 +176,8 @@ const sampleProjects: Project[] = [
     ownerId: demoUser.id,
     name: "Loft Lighting Refresh",
     featuredImageUrl: null,
+    estimatedBudget: null, actualBudget: null, showcaseCopy: null,
+    startingImageUrl: null,
     description: "Layered lighting plan to highlight exposed brick and new artwork.",
     floorplanUrl: null,
     useAddressFloorplan: true,
@@ -184,6 +192,8 @@ const sampleProjects: Project[] = [
     ownerId: demoUser.id,
     name: "Lake Cottage Exterior",
     featuredImageUrl: null,
+    estimatedBudget: null, actualBudget: null, showcaseCopy: null,
+    startingImageUrl: null,
     description: "Upgrade siding, windows, and outdoor living zones for the cottage.",
     floorplanUrl: null,
     useAddressFloorplan: true,
@@ -747,6 +757,8 @@ const samplePublicProjects: TestPublicProject[] = [
     name: "Historic Loft Kitchen",
     description: sampleProjects[0].description,
     featuredImageUrl: sampleProjects[0].featuredImageUrl,
+    estimatedBudget: null, actualBudget: null, showcaseCopy: null,
+    startingImageUrl: sampleProjects[0].startingImageUrl,
     ownerId: demoUser.id,
     ownerFirstName: demoUser.firstName,
     ownerLastName: demoUser.lastName,
@@ -973,6 +985,8 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       ownerId: body.ownerId ?? mutableState.user.id,
       name: body.name ?? "Untitled Project",
       featuredImageUrl: body.featuredImageUrl ?? null,
+      estimatedBudget: null, actualBudget: null, showcaseCopy: null,
+    startingImageUrl: body.startingImageUrl ?? null,
       description: body.description ?? null,
       floorplanUrl: null,
       useAddressFloorplan: true,
@@ -995,6 +1009,8 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
         name: project.name,
         description: project.description,
         featuredImageUrl: project.featuredImageUrl,
+        estimatedBudget: null, actualBudget: null, showcaseCopy: null,
+    startingImageUrl: project.startingImageUrl,
         ownerId: project.ownerId,
         ownerFirstName: mutableState.user.firstName,
         ownerLastName: mutableState.user.lastName,
@@ -1022,6 +1038,7 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       project.name = body.name ?? project.name;
       project.description = body.description ?? project.description;
       if (Object.hasOwn(body, "featuredImageUrl")) project.featuredImageUrl = body.featuredImageUrl;
+      if (Object.hasOwn(body, "startingImageUrl")) project.startingImageUrl = body.startingImageUrl;
       const nextPublic = body.isPublic ?? project.isPublic;
       if (typeof body.isDefault === "boolean" && body.isDefault) {
         mutableState.projects.forEach((p) => {
@@ -1041,6 +1058,8 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
           name: project.name,
           description: project.description,
           featuredImageUrl: project.featuredImageUrl,
+          estimatedBudget: null, actualBudget: null, showcaseCopy: null,
+    startingImageUrl: project.startingImageUrl,
           ownerId: project.ownerId,
           ownerFirstName: mutableState.user.firstName,
           ownerLastName: mutableState.user.lastName,

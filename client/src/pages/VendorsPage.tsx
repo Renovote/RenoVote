@@ -210,9 +210,9 @@ export default function VendorsPage() {
         />
         <div className="space-y-4">
           <Skeleton className="h-8 w-32" />
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="flex flex-wrap gap-4">
             {[1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-48" />
+              <Skeleton key={i} className="h-48 min-w-0 grow basis-full md:basis-[calc((100%_-_1rem)/2)] lg:basis-[calc((100%_-_2rem)/3)]" />
             ))}
           </div>
         </div>
@@ -255,7 +255,7 @@ export default function VendorsPage() {
           />
         </div>
       ) : hasVendors ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="flex flex-wrap gap-4" data-testid="vendor-card-list">
           {vendorList.map((vendor) => (
             <VendorCard
               key={vendor.id}

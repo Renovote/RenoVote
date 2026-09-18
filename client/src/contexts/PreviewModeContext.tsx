@@ -4,6 +4,8 @@ import type { Phase, Idea, PhaseVisibilityOverride, IdeaVisibilityOverride } fro
 interface PreviewModeContextValue {
   inPreviewMode: boolean;
   embeddedPreview?: boolean;
+  /** Admin previews can inspect unpublished content; publish previews cannot. */
+  showPrivateContent?: boolean;
   onEditPhase?: (phase: Phase, override?: PhaseVisibilityOverride | null) => void;
   onEditIdea?: (idea: Idea, override?: IdeaVisibilityOverride | null) => void;
 }
