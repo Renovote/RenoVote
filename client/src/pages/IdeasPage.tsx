@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import type { Phase, Idea } from "@contracts/models";
+import type { Phase, Idea, FeaturedItem } from "@contracts/models";
 import type { FloorplanSummary } from "@/types/floorplan";
+import { IdeaCardCollection } from "@/components/IdeaCardCollection";
 import { IdeaCard } from "@/components/IdeaCard";
 import {
   Dialog,
@@ -50,6 +51,11 @@ export default function IdeasPage() {
     (Idea & { votes: number })[]
   >({
     queryKey: ["/api/projects", currentProject?.id, "ideas"],
+    enabled: !!currentProject,
+  });
+
+  const { data: featuredItems = [] } = useQuery<FeaturedItem[]>({
+    queryKey: ["/api/projects", currentProject?.id, "featured-items"],
     enabled: !!currentProject,
   });
 
@@ -219,8 +225,8 @@ export default function IdeasPage() {
               <Skeleton className="h-64 w-full rounded-lg mb-4" />
             </div>
           ) : currentProject && filteredIdeas.length > 0 ? (
-            <div className="photo-grid">
-              {filteredIdeas.map((idea) => {
+            <IdeaCardCollection>
+              {(cardSize) => filteredIdeas.map((idea) => {
                 const status =
                   idea.status === "completed"
                     ? "completed"
@@ -234,6 +240,8 @@ export default function IdeasPage() {
                 const actualCost = toNumberOrZero((idea as any)?.actualCost);
                 return (
                       <IdeaCard
+                        size={cardSize}
+                        showAdminControls
                         key={idea.id}
                         id={idea.id}
                         projectId={currentProject?.id}
@@ -244,6 +252,7 @@ export default function IdeasPage() {
                         imageUrls={idea.imageUrls || null}
                         status={status}
                         votes={safeVotes(idea.votes)}
+                        featuredItems={featuredItems.filter((item) => item.ideaId === idea.id)}
                         actualCost={actualCost > 0 ? actualCost : undefined}
                         startDate={
                           (idea as any).startDate
@@ -263,7 +272,7 @@ export default function IdeasPage() {
 
                 );
               })}
-            </div>
+            </IdeaCardCollection>
           ) : currentProject && (selectedRoom || selectedPhase) ? (
             <div className="text-center p-8">
               <p className="text-muted-foreground">

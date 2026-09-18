@@ -392,6 +392,15 @@ html { position: relative; }
 .photo-tile > small { font-size: 11px; color: hsl(var(--muted-foreground)); }
 .photo-placeholder { width: 100%; aspect-ratio: 3 / 4; background: hsl(var(--muted)); border-radius: 12px; display: grid; place-items: center; font-size: 12px; color: hsl(var(--muted-foreground)); }
 .public-address-grid { display: flex; flex-wrap: wrap; gap: 24px; }
+.project-card-grid { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.project-card-slot { flex: 1 1 calc(50% - 12px); min-width: min(100%, 22rem); container-type: inline-size; }
+.project-card-slot .project-card { width: 100%; max-width: none; }
+.project-inline-value { display: block; width: 100%; text-align: left; font: inherit; color: inherit; border-radius: 4px; }
+.project-inline-value.inline-choice { width: auto; }
+.idea-card-media { min-width: 0; }
+.project-inline-value:hover, .project-inline-value:focus-visible { outline: 1px dashed hsl(var(--ring)); outline-offset: 4px; }
+.project-editable-visual { position: relative; }
+.project-image-edit { position: absolute; bottom: 16px; left: 16px; right: 16px; width: fit-content; max-width: calc(100% - 32px); padding: 8px 12px; border-radius: 6px; background: hsl(var(--background) / .95); }
 .public-address-card { flex: 1 1 100%; min-width: 0; overflow: hidden; border-radius: 12px; }
 .public-address-visual { display: block; aspect-ratio: 16 / 10; background: hsl(var(--muted)); overflow: hidden; }
 .public-address-visual img { width: 100%; height: 100%; object-fit: cover; }
@@ -427,8 +436,24 @@ html { position: relative; }
 .showcase-phase-milestone p:last-child { color: hsl(var(--muted-foreground)); line-height: 1.6; }
 @media (min-width: 640px) {
   .showcase-timeline-card { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
-  .showcase-timeline-card > [class*="aspect-"] { grid-row: 1 / span 3; aspect-ratio: auto !important; min-height: 15rem; }
-  .showcase-timeline-card > div:nth-child(2), .showcase-timeline-card > div:nth-child(3) { grid-column: 2; }
+  .showcase-timeline-card > .idea-card-media { grid-row: 1 / span 3; display: flex; flex-direction: column; }
+  .showcase-timeline-card > .idea-card-media > [class*="aspect-"] { flex: 1; aspect-ratio: auto !important; min-height: 15rem; }
+  .showcase-timeline-card > .idea-card-header, .showcase-timeline-card > .idea-card-content, .showcase-timeline-card > .idea-card-footer { grid-column: 2; }
+}
+.idea-card-half { display: block; }
+.idea-card-half > .idea-card-media > [class*="aspect-"] { aspect-ratio: 16 / 9 !important; min-height: 0; }
+/* Each slot grows to fill the row, wrapping before its contents become cramped. */
+.idea-card-grid { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; }
+.idea-card-slot { flex: 1 1 calc(50% - .5rem); min-width: min(100%, 20rem); container-type: inline-size; }
+.idea-card-slot > * { width: 100%; min-width: 0; }
+.idea-card-auto { display: block; }
+.idea-card-auto > .idea-card-media { display: block; }
+.idea-card-auto > .idea-card-media > [class*="aspect-"] { aspect-ratio: 16 / 9 !important; min-height: 0; }
+@container (min-width: 40rem) {
+  .idea-card-auto { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  .idea-card-auto > .idea-card-media { grid-row: 1 / span 3; display: flex; flex-direction: column; }
+  .idea-card-auto > .idea-card-media > [class*="aspect-"] { flex: 1; aspect-ratio: auto !important; min-height: 15rem; }
+  .idea-card-auto > .idea-card-header, .idea-card-auto > .idea-card-content, .idea-card-auto > .idea-card-footer { grid-column: 2; }
 }
 @media (min-width: 768px) {
   .showcase-timeline-group { grid-template-columns: 5.5rem minmax(0, 1fr); column-gap: 2rem; row-gap: 0; }
@@ -442,13 +467,12 @@ html { position: relative; }
 .public-address-title { font-family: var(--font-serif); font-size: clamp(26px, 3vw, 40px); line-height: 1.15; font-weight: 400; overflow-wrap: anywhere; }
 .public-address-story p { overflow-wrap: anywhere; }
 .public-address-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; color: hsl(var(--muted-foreground)); }
-.public-address-card button, .public-address-card a.inline-flex { min-height: 44px; }
+.public-address-card button:not(.project-inline-value):not([role="switch"]), .public-address-card a.inline-flex { min-height: 44px; }
 .public-address-card a:focus-visible { outline: 3px solid hsl(var(--ring)); outline-offset: -3px; }
-@media (min-width: 900px) {
-  .public-address-card { flex-basis: calc(50% - 12px); max-width: calc(50% - 12px); }
-  .public-address-card:only-child { max-width: 100%; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
-  .public-address-card:only-child .public-address-visual { aspect-ratio: auto; min-height: 480px; }
-  .public-address-card:only-child .public-address-story { justify-content: center; padding: 24px; }
+@container (min-width: 44rem) {
+  .project-card { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  .project-card .public-address-visual { aspect-ratio: auto; min-height: 480px; }
+  .project-card .public-address-story { justify-content: center; padding: 24px; }
 }
 .public-footer { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(130px, 1fr)); gap: 40px; padding: 56px max(16px, calc((100vw - 1180px) / 2)); border-top: 1px solid hsl(var(--border)); background: hsl(var(--muted) / .35); }
 .public-footer h2 { max-width: 320px; margin: 8px 0 12px; font-family: var(--font-serif); font-size: 30px; font-weight: 400; letter-spacing: -.03em; }
@@ -561,7 +585,7 @@ html { position: relative; }
 @media (min-width: 640px) { .journal-page { padding: 36px 28px; gap: 40px; } .photo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; } .comparison-pickers { grid-template-columns: repeat(2, minmax(0, 1fr)); } .journal-feature { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } .journal-cover { aspect-ratio: auto; min-height: 360px; } }
 @media (min-width: 1024px) { .workspace-shell { --workspace-rail-width: 220px; display: grid; grid-template-columns: 220px minmax(0, 1fr); transition: grid-template-columns .2s ease; } .workspace-shell.workspace-rail-collapsed { --workspace-rail-width: 72px; grid-template-columns: 72px minmax(0, 1fr); } .workspace-rail { position: sticky; top: 0; height: 100dvh; overflow-y: auto; display: flex; flex-direction: column; gap: 24px; padding: 28px 16px; border-right: 1px solid hsl(var(--border)); } .workspace-rail-toggle { position: absolute; top: 14px; right: 12px; } .workspace-rail-collapsed .workspace-rail { padding-inline: 12px; align-items: center; } .workspace-rail nav { flex: 1; width: 100%; } .workspace-brand { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 23px; font-family: var(--font-serif); padding: 0 12px; } .workspace-brand > span { width: 100%; font-family: var(--font-sans); font-size: 8px; letter-spacing: .16em; color: hsl(var(--muted-foreground)); } .workspace-rail-collapsed .workspace-brand { justify-content: center; padding-inline: 0; font-size: 0; } .workspace-rail-collapsed .workspace-brand > span, .workspace-rail-collapsed .workspace-link span, .workspace-rail-collapsed .nav-caption, .workspace-rail-collapsed .workspace-rail > button span { display: none; } .workspace-rail-collapsed .workspace-link { justify-content: center; padding-inline: 8px; } .workspace-rail-toggle { flex-shrink: 0; align-self: flex-end; } .workspace-rail-collapsed .workspace-rail-toggle { align-self: center; } .workspace-bottom { display: none; } .workspace-content { padding-bottom: 40px; } .workspace-header { padding-inline: 28px; } .photo-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 639px) { .workspace-header-selectors { gap: 4px; } .workspace-header-selectors [role=combobox] { width: min(32vw, 150px); } }
-@media (pointer: coarse) { button, [role=combobox] { min-height: 44px; } button[aria-haspopup] { min-width: 44px; } }
+@media (pointer: coarse) { button:not([role="switch"]):not(.project-inline-value), [role=combobox] { min-height: 44px; } button[aria-haspopup] { min-width: 44px; } }
 
 /* Keep the desktop rail controls together so collapsing never creates a dead zone above the nav. */
 @media (min-width: 1024px) {

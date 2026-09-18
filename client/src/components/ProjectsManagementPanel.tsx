@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ProjectCard } from "./ProjectCard";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -16,7 +17,7 @@ interface ProjectsManagementPanelProps {
 
 export function ProjectsManagementPanel({ addressId }: ProjectsManagementPanelProps) {
   const { toast } = useToast();
-  const { setDefaultProject } = useProject();
+  const { setDefaultProject, setCurrentProjectId } = useProject();
   const [settingDefaultId, setSettingDefaultId] = useState<string | null>(null);
 
   const { data: projects, isLoading } = useQuery<Project[]>({
@@ -90,56 +91,20 @@ export function ProjectsManagementPanel({ addressId }: ProjectsManagementPanelPr
         </p>
       </div>
 
-      <div className="space-y-4">
-        {projects.map((project) => (
-          <div
-            key={project.id}
-            className="flex items-start gap-4 p-4 rounded-lg border bg-card"
-            data-testid={`project-item-${project.id}`}
-          >
-            <div className="flex-1 min-w-0">
-              <h4 className="font-medium truncate" data-testid={`project-name-${project.id}`}>
-                {project.name}
-              </h4>
-              {project.description && (
-                <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
-                  {project.description}
-                </p>
-              )}
-              {project.isDefault && (
-                <Badge variant="secondary" className="mt-2">
-                  Default
-                </Badge>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <Button
-                size="icon"
-                variant="ghost"
-                onClick={() => handleSetDefault(project.id)}
-                disabled={project.isDefault || settingDefaultId === project.id}
-                data-testid={`button-set-default-project-${project.id}`}
-              >
-                <Star
-                  className="h-4 w-4"
-                  fill={project.isDefault ? "currentColor" : "transparent"}
-                />
+      <div className="project-card-grid">
+        {projects.map(project => (
+          <ProjectCard key={project.id} project={{ ...project, imageUrl: project.featuredImageUrl }}
+            href="/public-preview" onExplore={() => setCurrentProjectId(project.id)}
+            testId={`project-item-${project.id}`} showAdminControls
+            adminControls={<div className="flex flex-wrap items-center gap-2">
+              {project.isDefault && <Badge variant="secondary">Default</Badge>}
+              <Button size="icon" variant="ghost" aria-label={`Set ${project.name} as default`} onClick={() => handleSetDefault(project.id)} disabled={project.isDefault || settingDefaultId === project.id} data-testid={`button-set-default-project-${project.id}`}>
+                <Star className="size-4" fill={project.isDefault ? "currentColor" : "transparent"} />
               </Button>
-              <Label
-                htmlFor={`public-toggle-${project.id}`}
-                className="text-sm text-muted-foreground cursor-pointer"
-              >
-                {project.isPublic ? "Public" : "Private"}
-              </Label>
-              <Switch
-                id={`public-toggle-${project.id}`}
-                checked={project.isPublic}
-                onCheckedChange={() => handleTogglePublic(project.id, project.isPublic)}
-                data-testid={`toggle-public-${project.id}`}
-              />
-            </div>
-          </div>
+              <Label htmlFor={`public-toggle-${project.id}`}>{project.isPublic ? "Public" : "Private"}</Label>
+              <Switch id={`public-toggle-${project.id}`} checked={project.isPublic} onCheckedChange={() => handleTogglePublic(project.id, project.isPublic)} data-testid={`toggle-public-${project.id}`} />
+            </div>}
+          />
         ))}
       </div>
     </div>

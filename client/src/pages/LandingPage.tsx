@@ -4,6 +4,7 @@ import { ShowcaseBudget } from "@/components/ShowcaseBudget";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { IdeaCardCollection } from "@/components/IdeaCardCollection";
 import { IdeaCard } from "@/components/IdeaCard";
 import { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -563,13 +564,13 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
             <h2 className="text-3xl font-bold mb-2">{editorOverrides?.ideasTitle ?? publicProject?.showcaseCopy?.ideasTitle ?? "Renovation Ideas"}</h2>
             <p className="text-muted-foreground">{editorOverrides?.ideasDescription ?? publicProject?.showcaseCopy?.ideasDescription ?? "Ideas to explore as the renovation takes shape"}</p>
           </div>
-          <div className="flex flex-col items-center gap-6">
-            {plannedIdeas.map((idea) => {
+          <IdeaCardCollection>
+            {(cardSize) => plannedIdeas.map((idea) => {
               const visibility = getEffectiveVisibility(idea.id, "idea");
               const actualCost = toNumberOrZero((idea as any)?.actualCost);
-              return <div className="w-full max-w-5xl" key={idea.id}><IdeaCard id={idea.id} title={idea.title} description={idea.description || ""} imageUrls={idea.imageUrls || null} status={ideaStatus(idea) as any} votes={safeVotes(idea.votes)} actualCost={actualCost > 0 ? actualCost : undefined} showPrice={visibility.showPrice} featuredItems={featuredItems.filter((item) => item.ideaId === idea.id)} rooms={ensureArray<string>((idea as any).rooms)} onRoomClick={toggleRoom} className="showcase-timeline-card" /></div>;
+              return <div className="w-full max-w-5xl" key={idea.id}><IdeaCard size={cardSize} showAdminControls={!!showPrivateContent} projectId={projectId} taskId={idea.taskId} isPublic={idea.isPublic} verified={idea.verified} id={idea.id} title={idea.title} description={idea.description || ""} imageUrls={idea.imageUrls || null} status={ideaStatus(idea) as any} votes={safeVotes(idea.votes)} actualCost={actualCost > 0 ? actualCost : undefined} showPrice={visibility.showPrice} featuredItems={featuredItems.filter((item) => item.ideaId === idea.id)} rooms={ensureArray<string>((idea as any).rooms)} onRoomClick={toggleRoom} className="showcase-timeline-card" /></div>;
             })}
-          </div>
+          </IdeaCardCollection>
         </section>
       )}
 
@@ -710,14 +711,14 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
                     <span className="mt-2 inline-flex text-sm font-medium text-primary">View {taskIdeas.length} {taskIdeas.length === 1 ? "idea" : "ideas"}</span>
                   </button>
                 </DialogTrigger>
-                <DialogContent className="max-w-3xl" data-testid={`dialog-timeline-task-${task.id}`}>
+                <DialogContent className="max-w-5xl" data-testid={`dialog-timeline-task-${task.id}`}>
                   <DialogHeader>
                     <DialogTitle>{task.name}</DialogTitle>
                     <DialogDescription>Ideas assigned to this task that are currently visible in the showcase.</DialogDescription>
                   </DialogHeader>
-                  {taskIdeas.length > 0 ? <div className="grid max-h-[60vh] gap-4 overflow-y-auto sm:grid-cols-2">
-                    {taskIdeas.map((idea) => <IdeaCard key={idea.id} id={idea.id} title={idea.title} description={idea.description || ""} imageUrls={idea.imageUrls || null} status={ideaStatus(idea) as any} votes={safeVotes(idea.votes)} actualCost={toNumberOrZero(idea.actualCost) || undefined} rooms={ensureArray<string>((idea as any).rooms)} showPrice={getEffectiveVisibility(idea.id, "idea").showPrice} featuredItems={featuredItems.filter((item) => item.ideaId === idea.id)} />)}
-                  </div> : <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">No public ideas are assigned to this task.</p>}
+                  {taskIdeas.length > 0 ? <div className="max-h-[60vh] overflow-y-auto"><IdeaCardCollection>
+                    {(cardSize) => taskIdeas.map((idea) => <IdeaCard size={cardSize} showAdminControls={!!showPrivateContent} projectId={projectId} taskId={idea.taskId} isPublic={idea.isPublic} verified={idea.verified} key={idea.id} id={idea.id} title={idea.title} description={idea.description || ""} imageUrls={idea.imageUrls || null} status={ideaStatus(idea) as any} votes={safeVotes(idea.votes)} actualCost={toNumberOrZero(idea.actualCost) || undefined} rooms={ensureArray<string>((idea as any).rooms)} showPrice={getEffectiveVisibility(idea.id, "idea").showPrice} featuredItems={featuredItems.filter((item) => item.ideaId === idea.id)} />)}
+                  </IdeaCardCollection></div> : <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">No public ideas are assigned to this task.</p>}
                 </DialogContent>
               </Dialog>,
             };

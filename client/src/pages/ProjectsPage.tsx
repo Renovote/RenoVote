@@ -2,10 +2,10 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { useAddress } from "@/contexts/AddressContext";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ProjectCard } from "@/components/ProjectCard";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Edit2, Trash2, Eye, EyeOff, Star } from "lucide-react";
+import { Plus, Trash2, Eye, EyeOff, Star } from "lucide-react";
 import type { Project } from "@contracts/models";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import {
@@ -25,16 +25,25 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useProject } from "@/contexts/ProjectContext";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
-import { resolveAssetUrl } from "@/lib/assetUrls";
 import { Field, FieldGroup, FieldLabel, FieldDescription } from "@/components/ui/field";
+
+function ProjectCounts({ projectId }: { projectId: string }) {
+  const phases = useQuery<unknown[]>({ queryKey: ["/api/projects", projectId, "phases"] });
+  const tasks = useQuery<unknown[]>({ queryKey: ["/api/projects", projectId, "tasks"] });
+  const ideas = useQuery<unknown[]>({ queryKey: ["/api/projects", projectId, "ideas"] });
+  return <dl className="public-address-highlights" aria-label="Project counts">
+    {[{ label: "Phases", query: phases }, { label: "Tasks", query: tasks }, { label: "Ideas", query: ideas }].map(({ label, query }) => (
+      <div key={label}><dt>{label}</dt><dd>{query.data?.length ?? "—"}</dd></div>
+    ))}
+  </dl>;
+}
 
 export default function ProjectsPage() {
   const { user } = useAuth();
   const { currentAddressId } = useAddress();
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingProject, setEditingProject] = useState<Project | null>(null);
-  const { setDefaultProject } = useProject();
+  const { setDefaultProject, setCurrentProjectId } = useProject();
   const checklist = PAGE_CHECKLISTS.ProjectsPage;
 
   // Fetch projects for the selected address
@@ -78,21 +87,13 @@ export default function ProjectsPage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: async (data: { id: string; name: string; description: string; featuredImageUrl: string | null; startingImageUrl: string | null; isPublic: boolean; isDefault: boolean }) => {
-      const response = await apiRequest("PATCH", `/api/projects/${data.id}`, {
-        name: data.name,
-        description: data.description,
-        featuredImageUrl: data.featuredImageUrl,
-        startingImageUrl: data.startingImageUrl,
-        isPublic: data.isPublic,
-        isDefault: data.isDefault,
-      });
+    mutationFn: async ({ id, ...changes }: { id: string; name?: string; description?: string; featuredImageUrl?: string | null; startingImageUrl?: string | null; isPublic?: boolean; isDefault?: boolean }) => {
+      const response = await apiRequest("PATCH", `/api/projects/${id}`, changes);
       return response.json() as Promise<Project>;
     },
     onSuccess: async (project) => {
       await queryClient.invalidateQueries({ queryKey: projectsQueryKey });
       setDialogOpen(false);
-      setEditingProject(null);
       if (project.isDefault) {
         await setDefaultProject(project.id);
       }
@@ -142,16 +143,7 @@ export default function ProjectsPage() {
       isDefault: formData.get("isDefault") === "on",
     };
 
-    if (editingProject) {
-      updateMutation.mutate({ id: editingProject.id, ...data });
-    } else {
-      createMutation.mutate(data);
-    }
-  };
-
-  const handleEdit = (project: Project) => {
-    setEditingProject(project);
-    setDialogOpen(true);
+    createMutation.mutate(data);
   };
 
   const handleDelete = (projectId: string) => {
@@ -200,7 +192,6 @@ export default function ProjectsPage() {
         </div>
         <Dialog open={dialogOpen} onOpenChange={(open) => {
           setDialogOpen(open);
-          if (!open) setEditingProject(null);
         }}>
           <DialogTrigger asChild>
             <Button data-testid="button-add-project">
@@ -210,10 +201,8 @@ export default function ProjectsPage() {
           </DialogTrigger>
           <DialogContent className="max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>{editingProject ? "Edit Project" : "Create New Project"}</DialogTitle>
-              <DialogDescription>
-                {editingProject ? "Update project details below." : "Add a new renovation project to this address."}
-              </DialogDescription>
+              <DialogTitle>Create New Project</DialogTitle>
+              <DialogDescription>Add a new renovation project to this address.</DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
@@ -222,7 +211,7 @@ export default function ProjectsPage() {
                   id="name"
                   name="name"
                   placeholder="e.g., Kitchen Remodel 2025"
-                  defaultValue={editingProject?.name}
+                  defaultValue=""
                   required
                   data-testid="input-project-name"
                 />
@@ -233,7 +222,7 @@ export default function ProjectsPage() {
                   id="description"
                   name="description"
                   placeholder="Describe this renovation project..."
-                  defaultValue={editingProject?.description || ""}
+                  defaultValue=""
                   rows={4}
                   data-testid="input-project-description"
                 />
@@ -245,13 +234,13 @@ export default function ProjectsPage() {
                     id="featuredImageUrl"
                     name="featuredImageUrl"
                     placeholder="https://example.com/project.jpg"
-                    defaultValue={editingProject?.featuredImageUrl ?? ""}
+                    defaultValue=""
                   />
                   <FieldDescription>Shown on project cards. Publish the project to update its public image.</FieldDescription>
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="startingImageUrl">Starting photo URL</FieldLabel>
-                  <Input id="startingImageUrl" name="startingImageUrl" defaultValue={editingProject?.startingImageUrl ?? ""} placeholder="https://example.com/project-start.jpg" />
+                  <Input id="startingImageUrl" name="startingImageUrl" placeholder="https://example.com/project-start.jpg" />
                   <FieldDescription>The original room before work began. Shown before task results in the published gallery.</FieldDescription>
                 </Field>
               </FieldGroup>
@@ -259,7 +248,7 @@ export default function ProjectsPage() {
                 <Switch
                   id="isPublic"
                   name="isPublic"
-                  defaultChecked={editingProject?.isPublic ?? false}
+                  defaultChecked={false}
                   data-testid="switch-project-public"
                 />
                 <Label htmlFor="isPublic">Make this project publicly visible</Label>
@@ -268,7 +257,7 @@ export default function ProjectsPage() {
                 <Switch
                   id="isDefault"
                   name="isDefault"
-                  defaultChecked={editingProject?.isDefault ?? false}
+                  defaultChecked={false}
                   data-testid="switch-project-default"
                 />
                 <Label htmlFor="isDefault">Set as default for this address</Label>
@@ -279,7 +268,6 @@ export default function ProjectsPage() {
                   variant="outline"
                   onClick={() => {
                     setDialogOpen(false);
-                    setEditingProject(null);
                   }}
                   data-testid="button-cancel-project"
                 >
@@ -290,7 +278,7 @@ export default function ProjectsPage() {
                   disabled={createMutation.isPending || updateMutation.isPending}
                   data-testid="button-submit-project"
                 >
-                  {editingProject ? "Update Project" : "Create Project"}
+                  Create Project
                 </Button>
               </div>
             </form>
@@ -305,70 +293,27 @@ export default function ProjectsPage() {
           ))}
         </div>
       ) : projects && projects.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {projects.map((project) => (
-            <Card key={project.id} className="overflow-hidden" data-testid={`card-project-${project.id}`}>
-              {project.featuredImageUrl && (
-                <img
-                  src={resolveAssetUrl(project.featuredImageUrl)}
-                  alt={project.name}
-                  className="aspect-video w-full object-cover"
-                  loading="lazy"
-                />
-              )}
-              <CardHeader>
-                <div className="flex items-start justify-between">
-                  <div className="space-y-1">
-                    <CardTitle className="text-xl">{project.name}</CardTitle>
-                    {project.isDefault && <Badge variant="secondary">Default</Badge>}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => handleSetDefault(project.id)}
-                      disabled={project.isDefault}
-                      data-testid={`button-set-default-${project.id}`}
-                    >
-                      <Star
-                        className="h-4 w-4"
-                        fill={project.isDefault ? "currentColor" : "transparent"}
-                      />
-                    </Button>
-                    {project.isPublic ? (
-                      <Eye className="h-4 w-4 text-muted-foreground" data-testid={`icon-public-${project.id}`} />
-                    ) : (
-                      <EyeOff className="h-4 w-4 text-muted-foreground" data-testid={`icon-private-${project.id}`} />
-                    )}
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-muted-foreground mb-4">
-                  {project.description || "No description"}
-                </p>
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleEdit(project)}
-                    data-testid={`button-edit-project-${project.id}`}
-                  >
-                    <Edit2 className="h-3 w-3 mr-1" />
-                    Edit
+        <div className="project-card-grid" data-testid="project-card-grid">
+          {projects.map(project => (
+            <ProjectCard key={project.id}
+              project={{ ...project, imageUrl: project.featuredImageUrl }}
+              href="/public-preview"
+              onExplore={() => setCurrentProjectId(project.id)}
+              showAdminControls
+              cornerActions={<Button variant="outline" size="icon" aria-label={`Delete ${project.name}`} disabled={deleteMutation.isPending} onClick={() => handleDelete(project.id)} data-testid={`button-delete-project-${project.id}`}><Trash2 className="size-4" /></Button>}
+              onUpdate={changes => updateMutation.mutateAsync({ id: project.id, ...changes })}
+              adminControls={<>
+                <div className="flex flex-wrap items-center gap-2">
+                  {project.isDefault && <Badge variant="secondary">Default</Badge>}
+                  <Button size="icon" variant="ghost" aria-label={`Set ${project.name} as default`} onClick={() => handleSetDefault(project.id)} disabled={project.isDefault} data-testid={`button-set-default-${project.id}`}>
+                    <Star className="size-4" fill={project.isDefault ? "currentColor" : "transparent"} />
                   </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleDelete(project.id)}
-                    data-testid={`button-delete-project-${project.id}`}
-                  >
-                    <Trash2 className="h-3 w-3 mr-1" />
-                    Delete
-                  </Button>
+                  {project.isPublic ? <Eye className="size-4 text-muted-foreground" data-testid={`icon-public-${project.id}`} /> : <EyeOff className="size-4 text-muted-foreground" data-testid={`icon-private-${project.id}`} />}
+                  <Label htmlFor={`project-public-${project.id}`}>{project.isPublic ? "Public" : "Private"}</Label>
+                  <Switch id={`project-public-${project.id}`} checked={project.isPublic} disabled={updateMutation.isPending} onCheckedChange={isPublic => updateMutation.mutate({ id: project.id, isPublic })} />
                 </div>
-              </CardContent>
-            </Card>
+              </>}
+            ><ProjectCounts projectId={project.id} /></ProjectCard>
           ))}
         </div>
       ) : (

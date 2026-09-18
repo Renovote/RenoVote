@@ -13,6 +13,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, Upload, DollarSign, Calendar, Image as ImageIcon, X, Edit, Settings, Trash2 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { IdeaCardCollection } from "@/components/IdeaCardCollection";
+import { IdeaCard } from "@/components/IdeaCard";
+import type { Status } from "@/components/StatusBadge";
+import { safeVotes, toNumberOrZero } from "@/lib/utils";
 import { ProductPriceEditor } from "@/components/ProductPriceEditor";
 import type { FeaturedItem } from "@contracts/models";
 import { resolveAssetUrl } from "@/lib/assetUrls";
@@ -22,6 +26,10 @@ import type { Phase, Task, TaskCost, Idea, TaskPhoto, TaskVisibilityOverride } f
 import { ItemVisibilitySettings } from "@/components/ItemVisibilitySettings";
 import type { FloorplanSummary } from "@/types/floorplan";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";
+import { InlineProjectField } from "@/components/InlineProjectField";
+import { Switch } from "@/components/ui/switch";
+import { InlineStatus } from "@/components/InlineStatus";
+import { TaskMedia } from "@/components/TaskMedia";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
@@ -76,8 +84,8 @@ export default function TasksPage() {
     enabled: !!currentProject,
   });
 
-  const { data: verifiedIdeas } = useQuery<Idea[]>({
-    queryKey: ["/api/projects", currentProject?.id, "verified-ideas"],
+  const { data: projectIdeas } = useQuery<Idea[]>({
+    queryKey: ["/api/projects", currentProject?.id, "ideas"],
     enabled: !!currentProject,
   });
 
@@ -113,7 +121,6 @@ export default function TasksPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "tasks"] });
       queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "ideas"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "verified-ideas"] });
       setAddTaskDialogOpen(false);
       resetTaskForm();
       toast({ title: "Task created successfully" });
@@ -341,14 +348,12 @@ export default function TasksPage() {
           />
         </div>
       ) : hasTasks ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="project-card-grid" data-testid="task-card-grid">
           {taskList.map((task) => (
             <TaskCard 
               key={task.id} 
               task={task} 
-              onEdit={handleEditTask}
               onViewIdeas={(t) => { setSelectedTask(t); setTaskIdeasDialogOpen(true); }}
-              onManagePhotos={(t) => { setSelectedTask(t); setTaskPhotosDialogOpen(true); }}
             />
           ))}
         </div>
@@ -499,14 +504,14 @@ export default function TasksPage() {
                 </div>
               )}
               
-              {!editingTask && verifiedIdeas && verifiedIdeas.length > 0 && (
+              {!editingTask && projectIdeas && projectIdeas.length > 0 && (
                 <div>
-                  <Label>Add Verified Ideas</Label>
+                  <Label>Add Ideas</Label>
                   <p className="text-sm text-muted-foreground mb-2">
                     Select ideas to include in this task
                   </p>
                   <div className="space-y-2 max-h-48 overflow-y-auto border rounded-lg p-3">
-                    {verifiedIdeas.map((idea) => (
+                    {projectIdeas.map((idea) => (
                       <div
                         key={idea.id}
                         className="flex items-start space-x-2 p-2 rounded hover-elevate"
@@ -669,24 +674,27 @@ function TaskPhotosDialog({ open, onOpenChange, task }: { open: boolean; onOpenC
 
 function TaskIdeasDialog({ open, onOpenChange, task }: { open: boolean; onOpenChange: (open: boolean) => void; task: Task | null }) {
   const { toast } = useToast();
-  const [editingIdea, setEditingIdea] = useState<string | null>(null);
-  const [actualCost, setActualCost] = useState("");
-  const [ideaStatus, setIdeaStatus] = useState("");
   const [showAddIdeas, setShowAddIdeas] = useState(false);
   const [selectedNewIdeaIds, setSelectedNewIdeaIds] = useState<string[]>([]);
 
-  const { data: ideas } = useQuery<Idea[]>({
-    queryKey: ["/api/tasks", task?.id, "ideas"],
-    enabled: !!task,
+  const { data: projectIdeas } = useQuery<(Idea & { votes: number })[]>({
+    queryKey: ["/api/projects", task?.projectId, "ideas"],
+    enabled: !!task && open,
+  });
+  const ideas = projectIdeas?.filter((idea) => idea.taskId === task?.id);
+
+  const { data: featuredItems = [] } = useQuery<FeaturedItem[]>({
+    queryKey: ["/api/projects", task?.projectId, "featured-items"],
+    enabled: !!task && open,
   });
 
-  const { data: verifiedIdeas } = useQuery<Idea[]>({
-    queryKey: ["/api/projects", task?.projectId, "verified-ideas"],
+  const { data: projectIdeas } = useQuery<Idea[]>({
+    queryKey: ["/api/projects", task?.projectId, "ideas"],
     enabled: !!task && showAddIdeas,
   });
 
-  const availableIdeas = verifiedIdeas?.filter(
-    (verifiedIdea) => !ideas?.some((idea) => idea.id === verifiedIdea.id)
+  const availableIdeas = projectIdeas?.filter(
+    (projectIdea) => !ideas?.some((idea) => idea.id === projectIdea.id)
   );
 
   const updateIdeaMutation = useMutation({
@@ -696,29 +704,12 @@ function TaskIdeasDialog({ open, onOpenChange, task }: { open: boolean; onOpenCh
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/tasks", task?.id, "ideas"] });
       queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/projects", task?.projectId, "verified-ideas"] });
-      setEditingIdea(null);
-      setActualCost("");
-      setIdeaStatus("");
       toast({ title: "Idea updated successfully" });
     },
     onError: () => {
       toast({ title: "Failed to update idea", variant: "destructive" });
     },
   });
-
-  const startEditing = (idea: Idea) => {
-    setEditingIdea(idea.id);
-    setActualCost(idea.actualCost || "");
-    setIdeaStatus(idea.status);
-  };
-
-  const handleSave = (ideaId: string) => {
-    const data: any = {};
-    if (ideaStatus) data.status = ideaStatus;
-    if (actualCost) data.actualCost = actualCost;
-    updateIdeaMutation.mutate({ ideaId, data });
-  };
 
   const handleRemoveIdea = (ideaId: string) => {
     updateIdeaMutation.mutate({ ideaId, data: { taskId: null } });
@@ -733,7 +724,7 @@ function TaskIdeasDialog({ open, onOpenChange, task }: { open: boolean; onOpenCh
       )
     ).then(() => {
       queryClient.invalidateQueries({ queryKey: ["/api/tasks", task?.id, "ideas"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/projects", task?.projectId, "verified-ideas"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", task?.projectId, "ideas"] });
       setSelectedNewIdeaIds([]);
       setShowAddIdeas(false);
       toast({ title: "Ideas added to task" });
@@ -750,7 +741,7 @@ function TaskIdeasDialog({ open, onOpenChange, task }: { open: boolean; onOpenCh
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto" data-testid="dialog-task-ideas">
+      <DialogContent className="max-w-5xl max-h-[80vh] overflow-y-auto" data-testid="dialog-task-ideas">
         <DialogHeader>
           <DialogTitle>Manage Ideas for {task?.name}</DialogTitle>
           <DialogDescription>Add, remove, and update ideas associated with this task</DialogDescription>
@@ -771,113 +762,37 @@ function TaskIdeasDialog({ open, onOpenChange, task }: { open: boolean; onOpenCh
             </div>
 
             {ideas && ideas.length > 0 ? (
-              <div className="space-y-4">
-                {ideas.map((idea) => (
-                  <Card key={idea.id} data-testid={`card-idea-${idea.id}`}>
-                    <CardHeader>
-                      <div className="flex items-start justify-between gap-2">
-                        <CardTitle className="text-base">{idea.title}</CardTitle>
-                        <div className="flex gap-2">
-                          <Badge variant={idea.status === "completed" ? "default" : "secondary"}>
-                            {idea.status}
-                          </Badge>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => handleRemoveIdea(idea.id)}
-                            data-testid={`button-remove-idea-${idea.id}`}
-                          >
-                            <X className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </div>
-                      {idea.description && (
-                        <CardDescription>{idea.description}</CardDescription>
-                      )}
-                    </CardHeader>
-                    <CardContent className="space-y-3">
-                      {idea.imageUrls && idea.imageUrls.length > 0 && (
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                          {idea.imageUrls.map((imageUrl, idx) => (
-                            <img 
-                              key={idx} 
-                              src={resolveAssetUrl(imageUrl)} 
-                              alt={`${idea.title} - Image ${idx + 1}`} 
-                              className="w-full h-32 object-cover rounded" 
-                            />
-                          ))}
-                        </div>
-                      )}
-                      <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
-                        <div>
-                          <span className="text-muted-foreground">Estimated: </span>
-                          <span className="font-medium">
-                            ${idea.estimatedCost ? Number(idea.estimatedCost).toFixed(2) : "0.00"}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-muted-foreground">Actual: </span>
-                          <span className="font-medium">
-                            ${idea.actualCost ? Number(idea.actualCost).toFixed(2) : "—"}
-                          </span>
-                        </div>
-                      </div>
-                      
-                      {editingIdea === idea.id ? (
-                        <div className="space-y-3 pt-2 border-t">
-                          <div>
-                            <Label htmlFor={`status-${idea.id}`}>Status</Label>
-                            <Select value={ideaStatus} onValueChange={setIdeaStatus}>
-                              <SelectTrigger data-testid={`select-idea-status-${idea.id}`}>
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="pending">Pending</SelectItem>
-                                <SelectItem value="in_progress">In Progress</SelectItem>
-                                <SelectItem value="completed">Completed</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div>
-                            <Label htmlFor={`actual-cost-${idea.id}`}>Estimated Cost ($)</Label>
-                            <Input
-                              id={`actual-cost-${idea.id}`}
-                              type="number"
-                              step="0.01"
-                              value={actualCost}
-                              onChange={(e) => setActualCost(e.target.value)}
-                              placeholder="0.00"
-                              data-testid={`input-actual-cost-${idea.id}`}
-                            />
-                          </div>
-                          <div className="flex gap-2">
-                            <Button size="sm" onClick={() => handleSave(idea.id)} data-testid={`button-save-idea-${idea.id}`}>
-                              Save
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => setEditingIdea(null)}
-                              data-testid={`button-cancel-edit-${idea.id}`}
-                            >
-                              Cancel
-                            </Button>
-                          </div>
-                        </div>
-                      ) : (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => startEditing(idea)}
-                          data-testid={`button-edit-idea-${idea.id}`}
-                        >
-                          Update Progress
-                        </Button>
-                      )}
-                    </CardContent>
-                  </Card>
+              <IdeaCardCollection>
+                {(cardSize) => ideas.map((idea) => (
+                  <div key={idea.id}>
+                    <IdeaCard
+                      size={cardSize}
+                      showAdminControls
+                      id={idea.id}
+                      projectId={task?.projectId}
+                      taskId={idea.taskId}
+                      title={idea.title}
+                      description={idea.description || ""}
+                      imageUrls={idea.imageUrls}
+                      status={idea.status as Status}
+                      votes={safeVotes(idea.votes)}
+                      actualCost={toNumberOrZero(idea.actualCost) || undefined}
+                      isPublic={idea.isPublic}
+                      verified={idea.verified}
+                      featuredItems={featuredItems.filter((item) => item.ideaId === idea.id)}
+                    />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={updateIdeaMutation.isPending}
+                      onClick={() => handleRemoveIdea(idea.id)}
+                      data-testid={`button-remove-idea-${idea.id}`}
+                    >
+                      Remove from task
+                    </Button>
+                  </div>
                 ))}
-              </div>
+              </IdeaCardCollection>
             ) : (
               <div className="text-center py-8 text-muted-foreground">
                 <p>No ideas associated with this task yet.</p>
@@ -938,7 +853,7 @@ function TaskIdeasDialog({ open, onOpenChange, task }: { open: boolean; onOpenCh
               </div>
             ) : (
               <div className="text-center py-8 text-muted-foreground">
-                <p>No verified ideas available to add.</p>
+                <p>No ideas available to add.</p>
               </div>
             )}
 
@@ -960,8 +875,41 @@ function TaskIdeasDialog({ open, onOpenChange, task }: { open: boolean; onOpenCh
   );
 }
 
-function TaskCard({ task, onEdit, onViewIdeas, onManagePhotos }: { task: Task; onEdit: (task: Task) => void; onViewIdeas: (task: Task) => void; onManagePhotos: (task: Task) => void }) {
+function TaskCard({ task, onViewIdeas }: { task: Task; onViewIdeas: (task: Task) => void }) {
   const [visibilityOpen, setVisibilityOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { toast } = useToast();
+  const { data: phases = [] } = useQuery<Phase[]>({ queryKey: ["/api/projects", task.projectId, "phases"], enabled: settingsOpen });
+  const { data: roomSummary } = useQuery<FloorplanSummary>({ queryKey: ["/api/projects", task.projectId, "floorplan-rooms"], enabled: settingsOpen });
+  const { data: assignedRooms = [], isLoading: loadingAssignments } = useQuery<{ id: string; roomId: string }[]>({ queryKey: ["/api/tasks", task.id, "rooms"], enabled: settingsOpen });
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: ["/api/projects", task.projectId, "tasks"] });
+    await queryClient.invalidateQueries({ queryKey: ["/api/tasks", task.id] });
+    await queryClient.invalidateQueries({ queryKey: ["/api/projects", task.projectId, "changes-summary"] });
+  };
+  const update = useMutation({
+    mutationFn: (changes: Record<string, unknown>) => apiRequest("PATCH", `/api/tasks/${task.id}`, changes),
+    onSuccess: refresh,
+    onError: () => toast({ title: "Could not save task", variant: "destructive" }),
+  });
+  const remove = useMutation({
+    mutationFn: () => apiRequest("DELETE", `/api/tasks/${task.id}`),
+    onSuccess: async () => {
+      await refresh();
+      await queryClient.invalidateQueries({ queryKey: ["/api/projects", task.projectId, "ideas"] });
+      await queryClient.invalidateQueries({ queryKey: ["/api/projects", task.projectId, "featured-items"] });
+    },
+    onError: () => toast({ title: "Could not delete task", variant: "destructive" }),
+  });
+  const roomUpdate = useMutation({
+    mutationFn: async ({ roomId, checked }: { roomId: string; checked: boolean }) => {
+      const assignment = assignedRooms.find(room => room.roomId === roomId);
+      if (checked) await apiRequest("POST", `/api/tasks/${task.id}/rooms`, { roomId });
+      else if (assignment) await apiRequest("DELETE", `/api/task-rooms/${assignment.id}`);
+    },
+    onSuccess: refresh,
+    onError: () => toast({ title: "Could not update task rooms", variant: "destructive" }),
+  });
   const { data: costs } = useQuery<TaskCost[]>({
     queryKey: ["/api/tasks", task.id, "costs"],
   });
@@ -977,20 +925,23 @@ function TaskCard({ task, onEdit, onViewIdeas, onManagePhotos }: { task: Task; o
   const totalCost = costs?.reduce((sum, cost) => sum + Number(cost.amount), 0) || 0;
 
   return (
-    <Card data-testid={`card-task-${task.id}`}>
-      {task.featuredPhotoUrl && <img src={resolveAssetUrl(task.featuredPhotoUrl)} alt="" className="aspect-[16/9] w-full rounded-t-xl object-cover" />}
+    <div className="project-card-slot"><Card className="public-address-card project-card relative" data-testid={`card-task-${task.id}`}>
+      <div className="absolute right-3 top-3 z-10"><Button variant="outline" size="icon" aria-label={`Delete ${task.name}`} disabled={remove.isPending} data-testid={`button-delete-task-${task.id}`} onClick={() => {
+        if (confirm("Delete this task and its assigned ideas, photos, and costs?")) remove.mutate();
+      }}><Trash2 className="size-4" /></Button></div>
+      <TaskMedia task={task} />
+      <div className="public-address-story">
       <CardHeader>
         <div className="flex items-start justify-between">
-          <CardTitle className="text-lg" data-testid={`text-task-name-${task.id}`}>{task.name}</CardTitle>
-          <Badge variant={task.status === "completed" ? "default" : "secondary"} data-testid={`badge-task-status-${task.id}`}>
-            {task.status}
-          </Badge>
+          <CardTitle className="public-address-title" data-testid={`text-task-name-${task.id}`}><InlineProjectField label="Task name" value={task.name} required onSave={name => update.mutateAsync({ name: name.trim() })}>{task.name}</InlineProjectField></CardTitle>
         </div>
-        {task.description && (
-          <CardDescription data-testid={`text-task-description-${task.id}`}>{task.description}</CardDescription>
-        )}
+        <CardDescription data-testid={`text-task-description-${task.id}`}><InlineProjectField label="Task description" value={task.description ?? ""} multiline onSave={description => update.mutateAsync({ description })}>{task.description || "Add a description"}</InlineProjectField></CardDescription>
       </CardHeader>
       <CardContent className="space-y-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <InlineStatus label="Task status" value={task.status} disabled={update.isPending} onChange={status => update.mutate({ status })} options={[{ value: "pending", label: "Pending" }, { value: "in_progress", label: "In Progress" }, { value: "completed", label: "Completed" }]} />
+          <Label htmlFor={`task-public-${task.id}`}><Badge variant={task.isPublic ? "default" : "secondary"}>{task.isPublic ? "Public" : "Private"}</Badge></Label><Switch id={`task-public-${task.id}`} checked={task.isPublic} disabled={update.isPending} onCheckedChange={isPublic => update.mutate({ isPublic })} />
+        </div>
         {(task.startDate || task.endDate) && (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Calendar className="h-4 w-4" />
@@ -1010,13 +961,25 @@ function TaskCard({ task, onEdit, onViewIdeas, onManagePhotos }: { task: Task; o
           <span className="font-semibold" data-testid={`text-task-total-${task.id}`}>${totalCost.toFixed(2)}</span>
           <span className="text-sm text-muted-foreground">({costs?.length || 0} costs)</span>
         </div>
+        <details onToggle={event => setSettingsOpen(event.currentTarget.open)}>
+          <summary className="cursor-pointer py-2 text-sm">More settings</summary>
+          {settingsOpen && <div className="flex flex-col gap-3 py-2">
+            <InlineStatus label="Task phase" value={task.phaseId} disabled={update.isPending} onChange={phaseId => update.mutate({ phaseId })} options={phases.map(phase => ({ value: phase.id, label: phase.name }))} />
+            <InlineProjectField label="Task start date" inputType="date" value={task.startDate ? new Date(task.startDate).toISOString().slice(0, 10) : ""} onSave={startDate => update.mutateAsync({ startDate: startDate || null })}>Start date · {task.startDate ? format(new Date(task.startDate), "MMM d, yyyy") : "Add"}</InlineProjectField>
+            <InlineProjectField label="Task end date" inputType="date" value={task.endDate ? new Date(task.endDate).toISOString().slice(0, 10) : ""} onSave={endDate => update.mutateAsync({ endDate: endDate || null })}>End date · {task.endDate ? format(new Date(task.endDate), "MMM d, yyyy") : "Add"}</InlineProjectField>
+            <InlineProjectField label="Task progress" inputType="number" value={String(task.progress ?? 0)} onSave={progress => {
+              const amount = Number(progress);
+              if (!Number.isInteger(amount) || amount < 0 || amount > 100) return Promise.reject(new Error("Enter a percentage between 0 and 100"));
+              return update.mutateAsync({ progress: amount });
+            }}>Progress · {task.progress ?? 0}%</InlineProjectField>
+            <label className="flex items-center gap-2"><Switch checked={task.isDiy ?? false} disabled={update.isPending} onCheckedChange={isDiy => update.mutate({ isDiy })} />DIY task</label>
+            {task.isDiy && <InlineProjectField label="DIY savings" inputType="number" value={String(task.diySavings ?? "0")} onSave={diySavings => update.mutateAsync({ diySavings })}>DIY savings · ${task.diySavings ?? "0"}</InlineProjectField>}
+            {roomSummary?.rooms.map(room => <label key={room.id} className="flex items-center gap-2 text-sm"><Checkbox checked={assignedRooms.some(assignment => assignment.roomId === room.id)} disabled={roomUpdate.isPending || loadingAssignments} onCheckedChange={checked => roomUpdate.mutate({ roomId: room.id, checked: checked === true })} />{room.name}</label>)}
+          </div>}
+        </details>
       </CardContent>
       <CardFooter className="flex gap-2 flex-wrap">
-        <Button size="sm" variant="outline" onClick={() => onEdit(task)} data-testid={`button-edit-task-${task.id}`}>
-          <Edit className="h-4 w-4 mr-2" />
-          Edit
-        </Button>
-        <Button size="sm" variant="outline" onClick={() => setVisibilityOpen(true)} data-testid={`button-task-visibility-${task.id}`}>
+        <Button size="sm" variant="outline" onClick={() => setVisibilityOpen(!visibilityOpen)} data-testid={`button-task-visibility-${task.id}`}>
           <Settings data-icon="inline-start" />
           Sharing
         </Button>
@@ -1024,13 +987,10 @@ function TaskCard({ task, onEdit, onViewIdeas, onManagePhotos }: { task: Task; o
           <ImageIcon className="h-4 w-4 mr-2" />
           View Ideas
         </Button>
-        <Button size="sm" variant="outline" onClick={() => onManagePhotos(task)} data-testid={`button-manage-photos-${task.id}`}>
-          <ImageIcon data-icon="inline-start" />
-          Photos
-        </Button>
 
       </CardFooter>
       <ItemVisibilitySettings
+        inline
         open={visibilityOpen}
         onClose={() => setVisibilityOpen(false)}
         type="task"
@@ -1038,6 +998,7 @@ function TaskCard({ task, onEdit, onViewIdeas, onManagePhotos }: { task: Task; o
         override={visibilityOverride ?? null}
         projectId={task.projectId}
       />
-    </Card>
+      </div>
+    </Card></div>
   );
 }

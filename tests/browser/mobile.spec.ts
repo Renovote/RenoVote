@@ -2,6 +2,91 @@ import { test, expect } from "@playwright/test";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
+test("project cards flex between compact pairs and the full public layout", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/projects?testMode=1");
+  const grid = page.getByTestId("project-card-grid");
+  const cards = grid.locator('[data-testid^="card-project-"]');
+  await expect(cards).toHaveCount(2);
+  const [list, first, second] = await Promise.all([grid.boundingBox(), cards.nth(0).boundingBox(), cards.nth(1).boundingBox()]);
+  expect(first!.width / list!.width).toBeLessThan(0.55);
+  expect(Math.abs(first!.y - second!.y)).toBeLessThan(2);
+  await expect(cards.first().getByRole("button", { name: "Change project name" })).toBeVisible();
+  const toggle = await cards.first().getByRole("switch").boundingBox();
+  expect(toggle!.width).toBe(44);
+  expect(toggle!.height).toBe(24);
+  await expect(cards.first().getByRole("button", { name: "Change featured image url" })).toHaveCount(1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(async () => (await cards.first().boundingBox())!.width / (await grid.boundingBox())!.width).toBeGreaterThan(0.95);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  // Exercise the same layout with a single remaining card, without changing fixture data.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await grid.locator(".project-card-slot").nth(1).evaluate(element => element.remove());
+  await expect.poll(async () => (await cards.first().boundingBox())!.width / (await grid.boundingBox())!.width).toBeGreaterThan(0.95);
+  await expect.poll(() => cards.first().evaluate(element => getComputedStyle(element).display)).toBe("grid");
+  await page.goto("/?testMode=1");
+  await expect(page.locator(".project-card").first()).toBeVisible();
+  await expect(page.locator('[aria-label="Project settings"]')).toHaveCount(0);
+});
+
+test("idea cards flex into halves, grow the last card, and wrap on narrow screens", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/ideas?testMode=1");
+  const grid = page.getByTestId("idea-card-grid");
+  const cards = grid.locator('[data-testid^="card-idea-"]');
+  await expect(cards).toHaveCount(3);
+  await expect(cards.first()).toBeVisible();
+  const list = (await grid.boundingBox())!;
+  const first = (await cards.nth(0).boundingBox())!;
+  const second = (await cards.nth(1).boundingBox())!;
+  const last = (await cards.nth(2).boundingBox())!;
+  expect(first.width / list.width).toBeLessThan(0.55);
+  expect(Math.abs(first.y - second.y)).toBeLessThan(2);
+  expect(last.width / list.width).toBeGreaterThan(0.95);
+  await expect(page.getByRole("group", { name: "Idea card size" })).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(async () => {
+    const [card, list] = await Promise.all([cards.first().boundingBox(), grid.boundingBox()]);
+    return card!.width / list!.width;
+  }).toBeGreaterThan(0.95);
+});
+
+test("task cards edit in place, keep sharing inline, and fit narrow screens", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/tasks?testMode=1");
+  const card = page.getByTestId("card-task-task-finishes");
+  await expect(card.getByTestId("text-task-ideas-task-finishes")).toBeVisible();
+  const [bounds, deleteBounds] = await Promise.all([card.boundingBox(), card.getByTestId("button-delete-task-task-finishes").boundingBox()]);
+  expect(deleteBounds!.y - bounds!.y).toBeLessThan(20);
+  expect(bounds!.x + bounds!.width - deleteBounds!.x - deleteBounds!.width).toBeLessThan(20);
+  await card.getByRole("button", { name: "Change task name" }).click();
+  await expect(card.getByLabel("Task name", { exact: true })).toHaveValue("Select Finish Materials");
+  await card.getByLabel("Task name", { exact: true }).press("Escape");
+  await expect(card.getByLabel("Task name", { exact: true })).toHaveCount(0);
+  await card.getByText("More settings", { exact: true }).click();
+  await expect(card.getByLabel("Task phase", { exact: true })).toBeVisible();
+  await card.getByTestId("button-task-visibility-task-finishes").click();
+  await expect(card.getByRole("region", { name: "Sharing settings" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.setViewportSize({ width: 320, height: 844 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test("public task ideas automatically flex while keeping editing hidden", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await page.goto("/showcase/proj-heritage-kitchen?testMode=1");
+  await page.getByTestId("button-timeline-task-task-finishes").click();
+  const dialog = page.getByTestId("dialog-timeline-task-task-finishes");
+  const grid = dialog.getByTestId("idea-card-grid");
+  await expect.poll(async () => {
+    const [card, list] = await Promise.all([
+      grid.locator('[data-testid^="card-idea-"]').first().boundingBox(), grid.boundingBox(),
+    ]);
+    return card!.width / list!.width;
+  }).toBeLessThan(0.55);
+  await expect(dialog.locator('[data-testid^="button-edit-idea-"]')).toHaveCount(0);
+});
+
 test.beforeEach(async ({ page }) => {
   // Isolated fixture data; these browser tests never mutate the development database.
   await page.addInitScript(() => {
@@ -114,9 +199,10 @@ test("private showcase, editing, navigation and direct idea votes work on mobile
   await page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("link", { name: "Ideas", exact: true }).click();
   await expect(page.getByTestId("button-vote-up").first()).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.getByTestId("button-vote-up").first().click();
-  await page.locator('[data-testid^="button-edit-idea-"]').first().click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.locator('[data-testid="button-vote-up"]:not(:disabled)').first().click();
+  await page.locator('[data-testid^="button-images-idea-"]').first().click();
+  await expect(page.locator('[data-testid^="idea-inline-settings-"]').first()).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 

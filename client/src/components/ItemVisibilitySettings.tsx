@@ -29,6 +29,7 @@ interface ItemVisibilitySettingsProps {
   item: Phase | Task | Idea;
   override: PhaseVisibilityOverride | TaskVisibilityOverride | IdeaVisibilityOverride | null;
   projectId?: string;
+  inline?: boolean;
 }
 
 export function ItemVisibilitySettings({
@@ -38,6 +39,7 @@ export function ItemVisibilitySettings({
   item,
   override,
   projectId,
+  inline = false,
 }: ItemVisibilitySettingsProps) {
   const { toast } = useToast();
   const [isPublic, setIsPublic] = useState(item.isPublic);
@@ -162,16 +164,14 @@ export function ItemVisibilitySettings({
 
   const title = type === "idea" ? (item as Idea).title : (item as Phase | Task).name;
 
-  return (
-    <Sheet open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <SheetContent className="w-[min(24rem,100vw)]">
-        <SheetHeader>
+  const content = <>
+        {inline ? <h3 className="font-semibold">Sharing settings</h3> : <SheetHeader>
           <SheetTitle>Edit Visibility</SheetTitle>
           <SheetDescription>{title}</SheetDescription>
-        </SheetHeader>
+        </SheetHeader>}
 
         <div className="mt-6 space-y-6">
-          <div className="flex items-center justify-between">
+          {!inline && <div className="flex items-center justify-between">
             <Label htmlFor="is-public" className="flex-1">
               <div>Public Visibility</div>
               <div className="text-sm font-normal text-muted-foreground">
@@ -184,7 +184,7 @@ export function ItemVisibilitySettings({
               onCheckedChange={() => toggleVisibility.mutate()}
               data-testid={`toggle-public-${item.id}`}
             />
-          </div>
+          </div>}
 
           <Separator />
 
@@ -261,7 +261,7 @@ export function ItemVisibilitySettings({
             </p>
           </div>
         </div>
-      </SheetContent>
-    </Sheet>
-  );
+  </>;
+  if (inline) return open ? <section className="px-4 pb-4 sm:px-6 sm:pb-6" aria-label="Sharing settings">{content}<Button variant="ghost" size="sm" onClick={onClose}>Close sharing settings</Button></section> : null;
+  return <Sheet open={open} onOpenChange={(isOpen) => !isOpen && onClose()}><SheetContent className="w-[min(24rem,100vw)]">{content}</SheetContent></Sheet>;
 }

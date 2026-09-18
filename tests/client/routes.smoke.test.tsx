@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderApp } from "./renderApp";
 
 async function renderAuthenticatedRoute(route: string) {
@@ -54,6 +54,19 @@ describe("App route smoke tests", () => {
     expect(await screen.findByTestId("card-project-proj-heritage-refresh")).toHaveTextContent("Loft Lighting Refresh");
   });
 
+  test("edits project settings directly on the project card", async () => {
+    await renderAuthenticatedRoute("/projects");
+    const card = await screen.findByTestId("card-project-proj-heritage-kitchen");
+    expect(within(card).queryByRole("textbox")).not.toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("button", { name: "Change project name" }));
+    expect(within(card).getByLabelText("Project name")).toHaveValue("Historic Loft Kitchen");
+    fireEvent.change(within(card).getByLabelText("Project name"), { target: { value: "Unsaved change" } });
+    fireEvent.click(within(card).getByRole("button", { name: "Cancel", exact: true }));
+    expect(within(card).getByRole("button", { name: "Change project name" })).toHaveTextContent("Historic Loft Kitchen");
+    fireEvent.click(within(card).getByRole("button", { name: "Change featured image url" }));
+    expect(within(card).getByLabelText("Featured image URL")).toBeInTheDocument();
+  });
+
   test("renders phases grid", async () => {
     await renderAuthenticatedRoute("/phases");
 
@@ -74,6 +87,44 @@ describe("App route smoke tests", () => {
     expect(await screen.findByRole("heading", { name: "Renovation Ideas" })).toBeInTheDocument();
     expect(await screen.findByText("Oak Cabinetry with Brass Rails")).toBeInTheDocument();
     expect(await screen.findByTestId("select-filter-phase")).toBeInTheDocument();
+    expect((await screen.findAllByTestId(/^card-idea-/))[0]).toHaveClass("showcase-timeline-card");
+    expect((await screen.findAllByTestId(/^card-idea-/))[0]).toHaveAttribute("data-card-size", "auto");
+    expect(screen.queryByRole("group", { name: "Idea card size" })).not.toBeInTheDocument();
+  });
+
+  test("uses the shared idea card in task management with voting and inline editing", async () => {
+    await renderAuthenticatedRoute("/tasks");
+    fireEvent.click(await screen.findByTestId("button-view-ideas-task-finishes"));
+    const dialog = await screen.findByTestId("dialog-task-ideas");
+    const cards = await within(dialog).findAllByTestId(/^card-idea-/);
+    const approvedCard = cards.find((card) => card.textContent?.includes("Oak Cabinetry with Brass Rails"))!;
+    expect(approvedCard).toHaveClass("showcase-timeline-card");
+    expect(approvedCard).toHaveAttribute("data-card-size", "auto");
+    expect(within(approvedCard).getByRole("img", { name: "Oak Cabinetry with Brass Rails" })).toBeInTheDocument();
+    expect(within(approvedCard).getByTestId("button-vote-up")).toBeDisabled();
+    expect(within(approvedCard).getByText("Voting closed")).toBeInTheDocument();
+    expect(within(dialog).getAllByRole("button", { name: "Remove from task" })).toHaveLength(cards.length);
+    fireEvent.click(within(approvedCard).getByRole("button", { name: "Change idea title" }));
+    expect(within(approvedCard).getByLabelText("Idea title")).toHaveValue("Oak Cabinetry with Brass Rails");
+    fireEvent.click(within(approvedCard).getByRole("button", { name: "Cancel", exact: true }));
+    expect(within(approvedCard).getByTestId("select-edit-idea-status")).toHaveTextContent("Approved");
+    fireEvent.click(within(approvedCard).getByRole("button", { name: "More settings" }));
+    expect(within(approvedCard).getByRole("region", { name: "Idea items" })).toBeInTheDocument();
+    expect(within(approvedCard).getByRole("button", { name: "Add item" })).toBeInTheDocument();
+  });
+
+  test("edits task text in place while preserving idea counts and photo controls", async () => {
+    await renderAuthenticatedRoute("/tasks");
+    const card = await screen.findByTestId("card-task-task-finishes");
+    expect(within(card).queryByRole("textbox")).not.toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("button", { name: "Change task name" }));
+    const name = within(card).getByLabelText("Task name");
+    expect(name).toHaveValue("Select Finish Materials");
+    fireEvent.keyDown(name, { key: "Escape" });
+    expect(within(card).queryByLabelText("Task name")).not.toBeInTheDocument();
+    expect(within(card).getByTestId("text-task-ideas-task-finishes")).toBeInTheDocument();
+    expect(within(card).getByRole("region", { name: "Task photos" })).toBeInTheDocument();
+    expect(within(card).getByTestId("button-delete-task-task-finishes").parentElement).toHaveClass("absolute", "top-3", "right-3");
   });
 
   test("renders vendors directory", async () => {
@@ -123,11 +174,14 @@ describe("App route smoke tests", () => {
     expect((await screen.findAllByText("Historic Loft Kitchen")).length).toBeGreaterThan(0);
   });
 
-  test("renders landing showcase for published project", async () => {
-    await renderApp({ route: "/showcase/proj-heritage-kitchen", authenticated: false });
+  test.each([false, true])("renders public showcase without admin idea controls (authenticated=%s)", async (authenticated) => {
+    await renderApp({ route: "/showcase/proj-heritage-kitchen", authenticated });
     expect(window.location.pathname).toBe("/showcase/proj-heritage-kitchen");
     expect((await screen.findAllByText("Historic Loft Kitchen")).length).toBeGreaterThan(0);
     expect(await screen.findByRole("heading", { name: "Explore by Room" })).toBeInTheDocument();
+    expect(screen.queryAllByTestId(/^button-edit-idea-/)).toHaveLength(0);
+    expect(screen.queryAllByTestId(/^button-delete-idea-/)).toHaveLength(0);
+    expect(screen.queryAllByTestId(/^button-manage-task-/)).toHaveLength(0);
   });
 
   test("renders the showcase route in owner preview mode", async () => {

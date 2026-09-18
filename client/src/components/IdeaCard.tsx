@@ -44,6 +44,11 @@ import { useToast } from "@/hooks/use-toast";
 import type { Phase, FloorplanRoom, Task } from "@contracts/models";
 import type { FloorplanSummary } from "@/types/floorplan";
 import { FeaturedItemCard } from "./FeaturedItemCard";
+import { IdeaItemsEditor } from "./IdeaItemsEditor";
+import { InlineProjectField } from "./InlineProjectField";
+import { InlineStatus } from "./InlineStatus";
+import { IdeaPhotos } from "./IdeaPhotos";
+import type { IdeaCardSize } from "./IdeaCardCollection";
 
 interface IdeaCardProps {
   id: string;
@@ -66,6 +71,9 @@ interface IdeaCardProps {
   showDates?: boolean;
   className?: string;
   showVoting?: boolean;
+  size?: IdeaCardSize;
+  /** Public presentation is the default; admin screens explicitly enable management. */
+  showAdminControls?: boolean;
   progress?: number | null;
   contextLabel?: string | null;
   featuredItems?: FeaturedItem[];
@@ -92,6 +100,8 @@ export function IdeaCard({
   showDates = true,
   className,
   showVoting = true,
+  size = "full",
+  showAdminControls = false,
   progress,
   contextLabel,
   featuredItems = [],
@@ -99,6 +109,7 @@ export function IdeaCard({
   const editableStatus: Status = status === "in_progress" ? "in-progress" : status;
   const [showDeleteAlert, setShowDeleteAlert] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
+  const initialEditText = useRef({ title, description });
   const [addRoomDialogOpen, setAddRoomDialogOpen] = useState(false);
   const [showTaskDialog, setShowTaskDialog] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(taskId || null);
@@ -178,7 +189,7 @@ export function IdeaCard({
       if (!response.ok) return null;
       return response.json();
     },
-    enabled: !!taskId,
+    enabled: !!taskId && showAdminControls,
   });
 
   const { data: availableTasks } = useQuery<Task[]>({
@@ -190,7 +201,7 @@ export function IdeaCard({
       if (!response.ok) throw new Error("Failed to fetch tasks");
       return response.json();
     },
-    enabled: !!projectId && showTaskDialog,
+    enabled: !!projectId && showAdminControls,
   });
 
   const deleteIdeaMutation = useMutation({
@@ -199,6 +210,7 @@ export function IdeaCard({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "ideas"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "changes-summary"] });
       toast({
         title: "Idea deleted",
@@ -212,6 +224,16 @@ export function IdeaCard({
         description: "Failed to delete idea. Please try again.",
       });
     },
+  });
+
+  const inlineUpdate = useMutation({
+    mutationFn: (changes: Record<string, unknown>) => apiRequest("PATCH", `/api/ideas/${id}`, changes),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "ideas"] });
+      await queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
+      await queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "changes-summary"] });
+    },
+    onError: () => toast({ title: "Could not save idea", variant: "destructive" }),
   });
 
   const handleScrapeUrl = async () => {
@@ -277,6 +299,7 @@ export function IdeaCard({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "ideas"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "phases"] });
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "changes-summary"] });
       toast({
@@ -369,6 +392,7 @@ export function IdeaCard({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "ideas"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
       queryClient.invalidateQueries({ queryKey: ["/api/tasks", selectedTaskId, "ideas"] });
       if (taskId) {
         queryClient.invalidateQueries({ queryKey: ["/api/tasks", taskId, "ideas"] });
@@ -398,6 +422,7 @@ export function IdeaCard({
   };
 
   const handleEdit = () => {
+    initialEditText.current = { title, description };
     setFormData({
       title: title,
       description: description,
@@ -419,21 +444,17 @@ export function IdeaCard({
     e.preventDefault();
     
     const data = new FormData();
-    data.append("title", formData.title);
-    data.append("description", formData.description);
-    data.append("status", formData.status);
-    data.append("actualCost", formData.actualCost || "0");
+    if (formData.title !== initialEditText.current.title) data.append("title", formData.title);
+    if (formData.description !== initialEditText.current.description) data.append("description", formData.description);
     data.append("startDate", formData.startDate || "");
     data.append("endDate", formData.endDate || "");
     data.append("rooms", JSON.stringify(formData.selectedRooms));
-    data.append("isPublic", formData.isPublic.toString());
-    data.append("verified", formData.verified.toString());
     
     // Combine existing URLs and scraped URLs into one array
-    const allExistingUrls = [...existingImageUrls, ...scrapedImageUrls];
+    const allExistingUrls = [...(imageUrls ?? []), ...scrapedImageUrls];
     
     // Always send existing image URLs (even if empty) to signal which images to keep
-    data.append("existingImageUrls", JSON.stringify(allExistingUrls));
+    if (scrapedImageUrls.length) data.append("existingImageUrls", JSON.stringify(allExistingUrls));
     
     // Send new uploaded images
     images.forEach((img) => {
@@ -505,7 +526,9 @@ export function IdeaCard({
 
   return (
     <>
-      <Card className={`overflow-hidden hover-elevate transition-all break-inside-avoid mb-4 ${className ?? ""}`} data-testid={`card-idea-${id}`}>
+      <Card className={`showcase-timeline-card relative ${size === "half" ? "idea-card-half" : size === "auto" ? "idea-card-auto" : ""} overflow-hidden hover-elevate transition-all break-inside-avoid mb-4 ${className ?? ""}`} data-testid={`card-idea-${id}`} data-card-size={size}>
+        {showAdminControls && projectId && <div className="absolute top-3 right-3 z-10"><Button variant="outline" size="icon" aria-label={`Delete ${title}`} onClick={() => setShowDeleteAlert(true)} data-testid={`button-delete-idea-${id}`}><Trash2 className="size-4" /></Button></div>}
+        <div className="idea-card-media">
         <div className="relative aspect-[4/3] overflow-hidden">
           {imageUrls && imageUrls.length > 0 ? (
             <img
@@ -527,22 +550,10 @@ export function IdeaCard({
             </Badge>
           )}
           <div className="absolute top-3 left-3 flex flex-wrap items-center gap-2">
-            {projectId && (
-                <Badge variant={isPublic ? "default" : "secondary"} className="gap-1">
-                  {isPublic ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
-                  {isPublic ? "Public" : "Private"}
-                </Badge>
-            )}
-            <StatusBadge status={status} />
-            {verified && (
-              <Badge variant="default" className="gap-1 bg-green-600 hover:bg-green-700">
-                <CheckCircle className="h-3 w-3" />
-                Verified
-              </Badge>
-            )}
+            {showAdminControls && projectId ? <InlineStatus label="Idea status" value={editableStatus} disabled={inlineUpdate.isPending} onChange={status => inlineUpdate.mutate({ status })} testId="select-edit-idea-status" options={[{ value: "pending", label: "Pending" }, { value: "approved", label: "Approved" }, { value: "rejected", label: "Rejected" }, { value: "in-progress", label: "In Progress" }, { value: "completed", label: "Completed" }]} /> : <StatusBadge status={status} />}
           </div>
-          {projectId && (
-            <div className="absolute top-3 right-3 flex gap-2">
+          {showAdminControls && projectId && (
+            <div className="absolute bottom-3 left-3 flex gap-2">
               {inPreviewMode && onEditIdea && (
                 <Button
                   variant="ghost"
@@ -552,7 +563,7 @@ export function IdeaCard({
                     const idea: Idea = {
                       id,
                       projectId: projectId!,
-                      taskId: null,
+                      taskId: taskId || null,
                       title,
                       description,
                       imageUrls,
@@ -573,36 +584,19 @@ export function IdeaCard({
                   <Settings className="h-4 w-4" />
                 </Button>
               )}
-              <Button
-                variant="secondary"
-                size="icon"
-                className="h-8 w-8 opacity-90 hover:opacity-100"
-                onClick={handleEdit}
-                data-testid={`button-edit-idea-${id}`}
-              >
-                <Edit className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="destructive"
-                size="icon"
-                className="h-8 w-8 opacity-90 hover:opacity-100"
-                onClick={() => setShowDeleteAlert(true)}
-                data-testid={`button-delete-idea-${id}`}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
             </div>
           )}
         </div>
+        {showAdminControls && projectId && <IdeaPhotos ideaId={id} projectId={projectId} urls={imageUrls ?? []} />}
+        </div>
       
-      <CardHeader className="pb-3">
-        <h3 className="font-semibold text-lg leading-tight">{title}</h3>
-        <p className="text-sm text-muted-foreground whitespace-pre-wrap mt-1">
-          {description}
-        </p>
+      <CardHeader className="idea-card-header pb-3">
+        <h3 className="font-semibold text-lg leading-tight">{showAdminControls && projectId ? <InlineProjectField label="Idea title" value={title} required onSave={title => inlineUpdate.mutateAsync({ title: title.trim() })}>{title}</InlineProjectField> : title}</h3>
+        <div className="text-sm text-muted-foreground whitespace-pre-wrap mt-1">{showAdminControls && projectId ? <InlineProjectField label="Idea description" value={description ?? ""} multiline onSave={description => inlineUpdate.mutateAsync({ description })}>{description || "Add a description"}</InlineProjectField> : description}</div>
       </CardHeader>
       
-      <CardContent className="space-y-3 pb-3">
+      <CardContent className="idea-card-content space-y-3 pb-3">
+        {showAdminControls && projectId && <div className="flex items-center gap-2"><Label htmlFor={`idea-public-${id}`}><Badge variant={isPublic ? "default" : "secondary"}>{isPublic ? "Public" : "Private"}</Badge></Label><Switch id={`idea-public-${id}`} checked={isPublic} disabled={inlineUpdate.isPending} onCheckedChange={isPublic => inlineUpdate.mutate({ isPublic })} /></div>}
         {contextLabel && <div className="flex items-center gap-2 text-sm text-muted-foreground"><MapPin className="h-4 w-4" /><span>{contextLabel}</span></div>}
         {progress !== undefined && progress !== null && (
           <div className="space-y-2">
@@ -637,22 +631,23 @@ export function IdeaCard({
           </div>
         )}
         
-        {showPrice && actualCost !== undefined && actualCost > 0 && (
+        {showPrice && (showAdminControls || (actualCost !== undefined && actualCost > 0)) && (
           <div className="flex items-center gap-2 text-sm">
             <DollarSign className="h-4 w-4 text-muted-foreground" />
-            <span className="font-mono font-semibold" data-testid={`text-cost-${id}`}>
-              ${actualCost.toLocaleString()}
-            </span>
+            <div className="font-mono font-semibold" data-testid={`text-cost-${id}`}>{showAdminControls && projectId ? <InlineProjectField label="Idea estimated cost" inputType="number" value={actualCost?.toString() ?? ""} onSave={actualCost => {
+              if (actualCost !== "" && (!Number.isFinite(Number(actualCost)) || Number(actualCost) < 0)) return Promise.reject(new Error("Invalid price"));
+              return inlineUpdate.mutateAsync({ actualCost: actualCost || null });
+            }}>{actualCost != null ? `$${actualCost.toLocaleString()}` : "Add estimated cost"}</InlineProjectField> : `$${actualCost?.toLocaleString()}`}</div>
           </div>
         )}
 
-        {featuredItems.length > 0 && (
+        {showAdminControls && projectId ? <IdeaItemsEditor ideaId={id} projectId={projectId} /> : featuredItems.length > 0 && (
           <div className="flex flex-col gap-3">
             {featuredItems.map((item) => <FeaturedItemCard key={item.id} item={item} showPrice={showPrice} compact />)}
           </div>
         )}
 
-        {projectId && (
+        {showAdminControls && projectId && (
           <div className="flex items-center justify-between pt-2 border-t">
             <div className="flex items-center gap-2 text-sm">
               <Calendar className="h-4 w-4 text-muted-foreground" />
@@ -664,42 +659,31 @@ export function IdeaCard({
                 <span className="text-muted-foreground">No task assigned</span>
               )}
             </div>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setShowTaskDialog(true)}
-              data-testid={`button-manage-task-${id}`}
-            >
-              {currentTask ? 'Change' : 'Assign'} Task
-            </Button>
+            <Select value={taskId || "_none"} disabled={updateTaskMutation.isPending} onValueChange={value => updateTaskMutation.mutate(value === "_none" ? null : value)}>
+              <SelectTrigger aria-label="Idea task" className="w-auto" data-testid={`button-manage-task-${id}`}><SelectValue placeholder="Assign task" /></SelectTrigger>
+              <SelectContent><SelectItem value="_none">No task</SelectItem>{availableTasks?.map(task => <SelectItem key={task.id} value={task.id}>{task.name}</SelectItem>)}</SelectContent>
+            </Select>
           </div>
         )}
       </CardContent>
       
-      {showVoting && <CardFooter className="pt-0">
+      {showVoting && <CardFooter className="idea-card-footer pt-0">
         <VoteButton
           ideaId={id}
           initialVotes={votes}
           disabled={status === "approved" || status === "rejected"}
         />
       </CardFooter>}
-    </Card>
-
-    <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
-      <DialogContent className="sm:max-w-[525px]">
+    {showAdminControls && projectId && <div className="idea-inline-settings col-span-full px-4 pb-4 sm:px-6 sm:pb-6">
+      <Button variant="ghost" size="sm" onClick={() => showEditDialog ? setShowEditDialog(false) : handleEdit()}>{showEditDialog ? "Close settings" : "More settings"}</Button>
+      {showEditDialog && <div className="mt-3 border-t pt-4" data-testid={`idea-inline-settings-${id}`}>
         <form onSubmit={handleUpdate}>
-          <DialogHeader>
-            <DialogTitle>Edit Idea</DialogTitle>
-            <DialogDescription>
-              Update your renovation idea details.
-            </DialogDescription>
-          </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="url">Import from URL (optional)</Label>
+              <Label htmlFor={`${id}-url`}>Import from URL (optional)</Label>
               <div className="flex gap-2">
                 <Input
-                  id="url"
+                  id={`${id}-url`}
                   type="url"
                   placeholder="https://example.com/product"
                   value={urlToScrape}
@@ -720,163 +704,12 @@ export function IdeaCard({
               </p>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="edit-title">Title</Label>
-              <Input
-                id="edit-title"
-                placeholder="e.g., Modern Kitchen Remodel"
-                value={formData.title}
-                onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                required
-                data-testid="input-edit-idea-title"
-              />
-            </div>
-            
-            <div className="space-y-2">
-              <Label htmlFor="edit-description">Description</Label>
-              <Textarea
-                id="edit-description"
-                placeholder="Describe your renovation idea..."
-                value={formData.description}
-                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                rows={3}
-                data-testid="input-edit-idea-description"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="edit-status">Status</Label>
-              <Select
-                value={formData.status}
-                onValueChange={(value) => setFormData({ ...formData, status: value as Status })}
-              >
-                <SelectTrigger id="edit-status" data-testid="select-edit-idea-status">
-                  <SelectValue placeholder="Select status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="pending">Pending</SelectItem>
-                  <SelectItem value="approved">Approved</SelectItem>
-                  <SelectItem value="rejected">Rejected</SelectItem>
-                  <SelectItem value="in-progress">In Progress</SelectItem>
-                  <SelectItem value="completed">Completed</SelectItem>
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground">
-                Approved and rejected ideas no longer accept votes.
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <Label>Images (max 5)</Label>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                multiple
-                className="hidden"
-                onChange={handleImageChange}
-              />
-              
-              {/* Display existing images */}
-              {existingImageUrls.length > 0 && (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {existingImageUrls.map((url, idx) => (
-                    <div key={url} className="relative group">
-                      <img src={resolveAssetUrl(url)} alt={`Existing ${idx + 1}`} className="w-full h-32 object-cover rounded-lg" />
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="icon"
-                        className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
-                        onClick={() => handleRemoveExistingImage(url)}
-                      >
-                        <X className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              )}
-              
-              {/* Display newly uploaded images */}
-              {images.length > 0 && (
-                <div className="grid grid-cols-2 gap-2">
-                  {images.map((file, idx) => (
-                    <div key={idx} className="relative group">
-                      <img 
-                        src={URL.createObjectURL(file)} 
-                        alt={`New ${idx + 1}`} 
-                        className="w-full h-32 object-cover rounded-lg" 
-                      />
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="icon"
-                        className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
-                        onClick={() => handleRemoveNewImage(idx)}
-                      >
-                        <X className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              )}
-              
-              {/* Display scraped images */}
-              {scrapedImageUrls.length > 0 && (
-                <div className="grid grid-cols-2 gap-2">
-                  {scrapedImageUrls.map((url, idx) => (
-                    <div key={url} className="relative group">
-                      <img 
-                        src={resolveAssetUrl(url)} 
-                        alt={`Scraped ${idx + 1}`} 
-                        className="w-full h-32 object-cover rounded-lg"
-                      />
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="icon"
-                        className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
-                        onClick={() => setScrapedImageUrls(prev => prev.filter((_, i) => i !== idx))}
-                        data-testid="button-edit-remove-scraped-image"
-                      >
-                        <X className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              )}
-              
-              {/* Upload button */}
-              {(existingImageUrls.length + images.length + scrapedImageUrls.length) < 5 && (
-                <div 
-                  className="border-2 border-dashed border-border rounded-lg p-6 text-center hover-elevate cursor-pointer transition-all"
-                  onClick={handleImageClick}
-                >
-                  <Upload className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
-                  <p className="text-sm text-muted-foreground">
-                    Click to add images ({existingImageUrls.length + images.length + scrapedImageUrls.length}/5)
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="edit-cost">Estimated Cost</Label>
-              <Input
-                id="edit-cost"
-                type="number"
-                placeholder="25000"
-                value={formData.actualCost}
-                onChange={(e) => setFormData({ ...formData, actualCost: e.target.value })}
-                data-testid="input-edit-idea-cost"
-              />
-            </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="edit-start-date">Start Date</Label>
+                <Label htmlFor={`${id}-edit-start-date`}>Start Date</Label>
                 <Input
-                  id="edit-start-date"
+                  id={`${id}-edit-start-date`}
                   type="date"
                   value={formData.startDate}
                   onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
@@ -884,9 +717,9 @@ export function IdeaCard({
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="edit-end-date">End Date</Label>
+                <Label htmlFor={`${id}-edit-end-date`}>End Date</Label>
                 <Input
-                  id="edit-end-date"
+                  id={`${id}-edit-end-date`}
                   type="date"
                   value={formData.endDate}
                   onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
@@ -895,35 +728,6 @@ export function IdeaCard({
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-2">
-              <div className="space-y-0.5">
-                <Label htmlFor="edit-public">Public Visibility</Label>
-                <p className="text-sm text-muted-foreground">
-                  Make this idea visible on the public showcase
-                </p>
-              </div>
-              <Switch
-                id="edit-public"
-                checked={formData.isPublic}
-                onCheckedChange={(checked) => setFormData({ ...formData, isPublic: checked })}
-                data-testid="switch-edit-idea-public"
-              />
-            </div>
-
-            <div className="flex items-center justify-between gap-2">
-              <div className="space-y-0.5">
-                <Label htmlFor="edit-verified">Verified Idea</Label>
-                <p className="text-sm text-muted-foreground">
-                  Mark this idea as verified and ready for execution
-                </p>
-              </div>
-              <Switch
-                id="edit-verified"
-                checked={formData.verified}
-                onCheckedChange={(checked) => setFormData({ ...formData, verified: checked })}
-                data-testid="switch-edit-idea-verified"
-              />
-            </div>
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
@@ -982,12 +786,13 @@ export function IdeaCard({
               disabled={updateIdeaMutation.isPending}
               data-testid="button-submit-edit-idea"
             >
-              {updateIdeaMutation.isPending ? "Updating..." : "Update Idea"}
+              {updateIdeaMutation.isPending ? "Saving..." : "Save settings"}
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </div>}
+    </div>}
+    </Card>
 
     <Dialog open={addRoomDialogOpen} onOpenChange={setAddRoomDialogOpen}>
       <DialogContent className="sm:max-w-[400px]">

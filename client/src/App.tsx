@@ -23,7 +23,7 @@ import NotFound from "@/pages/not-found";
 import AcceptInvitationPage from "@/pages/AcceptInvitationPage";
 import { WorkspaceShell } from '@/components/WorkspaceShell';
 import { GlobalLoader } from "@/components/GlobalLoader";
-import { Settings, History, Upload, ClipboardList } from "lucide-react";
+import { Settings, History, Upload, ClipboardList, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { VersionHistory } from "@/components/VersionHistory";
 import { PublishDialog } from "@/components/PublishDialog";
@@ -97,6 +97,7 @@ function PreviewHeaderControls() {
   const [projectsManagementOpen, setProjectsManagementOpen] = useState(false);
   const { currentAddressId } = useAddress();
   const { currentProject } = useProject();
+  const [, setLocation] = useLocation();
   
   const { data: visibilitySettings } = useQuery<ProjectVisibilitySettings>({
     queryKey: ["/api/projects", currentProject?.id, "visibility-settings"],
@@ -111,6 +112,10 @@ function PreviewHeaderControls() {
 
   return (
     <div className="flex items-center gap-2">
+      <Button variant="default" onClick={() => setLocation("/public-preview?edit=1")} data-testid="button-edit-showcase-header">
+        <Pencil className="h-4 w-4" data-icon="inline-start" />
+        Edit showcase
+      </Button>
       <Sheet open={projectsManagementOpen} onOpenChange={setProjectsManagementOpen}>
         <Tooltip>
           <SheetTrigger asChild>

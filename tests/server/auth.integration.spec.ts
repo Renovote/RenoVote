@@ -388,6 +388,30 @@ describe("Better Auth email flow", () => {
       expect((await httpRequest("GET", `/api/projects/${project.id}${suffix}`)).response.status).toBe(403);
     }
     expect((await httpRequest("PATCH", `/api/projects/${project.id}`, { actualBudget: "100" })).response.status).toBe(403);
+    const idea = await storage.createIdea({ projectId: project.id, title: "Private idea", createdById: "demo-collaborator" });
+    const item = await storage.createFeaturedItem({ ideaId: idea.id, name: "Private item" });
+    expect((await httpRequest("POST", `/api/ideas/${idea.id}/featured-items`, { name: "Unauthorized item" })).response.status).toBe(403);
+    expect((await httpRequest("DELETE", `/api/featured-items/${item.id}`)).response.status).toBe(403);
+    expect(await storage.getFeaturedItem(item.id)).toBeDefined();
+  });
+
+  it("manages multiple items on an idea independently", async () => {
+    const { storage } = await import("../../server/storage");
+    const [idea] = await storage.getIdeasByProjectId(defaultProjectId);
+    const first = await httpRequest<any>("POST", `/api/ideas/${idea.id}/featured-items`, { name: "Cabinets", observedPrice: "0", isPublic: true });
+    const second = await httpRequest<any>("POST", `/api/ideas/${idea.id}/featured-items`, { name: "Repair kit", isPublic: false });
+    expect(first.response.status).toBe(201);
+    expect(second.response.status).toBe(201);
+    expect(first.json.taskId).toBe(idea.taskId);
+    const updated = await httpRequest<any>("PATCH", `/api/featured-items/${first.json.id}`, { name: "Oak cabinets", purchasedPrice: "25.00", isPublic: false });
+    expect(updated.response.status).toBe(200);
+    expect(updated.json.name).toBe("Oak cabinets");
+    expect((await storage.getFeaturedItem(second.json.id))?.name).toBe("Repair kit");
+    expect((await httpRequest("POST", `/api/ideas/${idea.id}/featured-items`, { name: "Invalid price", observedPrice: "-1" })).response.status).toBe(400);
+    expect((await httpRequest("DELETE", `/api/featured-items/${second.json.id}`)).response.status).toBe(200);
+    expect(await storage.getFeaturedItem(second.json.id)).toBeUndefined();
+    expect(await storage.getFeaturedItem(first.json.id)).toBeDefined();
+    await storage.deleteFeaturedItem(first.json.id);
   });
 
   it("saves and clears the text displayed for ideas, tasks and phases", async () => {

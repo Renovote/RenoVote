@@ -44,7 +44,6 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
     selectedRooms: [] as string[],
     taskId: "",
     isPublic: false,
-    verified: false,
     startDate: "",
     endDate: "",
   });
@@ -117,7 +116,6 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
         selectedRooms: [],
         taskId: "",
         isPublic: false,
-        verified: false,
         startDate: "",
         endDate: "",
       });
@@ -275,7 +273,6 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
     data.append("description", formData.description);
     data.append("estimatedCost", formData.estimatedCost || "0");
     data.append("status", "pending");
-    data.append("verified", String(formData.verified));
     data.append("isPublic", String(formData.isPublic));
     data.append("startDate", formData.startDate || "");
     data.append("endDate", formData.endDate || "");
@@ -537,21 +534,6 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
                   checked={formData.isPublic}
                   onCheckedChange={(checked) => setFormData({ ...formData, isPublic: checked })}
                   data-testid="switch-idea-public"
-                />
-              </div>
-
-              <div className="flex items-center justify-between rounded-lg border p-4">
-                <div className="space-y-0.5">
-                  <Label htmlFor="idea-verified">Mark as Verified</Label>
-                  <p className="text-sm text-muted-foreground">
-                    Verified ideas can be added to tasks for execution
-                  </p>
-                </div>
-                <Switch
-                  id="idea-verified"
-                  checked={formData.verified}
-                  onCheckedChange={(checked) => setFormData({ ...formData, verified: checked })}
-                  data-testid="switch-idea-verified"
                 />
               </div>
 

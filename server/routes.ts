@@ -2421,7 +2421,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const idea = await storage.getIdea(req.params.ideaId);
       if (!idea) return res.status(404).json({ message: "Idea not found" });
+      if (!await canAccessProject(idea.projectId, (req as AuthRequest).user!.claims.sub, true)) return res.status(403).json({ message: "Item access denied" });
       const parsed = insertFeaturedItemSchema.parse({ ...req.body, ideaId: idea.id });
+      for (const value of [parsed.observedPrice, parsed.purchasedPrice]) {
+        if (value != null && (!Number.isFinite(Number(value)) || Number(value) < 0)) return res.status(400).json({ message: "Invalid price" });
+      }
+      parsed.taskId = idea.taskId;
       res.status(201).json(await storage.createFeaturedItem(parsed));
     } catch (error) {
       res.status(400).json({ message: "Failed to create featured item" });
@@ -2444,6 +2449,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.delete("/api/featured-items/:id", isAuthenticated, async (req, res) => {
+    const item = await storage.getFeaturedItem(req.params.id);
+    const idea = item ? await storage.getIdea(item.ideaId) : undefined;
+    if (!idea || !await canAccessProject(idea.projectId, (req as AuthRequest).user!.claims.sub, true)) return res.status(403).json({ message: "Item access denied" });
     await storage.deleteFeaturedItem(req.params.id);
     res.json({ success: true });
   });
@@ -3134,7 +3142,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Update imageUrls if we have any
-      if (imageUrls.length > 0) {
+      if (imageUrls.length > 0 || Object.hasOwn(updateData, "existingImageUrls")) {
         updateData.imageUrls = imageUrls;
       }
       
