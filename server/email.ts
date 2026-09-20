@@ -1,12 +1,12 @@
-import { Resend } from "resend";
 import { log } from "./vite";
 import {
   projectInvitationTemplate,
   renderTemplate,
 } from "./email/templates";
 
-const RESEND_API_KEY = process.env.RESEND_API_KEY;
-const RESEND_FROM_EMAIL = process.env.RESEND_FROM_EMAIL;
+const CLOUDFLARE_API_TOKEN = process.env.CLOUDFLARE_EMAIL_API_TOKEN;
+const CLOUDFLARE_ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID;
+const CLOUDFLARE_FROM_EMAIL = process.env.CLOUDFLARE_EMAIL_FROM;
 const BASE_URL =
   process.env.BASE_URL ??
   process.env.APP_BASE_URL ??
@@ -15,7 +15,9 @@ const BASE_URL =
 const INVITE_BASE_URL =
   process.env.INVITATION_ACCEPT_BASE_URL ?? `${BASE_URL}/accept-invitation`;
 
-const resendClient = RESEND_API_KEY ? new Resend(RESEND_API_KEY) : null;
+const isConfigured = Boolean(
+  CLOUDFLARE_API_TOKEN && CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_FROM_EMAIL,
+);
 
 interface InvitationEmailPayload {
   to: string;
@@ -38,12 +40,47 @@ function buildInvitationUrl(token: string): string {
   }
 }
 
+async function sendViaCloudflare(message: {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  headers?: Record<string, string>;
+}): Promise<void> {
+  const response = await fetch(
+    `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/email/sending/send`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${CLOUDFLARE_API_TOKEN}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: CLOUDFLARE_FROM_EMAIL,
+        to: message.to,
+        subject: message.subject,
+        html: message.html,
+        text: message.text,
+        reply_to: CLOUDFLARE_FROM_EMAIL,
+        headers: message.headers,
+      }),
+    },
+  );
+
+  const body = await response.json().catch(() => null);
+  if (!response.ok || body?.success === false) {
+    throw new Error(
+      `Cloudflare Email Service error (${response.status}): ${JSON.stringify(body)}`,
+    );
+  }
+}
+
 export async function sendProjectInvitationEmail(
   payload: InvitationEmailPayload,
 ): Promise<void> {
-  if (!resendClient || !RESEND_FROM_EMAIL) {
+  if (!isConfigured) {
     log(
-      `[email] Skipping invitation email to ${payload.to} - Resend is not configured`,
+      `[email] Skipping invitation email to ${payload.to} - Cloudflare Email Service is not configured`,
       "email",
     );
     return;
@@ -58,8 +95,7 @@ export async function sendProjectInvitationEmail(
   });
 
   try {
-    await resendClient.emails.send({
-      from: RESEND_FROM_EMAIL,
+    await sendViaCloudflare({
       to: payload.to,
       subject: rendered.subject,
       html: rendered.html,
@@ -67,11 +103,10 @@ export async function sendProjectInvitationEmail(
       headers: {
         "X-Entity": "project-invitation",
       },
-      replyTo: RESEND_FROM_EMAIL,
     });
     log(`[email] Invitation email sent to ${payload.to}`, "email");
   } catch (error) {
-    console.error("Failed to send invitation email via Resend:", error);
+    console.error("Failed to send invitation email via Cloudflare Email Service:", error);
     throw error;
   }
 }

@@ -59,7 +59,7 @@ export function IdeaItemsEditor({ ideaId, projectId }: { ideaId: string; project
     });
   };
   return (
-    <section aria-label="Idea items" className="flex flex-col gap-3" onKeyDown={event => {
+    <section aria-label="Idea items" className="flex flex-col gap-2" onKeyDown={event => {
       if (editingId === undefined || event.defaultPrevented) return;
       if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
         event.preventDefault();
@@ -77,28 +77,29 @@ export function IdeaItemsEditor({ ideaId, projectId }: { ideaId: string; project
           </div>
         </div>
       ))}
-      {editingId !== undefined ? <div className="flex flex-col gap-3">
-        {([
-          ["name", "Name"], ["sourceUrl", "Product link"], ["imageUrl", "Image URL"],
-          ["retailerName", "Retailer"], ["observedPrice", "MSRP"],
-          ["purchasedPrice", "Paid price"],
-        ] as const).map(([field, label]) => (
-          <div key={field} className="flex flex-col gap-2">
-            <Label htmlFor={`${ideaId}-item-${field}`}>{label}</Label>
-            <Input id={`${ideaId}-item-${field}`} type={field.endsWith("Price") ? "number" : "text"} min={field.endsWith("Price") ? "0" : undefined} step={field.endsWith("Price") ? "0.01" : undefined} value={draft[field]} onChange={event => setDraft({ ...draft, [field]: event.target.value })} />
-          </div>
-        ))}
-        <Label htmlFor={`${ideaId}-item-description`}>Item description</Label>
-        <Textarea id={`${ideaId}-item-description`} value={draft.description} onChange={event => setDraft({ ...draft, description: event.target.value })} />
-        <div className="flex items-center justify-between gap-2">
-          <Label htmlFor={`${ideaId}-item-public`}>Public item</Label>
-          <Switch id={`${ideaId}-item-public`} checked={draft.isPublic} onCheckedChange={isPublic => setDraft({ ...draft, isPublic })} />
+      {editingId !== undefined ? <div className="flex flex-col gap-2 rounded-lg border bg-muted/30 p-2.5">
+        <div className="grid grid-cols-2 gap-2">
+          {([
+            ["name", "Name"], ["sourceUrl", "Product link"], ["imageUrl", "Image URL"],
+            ["retailerName", "Retailer"], ["observedPrice", "MSRP"],
+            ["purchasedPrice", "Paid price"],
+          ] as const).map(([field, label]) => (
+            <div key={field} className="flex flex-col gap-1">
+              <Label htmlFor={`${ideaId}-item-${field}`} className="text-xs">{label}</Label>
+              <Input id={`${ideaId}-item-${field}`} className="h-8 px-2 py-1 text-sm" type={field.endsWith("Price") ? "number" : "text"} min={field.endsWith("Price") ? "0" : undefined} step={field.endsWith("Price") ? "0.01" : undefined} value={draft[field]} onChange={event => setDraft({ ...draft, [field]: event.target.value })} />
+            </div>
+          ))}
         </div>
-        <div className="flex gap-2">
-          <Button type="button" disabled={mutation.isPending} onClick={save}>Save item</Button>
-          <Button type="button" variant="outline" disabled={mutation.isPending} onClick={() => { setEditingId(undefined); setError(""); }}>Cancel item edit</Button>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${ideaId}-item-description`} className="text-xs">Item description</Label>
+          <Textarea id={`${ideaId}-item-description`} rows={2} className="min-h-0 px-2 py-1.5 text-sm" value={draft.description} onChange={event => setDraft({ ...draft, description: event.target.value })} />
         </div>
-      </div> : <Button type="button" variant="outline" disabled={mutation.isPending} onClick={() => beginEditing()}>Add item</Button>}
+        <label className="flex items-center gap-1.5 text-sm"><Switch id={`${ideaId}-item-public`} checked={draft.isPublic} onCheckedChange={isPublic => setDraft({ ...draft, isPublic })} />Public item</label>
+        <div className="flex gap-1.5">
+          <Button type="button" size="sm" className="h-7 px-2.5 text-xs" disabled={mutation.isPending} onClick={save}>Save item</Button>
+          <Button type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" disabled={mutation.isPending} onClick={() => { setEditingId(undefined); setError(""); }}>Cancel item edit</Button>
+        </div>
+      </div> : <Button type="button" variant="outline" size="sm" disabled={mutation.isPending} onClick={() => beginEditing()}>Add item</Button>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     </section>
   );

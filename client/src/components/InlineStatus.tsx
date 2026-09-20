@@ -11,7 +11,7 @@ export function InlineStatus({ label, value, options, disabled, onChange, testId
     <Badge variant={value === "approved" || value === "completed" ? "default" : "secondary"}>{options.find(option => option.value === value)?.label ?? value}</Badge>
   </button>;
   return <Select open onOpenChange={setOpen} value={value} onValueChange={value => { onChange(value); setOpen(false); }}>
-    <SelectTrigger aria-label={label} className="w-auto"><SelectValue /></SelectTrigger>
+    <SelectTrigger aria-label={label} className="h-8 w-auto px-2 py-1 text-sm"><SelectValue /></SelectTrigger>
     <SelectContent>{options.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
   </Select>;
 }

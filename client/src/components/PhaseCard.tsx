@@ -140,7 +140,7 @@ export function PhaseCard({ phase }: PhaseCardProps) {
           <div className="text-sm text-muted-foreground"><InlineProjectField label="Phase description" value={description ?? ""} multiline onSave={description => update.mutateAsync({ description })}>{description || "Add a description"}</InlineProjectField></div>
         </CardHeader>
 
-        <CardContent className="flex flex-col gap-4">
+        <CardContent className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <InlineStatus label="Phase status" value={status} disabled={update.isPending} onChange={status => update.mutate({ status })} options={[{ value: "pending", label: "Pending" }, { value: "in_progress", label: "In Progress" }, { value: "completed", label: "Completed" }]} />
             <Label htmlFor={`phase-public-${id}`}><Badge variant={isPublic ? "default" : "secondary"}>{isPublic ? "Public" : "Private"}</Badge></Label>
@@ -159,12 +159,12 @@ export function PhaseCard({ phase }: PhaseCardProps) {
             <ProgressBar value={progress} />
           </div>
 
-          <div className="grid gap-3 border-t pt-3 sm:grid-cols-2">
+          <div className="grid gap-2 border-t pt-2 sm:grid-cols-2">
             <InlineProjectField label="Phase start date" inputType="date" value={startDate ? new Date(startDate).toISOString().slice(0, 10) : ""} onSave={value => update.mutateAsync({ startDate: value || null })}>Start date · {startDate ? new Date(startDate).toLocaleDateString() : "Add"}</InlineProjectField>
             <InlineProjectField label="Phase end date" inputType="date" value={endDate ? new Date(endDate).toISOString().slice(0, 10) : ""} onSave={value => update.mutateAsync({ endDate: value || null })}>End date · {endDate ? new Date(endDate).toLocaleDateString() : "Add"}</InlineProjectField>
           </div>
 
-          <div className="flex flex-col gap-3 border-t pt-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-2 border-t pt-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
               <DollarSign className="h-4 w-4 text-muted-foreground" />
               <div className="text-sm">
@@ -187,7 +187,7 @@ export function PhaseCard({ phase }: PhaseCardProps) {
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2 border-t pt-3">
+          <div className="flex flex-wrap gap-2 border-t pt-2">
             <Button size="sm" variant="outline" onClick={() => setVisibilityOpen(!visibilityOpen)} data-testid="button-phase-visibility">
               <Settings data-icon="inline-start" />
               Sharing

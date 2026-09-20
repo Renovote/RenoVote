@@ -922,19 +922,19 @@ function TaskCard({ task, onViewIdeas }: { task: Task; onViewIdeas: (task: Task)
   const totalCost = costs?.reduce((sum, cost) => sum + Number(cost.amount), 0) || 0;
 
   return (
-    <div className="project-card-slot"><Card className="public-address-card project-card relative" data-testid={`card-task-${task.id}`}>
+    <div className="project-card-slot"><Card className="public-address-card relative" data-testid={`card-task-${task.id}`}>
       <div className="absolute right-3 top-3 z-10"><Button variant="outline" size="icon" aria-label={`Delete ${task.name}`} disabled={remove.isPending} data-testid={`button-delete-task-${task.id}`} onClick={() => {
         if (confirm("Delete this task and its assigned ideas, photos, and costs?")) remove.mutate();
       }}><Trash2 className="size-4" /></Button></div>
       <TaskMedia task={task} />
       <div className="public-address-story">
-      <CardHeader>
+      <CardHeader className="py-3 sm:py-4">
         <div className="flex items-start justify-between">
-          <CardTitle className="public-address-title" data-testid={`text-task-name-${task.id}`}><InlineProjectField label="Task name" value={task.name} required onSave={name => update.mutateAsync({ name: name.trim() })}>{task.name}</InlineProjectField></CardTitle>
+          <CardTitle className="text-xl" data-testid={`text-task-name-${task.id}`}><InlineProjectField label="Task name" value={task.name} required onSave={name => update.mutateAsync({ name: name.trim() })}>{task.name}</InlineProjectField></CardTitle>
         </div>
         <CardDescription data-testid={`text-task-description-${task.id}`}><InlineProjectField label="Task description" value={task.description ?? ""} multiline onSave={description => update.mutateAsync({ description })}>{task.description || "Add a description"}</InlineProjectField></CardDescription>
       </CardHeader>
-      <CardContent className="space-y-2">
+      <CardContent className="space-y-2 pb-3 sm:pb-4">
         <div className="flex flex-wrap items-center gap-3">
           <InlineStatus label="Task status" value={task.status} disabled={update.isPending} onChange={status => update.mutate({ status })} options={[{ value: "pending", label: "Pending" }, { value: "in_progress", label: "In Progress" }, { value: "completed", label: "Completed" }]} />
           <Label htmlFor={`task-public-${task.id}`}><Badge variant={task.isPublic ? "default" : "secondary"}>{task.isPublic ? "Public" : "Private"}</Badge></Label><Switch id={`task-public-${task.id}`} checked={task.isPublic} disabled={update.isPending} onCheckedChange={isPublic => update.mutate({ isPublic })} />
@@ -958,7 +958,7 @@ function TaskCard({ task, onViewIdeas }: { task: Task; onViewIdeas: (task: Task)
           <span className="font-semibold" data-testid={`text-task-total-${task.id}`}>{formatCurrency(totalCost, currency)}</span>
           <span className="text-sm text-muted-foreground">({costs?.length || 0} costs)</span>
         </div>
-        <div className="flex flex-col gap-3 border-t pt-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t pt-2 text-sm">
           <InlineStatus label="Task phase" value={task.phaseId} disabled={update.isPending} onChange={phaseId => update.mutate({ phaseId })} options={phases.map(phase => ({ value: phase.id, label: phase.name }))} />
           <InlineProjectField label="Task start date" inputType="date" value={task.startDate ? new Date(task.startDate).toISOString().slice(0, 10) : ""} onSave={startDate => update.mutateAsync({ startDate: startDate || null })}>Start date · {task.startDate ? format(new Date(task.startDate), "MMM d, yyyy") : "Add"}</InlineProjectField>
           <InlineProjectField label="Task end date" inputType="date" value={task.endDate ? new Date(task.endDate).toISOString().slice(0, 10) : ""} onSave={endDate => update.mutateAsync({ endDate: endDate || null })}>End date · {task.endDate ? format(new Date(task.endDate), "MMM d, yyyy") : "Add"}</InlineProjectField>
@@ -967,9 +967,9 @@ function TaskCard({ task, onViewIdeas }: { task: Task; onViewIdeas: (task: Task)
             if (!Number.isInteger(amount) || amount < 0 || amount > 100) return Promise.reject(new Error("Enter a percentage between 0 and 100"));
             return update.mutateAsync({ progress: amount });
           }}>Progress · {task.progress ?? 0}%</InlineProjectField>
-          <label className="flex items-center gap-2"><Switch checked={task.isDiy ?? false} disabled={update.isPending} onCheckedChange={isDiy => update.mutate({ isDiy })} />DIY task</label>
+          <label className="flex items-center gap-1.5"><Switch checked={task.isDiy ?? false} disabled={update.isPending} onCheckedChange={isDiy => update.mutate({ isDiy })} />DIY task</label>
           {task.isDiy && <InlineProjectField label="DIY savings" inputType="number" value={String(task.diySavings ?? "0")} onSave={diySavings => update.mutateAsync({ diySavings })}>DIY savings · {formatCurrency(Number(task.diySavings ?? 0), currency)}</InlineProjectField>}
-          {roomSummary?.rooms.map(room => <label key={room.id} className="flex items-center gap-2 text-sm"><Checkbox checked={assignedRooms.some(assignment => assignment.roomId === room.id)} disabled={roomUpdate.isPending || loadingAssignments} onCheckedChange={checked => roomUpdate.mutate({ roomId: room.id, checked: checked === true })} />{room.name}</label>)}
+          {roomSummary?.rooms.map(room => <label key={room.id} className="flex items-center gap-1.5"><Checkbox checked={assignedRooms.some(assignment => assignment.roomId === room.id)} disabled={roomUpdate.isPending || loadingAssignments} onCheckedChange={checked => roomUpdate.mutate({ roomId: room.id, checked: checked === true })} />{room.name}</label>)}
         </div>
       </CardContent>
       <CardFooter className="flex gap-2 flex-wrap">

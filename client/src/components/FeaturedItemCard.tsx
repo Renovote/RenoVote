@@ -39,7 +39,7 @@ export function FeaturedItemCard({ item, contextLabel, showPrice = true, compact
 
   if (onUpdate) {
     return (
-      <div className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-3" data-testid={`featured-item-${item.id}`}>
+      <div className="flex flex-col gap-2 rounded-lg border bg-muted/30 p-2.5" data-testid={`featured-item-${item.id}`}>
         <div className="flex items-start gap-3">
           {item.imageUrl && (
             <div className="relative size-16 shrink-0 overflow-hidden rounded-md bg-muted">
@@ -54,35 +54,30 @@ export function FeaturedItemCard({ item, contextLabel, showPrice = true, compact
 
         <InlineProjectField label="Item description" value={item.description ?? ""} multiline onSave={description => onUpdate({ description })}>{item.description || "Add description"}</InlineProjectField>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <InlineProjectField label="Item retailer" value={item.retailerName ?? ""} onSave={retailerName => onUpdate({ retailerName })}>{item.retailerName || "Add retailer"}</InlineProjectField>
+          {showPrice && (["observedPrice", "purchasedPrice"] as const).map(field => (
+            <InlineProjectField
+              key={field}
+              label={field === "observedPrice" ? "MSRP" : "Paid price"}
+              inputType="number"
+              value={item[field] ?? ""}
+              onSave={price => {
+                if (price !== "" && (!Number.isFinite(Number(price)) || Number(price) < 0)) return Promise.reject(new Error("Invalid price"));
+                return onUpdate({ [field]: price || null });
+              }}
+            >
+              <Badge variant={field === "observedPrice" ? "secondary" : "outline"}>
+                {field === "observedPrice" ? "MSRP" : "Paid"} · {item[field] == null ? "Add price" : formatCurrency(Number(item[field]), currency)}
+              </Badge>
+            </InlineProjectField>
+          ))}
         </div>
 
-        {showPrice && (
-          <div className="flex flex-wrap gap-2">
-            {(["observedPrice", "purchasedPrice"] as const).map(field => (
-              <InlineProjectField
-                key={field}
-                label={field === "observedPrice" ? "MSRP" : "Paid price"}
-                inputType="number"
-                value={item[field] ?? ""}
-                onSave={price => {
-                  if (price !== "" && (!Number.isFinite(Number(price)) || Number(price) < 0)) return Promise.reject(new Error("Invalid price"));
-                  return onUpdate({ [field]: price || null });
-                }}
-              >
-                <Badge variant={field === "observedPrice" ? "secondary" : "outline"}>
-                  {field === "observedPrice" ? "MSRP" : "Paid"} · {item[field] == null ? "Add price" : formatCurrency(Number(item[field]), currency)}
-                </Badge>
-              </InlineProjectField>
-            ))}
-          </div>
-        )}
-
-        <div className="flex flex-col gap-2 border-t pt-2">
+        <div className="flex flex-wrap items-center gap-2 border-t pt-2">
           <InlineProjectField label="Product link" value={item.sourceUrl ?? ""} onSave={sourceUrl => onUpdate({ sourceUrl })}>Product link · {item.sourceUrl ? "Set" : "Add"}</InlineProjectField>
           <InlineProjectField label="Item image URL" value={item.imageUrl ?? ""} onSave={imageUrl => onUpdate({ imageUrl })}>Image · {item.imageUrl ? "Set" : "Add"}</InlineProjectField>
-          <label className="flex items-center gap-2"><Switch checked={item.isPublic} onCheckedChange={isPublic => { void onUpdate({ isPublic }).catch(() => {}); }} /><Badge variant={item.isPublic ? "default" : "secondary"}>{item.isPublic ? "Public" : "Private"}</Badge></label>
+          <label className="flex items-center gap-1.5"><Switch checked={item.isPublic} onCheckedChange={isPublic => { void onUpdate({ isPublic }).catch(() => {}); }} /><Badge variant={item.isPublic ? "default" : "secondary"}>{item.isPublic ? "Public" : "Private"}</Badge></label>
         </div>
 
         {affiliate && <p className="border-t border-border/60 pt-1.5 text-[10px] leading-snug text-muted-foreground">{item.renovoteAffiliate ? "RenoVote" : "The project owner"} may earn commissions or receive payment for featuring this product.</p>}

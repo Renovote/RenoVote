@@ -294,7 +294,7 @@ export function IdeaCard({
         <div className="text-sm text-muted-foreground whitespace-pre-wrap mt-1">{showAdminControls && projectId ? <InlineProjectField label="Idea description" value={description ?? ""} multiline onSave={description => inlineUpdate.mutateAsync({ description })}>{description || "Add a description"}</InlineProjectField> : description}</div>
       </CardHeader>
       
-      <CardContent className="idea-card-content space-y-3 pb-3">
+      <CardContent className="idea-card-content space-y-2 pb-3">
         {showAdminControls && projectId && <div className="flex items-center gap-2"><Label htmlFor={`idea-public-${id}`}><Badge variant={isPublic ? "default" : "secondary"}>{isPublic ? "Public" : "Private"}</Badge></Label><Switch id={`idea-public-${id}`} checked={isPublic} disabled={inlineUpdate.isPending} onCheckedChange={isPublic => inlineUpdate.mutate({ isPublic })} /></div>}
         {contextLabel && <div className="flex items-center gap-2 text-sm text-muted-foreground"><MapPin className="h-4 w-4" /><span>{contextLabel}</span></div>}
         {progress !== undefined && progress !== null && (
@@ -359,7 +359,7 @@ export function IdeaCard({
               )}
             </div>
             <Select value={taskId || "_none"} disabled={updateTaskMutation.isPending} onValueChange={value => updateTaskMutation.mutate(value === "_none" ? null : value)}>
-              <SelectTrigger aria-label="Idea task" className="w-auto" data-testid={`button-manage-task-${id}`}><SelectValue placeholder="Assign task" /></SelectTrigger>
+              <SelectTrigger aria-label="Idea task" className="h-8 w-auto px-2 py-1 text-sm" data-testid={`button-manage-task-${id}`}><SelectValue placeholder="Assign task" /></SelectTrigger>
               <SelectContent><SelectItem value="_none">No task</SelectItem>{availableTasks?.map(task => <SelectItem key={task.id} value={task.id}>{task.name}</SelectItem>)}</SelectContent>
             </Select>
           </div>

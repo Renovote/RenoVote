@@ -34,10 +34,12 @@ export function InlineProjectField({ label, value, onSave, children, multiline =
       if (event.key === "Enter" && (!multiline || event.metaKey || event.ctrlKey)) { event.preventDefault(); void save(); }
     },
   };
-  return <div className={`flex min-w-0 flex-col gap-2 ${className}`}>
-    {multiline ? <Textarea {...props} rows={3} /> : <Input {...props} type={inputType} />}
+  return <div className={`flex min-w-0 flex-col gap-1.5 ${className}`}>
+    {multiline
+      ? <Textarea {...props} rows={2} className="min-h-0 px-2 py-1.5 text-sm" />
+      : <Input {...props} type={inputType} className="h-8 px-2 py-1 text-sm" />}
     {editExtras}
-    <div className="flex gap-2"><Button type="button" size="sm" disabled={saving || (required && !draft.trim())} onClick={() => void save()}>Save</Button><Button type="button" size="sm" variant="ghost" disabled={saving} onClick={cancel}>Cancel</Button></div>
-    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    <div className="flex gap-1.5"><Button type="button" size="sm" className="h-7 px-2.5 text-xs" disabled={saving || (required && !draft.trim())} onClick={() => void save()}>Save</Button><Button type="button" size="sm" variant="ghost" className="h-7 px-2.5 text-xs" disabled={saving} onClick={cancel}>Cancel</Button></div>
+    {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
   </div>;
 }
