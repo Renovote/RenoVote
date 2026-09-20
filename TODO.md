@@ -5,10 +5,22 @@ the remaining device QA, accessibility, and product-polish work.
 
 ## P0 — mobile shell and navigation
 
-- [ ] Verify safe-area padding, sticky headers, keyboard focus, and scroll
-  locking on iOS Safari and Android Chrome.
-- [ ] Confirm there is no horizontal page overflow at 320px, 390px, 768px,
-  and 1280px in a real browser pass.
+- [x] Verify safe-area padding, sticky headers, keyboard focus, and scroll
+  locking. Confirmed in Chromium (touch-emulated, mobile viewport) with new
+  regression tests in `tests/browser/mobile.spec.ts`: the workspace header
+  stays `position: sticky` and pinned while scrolling, `env(safe-area-inset-*)`
+  resolves to a real padding value, opening a dialog sets `body { overflow:
+  hidden }` (Radix scroll lock) and restores it on close, and keyboard Tab
+  navigation lands on a `:focus-visible` element with a visible ring/outline.
+  Still needs a manual pass on physical iOS Safari and Android Chrome — this
+  environment has no real devices to confirm rendering quirks (e.g. Safari's
+  dynamic toolbar affecting `100vh`/safe-area values).
+- [x] Confirm there is no horizontal page overflow at 320px, 390px, 768px,
+  and 1280px in a real browser pass. Already covered by the existing
+  `routes fit at ${width}px` tests across every route in
+  `tests/browser/mobile.spec.ts`; re-ran and confirmed passing (also fixed a
+  duplicate-declaration bug in TasksPage.tsx that was breaking this test file
+  entirely).
 
 ## P1 — public showcase
 

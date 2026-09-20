@@ -5,7 +5,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { IdeaItemsEditor } from "@/components/IdeaItemsEditor";
 
 const { request, invalidate } = vi.hoisted(() => ({ request: vi.fn(), invalidate: vi.fn() }));
-vi.mock("@/lib/queryClient", () => ({ apiRequest: request, queryClient: { invalidateQueries: invalidate } }));
+vi.mock("@/lib/queryClient", () => ({ apiRequest: request, queryClient: { invalidateQueries: invalidate }, getQueryFn: () => async () => null }));
 vi.mock("@tanstack/react-query", async original => ({
   ...await original<typeof import("@tanstack/react-query")>(),
   useQuery: () => ({ data: [
@@ -42,7 +42,7 @@ test("adds an item, validates it, and preserves an explicit zero price", async (
   expect(screen.getByRole("alert")).toHaveTextContent("Enter an item name");
   expect(request).not.toHaveBeenCalled();
   await user.type(screen.getByLabelText("Name"), "Appliances");
-  await user.type(screen.getByLabelText("Estimated price"), "0");
+  await user.type(screen.getByLabelText("MSRP"), "0");
   await user.type(screen.getByLabelText("Product link"), "#");
   await user.click(screen.getByRole("button", { name: "Save item" }));
   await waitFor(() => expect(request).toHaveBeenCalledWith("POST", "/api/ideas/idea/featured-items", expect.objectContaining({ name: "Appliances", observedPrice: "0", sourceUrl: "#" })));

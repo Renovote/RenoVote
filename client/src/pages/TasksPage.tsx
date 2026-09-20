@@ -17,6 +17,7 @@ import { IdeaCardCollection } from "@/components/IdeaCardCollection";
 import { IdeaCard } from "@/components/IdeaCard";
 import type { Status } from "@/components/StatusBadge";
 import { safeVotes, toNumberOrZero } from "@/lib/utils";
+import { formatCurrency } from "@/lib/currency";
 import { ProductPriceEditor } from "@/components/ProductPriceEditor";
 import type { FeaturedItem } from "@contracts/models";
 import { resolveAssetUrl } from "@/lib/assetUrls";
@@ -679,18 +680,13 @@ function TaskIdeasDialog({ open, onOpenChange, task }: { open: boolean; onOpenCh
 
   const { data: projectIdeas } = useQuery<(Idea & { votes: number })[]>({
     queryKey: ["/api/projects", task?.projectId, "ideas"],
-    enabled: !!task && open,
+    enabled: !!task && (open || showAddIdeas),
   });
   const ideas = projectIdeas?.filter((idea) => idea.taskId === task?.id);
 
   const { data: featuredItems = [] } = useQuery<FeaturedItem[]>({
     queryKey: ["/api/projects", task?.projectId, "featured-items"],
     enabled: !!task && open,
-  });
-
-  const { data: projectIdeas } = useQuery<Idea[]>({
-    queryKey: ["/api/projects", task?.projectId, "ideas"],
-    enabled: !!task && showAddIdeas,
   });
 
   const availableIdeas = projectIdeas?.filter(
@@ -877,11 +873,12 @@ function TaskIdeasDialog({ open, onOpenChange, task }: { open: boolean; onOpenCh
 
 function TaskCard({ task, onViewIdeas }: { task: Task; onViewIdeas: (task: Task) => void }) {
   const [visibilityOpen, setVisibilityOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const { toast } = useToast();
-  const { data: phases = [] } = useQuery<Phase[]>({ queryKey: ["/api/projects", task.projectId, "phases"], enabled: settingsOpen });
-  const { data: roomSummary } = useQuery<FloorplanSummary>({ queryKey: ["/api/projects", task.projectId, "floorplan-rooms"], enabled: settingsOpen });
-  const { data: assignedRooms = [], isLoading: loadingAssignments } = useQuery<{ id: string; roomId: string }[]>({ queryKey: ["/api/tasks", task.id, "rooms"], enabled: settingsOpen });
+  const { user } = useAuth();
+  const currency = user?.preferredCurrency || "USD";
+  const { data: phases = [] } = useQuery<Phase[]>({ queryKey: ["/api/projects", task.projectId, "phases"] });
+  const { data: roomSummary } = useQuery<FloorplanSummary>({ queryKey: ["/api/projects", task.projectId, "floorplan-rooms"] });
+  const { data: assignedRooms = [], isLoading: loadingAssignments } = useQuery<{ id: string; roomId: string }[]>({ queryKey: ["/api/tasks", task.id, "rooms"] });
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ["/api/projects", task.projectId, "tasks"] });
     await queryClient.invalidateQueries({ queryKey: ["/api/tasks", task.id] });
@@ -958,25 +955,22 @@ function TaskCard({ task, onViewIdeas }: { task: Task; onViewIdeas: (task: Task)
         </div>
         <div className="flex items-center gap-2">
           <DollarSign className="h-4 w-4 text-muted-foreground" />
-          <span className="font-semibold" data-testid={`text-task-total-${task.id}`}>${totalCost.toFixed(2)}</span>
+          <span className="font-semibold" data-testid={`text-task-total-${task.id}`}>{formatCurrency(totalCost, currency)}</span>
           <span className="text-sm text-muted-foreground">({costs?.length || 0} costs)</span>
         </div>
-        <details onToggle={event => setSettingsOpen(event.currentTarget.open)}>
-          <summary className="cursor-pointer py-2 text-sm">More settings</summary>
-          {settingsOpen && <div className="flex flex-col gap-3 py-2">
-            <InlineStatus label="Task phase" value={task.phaseId} disabled={update.isPending} onChange={phaseId => update.mutate({ phaseId })} options={phases.map(phase => ({ value: phase.id, label: phase.name }))} />
-            <InlineProjectField label="Task start date" inputType="date" value={task.startDate ? new Date(task.startDate).toISOString().slice(0, 10) : ""} onSave={startDate => update.mutateAsync({ startDate: startDate || null })}>Start date · {task.startDate ? format(new Date(task.startDate), "MMM d, yyyy") : "Add"}</InlineProjectField>
-            <InlineProjectField label="Task end date" inputType="date" value={task.endDate ? new Date(task.endDate).toISOString().slice(0, 10) : ""} onSave={endDate => update.mutateAsync({ endDate: endDate || null })}>End date · {task.endDate ? format(new Date(task.endDate), "MMM d, yyyy") : "Add"}</InlineProjectField>
-            <InlineProjectField label="Task progress" inputType="number" value={String(task.progress ?? 0)} onSave={progress => {
-              const amount = Number(progress);
-              if (!Number.isInteger(amount) || amount < 0 || amount > 100) return Promise.reject(new Error("Enter a percentage between 0 and 100"));
-              return update.mutateAsync({ progress: amount });
-            }}>Progress · {task.progress ?? 0}%</InlineProjectField>
-            <label className="flex items-center gap-2"><Switch checked={task.isDiy ?? false} disabled={update.isPending} onCheckedChange={isDiy => update.mutate({ isDiy })} />DIY task</label>
-            {task.isDiy && <InlineProjectField label="DIY savings" inputType="number" value={String(task.diySavings ?? "0")} onSave={diySavings => update.mutateAsync({ diySavings })}>DIY savings · ${task.diySavings ?? "0"}</InlineProjectField>}
-            {roomSummary?.rooms.map(room => <label key={room.id} className="flex items-center gap-2 text-sm"><Checkbox checked={assignedRooms.some(assignment => assignment.roomId === room.id)} disabled={roomUpdate.isPending || loadingAssignments} onCheckedChange={checked => roomUpdate.mutate({ roomId: room.id, checked: checked === true })} />{room.name}</label>)}
-          </div>}
-        </details>
+        <div className="flex flex-col gap-3 border-t pt-3">
+          <InlineStatus label="Task phase" value={task.phaseId} disabled={update.isPending} onChange={phaseId => update.mutate({ phaseId })} options={phases.map(phase => ({ value: phase.id, label: phase.name }))} />
+          <InlineProjectField label="Task start date" inputType="date" value={task.startDate ? new Date(task.startDate).toISOString().slice(0, 10) : ""} onSave={startDate => update.mutateAsync({ startDate: startDate || null })}>Start date · {task.startDate ? format(new Date(task.startDate), "MMM d, yyyy") : "Add"}</InlineProjectField>
+          <InlineProjectField label="Task end date" inputType="date" value={task.endDate ? new Date(task.endDate).toISOString().slice(0, 10) : ""} onSave={endDate => update.mutateAsync({ endDate: endDate || null })}>End date · {task.endDate ? format(new Date(task.endDate), "MMM d, yyyy") : "Add"}</InlineProjectField>
+          <InlineProjectField label="Task progress" inputType="number" value={String(task.progress ?? 0)} onSave={progress => {
+            const amount = Number(progress);
+            if (!Number.isInteger(amount) || amount < 0 || amount > 100) return Promise.reject(new Error("Enter a percentage between 0 and 100"));
+            return update.mutateAsync({ progress: amount });
+          }}>Progress · {task.progress ?? 0}%</InlineProjectField>
+          <label className="flex items-center gap-2"><Switch checked={task.isDiy ?? false} disabled={update.isPending} onCheckedChange={isDiy => update.mutate({ isDiy })} />DIY task</label>
+          {task.isDiy && <InlineProjectField label="DIY savings" inputType="number" value={String(task.diySavings ?? "0")} onSave={diySavings => update.mutateAsync({ diySavings })}>DIY savings · {formatCurrency(Number(task.diySavings ?? 0), currency)}</InlineProjectField>}
+          {roomSummary?.rooms.map(room => <label key={room.id} className="flex items-center gap-2 text-sm"><Checkbox checked={assignedRooms.some(assignment => assignment.roomId === room.id)} disabled={roomUpdate.isPending || loadingAssignments} onCheckedChange={checked => roomUpdate.mutate({ roomId: room.id, checked: checked === true })} />{room.name}</label>)}
+        </div>
       </CardContent>
       <CardFooter className="flex gap-2 flex-wrap">
         <Button size="sm" variant="outline" onClick={() => setVisibilityOpen(!visibilityOpen)} data-testid={`button-task-visibility-${task.id}`}>

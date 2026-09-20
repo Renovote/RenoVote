@@ -44,8 +44,6 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
     selectedRooms: [] as string[],
     taskId: "",
     isPublic: false,
-    startDate: "",
-    endDate: "",
   });
   const [newRoomName, setNewRoomName] = useState("");
   const [images, setImages] = useState<File[]>([]);
@@ -109,15 +107,13 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
         description: "Your new idea has been added to the project.",
       });
       setOpen(false);
-      setFormData({ 
-        title: "", 
-        description: "", 
-        estimatedCost: "", 
+      setFormData({
+        title: "",
+        description: "",
+        estimatedCost: "",
         selectedRooms: [],
         taskId: "",
         isPublic: false,
-        startDate: "",
-        endDate: "",
       });
       setImages([]);
       setScrapedImageUrls([]);
@@ -274,9 +270,7 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
     data.append("estimatedCost", formData.estimatedCost || "0");
     data.append("status", "pending");
     data.append("isPublic", String(formData.isPublic));
-    data.append("startDate", formData.startDate || "");
-    data.append("endDate", formData.endDate || "");
-    
+
     if (formData.taskId) {
       data.append("taskId", formData.taskId);
     }
@@ -498,29 +492,6 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
                   </Select>
                 </div>
               )}
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="startDate">Start Date</Label>
-                  <Input
-                    id="startDate"
-                    type="date"
-                    value={formData.startDate}
-                    onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
-                    data-testid="input-idea-start-date"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="endDate">End Date</Label>
-                  <Input
-                    id="endDate"
-                    type="date"
-                    value={formData.endDate}
-                    onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
-                    data-testid="input-idea-end-date"
-                  />
-                </div>
-              </div>
 
               <div className="flex items-center justify-between rounded-lg border p-4">
                 <div className="space-y-0.5">

@@ -716,9 +716,9 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
                     <DialogTitle>{task.name}</DialogTitle>
                     <DialogDescription>Ideas assigned to this task that are currently visible in the showcase.</DialogDescription>
                   </DialogHeader>
-                  {taskIdeas.length > 0 ? <div className="max-h-[60vh] overflow-y-auto"><IdeaCardCollection>
+                  {taskIdeas.length > 0 ? <IdeaCardCollection>
                     {(cardSize) => taskIdeas.map((idea) => <IdeaCard size={cardSize} showAdminControls={!!showPrivateContent} projectId={projectId} taskId={idea.taskId} isPublic={idea.isPublic} verified={idea.verified} key={idea.id} id={idea.id} title={idea.title} description={idea.description || ""} imageUrls={idea.imageUrls || null} status={ideaStatus(idea) as any} votes={safeVotes(idea.votes)} actualCost={toNumberOrZero(idea.actualCost) || undefined} rooms={ensureArray<string>((idea as any).rooms)} showPrice={getEffectiveVisibility(idea.id, "idea").showPrice} featuredItems={featuredItems.filter((item) => item.ideaId === idea.id)} />)}
-                  </IdeaCardCollection></div> : <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">No public ideas are assigned to this task.</p>}
+                  </IdeaCardCollection> : <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">No public ideas are assigned to this task.</p>}
                 </DialogContent>
               </Dialog>,
             };

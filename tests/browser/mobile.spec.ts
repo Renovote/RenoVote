@@ -63,8 +63,7 @@ test("task cards edit in place, keep sharing inline, and fit narrow screens", as
   await expect(card.getByLabel("Task name", { exact: true })).toHaveValue("Select Finish Materials");
   await card.getByLabel("Task name", { exact: true }).press("Escape");
   await expect(card.getByLabel("Task name", { exact: true })).toHaveCount(0);
-  await card.getByText("More settings", { exact: true }).click();
-  await expect(card.getByLabel("Task phase", { exact: true })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Change task phase" })).toBeVisible();
   await card.getByTestId("button-task-visibility-task-finishes").click();
   await expect(card.getByRole("region", { name: "Sharing settings" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -204,6 +203,39 @@ test("private showcase, editing, navigation and direct idea votes work on mobile
   await expect(page.locator('[data-testid^="idea-inline-settings-"]').first()).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("mobile shell keeps a pinned header with safe-area padding while scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto("/tasks?testMode=1");
+  const header = page.locator(".workspace-header");
+  await expect(header).toBeVisible();
+  await expect(header).toHaveCSS("position", "sticky");
+  const before = await header.boundingBox();
+  await page.mouse.wheel(0, 800);
+  await expect.poll(async () => (await header.boundingBox())!.y).toBeCloseTo(before!.y, 0);
+  const headerPadding = await header.evaluate(el => parseFloat(getComputedStyle(el).paddingLeft));
+  expect(headerPadding).toBeGreaterThanOrEqual(16);
+  const bottomNav = page.locator(".workspace-bottom");
+  await expect(bottomNav).toBeVisible();
+  const bottomPadding = await bottomNav.evaluate(el => parseFloat(getComputedStyle(el).paddingBottom));
+  expect(bottomPadding).toBeGreaterThanOrEqual(6);
+});
+
+test("dialogs lock background scroll and keyboard focus stays visible", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto("/phases?testMode=1");
+  await expect(page.locator("body")).toHaveCSS("overflow", "visible");
+  await page.getByTestId("button-delete-phase").first().click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await expect(page.locator("body")).toHaveCSS("overflow", "hidden");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(page.locator("body")).toHaveCSS("overflow", "visible");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect.poll(() => page.evaluate(() => document.activeElement?.matches(":focus-visible") ?? false)).toBe(true);
 });
 
 test("navigation brand stays on one line across desktop routes", async ({ page }) => {

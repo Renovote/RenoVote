@@ -6,6 +6,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
@@ -21,6 +29,14 @@ const userUpdateSchema = z.object({
   firstName: z.string().min(1, "First name is required"),
   lastName: z.string().min(1, "Last name is required"),
 });
+
+const CURRENCIES = [
+  { value: "USD", label: "USD — US Dollar" },
+  { value: "CAD", label: "CAD — Canadian Dollar" },
+  { value: "EUR", label: "EUR — Euro" },
+  { value: "GBP", label: "GBP — British Pound" },
+  { value: "AUD", label: "AUD — Australian Dollar" },
+];
 
 export default function ProfilePage() {
   const { user } = useAuth();
@@ -48,6 +64,20 @@ export default function ProfilePage() {
     },
     onError: () => {
       toast({ title: "Failed to update profile", variant: "destructive" });
+    },
+  });
+
+  const updateCurrencyMutation = useMutation({
+    mutationFn: async (preferredCurrency: string) => {
+      const response = await apiRequest("PATCH", "/api/auth/user", { preferredCurrency });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+      toast({ title: "Currency preference updated" });
+    },
+    onError: () => {
+      toast({ title: "Failed to update currency", variant: "destructive" });
     },
   });
 
@@ -153,6 +183,34 @@ export default function ProfilePage() {
                   </div>
                 )}
               </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Preferences</CardTitle>
+            <CardDescription>Choose how prices are displayed across your projects</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-col gap-2 sm:max-w-xs">
+              <Label htmlFor="preferred-currency">Currency</Label>
+              <Select
+                value={user.preferredCurrency || "USD"}
+                disabled={updateCurrencyMutation.isPending}
+                onValueChange={(value) => updateCurrencyMutation.mutate(value)}
+              >
+                <SelectTrigger id="preferred-currency" data-testid="select-preferred-currency">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CURRENCIES.map((currency) => (
+                    <SelectItem key={currency.value} value={currency.value}>
+                      {currency.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </CardContent>
         </Card>

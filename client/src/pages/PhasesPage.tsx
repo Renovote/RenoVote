@@ -66,19 +66,7 @@ export default function PhasesPage() {
       ) : hasPhases ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {phaseList.map((phase) => (
-            <PhaseCard
-              key={phase.id}
-              id={phase.id}
-              projectId={phase.projectId}
-              title={phase.name}
-              status={phase.status as any}
-              progress={phase.progress}
-              estimatedCost={Number(phase.estimatedCost) || 0}
-              description={phase.description || undefined}
-              startDate={phase.startDate ? new Date(phase.startDate).toISOString().split('T')[0] : null}
-              endDate={phase.endDate ? new Date(phase.endDate).toISOString().split('T')[0] : null}
-              isPublic={phase.isPublic}
-            />
+            <PhaseCard key={phase.id} phase={phase} />
           ))}
         </div>
       ) : (

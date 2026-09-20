@@ -109,6 +109,7 @@ const demoUser: User = {
   lastName: "Stone",
   emailVerified: true,
   profileImageUrl: null,
+  preferredCurrency: "USD",
   createdAt: baseDate,
   updatedAt: baseDate,
 };

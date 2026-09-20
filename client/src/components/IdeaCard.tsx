@@ -5,7 +5,7 @@ import { Switch } from "@/components/ui/switch";
 import { VoteButton } from "./VoteButton";
 import { Progress } from "@/components/ui/progress";
 import { StatusBadge, type Status } from "./StatusBadge";
-import { DollarSign, MapPin, Trash2, Edit, X, Upload, Plus, Globe, Lock, Settings, CheckCircle, Calendar } from "lucide-react";
+import { DollarSign, MapPin, Trash2, Upload, Settings, Calendar } from "lucide-react";
 import { usePreviewMode } from "@/contexts/PreviewModeContext";
 import type { FeaturedItem, Idea, IdeaVisibilityOverride } from "@contracts/models";
 import {
@@ -26,9 +26,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -36,13 +34,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { resolveAssetUrl } from "@/lib/assetUrls";
 import { useToast } from "@/hooks/use-toast";
-import type { Phase, FloorplanRoom, Task } from "@contracts/models";
-import type { FloorplanSummary } from "@/types/floorplan";
+import { useAuth } from "@/hooks/useAuth";
+import { formatCurrency } from "@/lib/currency";
+import type { Phase, Task } from "@contracts/models";
 import { FeaturedItemCard } from "./FeaturedItemCard";
 import { IdeaItemsEditor } from "./IdeaItemsEditor";
 import { InlineProjectField } from "./InlineProjectField";
@@ -108,40 +107,19 @@ export function IdeaCard({
 }: IdeaCardProps) {
   const editableStatus: Status = status === "in_progress" ? "in-progress" : status;
   const [showDeleteAlert, setShowDeleteAlert] = useState(false);
-  const [showEditDialog, setShowEditDialog] = useState(false);
-  const initialEditText = useRef({ title, description });
-  const [addRoomDialogOpen, setAddRoomDialogOpen] = useState(false);
   const [showTaskDialog, setShowTaskDialog] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(taskId || null);
-  const [formData, setFormData] = useState({
-    title: title,
-    description: description,
-    status: editableStatus,
-    actualCost: actualCost?.toString() || "",
-    startDate: startDate ? new Date(startDate).toISOString().split('T')[0] : "",
-    endDate: endDate ? new Date(endDate).toISOString().split('T')[0] : "",
-    selectedRooms: rooms,
-    isPublic: isPublic,
-    verified: verified,
-  });
-  const [newRoomName, setNewRoomName] = useState("");
-  const [images, setImages] = useState<File[]>([]);
-  const [image, setImage] = useState<File | null>(null);
-  const [existingImageUrls, setExistingImageUrls] = useState<string[]>(imageUrls || []);
-  const [scrapedImageUrls, setScrapedImageUrls] = useState<string[]>([]);
-  const [scrapedImageUrl, setScrapedImageUrl] = useState<string>("");
-  const [urlToScrape, setUrlToScrape] = useState("");
-  const [isScrapingUrl, setIsScrapingUrl] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const { inPreviewMode, onEditIdea } = usePreviewMode();
-  
+  const { user } = useAuth();
+  const currency = user?.preferredCurrency || "USD";
+
   const { data: visibilityOverride } = useQuery<IdeaVisibilityOverride | null>({
     queryKey: ["/api/ideas", id, "visibility-override"],
     enabled: !!id && inPreviewMode,
   });
 
-  const { data: phases, isLoading: isPhasesLoading } = useQuery<Phase[]>({
+  const { data: phases } = useQuery<Phase[]>({
     queryKey: ["/api/projects", projectId, "phases"],
     queryFn: async () => {
       const response = await fetch(`/api/projects/${projectId}/phases`, {
@@ -150,33 +128,7 @@ export function IdeaCard({
       if (!response.ok) throw new Error("Failed to fetch phases");
       return response.json();
     },
-    enabled: !!projectId && showEditDialog,
-  });
-
-  const { data: floorplanSummary, isLoading: isRoomsLoading } = useQuery<FloorplanSummary>({
-    queryKey: ["/api/projects", projectId, "floorplan-rooms"],
-    queryFn: async () => {
-      const response = await fetch(`/api/projects/${projectId}/floorplan-rooms`, {
-        credentials: "include",
-      });
-      if (!response.ok) throw new Error("Failed to fetch rooms");
-      return response.json();
-    },
-    enabled: !!projectId && showEditDialog,
-  });
-  const floorplanRooms = floorplanSummary?.rooms ?? [];
-
-  const { data: parentPhase } = useQuery<Phase | null>({
-    queryKey: ["/api/phases", phaseId],
-    queryFn: async () => {
-      if (!phaseId) return null;
-      const response = await fetch(`/api/phases/${phaseId}`, {
-        credentials: "include",
-      });
-      if (!response.ok) throw new Error("Failed to fetch phase");
-      return response.json();
-    },
-    enabled: !!phaseId && showEditDialog,
+    enabled: !!projectId && showTaskDialog,
   });
 
   const { data: currentTask } = useQuery<Task | null>({
@@ -236,156 +188,6 @@ export function IdeaCard({
     onError: () => toast({ title: "Could not save idea", variant: "destructive" }),
   });
 
-  const handleScrapeUrl = async () => {
-    if (!urlToScrape.trim()) {
-      toast({
-        variant: "destructive",
-        title: "URL required",
-        description: "Please enter a URL to scrape.",
-      });
-      return;
-    }
-
-    setIsScrapingUrl(true);
-
-    try {
-      const response = await fetch("/api/scrape-url", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: urlToScrape }),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to scrape URL");
-      }
-
-      const data = await response.json();
-
-      setFormData((prev) => ({
-        ...prev,
-        title: data.title || prev.title,
-        description: data.description || prev.description,
-      }));
-
-      if (data.imageUrl) {
-        setScrapedImageUrls([data.imageUrl]);
-      }
-
-      toast({
-        title: "URL scraped successfully",
-        description: "Title, description, and image have been extracted.",
-      });
-    } catch (error) {
-      toast({
-        variant: "destructive",
-        title: "Scraping failed",
-        description: "Unable to extract data from the URL. Please try manually.",
-      });
-    } finally {
-      setIsScrapingUrl(false);
-    }
-  };
-
-  const updateIdeaMutation = useMutation({
-    mutationFn: async (data: FormData) => {
-      const response = await fetch(`/api/ideas/${id}`, {
-        method: "PATCH",
-        credentials: "include",
-        body: data,
-      });
-      if (!response.ok) throw new Error("Failed to update idea");
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "ideas"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "phases"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "changes-summary"] });
-      toast({
-        title: "Idea updated",
-        description: "The idea has been updated successfully.",
-      });
-      setShowEditDialog(false);
-      setImage(null);
-    },
-    onError: () => {
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "Failed to update idea. Please try again.",
-      });
-    },
-  });
-
-  const updatePhaseMutation = useMutation({
-    mutationFn: async (phaseId: string) => {
-      return await apiRequest("PATCH", `/api/phases/${phaseId}`, { isPublic: true });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "phases"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "changes-summary"] });
-      toast({
-        title: "Phase updated",
-        description: "The parent phase has been made public.",
-      });
-    },
-    onError: () => {
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "Failed to update parent phase.",
-      });
-    },
-  });
-
-  const addRoomMutation = useMutation({
-    mutationFn: async (name: string) => {
-      const addressId = floorplanSummary?.addressId;
-      if (!addressId) throw new Error("Missing address context");
-
-      const payload: Record<string, unknown> = {
-        addressId,
-        name,
-        x: "50",
-        y: "50",
-      };
-
-      if (floorplanSummary?.scope === "project" && projectId) {
-        payload.projectId = projectId;
-      }
-
-      const response = await fetch("/api/floorplan-rooms", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!response.ok) throw new Error("Failed to add room");
-      return response.json();
-    },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "floorplan-rooms"] });
-      toast({
-        title: "Room added",
-        description: "The room has been added to your project.",
-      });
-      setFormData(prev => ({ 
-        ...prev, 
-        selectedRooms: [...prev.selectedRooms, data.name] 
-      }));
-      setNewRoomName("");
-      setAddRoomDialogOpen(false);
-    },
-    onError: () => {
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "Failed to add room. Please try again.",
-      });
-    },
-  });
-
   const updateTaskMutation = useMutation({
     mutationFn: async (newTaskId: string | null) => {
       return await apiRequest("PATCH", `/api/ideas/${id}`, { taskId: newTaskId });
@@ -419,109 +221,6 @@ export function IdeaCard({
   const handleDelete = () => {
     deleteIdeaMutation.mutate();
     setShowDeleteAlert(false);
-  };
-
-  const handleEdit = () => {
-    initialEditText.current = { title, description };
-    setFormData({
-      title: title,
-      description: description,
-      status: editableStatus,
-      actualCost: actualCost?.toString() || "",
-      startDate: startDate ? new Date(startDate).toISOString().split('T')[0] : "",
-      endDate: endDate ? new Date(endDate).toISOString().split('T')[0] : "",
-      selectedRooms: rooms,
-      isPublic: isPublic,
-      verified: verified,
-    });
-    setImages([]);
-    setExistingImageUrls(imageUrls || []);
-    setScrapedImageUrls([]);
-    setShowEditDialog(true);
-  };
-
-  const handleUpdate = (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    const data = new FormData();
-    if (formData.title !== initialEditText.current.title) data.append("title", formData.title);
-    if (formData.description !== initialEditText.current.description) data.append("description", formData.description);
-    data.append("startDate", formData.startDate || "");
-    data.append("endDate", formData.endDate || "");
-    data.append("rooms", JSON.stringify(formData.selectedRooms));
-    
-    // Combine existing URLs and scraped URLs into one array
-    const allExistingUrls = [...(imageUrls ?? []), ...scrapedImageUrls];
-    
-    // Always send existing image URLs (even if empty) to signal which images to keep
-    if (scrapedImageUrls.length) data.append("existingImageUrls", JSON.stringify(allExistingUrls));
-    
-    // Send new uploaded images
-    images.forEach((img) => {
-      data.append("images", img);
-    });
-
-    // Check if we're marking the idea as public and if the parent phase is private
-    const isMarkingPublic = !isPublic && formData.isPublic;
-    const hasParentPhase = phaseId && parentPhase;
-    const phaseIsPrivate = parentPhase && !parentPhase.isPublic;
-
-    updateIdeaMutation.mutate(data);
-
-    // If marking public and parent phase exists and is private, mark phase as public too
-    if (isMarkingPublic && hasParentPhase && phaseIsPrivate) {
-      updatePhaseMutation.mutate(phaseId);
-    }
-  };
-
-  const handleImageClick = () => {
-    fileInputRef.current?.click();
-  };
-
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    if (files.length > 0) {
-      const totalImages = existingImageUrls.length + images.length + files.length;
-      if (totalImages > 5) {
-        toast({
-          variant: "destructive",
-          title: "Too many images",
-          description: "You can only have up to 5 images per idea.",
-        });
-        return;
-      }
-      setImages(prev => [...prev, ...files]);
-    }
-  };
-
-  const handleRemoveExistingImage = (url: string) => {
-    setExistingImageUrls(prev => prev.filter(u => u !== url));
-  };
-
-  const handleRemoveNewImage = (index: number) => {
-    setImages(prev => prev.filter((_, i) => i !== index));
-  };
-
-  const handleAddRoom = (roomName: string) => {
-    if (!formData.selectedRooms.includes(roomName)) {
-      setFormData(prev => ({
-        ...prev,
-        selectedRooms: [...prev.selectedRooms, roomName]
-      }));
-    }
-  };
-
-  const handleRemoveRoom = (roomName: string) => {
-    setFormData(prev => ({
-      ...prev,
-      selectedRooms: prev.selectedRooms.filter(r => r !== roomName)
-    }));
-  };
-
-  const handleCreateNewRoom = () => {
-    if (newRoomName.trim()) {
-      addRoomMutation.mutate(newRoomName.trim());
-    }
   };
 
   return (
@@ -637,7 +336,7 @@ export function IdeaCard({
             <div className="font-mono font-semibold" data-testid={`text-cost-${id}`}>{showAdminControls && projectId ? <InlineProjectField label="Idea estimated cost" inputType="number" value={actualCost?.toString() ?? ""} onSave={actualCost => {
               if (actualCost !== "" && (!Number.isFinite(Number(actualCost)) || Number(actualCost) < 0)) return Promise.reject(new Error("Invalid price"));
               return inlineUpdate.mutateAsync({ actualCost: actualCost || null });
-            }}>{actualCost != null ? `$${actualCost.toLocaleString()}` : "Add estimated cost"}</InlineProjectField> : `$${actualCost?.toLocaleString()}`}</div>
+            }}>{actualCost != null ? formatCurrency(actualCost, currency) : "Add estimated cost"}</InlineProjectField> : formatCurrency(actualCost ?? 0, currency)}</div>
           </div>
         )}
 
@@ -674,169 +373,7 @@ export function IdeaCard({
           disabled={status === "approved" || status === "rejected"}
         />
       </CardFooter>}
-    {showAdminControls && projectId && <div className="idea-inline-settings col-span-full px-4 pb-4 sm:px-6 sm:pb-6">
-      <Button variant="ghost" size="sm" onClick={() => showEditDialog ? setShowEditDialog(false) : handleEdit()}>{showEditDialog ? "Close settings" : "More settings"}</Button>
-      {showEditDialog && <div className="mt-3 border-t pt-4" data-testid={`idea-inline-settings-${id}`}>
-        <form onSubmit={handleUpdate}>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor={`${id}-url`}>Import from URL (optional)</Label>
-              <div className="flex gap-2">
-                <Input
-                  id={`${id}-url`}
-                  type="url"
-                  placeholder="https://example.com/product"
-                  value={urlToScrape}
-                  onChange={(e) => setUrlToScrape(e.target.value)}
-                  data-testid="input-edit-scrape-url"
-                />
-                <Button
-                  type="button"
-                  onClick={handleScrapeUrl}
-                  disabled={isScrapingUrl || !urlToScrape.trim()}
-                  data-testid="button-edit-scrape-url"
-                >
-                  {isScrapingUrl ? "Scraping..." : "Import"}
-                </Button>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Paste a URL to automatically extract title, description, and image
-              </p>
-            </div>
-
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor={`${id}-edit-start-date`}>Start Date</Label>
-                <Input
-                  id={`${id}-edit-start-date`}
-                  type="date"
-                  value={formData.startDate}
-                  onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
-                  data-testid="input-edit-idea-start-date"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor={`${id}-edit-end-date`}>End Date</Label>
-                <Input
-                  id={`${id}-edit-end-date`}
-                  type="date"
-                  value={formData.endDate}
-                  onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
-                  data-testid="input-edit-idea-end-date"
-                />
-              </div>
-            </div>
-
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label>Rooms</Label>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setAddRoomDialogOpen(true)}
-                  data-testid="button-add-room-edit-inline"
-                >
-                  <Plus className="h-3 w-3 mr-1" />
-                  Add Room
-                </Button>
-              </div>
-              
-              {floorplanRooms && floorplanRooms.length > 0 && (
-                <Select
-                  value=""
-                  onValueChange={handleAddRoom}
-                >
-                  <SelectTrigger data-testid="select-edit-idea-room">
-                    <SelectValue placeholder="Select rooms" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {floorplanRooms.map((room) => (
-                      <SelectItem key={room.id} value={room.name}>
-                        {room.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-
-              {formData.selectedRooms.length > 0 && (
-                <div className="flex flex-wrap gap-2 mt-2">
-                  {formData.selectedRooms.map((room) => (
-                    <Badge key={room} variant="secondary" className="gap-1">
-                      {room}
-                      <X 
-                        className="h-3 w-3 cursor-pointer" 
-                        onClick={() => handleRemoveRoom(room)}
-                      />
-                    </Badge>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setShowEditDialog(false)}>
-              Cancel
-            </Button>
-            <Button 
-              type="submit" 
-              disabled={updateIdeaMutation.isPending}
-              data-testid="button-submit-edit-idea"
-            >
-              {updateIdeaMutation.isPending ? "Saving..." : "Save settings"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </div>}
-    </div>}
     </Card>
-
-    <Dialog open={addRoomDialogOpen} onOpenChange={setAddRoomDialogOpen}>
-      <DialogContent className="sm:max-w-[400px]">
-        <DialogHeader>
-          <DialogTitle>Add New Room</DialogTitle>
-          <DialogDescription>
-            Create a new room to organize your ideas.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4 py-4">
-          <div className="space-y-2">
-            <Label htmlFor="new-room-name">Room Name</Label>
-            <Input
-              id="new-room-name"
-              placeholder="e.g., Kitchen"
-              value={newRoomName}
-              onChange={(e) => setNewRoomName(e.target.value)}
-              onKeyPress={(e) => e.key === "Enter" && handleCreateNewRoom()}
-              data-testid="input-edit-new-room-name"
-            />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button 
-            type="button" 
-            variant="outline" 
-            onClick={() => {
-              setAddRoomDialogOpen(false);
-              setNewRoomName("");
-            }}
-          >
-            Cancel
-          </Button>
-          <Button 
-            type="button"
-            onClick={handleCreateNewRoom}
-            disabled={!newRoomName.trim() || addRoomMutation.isPending}
-            data-testid="button-submit-edit-new-room"
-          >
-            {addRoomMutation.isPending ? "Adding..." : "Add Room"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
 
     <Dialog open={showTaskDialog} onOpenChange={setShowTaskDialog}>
       <DialogContent className="sm:max-w-[400px]">

@@ -363,7 +363,7 @@ html { position: relative; }
 .workspace-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .skip-link { position: fixed; top: -100px; left: 16px; z-index: 60; padding: 12px; background: hsl(var(--background)); }
 .skip-link:focus { top: 12px; }
-.journal-page { padding: 28px 16px; display: flex; flex-direction: column; gap: 32px; }
+.journal-page { width: 100%; max-width: 76rem; margin-inline: auto; padding: 28px 16px; display: flex; flex-direction: column; gap: 32px; }
 .journal-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px; }
 .eyebrow { font-size: 9px; font-weight: 600; letter-spacing: .18em; color: hsl(var(--muted-foreground)); margin-bottom: 10px; }
 .journal-heading h1 { font-family: var(--font-serif); font-size: clamp(30px, 5vw, 48px); font-weight: 400; line-height: 1.08; letter-spacing: -.035em; max-width: 650px; }
@@ -402,6 +402,15 @@ html { position: relative; }
 .project-editable-visual { position: relative; }
 .project-image-edit { position: absolute; bottom: 16px; left: 16px; right: 16px; width: fit-content; max-width: calc(100% - 32px); padding: 8px 12px; border-radius: 6px; background: hsl(var(--background) / .95); }
 .public-address-card { flex: 1 1 100%; min-width: 0; overflow: hidden; border-radius: 12px; }
+.phase-card { border-radius: 16px; border-top: 3px solid hsl(var(--primary)); }
+.phase-card-header { padding-bottom: 0.5rem; }
+.phase-card .project-inline-value:hover, .phase-card .project-inline-value:focus-visible { outline-offset: 2px; }
+.budget-stat-tile { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; background: hsl(var(--muted) / 0.5); border: 1px solid hsl(var(--border)); }
+.budget-stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: hsl(var(--muted-foreground)); }
+.budget-stat-value { font-size: 1.25rem; font-weight: 650; font-family: var(--font-mono, inherit); line-height: 1.2; }
+.budget-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; background: hsl(var(--muted) / 0.35); border: 1px solid hsl(var(--border)); }
+.budget-toolbar-field { display: flex; flex-direction: column; gap: 4px; min-width: 9rem; }
+.budget-toolbar-field label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: hsl(var(--muted-foreground)); }
 .public-address-visual { display: block; aspect-ratio: 16 / 10; background: hsl(var(--muted)); overflow: hidden; }
 .public-address-visual img { width: 100%; height: 100%; object-fit: cover; }
 .public-address-placeholder { height: 100%; display: flex; flex-direction: column; gap: 16px; align-items: center; justify-content: center; color: hsl(var(--muted-foreground)); }

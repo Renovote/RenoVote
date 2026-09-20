@@ -11,7 +11,7 @@ import { FeaturedItemCard } from "./FeaturedItemCard";
 
 const emptyItem = {
   name: "", description: "", sourceUrl: "", imageUrl: "", retailerName: "",
-  observedPrice: "", purchasedPrice: "", currency: "USD", isPublic: false,
+  observedPrice: "", purchasedPrice: "", isPublic: false,
 };
 
 export function IdeaItemsEditor({ ideaId, projectId }: { ideaId: string; projectId: string }) {
@@ -40,7 +40,7 @@ export function IdeaItemsEditor({ ideaId, projectId }: { ideaId: string; project
       name: item.name, description: item.description ?? "", sourceUrl: item.sourceUrl ?? "",
       imageUrl: item.imageUrl ?? "", retailerName: item.retailerName ?? "",
       observedPrice: item.observedPrice ?? "", purchasedPrice: item.purchasedPrice ?? "",
-      currency: item.currency, isPublic: item.isPublic,
+      isPublic: item.isPublic,
     } : { ...emptyItem });
     setError("");
   };
@@ -49,12 +49,11 @@ export function IdeaItemsEditor({ ideaId, projectId }: { ideaId: string; project
     if ([draft.observedPrice, draft.purchasedPrice].some(price => price !== "" && (!Number.isFinite(Number(price)) || Number(price) < 0))) {
       return setError("Prices must be nonnegative numbers.");
     }
-    if (!/^[A-Za-z]{3}$/.test(draft.currency)) return setError("Enter a three-letter currency code.");
     setError("");
     mutation.mutate({
       method: editingId ? "PATCH" : "POST", itemId: editingId ?? undefined,
       body: {
-        ...draft, name: draft.name.trim(), currency: draft.currency.toUpperCase(),
+        ...draft, name: draft.name.trim(),
         observedPrice: draft.observedPrice || null, purchasedPrice: draft.purchasedPrice || null,
       },
     });
@@ -81,8 +80,8 @@ export function IdeaItemsEditor({ ideaId, projectId }: { ideaId: string; project
       {editingId !== undefined ? <div className="flex flex-col gap-3">
         {([
           ["name", "Name"], ["sourceUrl", "Product link"], ["imageUrl", "Image URL"],
-          ["retailerName", "Retailer"], ["observedPrice", "Estimated price"],
-          ["purchasedPrice", "Paid price"], ["currency", "Currency"],
+          ["retailerName", "Retailer"], ["observedPrice", "MSRP"],
+          ["purchasedPrice", "Paid price"],
         ] as const).map(([field, label]) => (
           <div key={field} className="flex flex-col gap-2">
             <Label htmlFor={`${ideaId}-item-${field}`}>{label}</Label>

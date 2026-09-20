@@ -5,7 +5,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { BudgetManagement } from "@/components/BudgetManagement";
 import type { Project } from "@contracts/models";
 const request = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/queryClient", () => ({ apiRequest: request, queryClient: { invalidateQueries: vi.fn() } }));
+vi.mock("@/lib/queryClient", () => ({ apiRequest: request, queryClient: { invalidateQueries: vi.fn() }, getQueryFn: () => async () => null }));
 vi.mock("@tanstack/react-query", async importOriginal => ({
   ...await importOriginal<typeof import("@tanstack/react-query")>(),
   useQuery: ({ queryKey }: { queryKey: string[] }) => ({ data: queryKey[2] === "ideas" ? [{ estimatedCost: "100", actualCost: "80" }] : [] }),

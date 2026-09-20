@@ -108,7 +108,6 @@ describe("App route smoke tests", () => {
     expect(within(approvedCard).getByLabelText("Idea title")).toHaveValue("Oak Cabinetry with Brass Rails");
     fireEvent.click(within(approvedCard).getByRole("button", { name: "Cancel", exact: true }));
     expect(within(approvedCard).getByTestId("select-edit-idea-status")).toHaveTextContent("Approved");
-    fireEvent.click(within(approvedCard).getByRole("button", { name: "More settings" }));
     expect(within(approvedCard).getByRole("region", { name: "Idea items" })).toBeInTheDocument();
     expect(within(approvedCard).getByRole("button", { name: "Add item" })).toBeInTheDocument();
   });

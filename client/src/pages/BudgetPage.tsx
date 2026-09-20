@@ -10,13 +10,16 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";
 import { useProject } from "@/contexts/ProjectContext";
+import { useAuth } from "@/hooks/useAuth";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { apiRequest } from "@/lib/queryClient";
+import { formatCurrency as formatCurrencyValue } from "@/lib/currency";
 import {
   Drawer,
   DrawerContent,
@@ -25,12 +28,6 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer";
 import { cn } from "@/lib/utils";
-
-const currencyFormatter = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 0,
-});
 
 const dateFormatter = new Intl.DateTimeFormat("en-US", {
   month: "short",
@@ -91,9 +88,8 @@ type ComputedPhase = BudgetPhaseSummary & {
   filteredSparkline: { date: string | null; total: number }[];
 };
 
-function formatCurrency(value: number): string {
-  const rounded = Math.round(value);
-  return currencyFormatter.format(rounded === 0 ? 0 : rounded);
+function formatCurrency(value: number, currency = "USD"): string {
+  return formatCurrencyValue(Math.round(value) === 0 ? 0 : Math.round(value), currency);
 }
 
 function buildSparkline(entries: BudgetLedgerEntry[]): { date: string | null; total: number }[] {
@@ -115,11 +111,12 @@ function buildSparkline(entries: BudgetLedgerEntry[]): { date: string | null; to
 
 interface AnimatedCurrencyProps {
   value: number;
+  currency?: string;
   className?: string;
   "data-testid"?: string;
 }
 
-function AnimatedCurrency({ value, className, "data-testid": dataTestId }: AnimatedCurrencyProps) {
+function AnimatedCurrency({ value, currency = "USD", className, "data-testid": dataTestId }: AnimatedCurrencyProps) {
   const motionValue = useMotionValue(value);
   const [displayValue, setDisplayValue] = useState(value);
 
@@ -141,7 +138,7 @@ function AnimatedCurrency({ value, className, "data-testid": dataTestId }: Anima
 
   return (
     <span className={className} data-testid={dataTestId}>
-      {formatCurrency(displayValue)}
+      {formatCurrency(displayValue, currency)}
     </span>
   );
 }
@@ -175,6 +172,8 @@ function FilterChip({ label, active, onClick, "data-testid": dataTestId }: Filte
 
 export default function BudgetPage() {
   const { currentProject, isLoading: loadingProjects } = useProject();
+  const { user } = useAuth();
+  const currency = user?.preferredCurrency || "USD";
   const checklist = PAGE_CHECKLISTS.BudgetPage;
 
   const [phaseFilter, setPhaseFilter] = useState<string>("all");
@@ -269,6 +268,10 @@ export default function BudgetPage() {
       });
   }, [data, phaseFilter, vendorFilter, categoryFilter]);
 
+  const totalEstimated = computedPhases.reduce((sum, phase) => sum + phase.computedTotals.estimated, 0);
+  const totalActual = computedPhases.reduce((sum, phase) => sum + phase.computedTotals.actual, 0);
+  const totalVariance = totalActual - totalEstimated;
+
   useEffect(() => {
     if (!activePhaseId) return;
     if (!computedPhases.some((phase) => phase.id === activePhaseId)) {
@@ -320,58 +323,89 @@ export default function BudgetPage() {
       ) : (
         <>
           <BudgetManagement key={`${currentProject.id}:${currentProject.estimatedBudget}:${currentProject.actualBudget}`} project={currentProject} />
-          <div className="flex flex-wrap items-center gap-3">
-            <FilterChip
-              label="All phases"
-              active={phaseFilter === "all"}
-              onClick={() => setPhaseFilter("all")}
-              data-testid="chip-phase-all"
-            />
-            {data?.phases.map((phase) => (
-              <FilterChip
-                key={phase.id}
-                label={phase.name}
-                active={phaseFilter === phase.id}
-                onClick={() => setPhaseFilter(phase.id)}
-                data-testid={`chip-phase-${phase.id}`}
-              />
-            ))}
-          </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <FilterChip
-              label="All vendors"
-              active={vendorFilter === "all"}
-              onClick={() => setVendorFilter("all")}
-              data-testid="chip-vendor-all"
-            />
-            {data?.vendors.map((vendor) => (
-              <FilterChip
-                key={vendor.id}
-                label={vendor.name}
-                active={vendorFilter === vendor.id}
-                onClick={() => setVendorFilter(vendor.id)}
-                data-testid={`chip-vendor-${vendor.id}`}
-              />
-            ))}
-          </div>
+          {!showSkeleton && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="budget-stat-tile">
+                <p className="budget-stat-label">Total estimated</p>
+                <AnimatedCurrency value={totalEstimated} currency={currency} className="budget-stat-value" />
+              </div>
+              <div className="budget-stat-tile">
+                <p className="budget-stat-label">Total actual</p>
+                <AnimatedCurrency value={totalActual} currency={currency} className="budget-stat-value" />
+              </div>
+              <div className="budget-stat-tile">
+                <p className="budget-stat-label">Variance</p>
+                <span className={`budget-stat-value ${totalVariance > 0 ? "text-destructive" : "text-chart-3"}`}>
+                  {totalVariance > 0 ? "+" : ""}{formatCurrency(totalVariance, currency)}
+                </span>
+              </div>
+            </div>
+          )}
 
-          <div className="flex flex-wrap items-center gap-3">
-            <FilterChip
-              label="All categories"
-              active={categoryFilter === "all"}
-              onClick={() => setCategoryFilter("all")}
-              data-testid="chip-category-all"
-            />
-            {data?.categories.map((category) => (
-              <FilterChip
-                key={category}
-                label={category}
-                active={categoryFilter === category}
-                onClick={() => setCategoryFilter(category)}
-                data-testid={`chip-category-${category}`}
-              />
-            ))}
+          <div className="budget-toolbar">
+            <div className="budget-toolbar-field">
+              <label>Phase</label>
+              <div className="flex flex-wrap items-center gap-2">
+                <FilterChip
+                  label="All phases"
+                  active={phaseFilter === "all"}
+                  onClick={() => setPhaseFilter("all")}
+                  data-testid="chip-phase-all"
+                />
+                {data?.phases.map((phase) => (
+                  <FilterChip
+                    key={phase.id}
+                    label={phase.name}
+                    active={phaseFilter === phase.id}
+                    onClick={() => setPhaseFilter(phase.id)}
+                    data-testid={`chip-phase-${phase.id}`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="budget-toolbar-field">
+              <label>Vendor</label>
+              <div className="flex flex-wrap items-center gap-2">
+                <FilterChip
+                  label="All vendors"
+                  active={vendorFilter === "all"}
+                  onClick={() => setVendorFilter("all")}
+                  data-testid="chip-vendor-all"
+                />
+                {data?.vendors.map((vendor) => (
+                  <FilterChip
+                    key={vendor.id}
+                    label={vendor.name}
+                    active={vendorFilter === vendor.id}
+                    onClick={() => setVendorFilter(vendor.id)}
+                    data-testid={`chip-vendor-${vendor.id}`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="budget-toolbar-field">
+              <label>Category</label>
+              <div className="flex flex-wrap items-center gap-2">
+                <FilterChip
+                  label="All categories"
+                  active={categoryFilter === "all"}
+                  onClick={() => setCategoryFilter("all")}
+                  data-testid="chip-category-all"
+                />
+                {data?.categories.map((category) => (
+                  <FilterChip
+                    key={category}
+                    label={category}
+                    active={categoryFilter === category}
+                    onClick={() => setCategoryFilter(category)}
+                    data-testid={`chip-category-${category}`}
+                  />
+                ))}
+              </div>
+            </div>
           </div>
 
           {isError && (
@@ -413,8 +447,8 @@ export default function BudgetPage() {
                       Math.abs(variance) < 1
                         ? "On track"
                         : variance > 0
-                          ? `Over by ${formatCurrency(Math.abs(variance))}`
-                          : `Under by ${formatCurrency(Math.abs(variance))}`;
+                          ? `Over by ${formatCurrency(Math.abs(variance), currency)}`
+                          : `Under by ${formatCurrency(Math.abs(variance), currency)}`;
                     const varianceVariant =
                       Math.abs(variance) < 1
                         ? "outline"
@@ -456,6 +490,7 @@ export default function BudgetPage() {
                               <p className="text-xs uppercase text-muted-foreground">Actual spend</p>
                               <AnimatedCurrency
                                 value={phase.computedTotals.actual}
+                                currency={currency}
                                 className="text-lg font-semibold text-foreground"
                               />
                             </div>
@@ -463,6 +498,7 @@ export default function BudgetPage() {
                               <p className="text-xs uppercase text-muted-foreground">Estimated budget</p>
                               <AnimatedCurrency
                                 value={phase.computedTotals.estimated}
+                                currency={currency}
                                 className="text-lg font-semibold text-foreground"
                               />
                             </div>
@@ -473,6 +509,7 @@ export default function BudgetPage() {
                               <p className="text-xs uppercase">Cost items</p>
                               <AnimatedCurrency
                                 value={phase.computedTotals.costItemActual}
+                                currency={currency}
                                 className="text-base font-medium text-foreground"
                               />
                             </div>
@@ -480,6 +517,7 @@ export default function BudgetPage() {
                               <p className="text-xs uppercase">Task spend</p>
                               <AnimatedCurrency
                                 value={phase.computedTotals.taskActual}
+                                currency={currency}
                                 className="text-base font-medium text-foreground"
                               />
                             </div>
@@ -541,6 +579,7 @@ export default function BudgetPage() {
                     <p className="text-xs uppercase text-muted-foreground">Actual spend</p>
                     <AnimatedCurrency
                       value={activePhase.computedTotals.actual}
+                      currency={currency}
                       className="text-lg font-semibold text-foreground"
                     />
                   </div>
@@ -548,6 +587,7 @@ export default function BudgetPage() {
                     <p className="text-xs uppercase text-muted-foreground">Estimated budget</p>
                     <AnimatedCurrency
                       value={activePhase.computedTotals.estimated}
+                      currency={currency}
                       className="text-lg font-semibold text-foreground"
                     />
                   </div>
@@ -589,7 +629,7 @@ export default function BudgetPage() {
                               ) : null}
                             </div>
                             <div className="font-medium text-foreground sm:text-right">
-                              {formatCurrency(entry.amount)}
+                              {formatCurrency(entry.amount, currency)}
                               <BudgetEntryEditor entry={entry} />
                             </div>
                             <div className="space-y-1 text-xs text-muted-foreground sm:text-right">
@@ -598,7 +638,7 @@ export default function BudgetPage() {
                               ) : null}
                               {occurredLabel ? <p>{occurredLabel}</p> : null}
                               {entry.estimated && entry.type === "costItem" ? (
-                                <p>Estimate {formatCurrency(entry.estimated)}</p>
+                                <p>Estimate {formatCurrency(entry.estimated, currency)}</p>
                               ) : null}
                             </div>
                           </div>
