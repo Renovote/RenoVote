@@ -4,6 +4,12 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { sendProjectInvitationEmail } from "./email";
 import {
+  projectInvitationTemplate,
+  welcomeUserTemplate,
+  passwordResetTemplate,
+  type RenderedEmailTemplate,
+} from "./email/templates";
+import {
   setupAuth,
   isAuthenticated,
   type AuthenticatedRequest,
@@ -101,7 +107,50 @@ const updateFloorplanRoomSchema = insertFloorplanRoomSchema
   })
   .partial();
 
+const emailTemplatePreviews: Record<string, () => RenderedEmailTemplate> = {
+  "project-invitation": () => projectInvitationTemplate({
+    projectName: "Historic Loft Kitchen",
+    inviterName: "Avery Stone",
+    role: "collaborator",
+    acceptUrl: "https://example.com/accept-invitation?token=sample-token",
+  }),
+  "welcome-user": () => welcomeUserTemplate({
+    userName: "Avery",
+    dashboardUrl: "https://example.com/dashboard",
+  }),
+  "password-reset": () => passwordResetTemplate({
+    userName: "Avery",
+    resetUrl: "https://example.com/reset-password?token=sample-token",
+    expiresInMinutes: 30,
+  }),
+};
+
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Dev-only: render email templates with sample data so they can be viewed in a browser
+  // without actually sending anything. Never exposed in production.
+  if (process.env.NODE_ENV !== "production") {
+    app.get("/api/dev/email-preview", (_req, res) => {
+      const links = Object.keys(emailTemplatePreviews)
+        .map((name) => `<li><a href="/api/dev/email-preview/${name}">${name}</a></li>`)
+        .join("");
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.send(`<h1>Email template previews</h1><ul>${links}</ul>`);
+    });
+
+    app.get("/api/dev/email-preview/:template", (req, res) => {
+      const build = emailTemplatePreviews[req.params.template];
+      if (!build) {
+        return res.status(404).json({
+          message: "Unknown template",
+          available: Object.keys(emailTemplatePreviews),
+        });
+      }
+      const rendered = build();
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.send(rendered.html);
+    });
+  }
+
   const authContext = await auth.$context;
   const sessionTokenCookieName = authContext.authCookies.sessionToken.name;
 

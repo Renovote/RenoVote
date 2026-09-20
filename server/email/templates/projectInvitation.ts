@@ -1,4 +1,4 @@
-import { RenderedEmailTemplate } from "./base";
+import { RenderedEmailTemplate, renderEmailLayout } from "./base";
 
 export interface ProjectInvitationTemplateData {
   projectName: string;
@@ -13,22 +13,18 @@ export function projectInvitationTemplate(
   const subject = `You're invited to collaborate on ${data.projectName}`;
   const previewText = `${data.inviterName} invited you to join as ${data.role}.`;
 
-  const html = `
-    <div style="font-family: Arial, sans-serif; line-height: 1.5;">
-      <p>Hi there,</p>
-      <p><strong>${data.inviterName}</strong> invited you to join the project <strong>${data.projectName}</strong> as a <strong>${data.role}</strong>.</p>
-      <p>Please click the button below to accept the invitation:</p>
-      <p style="margin: 24px 0;">
-        <a href="${data.acceptUrl}" style="background-color: #2563eb; color: #ffffff; padding: 12px 24px; border-radius: 6px; text-decoration: none;">
-          Accept Invitation
-        </a>
-      </p>
-      <p>If the button does not work, copy and paste this link into your browser:</p>
-      <p><a href="${data.acceptUrl}">${data.acceptUrl}</a></p>
-      <p>This invitation link will expire in 7 days.</p>
-      <p>Thanks,<br/>The RenoVote Team</p>
-    </div>
-  `;
+  const html = renderEmailLayout({
+    previewText,
+    eyebrow: "Project invitation",
+    icon: "🤝",
+    heading: `Join ${data.projectName}`,
+    bodyHtml: `
+      <p style="margin:0 0 16px;"><strong>${data.inviterName}</strong> invited you to collaborate on <strong>${data.projectName}</strong> as a <strong>${data.role}</strong>.</p>
+      <p style="margin:0;">Accept the invitation below to see phases, tasks, ideas, and the budget as it comes together.</p>
+    `,
+    cta: { label: "Accept invitation", url: data.acceptUrl },
+    footnoteHtml: "This invitation link will expire in 7 days.",
+  });
 
   const textLines = [
     "Hi there,",

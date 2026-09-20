@@ -25,6 +25,13 @@ import { AddressesCard } from "@/components/profile/AddressesCard";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 
+// TEMP: dev-only email template preview links. Remove once there's a real place for this.
+const EMAIL_TEMPLATE_PREVIEWS = [
+  { value: "project-invitation", label: "Project invitation" },
+  { value: "welcome-user", label: "Welcome email" },
+  { value: "password-reset", label: "Password reset" },
+];
+
 const userUpdateSchema = z.object({
   firstName: z.string().min(1, "First name is required"),
   lastName: z.string().min(1, "Last name is required"),
@@ -214,6 +221,24 @@ export default function ProfilePage() {
             </div>
           </CardContent>
         </Card>
+
+        {import.meta.env.DEV && (
+          <Card data-testid="card-email-template-previews">
+            <CardHeader>
+              <CardTitle>Email template previews (temp)</CardTitle>
+              <CardDescription>Dev-only links to view rendered email templates with sample data. Nothing is sent.</CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-wrap gap-2">
+              {EMAIL_TEMPLATE_PREVIEWS.map((template) => (
+                <Button key={template.value} variant="outline" size="sm" asChild>
+                  <a href={`/api/dev/email-preview/${template.value}`} target="_blank" rel="noopener noreferrer">
+                    {template.label}
+                  </a>
+                </Button>
+              ))}
+            </CardContent>
+          </Card>
+        )}
 
         <AddressesCard user={user} />
       </div>
