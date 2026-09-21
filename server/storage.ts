@@ -850,17 +850,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   async setDefaultProject(addressId: string, projectId: string): Promise<void> {
-    await db.transaction(async (tx) => {
-      await tx
-        .update(projects)
-        .set({ isDefault: false, updatedAt: new Date() })
-        .where(eq(projects.addressId, addressId));
-
-      await tx
-        .update(projects)
-        .set({ isDefault: true, updatedAt: new Date() })
-        .where(eq(projects.id, projectId));
-    });
+    // A single statement, not a transaction: Cloudflare D1 has no interactive
+    // transaction support, and this comparison is atomic on every dialect we
+    // support (Postgres, libSQL, D1) without needing one.
+    await db
+      .update(projects)
+      .set({ isDefault: sql`${projects.id} = ${projectId}`, updatedAt: new Date() })
+      .where(eq(projects.addressId, addressId));
   }
 
   // Phase operations

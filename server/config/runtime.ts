@@ -1,8 +1,8 @@
 import path from "node:path";
 import { PLAN_TIERS, isPlanTier, type PlanTier } from "../../contracts/entitlements";
 
-export type DatabaseProvider = "libsql" | "postgres";
-export type AssetStorageProvider = "local" | "s3";
+export type DatabaseProvider = "libsql" | "postgres" | "d1";
+export type AssetStorageProvider = "local" | "s3" | "r2";
 export type DeploymentMode = "commercial" | "selfhost";
 
 function nonEmpty(value: string | undefined): string | undefined {
@@ -71,8 +71,14 @@ const configuredDatabaseUrl = nonEmpty(process.env.DATABASE_URL);
 const databaseUrl = configuredDatabaseUrl ?? `file:${path.join(dataDir, "app.db")}`;
 const configuredDatabaseProvider = nonEmpty(process.env.DATABASE_PROVIDER)?.toLowerCase();
 
-if (configuredDatabaseProvider && configuredDatabaseProvider !== "libsql" && configuredDatabaseProvider !== "postgres" && configuredDatabaseProvider !== "cockroach") {
-  throw new Error("DATABASE_PROVIDER must be libsql, postgres, or cockroach.");
+if (
+  configuredDatabaseProvider &&
+  configuredDatabaseProvider !== "libsql" &&
+  configuredDatabaseProvider !== "postgres" &&
+  configuredDatabaseProvider !== "cockroach" &&
+  configuredDatabaseProvider !== "d1"
+) {
+  throw new Error("DATABASE_PROVIDER must be libsql, postgres, cockroach, or d1.");
 }
 
 export const runtimeConfig = {
@@ -94,6 +100,10 @@ export const runtimeConfig = {
   assets: {
     provider: (nonEmpty(process.env.ASSET_STORAGE_PROVIDER)?.toLowerCase() ?? "local") as AssetStorageProvider,
     directory: nonEmpty(process.env.ASSET_DIR) ?? path.join(dataDir, "assets"),
+    // r2 has no config of its own: it's a Cloudflare R2 bucket binding
+    // (env.ASSETS_BUCKET) handed to the Worker at runtime, the same way D1
+    // hands over its database binding — see bindR2Bucket in
+    // server/storage/r2-asset-storage.ts.
     s3: {
       endpoint: nonEmpty(process.env.S3_ENDPOINT),
       region: nonEmpty(process.env.S3_REGION) ?? "us-east-1",
@@ -108,8 +118,12 @@ export const runtimeConfig = {
 // instance), never the commercial SaaS — dev build or not.
 export const isSelfHost = runtimeConfig.deploymentMode === "selfhost";
 
-if (runtimeConfig.assets.provider !== "local" && runtimeConfig.assets.provider !== "s3") {
-  throw new Error("ASSET_STORAGE_PROVIDER must be local or s3.");
+if (
+  runtimeConfig.assets.provider !== "local" &&
+  runtimeConfig.assets.provider !== "s3" &&
+  runtimeConfig.assets.provider !== "r2"
+) {
+  throw new Error("ASSET_STORAGE_PROVIDER must be local, s3, or r2.");
 }
 
 const usesPostgresUrl = databaseUrl.startsWith("postgres:") || databaseUrl.startsWith("postgresql:");
