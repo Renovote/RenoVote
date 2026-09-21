@@ -80,6 +80,7 @@ import {
   type EmailTemplateOverride,
   type UpsertEmailTemplateOverride,
   emailTemplateOverrides,
+  authAccounts,
 } from "@database/schema";
 import { db } from "./db";
 import { eq, and, desc, inArray, isNull, sql } from "drizzle-orm";
@@ -121,6 +122,7 @@ export interface IStorage {
   // User operations (required for Replit Auth)
   getUser(id: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
+  upsertCredentialAccount(userId: string, hashedPassword: string): Promise<void>;
   upsertUser(user: UpsertUser): Promise<User>;
   updateUser(id: string, user: Partial<UpsertUser>): Promise<User>;
 
@@ -319,6 +321,28 @@ export class DatabaseStorage implements IStorage {
       .from(users)
       .where(eq(users.email, normalized));
     return user;
+  }
+
+  /** Sets (or replaces) a user's password credential — used by the backup-login escape hatch. */
+  async upsertCredentialAccount(userId: string, hashedPassword: string): Promise<void> {
+    const [existing] = await db
+      .select()
+      .from(authAccounts)
+      .where(and(eq(authAccounts.userId, userId), eq(authAccounts.providerId, "credential")));
+
+    if (existing) {
+      await db
+        .update(authAccounts)
+        .set({ password: hashedPassword, updatedAt: new Date() })
+        .where(eq(authAccounts.id, existing.id));
+    } else {
+      await db.insert(authAccounts).values({
+        userId,
+        providerId: "credential",
+        accountId: userId,
+        password: hashedPassword,
+      });
+    }
   }
 
   async upsertUser(userData: UpsertUser): Promise<User> {

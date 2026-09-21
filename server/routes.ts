@@ -55,6 +55,7 @@ import {
 } from "@database/schema";
 import { databaseAdapter, db } from "./db";
 import { isSelfHost, runtimeConfig } from "./config/runtime";
+import { constantTimeEqual, hashPassword } from "better-auth/crypto";
 import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import multer from "multer";
@@ -188,6 +189,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.status(403).json({
       message: "Sign-ups require a valid project invitation.",
     });
+  });
+
+  // Lockout recovery escape hatch for commercial tenants: presenting the one
+  // configured SYSTEM_BACKUP_TOKEN signs in as this tenant's existing owner
+  // account. It can never create a user — it only ever authenticates
+  // DEFAULT_USER_ID via BetterAuth's own real sign-in path (a fresh one-time
+  // credential is minted for that single call), so there's no custom session
+  // format to get wrong and no way to conjure up a new account with it.
+  app.post("/api/auth/backup-login", async (req, res) => {
+    if (isSelfHost || !runtimeConfig.systemBackupToken) {
+      return res.status(404).json({ message: "Not found" });
+    }
+
+    const provided = typeof req.body?.token === "string" ? req.body.token : "";
+    const configured = runtimeConfig.systemBackupToken;
+    const matches =
+      provided.length > 0 &&
+      constantTimeEqual(Buffer.from(provided, "utf8"), Buffer.from(configured, "utf8"));
+    if (!matches) {
+      return res.status(401).json({ message: "Invalid backup token" });
+    }
+
+    try {
+      const ownerId = process.env.DEFAULT_USER_ID ?? "demo-user";
+      const owner = await storage.getUser(ownerId);
+      if (!owner) {
+        return res.status(500).json({ message: "Tenant owner account is not configured" });
+      }
+
+      console.warn(`[backup-login] System backup token used to sign in as ${owner.email} (${owner.id}).`);
+
+      const oneTimePassword = randomBytes(32).toString("hex");
+      const hashed = await hashPassword(oneTimePassword);
+      await storage.upsertCredentialAccount(owner.id, hashed);
+
+      const headers = fromNodeHeaders(req.headers as Record<string, string | string[] | undefined>);
+      const signInResult = await auth.api.signInEmail({
+        headers,
+        returnHeaders: true,
+        body: { email: owner.email, password: oneTimePassword, rememberMe: false },
+      });
+
+      const maybeHeaders = (signInResult as any)?.headers as Headers | undefined;
+      if (maybeHeaders && typeof (maybeHeaders as any).getSetCookie === "function") {
+        const setCookieValues = (maybeHeaders as any).getSetCookie() as string[];
+        setCookieValues.forEach((value: string) => res.append("set-cookie", value));
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Backup login failed:", error);
+      res.status(500).json({ message: "Backup login failed" });
+    }
   });
 
   app.get("/api/public/invitations/:token", async (req, res) => {

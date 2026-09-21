@@ -38,6 +38,34 @@ const planTier: PlanTier = (configuredPlanTier as PlanTier | undefined) ?? "free
 // openstarterkit.dev doesn't exist yet, so this is a placeholder destination.
 const billingPortalUrl = nonEmpty(process.env.BILLING_PORTAL_URL) ?? "https://openstarterkit.dev/billing";
 
+// Commercial tenants sign in via openstarterkit.dev's BetterAuth instance
+// acting as an OAuth provider, JIT-provisioning the local user on first
+// login. Each running instance is one tenant, assigned OAUTH_TENANT_ID and
+// its own client credentials when provisioned. Every login is additionally
+// verified against OAUTH_VERIFY_URL (a callback to the upstream confirming
+// the token is genuinely scoped to this tenant) rather than trusting a local
+// claim alone. None of this exists on openstarterkit.dev yet — see
+// server/auth.ts for the seam.
+const oauthIssuerUrl = nonEmpty(process.env.OAUTH_ISSUER_URL) ?? "https://openstarterkit.dev";
+const oauth = {
+  tenantId: nonEmpty(process.env.OAUTH_TENANT_ID),
+  clientId: nonEmpty(process.env.OAUTH_CLIENT_ID),
+  clientSecret: nonEmpty(process.env.OAUTH_CLIENT_SECRET),
+  issuerUrl: oauthIssuerUrl,
+  discoveryUrl: nonEmpty(process.env.OAUTH_DISCOVERY_URL) ?? `${oauthIssuerUrl}/api/auth/.well-known/openid-configuration`,
+  verifyUrl: nonEmpty(process.env.OAUTH_VERIFY_URL) ?? `${oauthIssuerUrl}/api/tenant/verify`,
+};
+const oauthFieldsPresent = [oauth.tenantId, oauth.clientId, oauth.clientSecret].filter(Boolean).length;
+if (deploymentMode === "commercial" && oauthFieldsPresent > 0 && oauthFieldsPresent < 3) {
+  throw new Error("OAUTH_TENANT_ID, OAUTH_CLIENT_ID, and OAUTH_CLIENT_SECRET must all be set together.");
+}
+const oauthConfigured = oauthFieldsPresent === 3;
+
+// Lockout recovery: a single static secret that, when presented, signs in as
+// this tenant's existing owner account — it can never create a new user.
+// Commercial only; unset disables the escape hatch entirely.
+const systemBackupToken = nonEmpty(process.env.SYSTEM_BACKUP_TOKEN);
+
 const dataDir = nonEmpty(process.env.DATA_DIR) ?? "/data";
 const configuredDatabaseUrl = nonEmpty(process.env.DATABASE_URL);
 const databaseUrl = configuredDatabaseUrl ?? `file:${path.join(dataDir, "app.db")}`;
@@ -51,6 +79,9 @@ export const runtimeConfig = {
   deploymentMode,
   planTier,
   billingPortalUrl,
+  oauth,
+  oauthConfigured,
+  systemBackupToken,
   dataDir,
   database: {
     provider: configuredDatabaseProvider === "cockroach"

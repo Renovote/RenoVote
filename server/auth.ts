@@ -1,10 +1,13 @@
 import type { Express, Request, RequestHandler, Response } from "express";
 import { betterAuth } from "better-auth";
+import { genericOAuth } from "better-auth/plugins";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import type { AuthSession, User } from "@database/schema";
 import * as schema from "@database/schema";
 import { db, dbDialect } from "./db";
+import { runtimeConfig } from "./config/runtime";
+import { verifyTenantAccessToken } from "./services/tenant-oauth";
 
 const DEFAULT_USER_ID = process.env.DEFAULT_USER_ID ?? "demo-user";
 const DEFAULT_TENANT_ID =
@@ -121,6 +124,42 @@ export const auth = betterAuth({
       updatedAt: "updatedAt",
     },
   },
+  plugins: runtimeConfig.oauthConfigured
+    ? [
+        genericOAuth({
+          config: [
+            {
+              providerId: "openstarterkit",
+              clientId: runtimeConfig.oauth.clientId!,
+              clientSecret: runtimeConfig.oauth.clientSecret!,
+              discoveryUrl: runtimeConfig.oauth.discoveryUrl,
+              scopes: ["openid", "profile", "email"],
+              pkce: true,
+              // JIT provisioning is the only way a commercial tenant gets a
+              // new local user — the email/password sign-up route is
+              // disabled entirely (see routes.ts).
+              disableImplicitSignUp: false,
+              // Tenant isolation happens here rather than by trusting a
+              // claim in the token: we call back to openstarterkit.dev to
+              // confirm the token is genuinely scoped to OAUTH_TENANT_ID.
+              // Fails closed — see services/tenant-oauth.ts.
+              getUserInfo: async (tokens) => {
+                if (!tokens.accessToken) return null;
+                const profile = await verifyTenantAccessToken(tokens.accessToken);
+                if (!profile) return null;
+                return {
+                  id: profile.id,
+                  email: profile.email,
+                  name: profile.name,
+                  image: profile.image,
+                  emailVerified: profile.emailVerified ?? true,
+                };
+              },
+            },
+          ],
+        }),
+      ]
+    : [],
 });
 
 export interface AuthenticatedUser {
