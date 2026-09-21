@@ -675,7 +675,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
                       <button
                         key={room.id}
                         onClick={() => toggleRoom(room.name)}
-                        className={`absolute transform -translate-x-1/2 -translate-y-1/2 px-4 py-2 rounded-lg text-sm font-medium transition-all hover-elevate ${
+                        className={`absolute transform -translate-x-1/2 -translate-y-1/2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                           isSelected
                             ? 'bg-primary text-primary-foreground ring-2 ring-primary'
                             : 'bg-card border border-border hover:bg-accent'

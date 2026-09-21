@@ -55,7 +55,10 @@ export function FloorplanCanvas({
               type="button"
               onClick={(event) => onRoomPinClick(event, room)}
               className={cn(
-                "absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full border-2 border-white px-3 py-1.5 text-xs font-semibold text-white shadow transition-transform hover-elevate",
+                // Note: no `hover-elevate` here — that utility forces
+                // `position: relative` (see index.css), which would silently
+                // break this button's `absolute` percentage positioning.
+                "absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full border-2 border-white px-3 py-1.5 text-xs font-semibold text-white shadow transition-transform hover:brightness-110 active:brightness-95",
                 selectedRoom?.id === room.id && "ring-2 ring-foreground ring-offset-2",
               )}
               style={{ left: `${Number(room.x)}%`, top: `${Number(room.y)}%`, backgroundColor: room.color || "#3b82f6" }}
