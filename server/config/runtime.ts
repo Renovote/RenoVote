@@ -1,4 +1,5 @@
 import path from "node:path";
+import { PLAN_TIERS, isPlanTier, type PlanTier } from "../../contracts/entitlements";
 
 export type DatabaseProvider = "libsql" | "postgres";
 export type AssetStorageProvider = "local" | "s3";
@@ -22,6 +23,17 @@ if (configuredDeploymentMode && configuredDeploymentMode !== "commercial" && con
 // Commercial (our hosted SaaS) is the default run type; self-hosters opt in explicitly.
 const deploymentMode: DeploymentMode = configuredDeploymentMode === "selfhost" ? "selfhost" : "commercial";
 
+// Each commercial customer is a tenant — one running instance of this app —
+// so the plan tier is instance-wide config, not a per-user DB value. Ignored
+// entirely on selfhost, which is always unlimited. This env var is a stand-in
+// for the real source of truth: the openstarterkit.dev entitlements server,
+// which doesn't exist yet.
+const configuredPlanTier = nonEmpty(process.env.PLAN_TIER)?.toLowerCase();
+if (configuredPlanTier && !isPlanTier(configuredPlanTier)) {
+  throw new Error(`PLAN_TIER must be one of: ${PLAN_TIERS.join(", ")}.`);
+}
+const planTier: PlanTier = (configuredPlanTier as PlanTier | undefined) ?? "free";
+
 const dataDir = nonEmpty(process.env.DATA_DIR) ?? "/data";
 const configuredDatabaseUrl = nonEmpty(process.env.DATABASE_URL);
 const databaseUrl = configuredDatabaseUrl ?? `file:${path.join(dataDir, "app.db")}`;
@@ -33,6 +45,7 @@ if (configuredDatabaseProvider && configuredDatabaseProvider !== "libsql" && con
 
 export const runtimeConfig = {
   deploymentMode,
+  planTier,
   dataDir,
   database: {
     provider: configuredDatabaseProvider === "cockroach"

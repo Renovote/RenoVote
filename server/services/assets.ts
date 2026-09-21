@@ -4,6 +4,7 @@ import { assetMetadata } from "@database/schema";
 import { db } from "../db";
 import { assetStorage } from "../storage/index";
 import { inArray } from "drizzle-orm";
+import { assertWithinStorageLimit, getEntitlements } from "../entitlements";
 
 function sanitizeFilename(filename: string): string {
   return filename.toLowerCase().replace(/[^a-z0-9.\-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "") || "asset";
@@ -20,6 +21,7 @@ export async function storeUploadedAsset(
   file: Express.Multer.File,
   ownership: AssetOwnership = {},
 ): Promise<{ key: string; url: string }> {
+  await assertWithinStorageLimit(file.size);
   const key = `${folder}/${crypto.randomUUID()}-${sanitizeFilename(file.originalname)}`;
   await assetStorage.put({ key, body: file.buffer, contentType: file.mimetype });
   try {
@@ -57,8 +59,19 @@ async function bodyToBuffer(body: NodeJS.ReadableStream): Promise<Buffer> {
 /**
  * Delete managed objects and their metadata before an owning record is deleted.
  * The returned compensator restores both layers if that record operation fails.
+ *
+ * Pass `replacing: true` when this is replacing an image (not deleting its
+ * owning record) — on a tier with original-image retention, the old object
+ * is then left in place instead of deleted. Record-deletion call sites should
+ * leave this off, since there's no reason to retain an orphaned image forever.
  */
-export async function removeManagedAssets(urls: Array<string | null | undefined>): Promise<() => Promise<void>> {
+export async function removeManagedAssets(
+  urls: Array<string | null | undefined>,
+  options: { replacing?: boolean } = {},
+): Promise<() => Promise<void>> {
+  if (options.replacing && getEntitlements().originalImageRetention) {
+    return async () => undefined;
+  }
   const keys = urls.flatMap((url) => typeof url === "string" ? [keyFromUrl(url)] : []).filter((key): key is string => Boolean(key));
   if (!keys.length) return async () => undefined;
 

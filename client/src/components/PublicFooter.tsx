@@ -1,7 +1,14 @@
 import { Instagram, Mail } from "lucide-react";
 import type { ProjectVisibilitySettings } from "@contracts/models";
 
-export function PublicFooter({ settings }: { settings?: Partial<ProjectVisibilitySettings> }) {
+export function PublicFooter({
+  settings,
+  renovoteBranding = true,
+}: {
+  settings?: Partial<ProjectVisibilitySettings>;
+  /** Free-tier entitlement: shows a "Powered by RenoVote" credit line. Paid tiers omit it. */
+  renovoteBranding?: boolean;
+}) {
   if (settings?.showFooterPublic === false) return null;
   const email = settings?.footerContactEmail || "hello@renovote.app";
   return (
@@ -12,7 +19,9 @@ export function PublicFooter({ settings }: { settings?: Partial<ProjectVisibilit
         {settings?.footerInstagramUrl ? <a href={settings.footerInstagramUrl} target="_blank" rel="noreferrer"><Instagram aria-hidden="true" /> Instagram</a> : <span><Instagram aria-hidden="true" /> Instagram <small>coming soon</small></span>}
         {settings?.footerPinterestUrl ? <a href={settings.footerPinterestUrl} target="_blank" rel="noreferrer">Pinterest</a> : <span>Pinterest <small>coming soon</small></span>}
       </div></div>
-      <p className="public-footer-legal">© {new Date().getFullYear()} RenoVote</p>
+      <p className="public-footer-legal">
+        © {new Date().getFullYear()}{renovoteBranding ? " · Powered by RenoVote" : ""}
+      </p>
     </footer>
   );
 }

@@ -118,6 +118,14 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
     ? ensureArray(floorplanData)
     : ensureArray((floorplanData as FloorplanSummary | undefined)?.rooms);
   const floorplanBackgroundUrl = floorplanBackground?.effectiveFloorplanUrl ?? null;
+  const { data: brandingConfig } = useQuery<{ renovoteBranding: boolean }>({
+    queryKey: ["/api/public/branding"],
+    queryFn: async () => {
+      const res = await fetch("/api/public/branding");
+      if (!res.ok) throw new Error("Failed to fetch branding config");
+      return res.json();
+    },
+  });
 
   const { data: publicProject } = useQuery<Project>({
     queryKey: projectId
@@ -773,7 +781,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
         )}
       </section>
 
-      <PublicFooter settings={effectiveGlobalSettings} />
+      <PublicFooter settings={effectiveGlobalSettings} renovoteBranding={brandingConfig?.renovoteBranding ?? true} />
     </div>
   );
 }

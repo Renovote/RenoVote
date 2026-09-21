@@ -92,6 +92,7 @@ When the browser console logs `RenoVote running in TEST_MODE`, you are using the
 See `template.env` for the full list. Key entries:
 
 - `DEPLOYMENT_MODE` – `commercial` (default, the hosted SaaS) or `selfhost`. Gates admin tooling that isn't meant for SaaS customers, such as the in-app email template editor (`/email-templates`): available on `selfhost` and on commercial dev builds, hidden on the commercial SaaS in production.
+- `PLAN_TIER` – `free` (default), `plus`, `pro`, or `business`. Each commercial customer is a tenant (one running instance), so this is that whole instance's entitlement tier, enforced against active projects, storage, collaborators, public showcases, and items per project (see `contracts/entitlements.ts`). Ignored entirely on `selfhost`, which is always unlimited. Stands in for the openstarterkit.dev entitlements server, which doesn't exist yet.
 - `DATA_DIR` – persistent directory; defaults to `/data`.
 - `DATABASE_PROVIDER` – `libsql` (default) or `postgres` (`cockroach` is accepted as an alias).
 - `DATABASE_URL` – defaults to `file:/data/app.db`.

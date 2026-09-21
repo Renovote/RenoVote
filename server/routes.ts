@@ -70,6 +70,15 @@ import {
   roleHasPermission,
 } from "./rbac";
 import { readAsset, removeManagedAssets, storeUploadedAsset } from "./services/assets";
+import {
+  checkActiveProjectLimit,
+  checkCollaboratorLimit,
+  checkItemsPerProjectLimit,
+  checkPublicShowcaseLimit,
+  checkStorageLimit,
+  entitlementMessages,
+  getEntitlements,
+} from "./entitlements";
 import { fieldIsPublic, projectPublicCosts, projectPublicFloorplanRooms, projectPublicItems, projectPublicProject, projectPublicSettings, publicBoolean, snapshotArray, snapshotRecord } from "./services/public-projection";
 
 const serverStartedAt = new Date();
@@ -1167,6 +1176,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Only owners can assign the owner role" });
       }
 
+      const collaboratorLimit = await checkCollaboratorLimit();
+      if (!collaboratorLimit.allowed) {
+        return res.status(403).json({ message: entitlementMessages.maxCollaborators(collaboratorLimit.limit) });
+      }
+
       const token = randomBytes(32).toString('hex');
 
       // Set expiration to 7 days from now
@@ -1234,6 +1248,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (existing) {
           await storage.updateProjectInvitation(projectInvitation.id, { status: 'accepted' });
           return res.status(400).json({ message: "Already a project member" });
+        }
+
+        const collaboratorLimit = await checkCollaboratorLimit();
+        if (!collaboratorLimit.allowed) {
+          return res.status(403).json({ message: entitlementMessages.maxCollaborators(collaboratorLimit.limit) });
         }
 
         await storage.createProjectMember({
@@ -1495,6 +1514,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/projects", isAuthenticated, async (req: AuthRequest, res) => {
     try {
+      const projectLimit = await checkActiveProjectLimit();
+      if (!projectLimit.allowed) {
+        return res.status(403).json({ message: entitlementMessages.maxActiveProjects(projectLimit.limit) });
+      }
       const userId = req.user!.claims.sub;
       const data = insertProjectSchema.parse({ ...req.body, ownerId: userId });
       const project = await storage.createProject(data);
@@ -1531,6 +1554,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         updates.showcaseCopy = z.object(Object.fromEntries(["overviewTitle", "overviewDescription", "timelineTitle", "timelineDescription", "currentProgressTitle", "currentProgressDescription", "ideasTitle", "ideasDescription"].map(key => [key, z.string().max(10000).optional()]))).strict().parse(updates.showcaseCopy);
       }
 
+      if (updates.isPublic === true && !project.isPublic) {
+        const showcaseLimit = await checkPublicShowcaseLimit();
+        if (!showcaseLimit.allowed) {
+          return res.status(403).json({ message: entitlementMessages.maxPublicShowcases(showcaseLimit.limit) });
+        }
+      }
 
       let addressFloorplanUrlToApply: string | null = null;
 
@@ -2212,6 +2241,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
 
+  app.get("/api/public/branding", async (_req, res) => {
+    res.json({ renovoteBranding: getEntitlements().renovoteBranding });
+  });
+
   app.get("/api/public-addresses", async (_req, res) => {
     try {
       res.set("Cache-Control", "no-store");
@@ -2542,6 +2575,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const idea = await storage.getIdea(req.params.ideaId);
       if (!idea) return res.status(404).json({ message: "Idea not found" });
       if (!await canAccessProject(idea.projectId, (req as AuthRequest).user!.claims.sub, true)) return res.status(403).json({ message: "Item access denied" });
+      const existingItems = await storage.getFeaturedItemsByProjectId(idea.projectId);
+      const itemLimit = await checkItemsPerProjectLimit(existingItems.length);
+      if (!itemLimit.allowed) {
+        return res.status(403).json({ message: entitlementMessages.maxItemsPerProject(itemLimit.limit) });
+      }
       const parsed = insertFeaturedItemSchema.parse({ ...req.body, ideaId: idea.id });
       for (const value of [parsed.observedPrice, parsed.purchasedPrice]) {
         if (value != null && (!Number.isFinite(Number(value)) || Number(value) < 0)) return res.status(400).json({ message: "Invalid price" });
@@ -2984,6 +3022,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let photoUrl = req.body.photoUrl;
       
       if (req.file) {
+        const storageLimit = await checkStorageLimit(req.file.size);
+        if (!storageLimit.allowed) {
+          return res.status(403).json({ message: entitlementMessages.storageBytes(storageLimit.limit) });
+        }
         const task = await storage.getTask(req.params.taskId);
         const { url } = await storeUploadedAsset("tasks/photos", req.file, {
           projectId: task?.projectId,
@@ -3011,8 +3053,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (!req.file) return res.status(400).json({ message: "Photo is required" });
     const task = await storage.getTask(req.params.taskId);
     if (!task) return res.status(404).json({ message: "Task not found" });
+    const storageLimit = await checkStorageLimit(req.file.size);
+    if (!storageLimit.allowed) {
+      return res.status(403).json({ message: entitlementMessages.storageBytes(storageLimit.limit) });
+    }
     const uploaded = await storeUploadedAsset("tasks/featured", req.file, { projectId: task.projectId, uploadedBy: req.user?.claims.sub });
-    const restoreOld = await removeManagedAssets([task.featuredPhotoUrl]);
+    const restoreOld = await removeManagedAssets([task.featuredPhotoUrl], { replacing: true });
     try {
       res.json(await storage.updateTask(task.id, { featuredPhotoUrl: uploaded.url }));
     } catch (error) {
@@ -3183,6 +3229,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Handle uploaded files
       if (req.files && Array.isArray(req.files)) {
+        const totalBytes = req.files.reduce((sum, file) => sum + file.size, 0);
+        const storageLimit = await checkStorageLimit(totalBytes);
+        if (!storageLimit.allowed) {
+          return res.status(403).json({ message: entitlementMessages.storageBytes(storageLimit.limit) });
+        }
         for (const file of req.files) {
           const { url } = await storeUploadedAsset("ideas", file, {
             projectId: req.body.projectId,
@@ -3237,6 +3288,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Handle new uploaded files
       if (req.files && Array.isArray(req.files)) {
+        const totalBytes = req.files.reduce((sum, file) => sum + file.size, 0);
+        const storageLimit = await checkStorageLimit(totalBytes);
+        if (!storageLimit.allowed) {
+          return res.status(403).json({ message: entitlementMessages.storageBytes(storageLimit.limit) });
+        }
         for (const file of req.files) {
           const { url } = await storeUploadedAsset("ideas", file, {
             projectId: existingIdea?.projectId,
@@ -3431,8 +3487,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!req.file) return res.status(400).json({ message: "Logo is required" });
       const vendor = await storage.getVendor(req.params.id);
       if (!vendor) return res.status(404).json({ message: "Vendor not found" });
+      const storageLimit = await checkStorageLimit(req.file.size);
+      if (!storageLimit.allowed) {
+        return res.status(403).json({ message: entitlementMessages.storageBytes(storageLimit.limit) });
+      }
       const uploaded = await storeUploadedAsset("vendors/logo", req.file, { projectId: vendor.projectId, uploadedBy: req.user?.claims.sub });
-      const restoreOld = await removeManagedAssets([vendor.logoUrl]);
+      const restoreOld = await removeManagedAssets([vendor.logoUrl], { replacing: true });
       try {
         res.json(await storage.updateVendor(vendor.id, { logoUrl: uploaded.url }));
       } catch (error) {
@@ -3664,6 +3724,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const address = await storage.getAddress(addressId);
       if (!address) {
         return res.status(404).json({ message: "Address not found" });
+      }
+
+      const storageLimit = await checkStorageLimit(req.file.size);
+      if (!storageLimit.allowed) {
+        return res.status(403).json({ message: entitlementMessages.storageBytes(storageLimit.limit) });
       }
 
       const label = (req.body.label as string | undefined)?.trim() || null;
