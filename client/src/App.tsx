@@ -15,6 +15,7 @@ import TasksPage from "@/pages/TasksPage";
 import VendorsPage from "@/pages/VendorsPage";
 import ProfilePage from "@/pages/ProfilePage";
 import UserManagementPage from "@/pages/UserManagementPage";
+import EmailTemplatesPage from "@/pages/EmailTemplatesPage";
 import IdeasPage from "@/pages/IdeasPage";
 import FloorplanPage from "@/pages/FloorplanPage";
 import BudgetPage from "@/pages/BudgetPage";
@@ -246,6 +247,7 @@ function Router() {
             <Route path="/vendors" component={VendorsPage} />
             <Route path="/budget" component={BudgetPage} />
             <Route path="/user-management" component={UserManagementPage} />
+            <Route path="/email-templates" component={EmailTemplatesPage} />
             <Route path="/profile" component={ProfilePage} />
             <Route path="/public" component={PublicDefaultRoute} />
             <Route component={NotFound} />

@@ -4,7 +4,7 @@ import { queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { FloorplanRoom } from "@contracts/models";
 import type { FloorplanAsset } from "@/types/floorplan";
-import { usePolygonDrawingTool, ROOM_COLORS } from "@/components/PolygonDrawingTool";
+import { usePinDrawingTool, ROOM_COLORS } from "@/components/PinDrawingTool";
 import { FloorplanHeader } from "@/components/floorplan/FloorplanHeader";
 import { FloorplanCanvas } from "@/components/floorplan/FloorplanCanvas";
 import { RoomList } from "@/components/floorplan/RoomList";
@@ -55,11 +55,9 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [editName, setEditName] = useState("");
   const [editColor, setEditColor] = useState(ROOM_COLORS[0].value);
-  const [redrawingRoom, setRedrawingRoom] = useState(false);
-  const [newPolygon, setNewPolygon] = useState<Point[] | null>(null);
-  const [currentZoom, setCurrentZoom] = useState(1);
+  const [repositioningRoom, setRepositioningRoom] = useState(false);
+  const [newPosition, setNewPosition] = useState<Point | null>(null);
   const imageRef = useRef<HTMLDivElement>(null);
-  const svgRef = useRef<SVGSVGElement>(null);
   const { toast } = useToast();
 
   const canMutateProject = Boolean(projectId && addressId);
@@ -258,16 +256,13 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
   });
 
   const addRoomMutation = useMutation({
-    mutationFn: async (data: { name: string; polygon: Point[]; color: string }) => {
+    mutationFn: async (data: { name: string; point: Point; color: string }) => {
       if (!addressId) throw new Error("Missing address context");
-      const centroidX = data.polygon.reduce((sum, point) => sum + point.x, 0) / data.polygon.length;
-      const centroidY = data.polygon.reduce((sum, point) => sum + point.y, 0) / data.polygon.length;
       const payload: Record<string, unknown> = {
         addressId,
         name: data.name,
-        x: String(centroidX),
-        y: String(centroidY),
-        polygon: data.polygon,
+        x: String(data.point.x),
+        y: String(data.point.y),
         color: data.color,
       };
       if (floorplanScope === "project" && projectId) {
@@ -300,17 +295,15 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
   });
 
   const updateRoomMutation = useMutation({
-    mutationFn: async (data: { id: string; name: string; color: string; polygon?: Point[] }) => {
+    mutationFn: async (data: { id: string; name: string; color: string; point?: Point }) => {
       const payload: Record<string, unknown> = {
         name: data.name,
         color: data.color,
       };
-      if (data.polygon && data.polygon.length > 0) {
-        const centroidX = data.polygon.reduce((sum, point) => sum + point.x, 0) / data.polygon.length;
-        const centroidY = data.polygon.reduce((sum, point) => sum + point.y, 0) / data.polygon.length;
-        payload.x = String(centroidX);
-        payload.y = String(centroidY);
-        payload.polygon = data.polygon;
+      if (data.point) {
+        payload.x = String(data.point.x);
+        payload.y = String(data.point.y);
+        payload.polygon = null;
       }
       const response = await fetch(`/api/floorplan-rooms/${data.id}`, {
         method: "PATCH",
@@ -329,8 +322,8 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
       });
       setEditDialogOpen(false);
       setSelectedRoom(null);
-      setRedrawingRoom(false);
-      setNewPolygon(null);
+      setRepositioningRoom(false);
+      setNewPosition(null);
     },
     onError: () => {
       toast({
@@ -368,7 +361,7 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
     },
   });
 
-  const handleRoomComplete = (points: Point[], name: string, color: string) => {
+  const handleRoomComplete = (point: Point, name: string, color: string) => {
     if (!addressId) {
       toast({
         variant: "destructive",
@@ -378,11 +371,11 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
       setAddingRoom(false);
       return;
     }
-    addRoomMutation.mutate({ name, polygon: points, color });
+    addRoomMutation.mutate({ name, point, color });
   };
 
-  const handleRoomPolygonClick = (
-    event: React.MouseEvent<SVGPolygonElement | SVGCircleElement, MouseEvent>,
+  const handleRoomPinClick = (
+    event: React.MouseEvent<HTMLButtonElement>,
     room: FloorplanRoom,
   ) => {
     event.stopPropagation();
@@ -395,8 +388,8 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
     setSelectedRoom(room);
     setEditName(room.name);
     setEditColor(room.color || ROOM_COLORS[0].value);
-    setNewPolygon(null);
-    setRedrawingRoom(false);
+    setNewPosition(null);
+    setRepositioningRoom(false);
     setEditDialogOpen(true);
   };
 
@@ -411,7 +404,7 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
         id: selectedRoom.id,
         name: editName.trim(),
         color: editColor,
-        polygon: newPolygon || undefined,
+        point: newPosition || undefined,
       });
     }
   };
@@ -427,42 +420,38 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
     applyAssetMutation.mutate({ scope, asset });
   };
 
-  const drawingTool = usePolygonDrawingTool({
+  const drawingTool = usePinDrawingTool({
     imageRef,
     onComplete: handleRoomComplete,
     onCancel: () => setAddingRoom(false),
-    zoom: currentZoom,
     enabled: addingRoom,
-    svgRef,
   });
 
-  const handleRedrawPolygonComplete = (points: Point[], _name: string, _color: string) => {
-    setNewPolygon(points);
-    setRedrawingRoom(false);
+  const handleRepositionComplete = (point: Point, _name: string, _color: string) => {
+    setNewPosition(point);
+    setRepositioningRoom(false);
     setEditDialogOpen(true);
   };
 
-  const handleCancelRedraw = () => {
-    setRedrawingRoom(false);
-    setNewPolygon(null);
+  const handleCancelReposition = () => {
+    setRepositioningRoom(false);
+    setNewPosition(null);
     if (selectedRoom) {
       setEditDialogOpen(true);
     }
   };
 
-  const redrawingTool = usePolygonDrawingTool({
+  const redrawingTool = usePinDrawingTool({
     imageRef,
-    onComplete: handleRedrawPolygonComplete,
-    onCancel: handleCancelRedraw,
-    zoom: currentZoom,
-    enabled: redrawingRoom,
+    onComplete: handleRepositionComplete,
+    onCancel: handleCancelReposition,
+    enabled: repositioningRoom,
     skipNaming: true,
     initialColor: editColor,
-    svgRef,
   });
 
-  const handleStartRedraw = () => {
-    setRedrawingRoom(true);
+  const handleStartReposition = () => {
+    setRepositioningRoom(true);
     setEditDialogOpen(false);
   };
 
@@ -503,11 +492,8 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
             selectedRoom={selectedRoom}
             drawingTool={drawingTool}
             redrawingTool={redrawingTool}
-            currentZoom={currentZoom}
-            onZoomChange={setCurrentZoom}
             imageRef={imageRef}
-            svgRef={svgRef}
-            onRoomPolygonClick={handleRoomPolygonClick}
+            onRoomPinClick={handleRoomPinClick}
           />
         </div>
         <aside className="flex w-full flex-col gap-4 rounded-xl border bg-background/60 p-4 lg:w-80 lg:shrink-0 lg:overflow-y-auto">
@@ -577,11 +563,11 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
         color={editColor}
         onNameChange={setEditName}
         onColorChange={setEditColor}
-        onStartRedraw={handleStartRedraw}
+        onStartReposition={handleStartReposition}
         onClose={() => setEditDialogOpen(false)}
         onSave={handleSaveEdit}
         isSaving={updateRoomMutation.isPending}
-        newPolygonPoints={newPolygon?.length}
+        hasNewPosition={Boolean(newPosition)}
       />
 
       <RoomDeleteDialog

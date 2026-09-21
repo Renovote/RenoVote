@@ -2,6 +2,7 @@ import {
   type Address,
   type CostItem,
   type DraftSnapshot,
+  type EmailTemplateOverride,
   type FloorplanRoom,
   type Idea,
   type IdeaVisibilityOverride,
@@ -80,7 +81,44 @@ interface MutableTestData {
   publishedVersions: PublishedVersion[];
   draftSnapshots: DraftSnapshot[];
   publicProjects: TestPublicProject[];
+  emailTemplateOverrides: EmailTemplateOverride[];
 }
+
+interface EmailTemplateContent {
+  subject: string;
+  heading: string;
+  bodyText: string;
+  ctaLabel: string;
+}
+
+const EMAIL_TEMPLATE_DEFAULTS: Record<string, EmailTemplateContent> = {
+  welcomeUser: {
+    subject: "Welcome to RenoVote!",
+    heading: "Welcome, {{userName}}!",
+    bodyText:
+      "We're excited to help you plan, organize, and track every part of your renovation.\n\nHead to your dashboard to explore phases, tasks, and ideas, and start tracking your budget.",
+    ctaLabel: "Go to dashboard",
+  },
+  passwordReset: {
+    subject: "Reset your RenoVote password",
+    heading: "Reset your password, {{userName}}",
+    bodyText: "We received a request to reset your RenoVote password. Click the button below to choose a new one.",
+    ctaLabel: "Reset password",
+  },
+  projectInvitation: {
+    subject: "You're invited to collaborate on {{projectName}}",
+    heading: "Join {{projectName}}",
+    bodyText:
+      "{{inviterName}} invited you to collaborate on {{projectName}} as a {{role}}.\n\nAccept the invitation below to see phases, tasks, ideas, and the budget as it comes together.",
+    ctaLabel: "Accept invitation",
+  },
+};
+
+const EMAIL_TEMPLATE_LABELS: Record<string, string> = {
+  welcomeUser: "Welcome email",
+  passwordReset: "Password reset",
+  projectInvitation: "Project invitation",
+};
 
 function daysFrom(base: Date, offset: number): Date {
   const clone = new Date(base);
@@ -803,6 +841,7 @@ const initialState: MutableTestData = {
   publishedVersions: samplePublishedVersions,
   draftSnapshots: sampleDraftSnapshots,
   publicProjects: samplePublicProjects,
+  emailTemplateOverrides: [],
 };
 
 const mutableState: MutableTestData = JSON.parse(JSON.stringify(initialState));
@@ -1634,6 +1673,43 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
     }
   }
 
+  if (method === "POST" && pathname === "/api/floorplan-rooms") {
+    const body = (payload ?? {}) as Record<string, any>;
+    const room: FloorplanRoom = {
+      id: generateId("room"),
+      addressId: body.addressId,
+      projectId: body.projectId ?? null,
+      name: body.name ?? "New Room",
+      x: body.x ?? "50",
+      y: body.y ?? "50",
+      polygon: body.polygon ?? null,
+      color: body.color ?? "#3b82f6",
+      phaseId: body.phaseId ?? null,
+      createdAt: new Date(),
+    };
+    mutableState.floorplanRooms.push(room);
+    return jsonResponse(serialize(room));
+  }
+
+  const floorplanRoomMatch = pathname.match(/^\/api\/floorplan-rooms\/([^/]+)$/);
+  if (floorplanRoomMatch) {
+    const roomId = floorplanRoomMatch[1];
+    const room = mutableState.floorplanRooms.find((item) => item.id === roomId);
+    if (!room) return notFoundResponse("Floorplan room not found");
+
+    if (method === "PATCH") {
+      const body = (payload ?? {}) as Record<string, any>;
+      Object.assign(room, body);
+      return jsonResponse(serialize(room));
+    }
+
+    if (method === "DELETE") {
+      const index = mutableState.floorplanRooms.findIndex((item) => item.id === roomId);
+      if (index !== -1) mutableState.floorplanRooms.splice(index, 1);
+      return noContentResponse();
+    }
+  }
+
   if (method === "POST" && pathname === "/api/phases") {
     const body = (payload ?? {}) as Record<string, any>;
     const phaseId = generateId("phase");
@@ -1975,6 +2051,83 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       else phaseTotals.set(phaseId, { phaseId, phaseName, total: amount });
     }
     return jsonResponse({ total, phases: Array.from(phaseTotals.values()) });
+  }
+
+  if (method === "GET" && pathname === "/api/email-templates") {
+    const overridesByKey = new Map(mutableState.emailTemplateOverrides.map((item) => [item.templateKey, item]));
+    const templates = Object.keys(EMAIL_TEMPLATE_DEFAULTS).map((key) => {
+      const override = overridesByKey.get(key);
+      const defaults = EMAIL_TEMPLATE_DEFAULTS[key];
+      return {
+        key,
+        label: EMAIL_TEMPLATE_LABELS[key],
+        isCustomized: Boolean(override),
+        subject: override?.subject ?? defaults.subject,
+        heading: override?.heading ?? defaults.heading,
+        bodyText: override?.bodyText ?? defaults.bodyText,
+        ctaLabel: override?.ctaLabel ?? defaults.ctaLabel,
+        updatedAt: override?.updatedAt ?? null,
+      };
+    });
+    return jsonResponse({ templates });
+  }
+
+  const emailTemplateMatch = pathname.match(/^\/api\/email-templates\/([^/]+)$/);
+  if (emailTemplateMatch) {
+    const key = emailTemplateMatch[1];
+    if (method === "PUT") {
+      const body = (payload ?? {}) as Partial<EmailTemplateContent>;
+      const existing = mutableState.emailTemplateOverrides.find((item) => item.templateKey === key);
+      if (existing) {
+        Object.assign(existing, body, { updatedAt: new Date() });
+        return jsonResponse(serialize(existing));
+      }
+      const created: EmailTemplateOverride = {
+        id: generateId("email-template"),
+        templateKey: key,
+        subject: body.subject ?? null,
+        heading: body.heading ?? null,
+        bodyText: body.bodyText ?? null,
+        ctaLabel: body.ctaLabel ?? null,
+        updatedBy: mutableState.user.id,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      mutableState.emailTemplateOverrides.push(created);
+      return jsonResponse(serialize(created));
+    }
+    if (method === "DELETE") {
+      mutableState.emailTemplateOverrides = mutableState.emailTemplateOverrides.filter(
+        (item) => item.templateKey !== key,
+      );
+      return jsonResponse({ success: true, defaults: EMAIL_TEMPLATE_DEFAULTS[key] });
+    }
+  }
+
+  const emailTemplatePreviewMatch = pathname.match(/^\/api\/email-templates\/([^/]+)\/preview$/);
+  if (method === "GET" && emailTemplatePreviewMatch) {
+    const key = emailTemplatePreviewMatch[1];
+    const defaults = EMAIL_TEMPLATE_DEFAULTS[key] ?? { subject: "", heading: "", bodyText: "", ctaLabel: "" };
+    const variant = searchParams.get("variant") === "default" ? "default" : "current";
+    const content =
+      variant === "default"
+        ? defaults
+        : {
+            subject: searchParams.get("subject") || defaults.subject,
+            heading: searchParams.get("heading") || defaults.heading,
+            bodyText: searchParams.get("bodyText") || defaults.bodyText,
+            ctaLabel: searchParams.get("ctaLabel") || defaults.ctaLabel,
+          };
+    const html = `<!doctype html><html><body style="font-family:sans-serif;padding:24px;">
+      <p style="text-transform:uppercase;font-size:12px;color:#6b7668;">${EMAIL_TEMPLATE_LABELS[key] ?? key}</p>
+      <h1 style="margin:0 0 16px;">${content.heading}</h1>
+      ${content.bodyText
+        .split(/\n{2,}/)
+        .map((paragraph) => `<p>${paragraph}</p>`)
+        .join("")}
+      <p><button style="background:#2f5148;color:#fff;border:none;padding:12px 24px;border-radius:8px;">${content.ctaLabel}</button></p>
+    </body></html>`;
+    return new Response(html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
   }
 
   const vendorMatch = pathname.match(/^\/api\/vendors\/([^/]+)$/);

@@ -77,6 +77,9 @@ import {
   type ProjectInvitation,
   type InsertProjectInvitation,
   type ProjectMemberWithUser,
+  type EmailTemplateOverride,
+  type UpsertEmailTemplateOverride,
+  emailTemplateOverrides,
 } from "@database/schema";
 import { db } from "./db";
 import { eq, and, desc, inArray, isNull, sql } from "drizzle-orm";
@@ -207,6 +210,16 @@ export interface IStorage {
   createTaskCost(cost: InsertTaskCost): Promise<TaskCost>;
   updateTaskCost(id: string, cost: Partial<InsertTaskCost>): Promise<TaskCost>;
   deleteTaskCost(id: string): Promise<void>;
+
+  // Email template override operations
+  getEmailTemplateOverride(templateKey: string): Promise<EmailTemplateOverride | undefined>;
+  getAllEmailTemplateOverrides(): Promise<EmailTemplateOverride[]>;
+  upsertEmailTemplateOverride(
+    templateKey: string,
+    data: UpsertEmailTemplateOverride,
+    updatedBy: string,
+  ): Promise<EmailTemplateOverride>;
+  deleteEmailTemplateOverride(templateKey: string): Promise<void>;
 
   // Vendor operations (stubbed)
   getVendor(id: string): Promise<Vendor | undefined>;
@@ -975,6 +988,43 @@ export class DatabaseStorage implements IStorage {
 
   async deleteTaskCost(id: string): Promise<void> {
     await db.delete(taskCosts).where(eq(taskCosts.id, id));
+  }
+
+  // Email template override operations
+  async getEmailTemplateOverride(templateKey: string): Promise<EmailTemplateOverride | undefined> {
+    const [override] = await db
+      .select()
+      .from(emailTemplateOverrides)
+      .where(eq(emailTemplateOverrides.templateKey, templateKey));
+    return override;
+  }
+
+  async getAllEmailTemplateOverrides(): Promise<EmailTemplateOverride[]> {
+    return db.select().from(emailTemplateOverrides);
+  }
+
+  async upsertEmailTemplateOverride(
+    templateKey: string,
+    data: UpsertEmailTemplateOverride,
+    updatedBy: string,
+  ): Promise<EmailTemplateOverride> {
+    const [override] = await db
+      .insert(emailTemplateOverrides)
+      .values({ ...data, templateKey, updatedBy })
+      .onConflictDoUpdate({
+        target: emailTemplateOverrides.templateKey,
+        set: {
+          ...data,
+          updatedBy,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return override;
+  }
+
+  async deleteEmailTemplateOverride(templateKey: string): Promise<void> {
+    await db.delete(emailTemplateOverrides).where(eq(emailTemplateOverrides.templateKey, templateKey));
   }
 
   // Vendor operations (stubbed)

@@ -12,6 +12,7 @@ import {
   DollarSign,
   Folder,
   UserCircle,
+  Mail,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
@@ -43,6 +44,7 @@ const tools = [
   { path: "/budget", label: "Budget", icon: DollarSign },
   { path: "/vendors", label: "Vendors", icon: Users },
   { path: "/user-management", label: "Members", icon: Users },
+  { path: "/email-templates", label: "Emails", icon: Mail },
   { path: "/profile", label: "Profile", icon: UserCircle },
 ];
 // The desktop rail reads top to bottom, so it uses its own explicit order
@@ -56,6 +58,7 @@ const desktopNav = [
   { path: "/vendors", label: "Vendors", icon: Users },
   { path: "/floorplan", label: "Floorplan", icon: Map },
   { path: "/user-management", label: "Members", icon: Users },
+  { path: "/email-templates", label: "Emails", icon: Mail },
   { path: "/profile", label: "Profile", icon: UserCircle },
 ];
 

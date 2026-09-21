@@ -294,7 +294,7 @@ export async function seedSampleProjectContent({
     await db.insert(floorplanRooms).values({
       id: roomId,
       addressId,
-      projectId,
+      projectId: null,
       name: sample.name,
       x: sample.x,
       y: sample.y,

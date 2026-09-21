@@ -757,3 +757,29 @@ export const insertIdeaVendorSchema = createInsertSchema(ideaVendors).omit({
 
 export type InsertIdeaVendor = z.infer<typeof insertIdeaVendorSchema>;
 export type IdeaVendor = typeof ideaVendors.$inferSelect;
+
+// Email Template Overrides — customized copy for transactional emails,
+// keyed by template name. A missing row means "use the built-in default".
+export const emailTemplateOverrides = pgTable("email_template_overrides", {
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
+  templateKey: varchar("template_key", { length: 100 }).notNull().unique(),
+  subject: text("subject"),
+  heading: text("heading"),
+  bodyText: text("body_text"),
+  ctaLabel: varchar("cta_label", { length: 100 }),
+  updatedBy: varchar("updated_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const upsertEmailTemplateOverrideSchema = createInsertSchema(emailTemplateOverrides)
+  .pick({
+    subject: true,
+    heading: true,
+    bodyText: true,
+    ctaLabel: true,
+  })
+  .partial();
+
+export type UpsertEmailTemplateOverride = z.infer<typeof upsertEmailTemplateOverrideSchema>;
+export type EmailTemplateOverride = typeof emailTemplateOverrides.$inferSelect;

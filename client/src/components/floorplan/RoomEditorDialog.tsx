@@ -1,7 +1,7 @@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ROOM_COLORS } from "@/components/PolygonDrawingTool";
+import { ROOM_COLORS } from "@/components/PinDrawingTool";
 
 interface RoomEditorDialogProps {
   open: boolean;
@@ -9,11 +9,11 @@ interface RoomEditorDialogProps {
   color: string;
   onNameChange: (value: string) => void;
   onColorChange: (value: string) => void;
-  onStartRedraw: () => void;
+  onStartReposition: () => void;
   onClose: () => void;
   onSave: () => void;
   isSaving: boolean;
-  newPolygonPoints?: number;
+  hasNewPosition?: boolean;
 }
 
 export function RoomEditorDialog({
@@ -22,11 +22,11 @@ export function RoomEditorDialog({
   color,
   onNameChange,
   onColorChange,
-  onStartRedraw,
+  onStartReposition,
   onClose,
   onSave,
   isSaving,
-  newPolygonPoints,
+  hasNewPosition,
 }: RoomEditorDialogProps) {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
@@ -64,19 +64,19 @@ export function RoomEditorDialog({
             </div>
           </div>
           <div className="space-y-2">
-            <label className="text-sm font-medium">Polygon</label>
+            <label className="text-sm font-medium">Position</label>
             <Button
               type="button"
               variant="outline"
               className="w-full"
-              onClick={onStartRedraw}
-              data-testid="button-redraw-polygon"
+              onClick={onStartReposition}
+              data-testid="button-reposition-pin"
             >
-              Redraw Polygon
+              Move Pin
             </Button>
-            {newPolygonPoints ? (
+            {hasNewPosition ? (
               <p className="text-xs text-muted-foreground">
-                New polygon drawn ({newPolygonPoints} points). Save to apply changes.
+                New position set. Save to apply changes.
               </p>
             ) : null}
           </div>

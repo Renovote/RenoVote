@@ -1,8 +1,6 @@
 import { log } from "./vite";
-import {
-  projectInvitationTemplate,
-  renderTemplate,
-} from "./email/templates";
+import { projectInvitationTemplate } from "./email/templates";
+import { storage } from "./storage";
 
 const CLOUDFLARE_API_TOKEN = process.env.CLOUDFLARE_EMAIL_API_TOKEN;
 const CLOUDFLARE_ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID;
@@ -87,12 +85,16 @@ export async function sendProjectInvitationEmail(
   }
 
   const acceptUrl = buildInvitationUrl(payload.token);
-  const rendered = renderTemplate(projectInvitationTemplate, {
-    projectName: payload.projectName,
-    inviterName: payload.inviterName,
-    role: payload.role,
-    acceptUrl,
-  });
+  const override = await storage.getEmailTemplateOverride("projectInvitation");
+  const rendered = await projectInvitationTemplate(
+    {
+      projectName: payload.projectName,
+      inviterName: payload.inviterName,
+      role: payload.role,
+      acceptUrl,
+    },
+    override ?? null,
+  );
 
   try {
     await sendViaCloudflare({

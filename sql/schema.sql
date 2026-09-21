@@ -473,3 +473,16 @@ CREATE TABLE IF NOT EXISTS idea_vendors (
   FOREIGN KEY (vendor_id) REFERENCES vendors(id) ON DELETE CASCADE,
   UNIQUE (idea_id, vendor_id)
 );
+
+CREATE TABLE IF NOT EXISTS email_template_overrides (
+  id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+  template_key TEXT NOT NULL UNIQUE,
+  subject TEXT,
+  heading TEXT,
+  body_text TEXT,
+  cta_label TEXT,
+  updated_by TEXT,
+  created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+  updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+  FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
+);

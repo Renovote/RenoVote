@@ -9,6 +9,7 @@ export type {
   Address,
   CostItem,
   DraftSnapshot,
+  EmailTemplateOverride,
   FloorplanRoom,
   FeaturedItem,
   Idea,
