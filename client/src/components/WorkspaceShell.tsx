@@ -45,6 +45,19 @@ const tools = [
   { path: "/user-management", label: "Members", icon: Users },
   { path: "/profile", label: "Profile", icon: UserCircle },
 ];
+// The desktop rail reads top to bottom, so it uses its own explicit order
+// rather than the mobile primary/tools split (bottom-tab vs "More" sheet).
+const desktopNav = [
+  { path: "/public-preview", label: "Showcase", icon: Eye },
+  { path: "/projects", label: "Projects & Phases", icon: Folder },
+  { path: "/tasks", label: "Tasks", icon: CheckSquare },
+  { path: "/ideas", label: "Ideas", icon: Lightbulb },
+  { path: "/budget", label: "Budget", icon: DollarSign },
+  { path: "/vendors", label: "Vendors", icon: Users },
+  { path: "/floorplan", label: "Floorplan", icon: Map },
+  { path: "/user-management", label: "Members", icon: Users },
+  { path: "/profile", label: "Profile", icon: UserCircle },
+];
 
 export function WorkspaceShell({
   children,
@@ -90,9 +103,7 @@ export function WorkspaceShell({
           </Button>
         </div>
         <nav aria-label="Main navigation">
-          {links(primary)}
-          <p className="nav-caption">YOUR WORKSPACE</p>
-          {links(tools)}
+          {links(desktopNav)}
         </nav>
         <Button variant="default" className="workspace-signout" onClick={logout}>
           <LogOut data-icon="inline-start" /> Sign out
