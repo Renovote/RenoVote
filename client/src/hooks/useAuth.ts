@@ -3,8 +3,13 @@ import { apiRequest, getQueryFn, queryClient } from "@/lib/queryClient";
 import { isTestModeEnabled } from "@/lib/testMode";
 import type { User } from "@contracts/models";
 
+interface AuthFeatureFlags {
+  emailTemplates: boolean;
+}
+
 interface AuthStatusResponse {
   authenticated: boolean;
+  features?: AuthFeatureFlags;
 }
 
 export function useAuth() {
@@ -41,6 +46,9 @@ export function useAuth() {
   const user = shouldFetchUser ? fetchedUser ?? null : null;
   const isAuthenticated = Boolean(user);
   const isLoading = statusLoading || (shouldFetchUser && userLoading);
+  // Test mode's fixture-backed status response has no `features` field, so
+  // default every flag on there rather than hiding dev-only UI in test runs.
+  const features: AuthFeatureFlags = status?.features ?? { emailTemplates: testMode };
 
   return {
     user,
@@ -48,5 +56,6 @@ export function useAuth() {
     isAuthenticated,
     logout,
     isTestMode: testMode,
+    features,
   };
 }

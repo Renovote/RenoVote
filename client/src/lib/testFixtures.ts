@@ -964,7 +964,7 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
   const searchParams = url.searchParams;
 
   if (method === "GET" && pathname === "/api/session/status") {
-    return jsonResponse({ authenticated: true });
+    return jsonResponse({ authenticated: true, features: { emailTemplates: true } });
   }
 
   if (method === "GET" && pathname === "/api/auth/user") {

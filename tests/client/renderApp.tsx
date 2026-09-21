@@ -76,6 +76,7 @@ export async function renderApp({ route = "/", authenticated = true }: RenderApp
         isAuthenticated: true,
         logout: vi.fn(),
         isTestMode: true,
+        features: { emailTemplates: true },
       }),
     }));
   } else {
@@ -86,6 +87,7 @@ export async function renderApp({ route = "/", authenticated = true }: RenderApp
         isAuthenticated: false,
         logout: vi.fn(),
         isTestMode: true,
+        features: { emailTemplates: true },
       }),
     }));
   }

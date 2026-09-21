@@ -91,6 +91,7 @@ When the browser console logs `RenoVote running in TEST_MODE`, you are using the
 
 See `template.env` for the full list. Key entries:
 
+- `DEPLOYMENT_MODE` – `commercial` (default, the hosted SaaS) or `selfhost`. Gates admin tooling that isn't meant for SaaS customers, such as the in-app email template editor (`/email-templates`): available on `selfhost` and on commercial dev builds, hidden on the commercial SaaS in production.
 - `DATA_DIR` – persistent directory; defaults to `/data`.
 - `DATABASE_PROVIDER` – `libsql` (default) or `postgres` (`cockroach` is accepted as an alias).
 - `DATABASE_URL` – defaults to `file:/data/app.db`.

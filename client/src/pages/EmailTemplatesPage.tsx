@@ -296,14 +296,30 @@ function TemplateEditor({ template }: { template: EmailTemplateSummary }) {
 }
 
 export default function EmailTemplatesPage() {
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, features } = useAuth();
   const { data: projects = [] } = useQuery<Project[]>({ queryKey: ["/api/projects"] });
   const isOwner = projects.some((p) => p.ownerId === currentUser?.id);
 
+  // Gated at runtime (self-host, or commercial dev — not the commercial SaaS
+  // in production; see useAuth's `features`). The API routes this page
+  // depends on are gated the same way (server/routes.ts), so fail fast with
+  // a clear message rather than a confusing load spinner.
   const { data, isLoading } = useQuery<{ templates: EmailTemplateSummary[] }>({
     queryKey: ["/api/email-templates"],
-    enabled: isOwner,
+    enabled: isOwner && features.emailTemplates,
   });
+
+  if (!features.emailTemplates) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
+        <Mail className="h-10 w-10 text-muted-foreground" />
+        <div>
+          <h1 className="text-xl font-semibold">Not available</h1>
+          <p className="text-muted-foreground">The email template editor isn't available on this deployment.</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!isOwner) {
     return (

@@ -2,6 +2,7 @@ import path from "node:path";
 
 export type DatabaseProvider = "libsql" | "postgres";
 export type AssetStorageProvider = "local" | "s3";
+export type DeploymentMode = "commercial" | "selfhost";
 
 function nonEmpty(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
@@ -14,6 +15,13 @@ function inferDatabaseProvider(url: string): DatabaseProvider {
     : "libsql";
 }
 
+const configuredDeploymentMode = nonEmpty(process.env.DEPLOYMENT_MODE)?.toLowerCase();
+if (configuredDeploymentMode && configuredDeploymentMode !== "commercial" && configuredDeploymentMode !== "selfhost") {
+  throw new Error("DEPLOYMENT_MODE must be commercial or selfhost.");
+}
+// Commercial (our hosted SaaS) is the default run type; self-hosters opt in explicitly.
+const deploymentMode: DeploymentMode = configuredDeploymentMode === "selfhost" ? "selfhost" : "commercial";
+
 const dataDir = nonEmpty(process.env.DATA_DIR) ?? "/data";
 const configuredDatabaseUrl = nonEmpty(process.env.DATABASE_URL);
 const databaseUrl = configuredDatabaseUrl ?? `file:${path.join(dataDir, "app.db")}`;
@@ -24,6 +32,7 @@ if (configuredDatabaseProvider && configuredDatabaseProvider !== "libsql" && con
 }
 
 export const runtimeConfig = {
+  deploymentMode,
   dataDir,
   database: {
     provider: configuredDatabaseProvider === "cockroach"
@@ -45,6 +54,12 @@ export const runtimeConfig = {
     },
   },
 } as const;
+
+// Gates admin tooling that's fine to expose to a self-hoster (who owns their
+// own instance) or during commercial development, but not on the commercial
+// SaaS in production, where it isn't meant for end customers.
+export const selfHostOrDevBuild =
+  runtimeConfig.deploymentMode === "selfhost" || process.env.NODE_ENV !== "production";
 
 if (runtimeConfig.assets.provider !== "local" && runtimeConfig.assets.provider !== "s3") {
   throw new Error("ASSET_STORAGE_PROVIDER must be local or s3.");

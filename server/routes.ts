@@ -54,6 +54,7 @@ import {
   type User
 } from "@database/schema";
 import { databaseAdapter, db } from "./db";
+import { selfHostOrDevBuild } from "./config/runtime";
 import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import multer from "multer";
@@ -330,92 +331,96 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // In-app email template editor: lets a project owner customize the copy
   // sent in transactional emails, with a live preview and a reset-to-default.
-  app.get("/api/email-templates", isAuthenticated, async (req: AuthRequest, res) => {
-    if (!(await canManageEmailTemplates(req.user!.id))) {
-      return res.status(403).json({ message: "Only a project owner can manage email templates" });
-    }
-    const overrides = await storage.getAllEmailTemplateOverrides();
-    const overrideByKey = new Map(overrides.map((override) => [override.templateKey, override]));
+  // Available to self-hosters and on commercial dev builds, but not on the
+  // commercial SaaS in production.
+  if (selfHostOrDevBuild) {
+    app.get("/api/email-templates", isAuthenticated, async (req: AuthRequest, res) => {
+      if (!(await canManageEmailTemplates(req.user!.id))) {
+        return res.status(403).json({ message: "Only a project owner can manage email templates" });
+      }
+      const overrides = await storage.getAllEmailTemplateOverrides();
+      const overrideByKey = new Map(overrides.map((override) => [override.templateKey, override]));
 
-    const templates = EMAIL_TEMPLATE_KEYS.map((key) => {
-      const override = overrideByKey.get(key);
-      const defaults = emailTemplateDefaults[key];
-      return {
-        key,
-        label: emailTemplateLabels[key],
-        defaults,
-        isCustomized: Boolean(override),
-        subject: override?.subject ?? defaults.subject,
-        heading: override?.heading ?? defaults.heading,
-        bodyText: override?.bodyText ?? defaults.bodyText,
-        ctaLabel: override?.ctaLabel ?? defaults.ctaLabel,
-        updatedAt: override?.updatedAt ?? null,
-      };
+      const templates = EMAIL_TEMPLATE_KEYS.map((key) => {
+        const override = overrideByKey.get(key);
+        const defaults = emailTemplateDefaults[key];
+        return {
+          key,
+          label: emailTemplateLabels[key],
+          defaults,
+          isCustomized: Boolean(override),
+          subject: override?.subject ?? defaults.subject,
+          heading: override?.heading ?? defaults.heading,
+          bodyText: override?.bodyText ?? defaults.bodyText,
+          ctaLabel: override?.ctaLabel ?? defaults.ctaLabel,
+          updatedAt: override?.updatedAt ?? null,
+        };
+      });
+
+      res.json({ templates });
     });
 
-    res.json({ templates });
-  });
-
-  app.get("/api/email-templates/:key/preview", isAuthenticated, async (req: AuthRequest, res) => {
-    if (!(await canManageEmailTemplates(req.user!.id))) {
-      return res.status(403).json({ message: "Only a project owner can manage email templates" });
-    }
-    const { key } = req.params;
-    if (!isEmailTemplateKey(key)) {
-      return res.status(404).json({ message: "Unknown template", available: EMAIL_TEMPLATE_KEYS });
-    }
-
-    const variant = req.query.variant === "default" ? "default" : "current";
-    let content: EmailTemplateContentOverride = null;
-    if (variant === "current") {
-      // Prefer the not-yet-saved draft in the querystring so the editor can
-      // preview edits before hitting Save.
-      const draftSubject = typeof req.query.subject === "string" ? req.query.subject : undefined;
-      const draftHeading = typeof req.query.heading === "string" ? req.query.heading : undefined;
-      const draftBodyText = typeof req.query.bodyText === "string" ? req.query.bodyText : undefined;
-      const draftCtaLabel = typeof req.query.ctaLabel === "string" ? req.query.ctaLabel : undefined;
-      if (draftSubject || draftHeading || draftBodyText || draftCtaLabel) {
-        content = { subject: draftSubject, heading: draftHeading, bodyText: draftBodyText, ctaLabel: draftCtaLabel };
-      } else {
-        const override = await storage.getEmailTemplateOverride(key);
-        content = override ?? null;
+    app.get("/api/email-templates/:key/preview", isAuthenticated, async (req: AuthRequest, res) => {
+      if (!(await canManageEmailTemplates(req.user!.id))) {
+        return res.status(403).json({ message: "Only a project owner can manage email templates" });
       }
-    }
+      const { key } = req.params;
+      if (!isEmailTemplateKey(key)) {
+        return res.status(404).json({ message: "Unknown template", available: EMAIL_TEMPLATE_KEYS });
+      }
 
-    const rendered = await renderSampleEmailTemplate(key, content);
-    res.setHeader("Content-Type", "text/html; charset=utf-8");
-    res.send(rendered.html);
-  });
+      const variant = req.query.variant === "default" ? "default" : "current";
+      let content: EmailTemplateContentOverride = null;
+      if (variant === "current") {
+        // Prefer the not-yet-saved draft in the querystring so the editor can
+        // preview edits before hitting Save.
+        const draftSubject = typeof req.query.subject === "string" ? req.query.subject : undefined;
+        const draftHeading = typeof req.query.heading === "string" ? req.query.heading : undefined;
+        const draftBodyText = typeof req.query.bodyText === "string" ? req.query.bodyText : undefined;
+        const draftCtaLabel = typeof req.query.ctaLabel === "string" ? req.query.ctaLabel : undefined;
+        if (draftSubject || draftHeading || draftBodyText || draftCtaLabel) {
+          content = { subject: draftSubject, heading: draftHeading, bodyText: draftBodyText, ctaLabel: draftCtaLabel };
+        } else {
+          const override = await storage.getEmailTemplateOverride(key);
+          content = override ?? null;
+        }
+      }
 
-  app.put("/api/email-templates/:key", isAuthenticated, async (req: AuthRequest, res) => {
-    if (!(await canManageEmailTemplates(req.user!.id))) {
-      return res.status(403).json({ message: "Only a project owner can manage email templates" });
-    }
-    const { key } = req.params;
-    if (!isEmailTemplateKey(key)) {
-      return res.status(404).json({ message: "Unknown template", available: EMAIL_TEMPLATE_KEYS });
-    }
-    try {
-      const data = upsertEmailTemplateOverrideSchema.parse(req.body);
-      const override = await storage.upsertEmailTemplateOverride(key, data, req.user!.id);
-      res.json(override);
-    } catch (error) {
-      console.error("Error saving email template override:", error);
-      res.status(400).json({ message: "Failed to save email template" });
-    }
-  });
+      const rendered = await renderSampleEmailTemplate(key, content);
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.send(rendered.html);
+    });
 
-  app.delete("/api/email-templates/:key", isAuthenticated, async (req: AuthRequest, res) => {
-    if (!(await canManageEmailTemplates(req.user!.id))) {
-      return res.status(403).json({ message: "Only a project owner can manage email templates" });
-    }
-    const { key } = req.params;
-    if (!isEmailTemplateKey(key)) {
-      return res.status(404).json({ message: "Unknown template", available: EMAIL_TEMPLATE_KEYS });
-    }
-    await storage.deleteEmailTemplateOverride(key);
-    res.json({ success: true, defaults: emailTemplateDefaults[key] });
-  });
+    app.put("/api/email-templates/:key", isAuthenticated, async (req: AuthRequest, res) => {
+      if (!(await canManageEmailTemplates(req.user!.id))) {
+        return res.status(403).json({ message: "Only a project owner can manage email templates" });
+      }
+      const { key } = req.params;
+      if (!isEmailTemplateKey(key)) {
+        return res.status(404).json({ message: "Unknown template", available: EMAIL_TEMPLATE_KEYS });
+      }
+      try {
+        const data = upsertEmailTemplateOverrideSchema.parse(req.body);
+        const override = await storage.upsertEmailTemplateOverride(key, data, req.user!.id);
+        res.json(override);
+      } catch (error) {
+        console.error("Error saving email template override:", error);
+        res.status(400).json({ message: "Failed to save email template" });
+      }
+    });
+
+    app.delete("/api/email-templates/:key", isAuthenticated, async (req: AuthRequest, res) => {
+      if (!(await canManageEmailTemplates(req.user!.id))) {
+        return res.status(403).json({ message: "Only a project owner can manage email templates" });
+      }
+      const { key } = req.params;
+      if (!isEmailTemplateKey(key)) {
+        return res.status(404).json({ message: "Unknown template", available: EMAIL_TEMPLATE_KEYS });
+      }
+      await storage.deleteEmailTemplateOverride(key);
+      res.json({ success: true, defaults: emailTemplateDefaults[key] });
+    });
+  }
 
   app.use("/api/projects/:projectId", isAuthenticated, async (req: AuthRequest, res, next) => {
     try {
@@ -429,8 +434,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/session/status", async (req, res) => {
     const authReq = req as AuthRequest;
+    const features = { emailTemplates: selfHostOrDevBuild };
     if (!authReq.user) {
-      res.json({ authenticated: false });
+      res.json({ authenticated: false, features });
       return;
     }
 
@@ -443,6 +449,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         tenantId: authReq.user.tenantId,
       },
       session: authReq.session ?? null,
+      features,
     });
   });
 

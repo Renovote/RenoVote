@@ -33,6 +33,12 @@ import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { RenoVoteBrand } from "@/components/RenoVoteBrand";
 
+// The email template editor is gated at runtime (self-host, or commercial
+// dev — not the commercial SaaS in production; see useAuth's `features` and
+// server/config/runtime.ts), so it's always listed here and filtered out in
+// the component body based on that flag rather than a build-time constant.
+const EMAILS_PATH = "/email-templates";
+
 const primary = [
   { path: "/ideas", label: "Ideas", icon: Lightbulb },
   { path: "/public-preview", label: "Showcase", icon: Eye },
@@ -44,7 +50,7 @@ const tools = [
   { path: "/budget", label: "Budget", icon: DollarSign },
   { path: "/vendors", label: "Vendors", icon: Users },
   { path: "/user-management", label: "Members", icon: Users },
-  { path: "/email-templates", label: "Emails", icon: Mail },
+  { path: EMAILS_PATH, label: "Emails", icon: Mail },
   { path: "/profile", label: "Profile", icon: UserCircle },
 ];
 // The desktop rail reads top to bottom, so it uses its own explicit order
@@ -58,7 +64,7 @@ const desktopNav = [
   { path: "/vendors", label: "Vendors", icon: Users },
   { path: "/floorplan", label: "Floorplan", icon: Map },
   { path: "/user-management", label: "Members", icon: Users },
-  { path: "/email-templates", label: "Emails", icon: Mail },
+  { path: EMAILS_PATH, label: "Emails", icon: Mail },
   { path: "/profile", label: "Profile", icon: UserCircle },
 ];
 
@@ -73,7 +79,9 @@ export function WorkspaceShell({
   const path = location.split("?")[0];
   const [menuOpen, setMenuOpen] = useState(false);
   const [railCollapsed, setRailCollapsed] = useState(() => globalThis.localStorage?.getItem("renovote:rail-collapsed") === "true");
-  const { logout } = useAuth();
+  const { logout, features } = useAuth();
+  const toolsItems = features.emailTemplates ? tools : tools.filter((item) => item.path !== EMAILS_PATH);
+  const desktopNavItems = features.emailTemplates ? desktopNav : desktopNav.filter((item) => item.path !== EMAILS_PATH);
   useEffect(() => {
     setMenuOpen(false);
   }, [location]);
@@ -106,7 +114,7 @@ export function WorkspaceShell({
           </Button>
         </div>
         <nav aria-label="Main navigation">
-          {links(desktopNav)}
+          {links(desktopNavItems)}
         </nav>
         <Button variant="default" className="workspace-signout" onClick={logout}>
           <LogOut data-icon="inline-start" /> Sign out
@@ -150,7 +158,7 @@ export function WorkspaceShell({
             <button
               className={cn(
                 "workspace-link",
-                tools.some((item) => active(item.path)) && "is-active",
+                toolsItems.some((item) => active(item.path)) && "is-active",
               )}
               data-testid="button-sidebar-toggle"
             >
@@ -166,7 +174,7 @@ export function WorkspaceShell({
               </SheetDescription>
             </SheetHeader>
             <nav className="workspace-tools" aria-label="Project tools">
-              {links(tools)}
+              {links(toolsItems)}
             </nav>
             <Button variant="default" onClick={logout}>
               <LogOut data-icon="inline-start" /> Sign out
