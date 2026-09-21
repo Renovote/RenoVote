@@ -147,8 +147,9 @@ describe("App route smoke tests", () => {
   test("renders budget overview", async () => {
     await renderAuthenticatedRoute("/budget");
 
-    expect(await screen.findByRole("heading", { name: "Budget Analysis" })).toBeInTheDocument();
-    expect(await screen.findByTestId("button-budget-open-ledger-phase-planning")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Budget" })).toBeInTheDocument();
+    expect(await screen.findByTestId("card-overview-budget")).toBeInTheDocument();
+    expect(await screen.findByTestId("costs-accordion")).toBeInTheDocument();
   });
 
   test("renders profile summary", async () => {

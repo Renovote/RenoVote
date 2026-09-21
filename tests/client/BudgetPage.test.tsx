@@ -1,10 +1,17 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, test, expect, beforeEach, vi } from "vitest";
 
 import BudgetPage from "@/pages/BudgetPage";
 vi.mock("@/components/BudgetEntryEditor", () => ({ BudgetEntryEditor: () => null }));
-vi.mock("@/components/BudgetManagement", () => ({ BudgetManagement: () => null }));
+
+const renderPage = () =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <BudgetPage />
+    </QueryClientProvider>,
+  );
 
 type BudgetLedgerEntry = {
   id: string;
@@ -193,6 +200,30 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
   };
 });
 
+function mockBudgetQueries(overrides: {
+  summary?: BudgetSummaryResponse;
+  isError?: boolean;
+  error?: Error | null;
+  refetch?: () => void;
+  isFetching?: boolean;
+} = {}) {
+  useQueryMock.mockImplementation(({ queryKey }: { queryKey: unknown[] }) => {
+    const kind = queryKey[2];
+    if (kind === "budget-summary") {
+      return {
+        data: overrides.isError ? undefined : (overrides.summary ?? defaultSummary),
+        isLoading: false,
+        isError: overrides.isError ?? false,
+        error: overrides.error ?? null,
+        refetch: overrides.refetch ?? vi.fn(),
+        isFetching: overrides.isFetching ?? false,
+      };
+    }
+    if (kind === "tasks" || kind === "featured-items") return { data: [], isLoading: false };
+    return { data: undefined, isLoading: false };
+  });
+}
+
 vi.mock("@/contexts/ProjectContext", () => ({
   useProject: () => ({
     currentProject: { id: "proj-heritage-kitchen", name: "Historic Loft Kitchen" },
@@ -205,63 +236,43 @@ describe("BudgetPage", () => {
     useQueryMock.mockReset();
   });
 
-  test("shows aggregated totals with task cost contributions", async () => {
-    useQueryMock.mockReturnValue({
-      data: defaultSummary,
-      isLoading: false,
-      isError: false,
-      error: null,
-      refetch: vi.fn(),
-      isFetching: false,
-    });
+  test("shows aggregated totals and a per-phase breakdown driven by the showcase chart", async () => {
+    mockBudgetQueries();
 
-    render(<BudgetPage />);
+    renderPage();
 
-    const planningCard = await screen.findByTestId("budget-phase-card-phase-planning");
-    expect(within(planningCard).getByText("Planning & Design")).toBeInTheDocument();
-    expect(within(planningCard).getByText("$10,700")).toBeInTheDocument();
-    expect(within(planningCard).getByTestId("badge-variance-phase-planning")).toHaveTextContent(
-      "Under by $26,300",
-    );
-  });
-
-  test("filters by vendor and exposes matching ledger entries", async () => {
-    useQueryMock.mockReturnValue({
-      data: defaultSummary,
-      isLoading: false,
-      isError: false,
-      error: null,
-      refetch: vi.fn(),
-      isFetching: false,
-    });
+    expect(await screen.findByTestId("card-overview-budget")).toBeInTheDocument();
+    const accordion = await screen.findByTestId("costs-accordion");
+    expect(within(accordion).getByText("Planning & Design")).toBeInTheDocument();
+    expect(within(accordion).getByText("$10,700")).toBeInTheDocument();
 
     const user = userEvent.setup();
-    render(<BudgetPage />);
+    await user.click(within(accordion).getByText("Planning & Design"));
+    expect(await screen.findByText("Concept drawings and layout iterations")).toBeInTheDocument();
+    expect(await screen.findByText("As-built measurements and CAD drafting")).toBeInTheDocument();
+  });
+
+  test("filters by vendor and narrows the chart's ledger entries", async () => {
+    mockBudgetQueries();
+
+    const user = userEvent.setup();
+    renderPage();
 
     await user.click(await screen.findByTestId("chip-vendor-vendor-lighting"));
 
-    const planningCard = await screen.findByTestId("budget-phase-card-phase-planning");
-    expect(within(planningCard).getByText(/No ledger entries match/)).toBeInTheDocument();
+    const accordion = await screen.findByTestId("costs-accordion");
+    await user.click(within(accordion).getByText("Structural & Rough-In"));
 
-    await user.click(await screen.findByTestId("button-budget-open-ledger-phase-rough-in"));
-
-    expect(await screen.findByText("Beam & Glow Lighting")).toBeInTheDocument();
     expect(await screen.findByText("Electrical contractors rough-in labor")).toBeInTheDocument();
+    expect(screen.queryByText("Upgrade wiring and add task lighting circuits")).not.toBeInTheDocument();
   });
 
   test("surfaces an error state and retries fetching", async () => {
     const refetchMock = vi.fn();
-    useQueryMock.mockReturnValue({
-      data: undefined,
-      isLoading: false,
-      isError: true,
-      error: new Error("Network down"),
-      refetch: refetchMock,
-      isFetching: false,
-    });
+    mockBudgetQueries({ isError: true, error: new Error("Network down"), refetch: refetchMock });
 
     const user = userEvent.setup();
-    render(<BudgetPage />);
+    renderPage();
 
     expect(await screen.findByTestId("alert-budget-error")).toBeInTheDocument();
 

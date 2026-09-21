@@ -1,12 +1,13 @@
 import type { FeaturedItem } from "@contracts/models";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import * as AccordionPrimitive from "@radix-ui/react-accordion";
 import { motion, useReducedMotion } from "framer-motion";
 import { Cell, Label, Pie, PieChart } from "recharts";
 import { FeaturedItemCard } from "@/components/FeaturedItemCard";
 import { Badge } from "@/components/ui/badge";
-import { Wrench, Package } from "lucide-react";
+import { ChevronDown, Wrench, Package } from "lucide-react";
 import { taskSavings } from "@/lib/taskSavings";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Accordion, AccordionContent, AccordionItem } from "@/components/ui/accordion";
 import { Card, CardContent } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 
@@ -31,15 +32,23 @@ export interface BudgetPhase {
   groups: BudgetGroup[];
 }
 
-const money = (amount: number) => `${amount < 0 ? "−" : ""}$${Math.abs(amount).toLocaleString()}`;
+export const money = (amount: number) => `${amount < 0 ? "−" : ""}$${Math.abs(amount).toLocaleString()}`;
 const phaseColors = ["hsl(var(--chart-1))", "hsl(var(--chart-2))", "hsl(var(--chart-3))", "hsl(var(--chart-4))", "hsl(var(--chart-5))"];
 
-export function ShowcaseBudget({ phases, showPrices, showItems, estimatedBudget, actualBudget }: {
+export function ShowcaseBudget({ phases, showPrices, showItems, estimatedBudget, actualBudget, renderRowAmount, renderProduct, renderPhaseEstimate, renderPhaseVariance }: {
   estimatedBudget?: string | null;
   actualBudget?: string | null;
   phases: BudgetPhase[];
   showPrices: boolean;
   showItems: boolean;
+  /** Admin-only override: render a row's amount cell (e.g. an inline number editor + delete) instead of plain text. */
+  renderRowAmount?: (row: { id: string; name: string; amount: number }) => ReactNode;
+  /** Admin-only override: render a priced product instead of the read-only FeaturedItemCard. */
+  renderProduct?: (product: { item: FeaturedItem; showPrice: boolean }) => ReactNode;
+  /** Admin-only: an editable per-phase estimate shown next to the phase's actual total. Never rendered on the public showcase. */
+  renderPhaseEstimate?: (phase: BudgetPhase) => ReactNode;
+  /** Admin-only: the phase's variance (actual − estimated), shown alongside the estimate and actual. Never rendered on the public showcase. */
+  renderPhaseVariance?: (phase: BudgetPhase) => ReactNode;
 }) {
   const [openPhaseId, setOpenPhaseId] = useState("");
   const reduceMotion = useReducedMotion();
@@ -69,7 +78,7 @@ export function ShowcaseBudget({ phases, showPrices, showItems, estimatedBudget,
             <PieChart accessibilityLayer>
               <defs><pattern id="budget-upcoming" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="hsl(var(--muted))" /><path d="M0 0v8" stroke="hsl(var(--muted-foreground))" strokeWidth="2" /></pattern></defs>
               <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel formatter={(value, _name, item) => <div className="flex min-w-32 items-center justify-between gap-4"><span className="text-muted-foreground">{item.payload.name}</span><span className="font-mono font-medium tabular-nums">{money(Number(value))}</span></div>} />} />
-              <Pie data={chartData} dataKey="value" nameKey="name" innerRadius="62%" outerRadius="88%" paddingAngle={2} strokeWidth={0}>
+              <Pie data={chartData} dataKey="value" nameKey="name" innerRadius="62%" outerRadius="88%" paddingAngle={2} strokeWidth={0} isAnimationActive={false}>
                 {chartData.map((phase) => <Cell key={phase.id} fill={phase.upcoming ? "url(#budget-upcoming)" : phase.fill} opacity={!openPhaseId || phase.phaseId === openPhaseId ? 1 : 0.25} className="transition-opacity duration-200" />)}
                 <Label position="center" content={({ viewBox }) => {
                   if (!viewBox || !("cx" in viewBox) || !("cy" in viewBox)) return null;
@@ -89,13 +98,43 @@ export function ShowcaseBudget({ phases, showPrices, showItems, estimatedBudget,
             <Accordion type="single" collapsible value={openPhaseId} onValueChange={setOpenPhaseId} data-testid="costs-accordion">
               {phases.map((phase, index) => {
                 const hasDetails = showItems && phase.groups.length > 0;
-                const summary = <span className="flex min-w-0 flex-1 items-center gap-3 pr-3 text-left">
+                const nameLabel = <span className="flex min-w-0 items-center gap-3 text-left">
                   <span className="text-xs tabular-nums text-muted-foreground">{String(index + 1).padStart(2, "0")}</span>
-                  <span className="min-w-0 flex-1 break-words">{phase.name}</span>
-                  <span className="shrink-0 tabular-nums">{showPrices ? money(phase.total) : "—"}</span>
+                  <span className="min-w-0 break-words">{phase.name}</span>
                 </span>;
+                const actualNode = <span className="whitespace-nowrap text-sm font-medium tabular-nums">{showPrices ? money(phase.total) : "—"}</span>;
+                const stat = (label: string, value: ReactNode) => (
+                  <span className="flex flex-col items-end leading-tight">
+                    <span className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</span>
+                    <span className="whitespace-nowrap">{value}</span>
+                  </span>
+                );
+                const amounts = renderPhaseEstimate ? (
+                  <span className="flex shrink-0 flex-wrap items-center justify-end gap-x-4 gap-y-1 max-sm:order-3 max-sm:w-full max-sm:justify-between">
+                    {stat("Estimated", renderPhaseEstimate(phase))}
+                    {stat("Actual", actualNode)}
+                    {renderPhaseVariance && stat("Variance", renderPhaseVariance(phase))}
+                  </span>
+                ) : (
+                  <span className="flex shrink-0 items-center gap-3">{actualNode}</span>
+                );
                 return <AccordionItem key={phase.id} value={phase.id} className="last:border-b-0">
-                  {hasDetails ? <AccordionTrigger className="my-1 min-h-14 gap-2 rounded-lg bg-muted/60 px-3 text-foreground hover:bg-muted hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{summary}</AccordionTrigger> : <div className="my-1 flex min-h-14 items-center rounded-lg bg-muted/60 pl-3 pr-6 text-sm font-medium">{summary}</div>}
+                  {hasDetails ? (
+                    <AccordionPrimitive.Header className="my-1 flex min-h-14 flex-wrap items-center gap-2 rounded-lg bg-muted/60 px-3 text-foreground hover:bg-muted">
+                      <AccordionPrimitive.Trigger data-testid={`button-toggle-phase-${phase.id}`} className="min-w-[8rem] flex-1 py-2 text-left font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:order-1">
+                        {nameLabel}
+                      </AccordionPrimitive.Trigger>
+                      {amounts}
+                      <AccordionPrimitive.Trigger aria-label={`Toggle ${phase.name} details`} className="shrink-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&[data-state=open]>svg]:rotate-180 max-sm:order-2">
+                        <ChevronDown className="h-4 w-4 transition-transform duration-200" />
+                      </AccordionPrimitive.Trigger>
+                    </AccordionPrimitive.Header>
+                  ) : (
+                    <div className="my-1 flex min-h-14 flex-wrap items-center gap-2 rounded-lg bg-muted/60 px-3 text-sm font-medium">
+                      <span className="min-w-[8rem] flex-1">{nameLabel}</span>
+                      {amounts}
+                    </div>
+                  )}
                   {hasDetails && <AccordionContent>
                     {openPhaseId === phase.id && <motion.div
                       initial={reduceMotion ? false : { opacity: 0, y: -10, scale: 0.985 }}
@@ -115,13 +154,15 @@ export function ShowcaseBudget({ phases, showPrices, showItems, estimatedBudget,
                           {pricesVisible && (group.isDiy || material > 0) && group.rows.length === 0 && <span className="ml-auto text-xs tabular-nums">{group.completed ? "Final" : "Expected cost"} <span className="font-semibold">{money(0)}</span></span>}
                         </div>}
                         <dl className="mt-1 text-sm text-muted-foreground">
-                          {group.rows.map((row) => <div key={row.id} className="flex items-baseline justify-between gap-4 py-1">
+                          {group.rows.map((row) => <div key={row.id} className="flex items-baseline justify-between gap-2 py-1">
                             <dt className="min-w-0 break-words">{row.name}</dt>
-                            <dd className={`shrink-0 tabular-nums ${pricesVisible && row.amount < 0 ? "font-medium text-emerald-700 dark:text-emerald-400" : ""}`}>{pricesVisible ? money(row.amount) : "—"}</dd>
+                            <dd className="flex shrink-0 items-baseline gap-2">
+                              {renderRowAmount ? renderRowAmount(row) : <span className={`tabular-nums ${pricesVisible && row.amount < 0 ? "font-medium text-emerald-700 dark:text-emerald-400" : ""}`}>{pricesVisible ? money(row.amount) : "—"}</span>}
+                            </dd>
                           </div>)}
                         </dl>
                         {group.products.length > 0 && <div className="mt-3 flex flex-col gap-2">
-                          {group.products.map(({ item, showPrice }) => <FeaturedItemCard key={item.id} item={item} showPrice={showPrice} compact />)}
+                          {group.products.map((product) => renderProduct ? <div key={product.item.id}>{renderProduct(product)}</div> : <FeaturedItemCard key={product.item.id} item={product.item} showPrice={product.showPrice} compact />)}
                         </div>}
                       </section>; })}
                     </motion.div>}

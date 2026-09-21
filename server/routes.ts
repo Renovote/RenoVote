@@ -3370,6 +3370,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/vendors/:id/logo", isAuthenticated, upload.single("logo"), async (req: AuthRequest, res) => {
+    try {
+      if (!req.file) return res.status(400).json({ message: "Logo is required" });
+      const vendor = await storage.getVendor(req.params.id);
+      if (!vendor) return res.status(404).json({ message: "Vendor not found" });
+      const uploaded = await storeUploadedAsset("vendors/logo", req.file, { projectId: vendor.projectId, uploadedBy: req.user?.claims.sub });
+      const restoreOld = await removeManagedAssets([vendor.logoUrl]);
+      try {
+        res.json(await storage.updateVendor(vendor.id, { logoUrl: uploaded.url }));
+      } catch (error) {
+        await restoreOld();
+        await removeManagedAssets([uploaded.url]);
+        throw error;
+      }
+    } catch (error) {
+      console.error("Error updating vendor logo:", error);
+      res.status(400).json({ message: "Failed to update vendor logo" });
+    }
+  });
+
   // Floorplan room routes
   app.get("/api/projects/:projectId/floorplan-rooms", isAuthenticated, async (req, res) => {
     try {
@@ -3499,6 +3519,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error updating cost item:", error);
       res.status(400).json({ message: "Failed to update cost item" });
+    }
+  });
+
+  app.delete("/api/cost-items/:id", isAuthenticated, async (req, res) => {
+    try {
+      const existing = await storage.getCostItem(req.params.id);
+      const phase = existing ? await storage.getPhase(existing.phaseId) : undefined;
+      if (!phase || !await canAccessProject(phase.projectId, (req as AuthRequest).user!.claims.sub, true)) return res.status(403).json({ message: "Cost access denied" });
+      await storage.deleteCostItem(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting cost item:", error);
+      res.status(400).json({ message: "Failed to delete cost item" });
     }
   });
 

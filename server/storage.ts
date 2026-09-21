@@ -208,6 +208,7 @@ export interface IStorage {
   deleteTaskCost(id: string): Promise<void>;
 
   // Vendor operations (stubbed)
+  getVendor(id: string): Promise<Vendor | undefined>;
   getVendorsByProjectId(projectId: string): Promise<Vendor[]>;
   createVendor(vendor: InsertVendor): Promise<Vendor>;
   updateVendor(id: string, vendor: Partial<InsertVendor>): Promise<Vendor>;
@@ -972,6 +973,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Vendor operations (stubbed)
+  async getVendor(id: string): Promise<Vendor | undefined> {
+    const [vendor] = await db.select().from(vendors).where(eq(vendors.id, id));
+    return vendor;
+  }
+
   async getVendorsByProjectId(projectId: string): Promise<Vendor[]> {
     return db.select().from(vendors).where(eq(vendors.projectId, projectId));
   }

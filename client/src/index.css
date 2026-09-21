@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-html { position: relative; }
+html { position: relative; scrollbar-gutter: stable; }
 
 @layer theme {
   /* LIGHT MODE */

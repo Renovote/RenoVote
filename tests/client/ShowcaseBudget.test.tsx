@@ -12,7 +12,7 @@ describe("ShowcaseBudget", () => {
     render(<ShowcaseBudget phases={phases} showPrices showItems />);
 
     expect(screen.getByTestId("budget-chart-selection")).toHaveTextContent("Total shared: $3,500");
-    fireEvent.click(screen.getByRole("button", { name: /Demo & Prep/ }));
+    fireEvent.click(screen.getByTestId("button-toggle-phase-demo"));
     expect(screen.getByTestId("budget-chart-selection")).toHaveTextContent("Demo & Prep: $1,000");
   });
 });

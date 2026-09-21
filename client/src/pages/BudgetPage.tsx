@@ -1,10 +1,10 @@
 import { BudgetEntryEditor } from "@/components/BudgetEntryEditor";
-import { BudgetManagement } from "@/components/BudgetManagement";
+import { FeaturedItemCard } from "@/components/FeaturedItemCard";
+import { ShowcaseBudget, type BudgetPhase } from "@/components/ShowcaseBudget";
 import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { motion, animate, useMotionValue } from "framer-motion";
 import { Plus, RefreshCw } from "lucide-react";
-import { Area, AreaChart, ResponsiveContainer } from "recharts";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,27 +13,13 @@ import { useProject } from "@/contexts/ProjectContext";
 import { useAuth } from "@/hooks/useAuth";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
-import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { formatCurrency as formatCurrencyValue } from "@/lib/currency";
-import {
-  Drawer,
-  DrawerContent,
-  DrawerDescription,
-  DrawerHeader,
-  DrawerTitle,
-} from "@/components/ui/drawer";
 import { cn } from "@/lib/utils";
-
-const dateFormatter = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-});
+import { InlineProjectField } from "@/components/InlineProjectField";
+import { useToast } from "@/hooks/use-toast";
+import type { FeaturedItem, Task } from "@contracts/models";
 
 type BudgetLedgerEntry = {
   id: string;
@@ -85,28 +71,10 @@ type ComputedPhase = BudgetPhaseSummary & {
     costItemActual: number;
     taskActual: number;
   };
-  filteredSparkline: { date: string | null; total: number }[];
 };
 
 function formatCurrency(value: number, currency = "USD"): string {
   return formatCurrencyValue(Math.round(value) === 0 ? 0 : Math.round(value), currency);
-}
-
-function buildSparkline(entries: BudgetLedgerEntry[]): { date: string | null; total: number }[] {
-  if (!entries.length) {
-    return [];
-  }
-  const sorted = [...entries].sort((a, b) => {
-    const left = a.occurredOn ?? "";
-    const right = b.occurredOn ?? "";
-    if (left === right) return 0;
-    return left < right ? -1 : 1;
-  });
-  let running = 0;
-  return sorted.map((entry) => {
-    running += entry.amount;
-    return { date: entry.occurredOn, total: running };
-  });
 }
 
 interface AnimatedCurrencyProps {
@@ -170,6 +138,63 @@ function FilterChip({ label, active, onClick, "data-testid": dataTestId }: Filte
   );
 }
 
+function BudgetPricedItemCard({ item, projectId }: { item: FeaturedItem; projectId: string }) {
+  const { toast } = useToast();
+
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "featured-items"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "budget-summary"] });
+  };
+
+  const update = useMutation({
+    mutationFn: (data: Partial<FeaturedItem>) => apiRequest("PATCH", `/api/featured-items/${item.id}`, data),
+    onSuccess: invalidate,
+    onError: () => toast({ title: "Could not save item", variant: "destructive" }),
+  });
+
+  const remove = useMutation({
+    mutationFn: () => apiRequest("DELETE", `/api/featured-items/${item.id}`),
+    onSuccess: invalidate,
+    onError: () => toast({ title: "Could not delete item", variant: "destructive" }),
+  });
+
+  return (
+    <FeaturedItemCard
+      item={item}
+      compact
+      onUpdate={(changes) => update.mutateAsync(changes)}
+      onDelete={() => {
+        if (confirm(`Delete ${item.name}?`)) remove.mutate();
+      }}
+    />
+  );
+}
+
+function BudgetPhaseEstimateEditor({ phaseId, rawEstimate, displayEstimate, currency }: { phaseId: string; rawEstimate: number; displayEstimate: number; currency: string }) {
+  const { toast } = useToast();
+
+  const update = useMutation({
+    mutationFn: (data: { estimatedCost: string }) => apiRequest("PATCH", `/api/phases/${phaseId}`, data),
+    onSuccess: () => queryClient.invalidateQueries({ predicate: (query) => String(query.queryKey[0]).startsWith("/api/projects") }),
+    onError: () => toast({ title: "Could not save phase estimate", variant: "destructive" }),
+  });
+
+  return (
+    <InlineProjectField
+      label="Phase estimated budget"
+      inputType="number"
+      value={String(rawEstimate)}
+      onSave={(value) => {
+        const amount = Number(value);
+        if (!Number.isFinite(amount) || amount < 0) return Promise.reject(new Error("Invalid amount"));
+        return update.mutateAsync({ estimatedCost: String(amount) });
+      }}
+    >
+      <span className="text-sm font-medium tabular-nums">{formatCurrency(displayEstimate, currency)}</span>
+    </InlineProjectField>
+  );
+}
+
 export default function BudgetPage() {
   const { currentProject, isLoading: loadingProjects } = useProject();
   const { user } = useAuth();
@@ -179,7 +204,6 @@ export default function BudgetPage() {
   const [phaseFilter, setPhaseFilter] = useState<string>("all");
   const [vendorFilter, setVendorFilter] = useState<string>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
-  const [activePhaseId, setActivePhaseId] = useState<string | null>(null);
 
   const {
     data,
@@ -209,6 +233,16 @@ export default function BudgetPage() {
       return (await response.json()) as BudgetSummaryResponse;
     },
     retry: 1,
+  });
+
+  const { data: tasks = [] } = useQuery<Task[]>({
+    queryKey: ["/api/projects", currentProject?.id, "tasks"],
+    enabled: Boolean(currentProject?.id),
+  });
+
+  const { data: featuredItems = [] } = useQuery<FeaturedItem[]>({
+    queryKey: ["/api/projects", currentProject?.id, "featured-items"],
+    enabled: Boolean(currentProject?.id),
   });
 
   useEffect(() => {
@@ -251,7 +285,6 @@ export default function BudgetPage() {
         );
         const estimated = phase.totals.phaseEstimate + estimatedFromLedger;
         const variance = actual - estimated;
-        const filteredSparkline = buildSparkline(filteredLedger);
 
         return {
           ...phase,
@@ -263,7 +296,6 @@ export default function BudgetPage() {
             costItemActual,
             taskActual,
           },
-          filteredSparkline: filteredSparkline.length ? filteredSparkline : phase.sparkline,
         };
       });
   }, [data, phaseFilter, vendorFilter, categoryFilter]);
@@ -272,14 +304,44 @@ export default function BudgetPage() {
   const totalActual = computedPhases.reduce((sum, phase) => sum + phase.computedTotals.actual, 0);
   const totalVariance = totalActual - totalEstimated;
 
-  useEffect(() => {
-    if (!activePhaseId) return;
-    if (!computedPhases.some((phase) => phase.id === activePhaseId)) {
-      setActivePhaseId(null);
-    }
-  }, [activePhaseId, computedPhases]);
+  const entryById = useMemo(() => {
+    const map = new Map<string, BudgetLedgerEntry>();
+    computedPhases.forEach((phase) => phase.filteredLedger.forEach((entry) => map.set(entry.id, entry)));
+    return map;
+  }, [computedPhases]);
 
-  const activePhase = computedPhases.find((phase) => phase.id === activePhaseId);
+  const computedPhaseById = useMemo(() => new Map(computedPhases.map((phase) => [phase.id, phase])), [computedPhases]);
+
+  const taskPhaseById = useMemo(() => new Map(tasks.map((task) => [task.id, task.phaseId])), [tasks]);
+
+  const chartPhases = useMemo<BudgetPhase[]>(() => {
+    return computedPhases.map((phase) => {
+      const groups = new Map<string, { id: string; name: string; rows: { id: string; name: string; amount: number }[] }>();
+      for (const entry of phase.filteredLedger) {
+        const key = entry.category || entry.label;
+        if (!groups.has(key)) groups.set(key, { id: `${phase.id}-${key}`, name: key, rows: [] });
+        groups.get(key)!.rows.push({ id: entry.id, name: entry.description || entry.label, amount: entry.amount });
+      }
+      const groupList = Array.from(groups.values()).map((group) => ({ ...group, products: [] as { item: FeaturedItem; showPrice: boolean }[] }));
+
+      const phaseItems = featuredItems.filter((item) => item.taskId && taskPhaseById.get(item.taskId) === phase.id);
+      if (phaseItems.length > 0) {
+        groupList.push({
+          id: `${phase.id}-priced-items`,
+          name: "Priced items",
+          rows: [],
+          products: phaseItems.map((item) => ({ item, showPrice: true })),
+        });
+      }
+
+      return {
+        id: phase.id,
+        name: phase.name,
+        total: phase.computedTotals.actual,
+        groups: groupList,
+      };
+    });
+  }, [computedPhases, featuredItems, taskPhaseById]);
 
   const showSkeleton = loadingProjects || loadingBudget || !data;
   const isRefreshing = isFetching && !loadingBudget && Boolean(data);
@@ -294,9 +356,9 @@ export default function BudgetPage() {
       />
 
       <div>
-        <h1 className="text-3xl font-bold">Budget Analysis</h1>
+        <h1 className="text-3xl font-bold">Budget</h1>
         <p className="text-muted-foreground">
-          Track phase-level burn, vendor spend, and task costs in real time.
+          See where the money is going, the same view your supporters see on the showcase.
         </p>
       </div>
 
@@ -322,8 +384,6 @@ export default function BudgetPage() {
         </div>
       ) : (
         <>
-          <BudgetManagement key={`${currentProject.id}:${currentProject.estimatedBudget}:${currentProject.actualBudget}`} project={currentProject} />
-
           {!showSkeleton && (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="budget-stat-tile">
@@ -428,234 +488,40 @@ export default function BudgetPage() {
             </Alert>
           )}
 
-          <ScrollArea className="-mx-2">
-            <div
-              className={cn(
-                "flex gap-4 pb-4 pl-2 pr-6 transition-opacity", 
-                isRefreshing && "opacity-60",
-                isError && "opacity-40 pointer-events-none"
-              )}
-              data-testid="budget-phase-scroll"
-            >
-              {showSkeleton
-                ? Array.from({ length: 3 }).map((_, index) => (
-                    <Skeleton key={index} className="h-64 w-[min(320px,calc(100vw-2rem))] rounded-xl" />
-                  ))
-                : computedPhases.map((phase) => {
-                    const variance = phase.computedTotals.variance;
-                    const varianceLabel =
-                      Math.abs(variance) < 1
-                        ? "On track"
-                        : variance > 0
-                          ? `Over by ${formatCurrency(Math.abs(variance), currency)}`
-                          : `Under by ${formatCurrency(Math.abs(variance), currency)}`;
-                    const varianceVariant =
-                      Math.abs(variance) < 1
-                        ? "outline"
-                        : variance > 0
-                          ? "destructive"
-                          : "secondary";
-
-                    const sparklineData =
-                      phase.filteredSparkline.length > 0
-                        ? phase.filteredSparkline
-                        : [{ date: null, total: 0 }];
-
-                    return (
-                      <Card
-                        key={phase.id}
-                        className="w-[min(320px,calc(100vw-2rem))] flex-shrink-0"
-                        data-testid={`budget-phase-card-${phase.id}`}
-                      >
-                        <CardHeader>
-                          <CardTitle className="flex items-center justify-between text-lg">
-                            <span>{phase.name}</span>
-                            <Badge
-                              variant={varianceVariant}
-                              className="text-xs"
-                              data-testid={`badge-variance-${phase.id}`}
-                            >
-                              {varianceLabel}
-                            </Badge>
-                          </CardTitle>
-                          {phase.progress != null && (
-                            <p className="text-xs text-muted-foreground">
-                              Progress {Math.round(phase.progress)}%
-                            </p>
-                          )}
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                          <div className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
-                            <div>
-                              <p className="text-xs uppercase text-muted-foreground">Actual spend</p>
-                              <AnimatedCurrency
-                                value={phase.computedTotals.actual}
-                                currency={currency}
-                                className="text-lg font-semibold text-foreground"
-                              />
-                            </div>
-                            <div>
-                              <p className="text-xs uppercase text-muted-foreground">Estimated budget</p>
-                              <AnimatedCurrency
-                                value={phase.computedTotals.estimated}
-                                currency={currency}
-                                className="text-lg font-semibold text-foreground"
-                              />
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-1 gap-4 text-sm text-muted-foreground sm:grid-cols-2">
-                            <div>
-                              <p className="text-xs uppercase">Cost items</p>
-                              <AnimatedCurrency
-                                value={phase.computedTotals.costItemActual}
-                                currency={currency}
-                                className="text-base font-medium text-foreground"
-                              />
-                            </div>
-                            <div>
-                              <p className="text-xs uppercase">Task spend</p>
-                              <AnimatedCurrency
-                                value={phase.computedTotals.taskActual}
-                                currency={currency}
-                                className="text-base font-medium text-foreground"
-                              />
-                            </div>
-                          </div>
-
-                          <div className="h-20 w-full">
-                            <ResponsiveContainer width="100%" height="100%">
-                              <AreaChart data={sparklineData} margin={{ top: 4, bottom: 0, left: 0, right: 0 }}>
-                                <Area
-                                  type="monotone"
-                                  dataKey="total"
-                                  stroke="hsl(var(--primary))"
-                                  fill="hsla(var(--primary),0.15)"
-                                  strokeWidth={2}
-                                  isAnimationActive={false}
-                                />
-                              </AreaChart>
-                            </ResponsiveContainer>
-                          </div>
-
-                          {phase.filteredLedger.length === 0 ? (
-                            <p className="text-xs text-muted-foreground">
-                              No ledger entries match the current filters.
-                            </p>
-                          ) : null}
-
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setActivePhaseId(phase.id)}
-                            className="w-full"
-                            data-testid={`button-budget-open-ledger-${phase.id}`}
-                          >
-                            Open ledger
-                          </Button>
-                        </CardContent>
-                      </Card>
-                    );
-                  })}
+          {showSkeleton ? (
+            <Skeleton className="h-96 w-full rounded-xl" />
+          ) : (
+            <div className={cn("transition-opacity", isRefreshing && "opacity-60", isError && "pointer-events-none opacity-40")}>
+              <ShowcaseBudget
+                estimatedBudget={currentProject.estimatedBudget}
+                actualBudget={currentProject.actualBudget}
+                showPrices
+                showItems
+                phases={chartPhases}
+                renderRowAmount={(row) => {
+                  const entry = entryById.get(row.id);
+                  return entry ? <BudgetEntryEditor entry={entry} /> : null;
+                }}
+                renderProduct={(product) => <BudgetPricedItemCard item={product.item} projectId={currentProject.id} />}
+                renderPhaseEstimate={(phase) => {
+                  const computed = computedPhaseById.get(phase.id);
+                  return computed ? <BudgetPhaseEstimateEditor phaseId={phase.id} rawEstimate={computed.totals.phaseEstimate} displayEstimate={computed.computedTotals.estimated} currency={currency} /> : null;
+                }}
+                renderPhaseVariance={(phase) => {
+                  const computed = computedPhaseById.get(phase.id);
+                  if (!computed) return null;
+                  const variance = computed.computedTotals.variance;
+                  return (
+                    <span className={`text-sm font-medium tabular-nums ${variance > 0 ? "text-destructive" : "text-chart-3"}`}>
+                      {variance > 0 ? "+" : ""}{formatCurrency(variance, currency)}
+                    </span>
+                  );
+                }}
+              />
             </div>
-            <ScrollBar orientation="horizontal" />
-          </ScrollArea>
+          )}
         </>
       )}
-
-      <Drawer open={Boolean(activePhase)} onOpenChange={(open) => !open && setActivePhaseId(null)}>
-        <DrawerContent className="max-h-[90vh]">
-          <DrawerHeader>
-            <DrawerTitle>{activePhase?.name ?? "Phase ledger"}</DrawerTitle>
-            <DrawerDescription>
-              Explore the detailed ledger with vendor notes, task spend, and category context.
-            </DrawerDescription>
-          </DrawerHeader>
-          <div className="space-y-4 px-6 pb-6">
-            {activePhase ? (
-              <>
-                <div className="grid grid-cols-1 gap-4 rounded-lg border p-4 text-sm sm:grid-cols-2">
-                  <div>
-                    <p className="text-xs uppercase text-muted-foreground">Actual spend</p>
-                    <AnimatedCurrency
-                      value={activePhase.computedTotals.actual}
-                      currency={currency}
-                      className="text-lg font-semibold text-foreground"
-                    />
-                  </div>
-                  <div>
-                    <p className="text-xs uppercase text-muted-foreground">Estimated budget</p>
-                    <AnimatedCurrency
-                      value={activePhase.computedTotals.estimated}
-                      currency={currency}
-                      className="text-lg font-semibold text-foreground"
-                    />
-                  </div>
-                </div>
-
-                <div className="overflow-hidden rounded-xl border">
-                  <div className="hidden grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.8fr)] gap-3 border-b bg-muted/60 px-4 py-2 text-xs font-medium uppercase tracking-wide text-muted-foreground sm:grid">
-                    <span>Entry</span>
-                    <span className="text-right">Actual</span>
-                    <span className="text-right">Details</span>
-                  </div>
-                  {activePhase.filteredLedger.length === 0 ? (
-                    <div className="px-4 py-6 text-sm text-muted-foreground">
-                      No ledger entries match the current filters. Try broadening your selection.
-                    </div>
-                  ) : (
-                    <div className="divide-y">
-                      {activePhase.filteredLedger.map((entry) => {
-                        const occurredLabel = entry.occurredOn
-                          ? dateFormatter.format(new Date(entry.occurredOn))
-                          : null;
-                        return (
-                          <div
-                            key={entry.id}
-                            className="grid grid-cols-1 gap-2 px-4 py-3 text-sm sm:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.8fr)] sm:gap-3"
-                          >
-                            <div className="space-y-1">
-                              <div className="flex items-center gap-2">
-                                <span className="font-medium text-foreground">{entry.label}</span>
-                                <Badge variant="outline" className="text-[11px] uppercase">
-                                  {entry.type === "costItem" ? "Cost item" : "Task cost"}
-                                </Badge>
-                              </div>
-                              {entry.description ? (
-                                <p className="text-xs text-muted-foreground">{entry.description}</p>
-                              ) : null}
-                              {entry.vendorName ? (
-                                <p className="text-xs text-muted-foreground">Vendor: {entry.vendorName}</p>
-                              ) : null}
-                            </div>
-                            <div className="font-medium text-foreground sm:text-right">
-                              {formatCurrency(entry.amount, currency)}
-                              <BudgetEntryEditor entry={entry} />
-                            </div>
-                            <div className="space-y-1 text-xs text-muted-foreground sm:text-right">
-                              {entry.taskName && entry.type === "taskCost" ? (
-                                <p>Task: {entry.taskName}</p>
-                              ) : null}
-                              {occurredLabel ? <p>{occurredLabel}</p> : null}
-                              {entry.estimated && entry.type === "costItem" ? (
-                                <p>Estimate {formatCurrency(entry.estimated, currency)}</p>
-                              ) : null}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              </>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Select a phase to inspect its ledger entries and spending timeline.
-              </p>
-            )}
-          </div>
-        </DrawerContent>
-      </Drawer>
     </div>
   );
 }

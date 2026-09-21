@@ -30,7 +30,6 @@ import { VendorCard } from "@/components/VendorCard";
 
 export default function VendorsPage() {
   const [vendorDialogOpen, setVendorDialogOpen] = useState(false);
-  const [editingVendor, setEditingVendor] = useState<Vendor | null>(null);
   const { user } = useAuth();
   const { currentProject, isLoading: loadingProjects } = useProject();
   const { toast } = useToast();
@@ -73,17 +72,7 @@ export default function VendorsPage() {
     defaultValues: DEFAULT_VENDOR_FORM_VALUES,
   });
 
-  const mapVendorToFormValues = (vendor: Vendor): VendorFormValues => ({
-    businessName: vendor.businessName ?? "",
-    contactName: vendor.contactName ?? "",
-    email: vendor.email ?? "",
-    phone: vendor.phone ?? "",
-    website: vendor.website ?? "",
-    description: vendor.description ?? "",
-  });
-
   const resetDialogState = () => {
-    setEditingVendor(null);
     vendorForm.reset(DEFAULT_VENDOR_FORM_VALUES);
   };
 
@@ -97,12 +86,6 @@ export default function VendorsPage() {
   const openCreateDialog = () => {
     if (!currentProject) return;
     resetDialogState();
-    setVendorDialogOpen(true);
-  };
-
-  const openEditDialog = (vendor: Vendor) => {
-    setEditingVendor(vendor);
-    vendorForm.reset(mapVendorToFormValues(vendor));
     setVendorDialogOpen(true);
   };
 
@@ -153,22 +136,6 @@ export default function VendorsPage() {
     },
   });
 
-  const updateVendorMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: Partial<InsertVendor> }) => {
-      const response = await apiRequest("PATCH", `/api/vendors/${id}`, data);
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/projects", currentProject?.id, "vendors"] });
-      setVendorDialogOpen(false);
-      resetDialogState();
-      toast({ title: "Vendor updated successfully" });
-    },
-    onError: () => {
-      toast({ title: "Failed to update vendor", variant: "destructive" });
-    },
-  });
-
   const handleVendorSubmit = (values: VendorFormValues) => {
     if (!user?.id) {
       toast({ title: "User session missing", variant: "destructive" });
@@ -180,24 +147,14 @@ export default function VendorsPage() {
       return;
     }
 
-    const basePayload = buildVendorPayload(values);
-
-    if (editingVendor) {
-      updateVendorMutation.mutate({
-        id: editingVendor.id,
-        data: basePayload,
-      });
-      return;
-    }
-
     createVendorMutation.mutate({
-      ...basePayload,
+      ...buildVendorPayload(values),
       userId: user.id,
       projectId: currentProject.id,
     });
   };
 
-  const isSaving = createVendorMutation.isPending || updateVendorMutation.isPending;
+  const isSaving = createVendorMutation.isPending;
 
   if (loadingProjects || (currentProject && loadingVendors)) {
     return (
@@ -260,7 +217,6 @@ export default function VendorsPage() {
             <VendorCard
               key={vendor.id}
               vendor={vendor}
-              onEdit={openEditDialog}
               onDelete={(selectedVendor) => deleteVendorMutation.mutate(selectedVendor.id)}
             />
           ))}
@@ -281,12 +237,8 @@ export default function VendorsPage() {
       <Dialog open={vendorDialogOpen} onOpenChange={handleDialogOpenChange}>
         <DialogContent data-testid="dialog-add-vendor">
           <DialogHeader>
-            <DialogTitle>{editingVendor ? "Edit Vendor" : "Add New Vendor"}</DialogTitle>
-            <DialogDescription>
-              {editingVendor
-                ? "Update the details for this contractor or vendor."
-                : "Add a contractor or vendor to your project."}
-            </DialogDescription>
+            <DialogTitle>Add New Vendor</DialogTitle>
+            <DialogDescription>Add a contractor or vendor to your project. You can edit the details in place afterward.</DialogDescription>
           </DialogHeader>
           <Form {...vendorForm}>
             <form onSubmit={vendorForm.handleSubmit(handleVendorSubmit)} className="space-y-6" data-testid="form-vendor">
@@ -406,7 +358,7 @@ export default function VendorsPage() {
                 </Button>
                 <Button type="submit" disabled={isSaving} data-testid="button-save-vendor">
                   {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  {editingVendor ? "Save Changes" : "Add Vendor"}
+                  Add Vendor
                 </Button>
               </div>
             </form>
