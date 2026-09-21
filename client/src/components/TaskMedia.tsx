@@ -7,6 +7,9 @@ import { InlineProjectField } from "./InlineProjectField";
 import { InlineStatus } from "./InlineStatus";
 import { Image, X } from "lucide-react";
 
+const CAPTION_PREVIEW_LIMIT = 14;
+const truncateCaption = (text: string) => text.length > CAPTION_PREVIEW_LIMIT ? `${text.slice(0, CAPTION_PREVIEW_LIMIT)}…` : text;
+
 export function TaskMedia({ task }: { task: Task }) {
   const { data: photos = [] } = useQuery<TaskPhoto[]>({ queryKey: ["/api/tasks", task.id, "photos"] });
   const refresh = async () => {
@@ -44,7 +47,7 @@ export function TaskMedia({ task }: { task: Task }) {
       <div className="flex items-center justify-between gap-2"><span className="text-sm text-muted-foreground">Photos · {photos.length}</span><label className="cursor-pointer text-sm text-primary">{upload.isPending ? "Saving…" : "Upload photos"}{fileInput(false)}</label></div>
       {!!photos.length && <div className="flex flex-wrap gap-3">{photos.map(photo => <div key={photo.id} className="flex w-24 min-w-0 flex-col gap-2">
         <div className="relative"><img src={resolveAssetUrl(photo.photoUrl)} alt={photo.caption || "Task photo"} className="h-16 w-24 rounded-md object-cover" /><div className="absolute right-0 top-0"><Button type="button" size="icon" variant="secondary" className="size-6" aria-label="Remove task photo" disabled={edit.isPending} onClick={() => { if (confirm("Remove this task photo?")) edit.mutate({ photoId: photo.id, remove: true }); }}><X /></Button></div></div>
-        <InlineProjectField label={`Caption for photo ${photo.id}`} value={photo.caption ?? ""} onSave={caption => edit.mutateAsync({ photoId: photo.id, changes: { caption } })}>{photo.caption || "Add caption"}</InlineProjectField>
+        <InlineProjectField label={`Caption for photo ${photo.id}`} value={photo.caption ?? ""} onSave={caption => edit.mutateAsync({ photoId: photo.id, changes: { caption } })}>{truncateCaption(photo.caption || "Add caption")}</InlineProjectField>
         <InlineStatus label={`Type for photo ${photo.id}`} value={photo.photoType || "none"} onChange={photoType => edit.mutate({ photoId: photo.id, changes: { photoType: photoType === "none" ? null : photoType } })} options={[{ value: "none", label: "Unclassified" }, { value: "before", label: "Before" }, { value: "after", label: "After" }]} />
       </div>)}</div>}
       {(upload.isError || edit.isError) && <p role="alert" className="text-sm text-destructive">Could not save photos. Try again.</p>}

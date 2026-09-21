@@ -55,7 +55,7 @@ test("task cards edit in place, keep sharing inline, and fit narrow screens", as
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/tasks?testMode=1");
   const card = page.getByTestId("card-task-task-finishes");
-  await expect(card.getByTestId("text-task-ideas-task-finishes")).toBeVisible();
+  await expect(card.getByTestId("button-view-ideas-task-finishes")).toBeVisible();
   const [bounds, deleteBounds] = await Promise.all([card.boundingBox(), card.getByTestId("button-delete-task-task-finishes").boundingBox()]);
   expect(deleteBounds!.y - bounds!.y).toBeLessThan(20);
   expect(bounds!.x + bounds!.width - deleteBounds!.x - deleteBounds!.width).toBeLessThan(20);
@@ -64,8 +64,7 @@ test("task cards edit in place, keep sharing inline, and fit narrow screens", as
   await card.getByLabel("Task name", { exact: true }).press("Escape");
   await expect(card.getByLabel("Task name", { exact: true })).toHaveCount(0);
   await expect(card.getByRole("button", { name: "Change task phase" })).toBeVisible();
-  await card.getByTestId("button-task-visibility-task-finishes").click();
-  await expect(card.getByRole("region", { name: "Sharing settings" })).toBeVisible();
+  await expect(card.getByText("Sharing", { exact: true })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.setViewportSize({ width: 320, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

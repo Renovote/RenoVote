@@ -126,7 +126,7 @@ describe("App route smoke tests", () => {
     expect(name).toHaveValue("Select Finish Materials");
     fireEvent.keyDown(name, { key: "Escape" });
     expect(within(card).queryByLabelText("Task name")).not.toBeInTheDocument();
-    expect(within(card).getByTestId("text-task-ideas-task-finishes")).toBeInTheDocument();
+    expect(within(card).getByTestId("button-view-ideas-task-finishes")).toBeInTheDocument();
     expect(within(card).getByRole("region", { name: "Task photos" })).toBeInTheDocument();
     expect(within(card).getByTestId("button-delete-task-task-finishes").parentElement).toHaveClass("absolute", "top-3", "right-3");
   });
