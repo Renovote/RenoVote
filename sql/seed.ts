@@ -63,9 +63,17 @@ export async function wipeSeedData() {
   console.log("Existing data wiped before seeding.");
 }
 
+// Falls back to a well-known password so a plain `just dev` / `bun run dev`
+// has a working login out of the box. Never applied in production, where an
+// operator must opt in explicitly via SEED_DEMO_PASSWORD (or use
+// SEED_ADMIN_EMAIL/SEED_ADMIN_PASSWORD for a real account instead).
+const DEFAULT_LOCAL_DEV_PASSWORD = "demo1234";
+
 /** Create or reset the explicit local-demo credential without touching other data. */
 export async function seedDemoCredentials(): Promise<void> {
-  const passwordInput = process.env.SEED_DEMO_PASSWORD?.trim();
+  const explicitPassword = process.env.SEED_DEMO_PASSWORD?.trim();
+  const isProduction = process.env.NODE_ENV === "production";
+  const passwordInput = explicitPassword || (isProduction ? undefined : DEFAULT_LOCAL_DEV_PASSWORD);
   if (!passwordInput) {
     return;
   }

@@ -40,7 +40,7 @@ just dev
 
 Open `http://localhost:5001`. This creates `data/app.db` and `data/assets/`; no database or object-storage server is required. Set `PORT` before `just dev` to use a different available port.
 
-For the seeded demo account, run `just dev demo` instead, then sign in as `demo@example.com` with password `demo1234`. This known password is only seeded when the explicit `demo` mode is requested.
+Sign in as `demo@example.com` with password `demo1234`. This known password is seeded automatically whenever `NODE_ENV` isn't `production` (which `just dev` always sets), so a plain `just dev` has a working login out of the box. Set `SEED_DEMO_PASSWORD` yourself to use a different password, or leave it unset in a production deployment — there it's never applied, and you should seed a real account via `SEED_ADMIN_EMAIL`/`SEED_ADMIN_PASSWORD` instead. `just dev demo` still works but is no longer required just to get a working login.
 
 To deliberately wipe and reseed the repository-local database, use `just dev demo clean`. Normal `just dev` and `just dev demo` commands preserve existing local data.
 
