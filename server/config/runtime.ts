@@ -68,11 +68,9 @@ export const runtimeConfig = {
   },
 } as const;
 
-// Gates admin tooling that's fine to expose to a self-hoster (who owns their
-// own instance) or during commercial development, but not on the commercial
-// SaaS in production, where it isn't meant for end customers.
-export const selfHostOrDevBuild =
-  runtimeConfig.deploymentMode === "selfhost" || process.env.NODE_ENV !== "production";
+// Gates admin tooling that's only for a self-hoster (who owns their own
+// instance), never the commercial SaaS — dev build or not.
+export const isSelfHost = runtimeConfig.deploymentMode === "selfhost";
 
 if (runtimeConfig.assets.provider !== "local" && runtimeConfig.assets.provider !== "s3") {
   throw new Error("ASSET_STORAGE_PROVIDER must be local or s3.");

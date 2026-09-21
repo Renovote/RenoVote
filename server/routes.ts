@@ -54,7 +54,7 @@ import {
   type User
 } from "@database/schema";
 import { databaseAdapter, db } from "./db";
-import { selfHostOrDevBuild } from "./config/runtime";
+import { isSelfHost } from "./config/runtime";
 import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import multer from "multer";
@@ -340,9 +340,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // In-app email template editor: lets a project owner customize the copy
   // sent in transactional emails, with a live preview and a reset-to-default.
-  // Available to self-hosters and on commercial dev builds, but not on the
-  // commercial SaaS in production.
-  if (selfHostOrDevBuild) {
+  // Self-host only — never on commercial, dev build or not.
+  if (isSelfHost) {
     app.get("/api/email-templates", isAuthenticated, async (req: AuthRequest, res) => {
       if (!(await canManageEmailTemplates(req.user!.id))) {
         return res.status(403).json({ message: "Only a project owner can manage email templates" });
@@ -443,7 +442,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/session/status", async (req, res) => {
     const authReq = req as AuthRequest;
-    const features = { emailTemplates: selfHostOrDevBuild };
+    const features = { emailTemplates: isSelfHost };
     if (!authReq.user) {
       res.json({ authenticated: false, features });
       return;

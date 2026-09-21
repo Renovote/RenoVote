@@ -300,10 +300,10 @@ export default function EmailTemplatesPage() {
   const { data: projects = [] } = useQuery<Project[]>({ queryKey: ["/api/projects"] });
   const isOwner = projects.some((p) => p.ownerId === currentUser?.id);
 
-  // Gated at runtime (self-host, or commercial dev — not the commercial SaaS
-  // in production; see useAuth's `features`). The API routes this page
-  // depends on are gated the same way (server/routes.ts), so fail fast with
-  // a clear message rather than a confusing load spinner.
+  // Gated at runtime — self-host only, never commercial; see useAuth's
+  // `features`. The API routes this page depends on are gated the same way
+  // (server/routes.ts), so fail fast with a clear message rather than a
+  // confusing load spinner.
   const { data, isLoading } = useQuery<{ templates: EmailTemplateSummary[] }>({
     queryKey: ["/api/email-templates"],
     enabled: isOwner && features.emailTemplates,

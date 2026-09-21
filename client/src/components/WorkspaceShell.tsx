@@ -33,10 +33,10 @@ import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { RenoVoteBrand } from "@/components/RenoVoteBrand";
 
-// The email template editor is gated at runtime (self-host, or commercial
-// dev — not the commercial SaaS in production; see useAuth's `features` and
-// server/config/runtime.ts), so it's always listed here and filtered out in
-// the component body based on that flag rather than a build-time constant.
+// The email template editor is gated at runtime (self-host only, never
+// commercial — see useAuth's `features` and server/config/runtime.ts), so
+// it's always listed here and filtered out in the component body based on
+// that flag rather than a build-time constant.
 const EMAILS_PATH = "/email-templates";
 
 const primary = [
