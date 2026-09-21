@@ -151,7 +151,7 @@ export function projectPublicCosts(
     .filter(cost => shareableParentIds.has(cost[parentIdKey]))
     .map(cost => parentKind === "phase"
       ? ({ id: cost.id, phaseId: cost.phaseId, category: cost.category, description: cost.description ?? null, estimatedCost: cost.estimatedCost, actualCost: cost.actualCost })
-      : ({ id: cost.id, taskId: cost.taskId, description: cost.description ?? null, amount: cost.amount, paidDate: cost.paidDate ?? null }));
+      : ({ id: cost.id, taskId: cost.taskId, description: cost.description ?? null, amount: cost.amount, paidDate: cost.paidDate ?? null, vendorId: cost.vendorId ?? null }));
 }
 
 export function projectPublicFloorplanRooms(rawRooms: unknown, rawSettings: unknown, publicPhaseIds: Set<string>): JsonRecord[] {

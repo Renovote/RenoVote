@@ -6,19 +6,28 @@ import { Trash2 } from "lucide-react";
 import { InlineProjectField } from "@/components/InlineProjectField";
 import { money } from "@/components/ShowcaseBudget";
 
+function invalidateCostQueries() {
+  return queryClient.invalidateQueries({
+    predicate: (query) => {
+      const key = String(query.queryKey[0]);
+      return key.startsWith("/api/projects") || key.startsWith("/api/tasks") || key.startsWith("/api/vendors");
+    },
+  });
+}
+
 export function BudgetEntryEditor({ entry }: { entry: { id: string; type: "costItem" | "taskCost"; label: string; amount: number } }) {
   const { toast } = useToast();
   const endpoint = `/api/${entry.type === "taskCost" ? "task-costs" : "cost-items"}/${entry.id}`;
 
   const update = useMutation({
     mutationFn: (data: Record<string, unknown>) => apiRequest("PATCH", endpoint, data),
-    onSuccess: () => queryClient.invalidateQueries({ predicate: (query) => String(query.queryKey[0]).startsWith("/api/projects") }),
+    onSuccess: invalidateCostQueries,
     onError: () => toast({ title: "Could not update cost", variant: "destructive" }),
   });
 
   const remove = useMutation({
     mutationFn: () => apiRequest("DELETE", endpoint),
-    onSuccess: () => queryClient.invalidateQueries({ predicate: (query) => String(query.queryKey[0]).startsWith("/api/projects") }),
+    onSuccess: invalidateCostQueries,
     onError: () => toast({ title: "Could not delete cost", variant: "destructive" }),
   });
 

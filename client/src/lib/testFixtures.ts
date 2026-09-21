@@ -479,7 +479,6 @@ const sampleTaskCosts: TaskCost[] = [
     taskId: draftingTaskId,
     amount: "1200",
     description: "As-built measurements and CAD drafting",
-    receiptUrls: [],
     vendorId: "vendor-clearsite",
     paidDate: daysFrom(baseDate, -48),
     createdAt: baseDate,
@@ -490,9 +489,18 @@ const sampleTaskCosts: TaskCost[] = [
     taskId: electricalTaskId,
     amount: "6400",
     description: "Electrical contractors rough-in labor",
-    receiptUrls: [],
     vendorId: "vendor-northline",
     paidDate: daysFrom(baseDate, 2),
+    createdAt: baseDate,
+    updatedAt: baseDate,
+  },
+  {
+    id: "taskcost-northline-drafting",
+    taskId: draftingTaskId,
+    amount: "500",
+    description: "Additional site measurements",
+    vendorId: "vendor-northline",
+    paidDate: daysFrom(baseDate, -40),
     createdAt: baseDate,
     updatedAt: baseDate,
   },
@@ -574,6 +582,7 @@ const sampleVendors: Vendor[] = [
     website: "https://clearsite.example.com",
     logoUrl: getSampleAssetUrl("vendorClearSiteLogo"),
     description: "Residential interior demolition and site-preparation specialists for kitchen remodels.",
+    showPricePublic: true,
     createdAt: baseDate,
     updatedAt: baseDate,
   },
@@ -588,6 +597,7 @@ const sampleVendors: Vendor[] = [
     website: "https://northlinekitchens.example.com",
     logoUrl: getSampleAssetUrl("vendorNorthlineLogo"),
     description: "Kitchen remodeling specialists in cabinet placement, wall repair, countertops, backsplash installation, and appliance fitting.",
+    showPricePublic: true,
     createdAt: baseDate,
     updatedAt: baseDate,
   },
@@ -1214,6 +1224,7 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
         const estimatedTotal = phaseEstimate + costItemEstimatedTotal;
         const actualTotal = costItemActualTotal + taskActualTotal;
         const variance = actualTotal - estimatedTotal;
+        const isCompleted = phaseTasks.length > 0 && phaseTasks.every((task) => task.status === "completed");
 
         const sparkline = buildSparkline(
           ledger.map((entry) => ({ amount: entry.amount, occurredOn: entry.occurredOn })),
@@ -1224,6 +1235,7 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
           name: phase.name ?? "Phase",
           progress: typeof (phase as any)?.progress === "number" ? (phase as any)?.progress : null,
           order: typeof (phase as any)?.order === "number" ? (phase as any)?.order : null,
+          isCompleted,
           totals: {
             actual: actualTotal,
             estimated: estimatedTotal,
@@ -1316,6 +1328,14 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       const overrides = mutableState.ideaOverrides.filter((override) => {
         const idea = mutableState.ideas.find((i) => i.id === override.ideaId);
         return idea?.projectId === projectId;
+      });
+      return jsonResponse(serialize(overrides));
+    }
+
+    if (method === "GET" && suffix === "/task-visibility-overrides") {
+      const overrides = mutableState.taskOverrides.filter((override) => {
+        const task = mutableState.tasks.find((t) => t.id === override.taskId);
+        return task?.projectId === projectId;
       });
       return jsonResponse(serialize(overrides));
     }
@@ -1579,6 +1599,30 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
         return jsonResponse(serialize(costItems));
       }
 
+      if (resource === "vendors") {
+        const settings = mutableState.visibilitySettings.find((item) => item.projectId === projectId);
+        if (!settings?.showVendorsPublic) return jsonResponse([]);
+        const vendors = mutableState.vendors.filter((vendor) => vendor.projectId === projectId);
+        return jsonResponse(serialize(vendors));
+      }
+
+      if (resource === "task-costs") {
+        const publicTaskIds = new Set(
+          mutableState.tasks.filter((task) => task.projectId === projectId && task.isPublic).map((task) => task.id),
+        );
+        const vendorsById = new Map(mutableState.vendors.map((vendor) => [vendor.id, vendor]));
+        const costs = mutableState.taskCosts
+          .filter((cost) => publicTaskIds.has(cost.taskId))
+          .map((cost) => {
+            const vendor = cost.vendorId ? vendorsById.get(cost.vendorId) : undefined;
+            if (vendor?.showPricePublic) {
+              return { id: cost.id, taskId: cost.taskId, description: cost.description, amount: cost.amount, paidDate: cost.paidDate, vendorId: vendor.id, vendorName: vendor.businessName ?? vendor.contactName ?? "Vendor" };
+            }
+            return { id: cost.id, taskId: cost.taskId, description: cost.description, amount: cost.amount, paidDate: cost.paidDate, vendorId: null, vendorName: cost.vendorId ? "Vendor" : null };
+          });
+        return jsonResponse(serialize(costs));
+      }
+
       if (resource === "floorplan-rooms") {
         return jsonResponse(serialize(buildFloorplanSummary(project)));
       }
@@ -1764,6 +1808,22 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       return jsonResponse(serialize(costs));
     }
 
+    if (method === "POST" && pathname === `/api/tasks/${taskId}/costs`) {
+      const body = (payload ?? {}) as Record<string, any>;
+      const cost: TaskCost = {
+        id: generateId("taskcost"),
+        taskId,
+        amount: String(body.amount ?? "0"),
+        description: body.description ?? null,
+        vendorId: body.vendorId || null,
+        paidDate: new Date(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      mutableState.taskCosts.push(cost);
+      return jsonResponse(serialize(cost));
+    }
+
     if (method === "GET" && pathname.endsWith("/ideas")) {
       const ideas = mutableState.ideas.filter((idea) => idea.taskId === taskId);
       const enriched = ideas.map((idea) => ({
@@ -1886,11 +1946,35 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       website: body.website ?? null,
       logoUrl: body.logoUrl ?? getSampleAssetUrl("vendorClearSiteLogo"),
       description: body.description ?? null,
+      showPricePublic: body.showPricePublic ?? false,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     } as Vendor;
     mutableState.vendors.push(vendor);
     return jsonResponse(serialize(vendor));
+  }
+
+  const vendorCostsMatch = pathname.match(/^\/api\/vendors\/([^/]+)\/costs$/);
+  if (vendorCostsMatch && method === "GET") {
+    const vendorId = vendorCostsMatch[1];
+    const vendor = mutableState.vendors.find((item) => item.id === vendorId);
+    if (!vendor) return notFoundResponse("Vendor not found");
+    const tasksById = new Map(mutableState.tasks.map((task) => [task.id, task]));
+    const phasesById = new Map(mutableState.phases.map((phase) => [phase.id, phase]));
+    const phaseTotals = new Map<string, { phaseId: string; phaseName: string; total: number }>();
+    let total = 0;
+    for (const cost of mutableState.taskCosts.filter((item) => item.vendorId === vendorId)) {
+      const amount = Number(cost.amount) || 0;
+      total += amount;
+      const task = tasksById.get(cost.taskId);
+      const phase = task ? phasesById.get(task.phaseId) : undefined;
+      const phaseId = phase?.id ?? "unknown";
+      const phaseName = phase?.name ?? "Other";
+      const existing = phaseTotals.get(phaseId);
+      if (existing) existing.total += amount;
+      else phaseTotals.set(phaseId, { phaseId, phaseName, total: amount });
+    }
+    return jsonResponse({ total, phases: Array.from(phaseTotals.values()) });
   }
 
   const vendorMatch = pathname.match(/^\/api\/vendors\/([^/]+)$/);

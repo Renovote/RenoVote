@@ -14,6 +14,7 @@ import type {
   FloorplanRoom, 
   PhaseVisibilityOverride,
   IdeaVisibilityOverride,
+  TaskVisibilityOverride,
   ProjectVisibilitySettings,
   Project,
   CostItem,
@@ -193,7 +194,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
     retry: false,
   });
 
-  const { data: publicTaskCosts } = useQuery<TaskCost[]>({
+  const { data: publicTaskCosts } = useQuery<(TaskCost & { vendorName?: string | null })[]>({
     queryKey: ["/api/showcase", projectId, "task-costs"],
     queryFn: async () => { const res = await fetch(`/api/showcase/${projectId}/task-costs`); if (!res.ok) throw new Error("Failed to fetch task costs"); return res.json(); },
     enabled: !!projectId,
@@ -239,6 +240,17 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
     queryFn: async () => {
       const res = await fetch(`/api/projects/${projectId}/idea-visibility-overrides`);
       if (!res.ok) throw new Error("Failed to fetch idea overrides");
+      return res.json();
+    },
+    enabled: !!projectId && inPreviewMode,
+  });
+
+  // Fetch all task visibility overrides in preview mode
+  const { data: taskOverrides } = useQuery<TaskVisibilityOverride[]>({
+    queryKey: ["/api/projects", projectId, "task-visibility-overrides"],
+    queryFn: async () => {
+      const res = await fetch(`/api/projects/${projectId}/task-visibility-overrides`);
+      if (!res.ok) throw new Error("Failed to fetch task overrides");
       return res.json();
     },
     enabled: !!projectId && inPreviewMode,
@@ -308,7 +320,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
   // Helper function to get effective visibility settings for an item
   const getEffectiveVisibility = (
     itemId: string,
-    type: 'phase' | 'idea'
+    type: 'phase' | 'task' | 'idea'
   ): { showPrice: boolean; showProgress?: boolean; showDates?: boolean } => {
     if (showPrivateContent || !inPreviewMode || !effectiveGlobalSettings) {
       // In public mode, always show everything since backend already filtered
@@ -318,6 +330,13 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
     // In preview mode, apply visibility settings to show owner what public will see
     if (type === 'phase') {
       const override = phaseOverrides?.find(o => o.phaseId === itemId);
+      return {
+        showPrice: override?.showPrice ?? effectiveGlobalSettings.showPricesPublic,
+        showProgress: override?.showProgress ?? effectiveGlobalSettings.showProgressPublic,
+        showDates: override?.showDates ?? effectiveGlobalSettings.showDatesPublic,
+      };
+    } else if (type === 'task') {
+      const override = taskOverrides?.find(o => o.taskId === itemId);
       return {
         showPrice: override?.showPrice ?? effectiveGlobalSettings.showPricesPublic,
         showProgress: override?.showProgress ?? effectiveGlobalSettings.showProgressPublic,
@@ -351,6 +370,23 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
         return dateA - dateB;
       });
   }, [publicPhases]);
+
+  const vendorCostSummaries = useMemo(() => {
+    const map = new Map<string, { total: number; phaseTotals: Map<string, { phaseId: string; phaseName: string; total: number }> }>();
+    for (const cost of taskCostsList) {
+      if (!cost.vendorId) continue;
+      const task = publicTasksList.find((candidate) => candidate.id === cost.taskId);
+      const phase = task ? publicPhases.find((candidate) => candidate.id === task.phaseId) : undefined;
+      if (!task || !phase) continue;
+      const entry = map.get(cost.vendorId) ?? { total: 0, phaseTotals: new Map() };
+      entry.total += toNumberOrZero(cost.amount);
+      const phaseEntry = entry.phaseTotals.get(phase.id) ?? { phaseId: phase.id, phaseName: phase.name, total: 0 };
+      phaseEntry.total += toNumberOrZero(cost.amount);
+      entry.phaseTotals.set(phase.id, phaseEntry);
+      map.set(cost.vendorId, entry);
+    }
+    return map;
+  }, [taskCostsList, publicTasksList, publicPhases]);
 
   const costBreakdown = useMemo(() => sortedPhases.map((phase) => {
     const phaseItems = costItemsList.filter((item: any) => item?.phaseId === phase.id);
@@ -505,7 +541,16 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
         </div>
 
         <div className="flex flex-wrap gap-4" data-testid="card-overview-vendors">
-              {publicVendors.map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)}
+              {publicVendors.map((vendor) => {
+                const summary = vendorCostSummaries.get(vendor.id);
+                return (
+                  <VendorCard
+                    key={vendor.id}
+                    vendor={vendor}
+                    costSummary={summary ? { total: summary.total, phases: Array.from(summary.phaseTotals.values()) } : null}
+                  />
+                );
+              })}
         </div>
       </section>
       )}
@@ -544,7 +589,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
                     showPrice: getEffectiveVisibility(task.id, "task").showPrice,
                     completed: task.status === "completed",
                     diySavings: task.isDiy && getEffectiveVisibility(task.id, "task").showPrice ? toNumberOrZero(task.diySavings) : 0,
-                    rows: taskCosts.filter((cost) => cost.taskId === task.id).map((cost) => ({ id: cost.id, name: cost.description || "Task cost", amount: toNumberOrZero(cost.amount) })),
+                    rows: taskCosts.filter((cost) => cost.taskId === task.id).map((cost) => ({ id: cost.id, name: cost.description || "Task cost", amount: toNumberOrZero(cost.amount), vendorName: cost.vendorName })),
                     products: visibleFeaturedItems.filter((item) => {
                       const idea = publicIdeas.find((candidate) => candidate.id === item.ideaId);
                       return (item.taskId || idea?.taskId) === task.id;

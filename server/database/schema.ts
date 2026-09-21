@@ -275,6 +275,7 @@ export const vendors = pgTable("vendors", {
   website: varchar("website", { length: 500 }),
   logoUrl: text("logo_url"),
   description: text("description"),
+  showPricePublic: boolean("show_price_public").notNull().default(false),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 });
@@ -363,7 +364,6 @@ export const taskCosts = pgTable("task_costs", {
   taskId: varchar("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
   amount: decimal("amount", { precision: 12, scale: 2 }).notNull(),
   description: text("description"),
-  receiptUrls: text("receipt_urls").array(),
   vendorId: varchar("vendor_id").references(() => vendors.id, { onDelete: "set null" }),
   paidDate: timestamp("paid_date"),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),

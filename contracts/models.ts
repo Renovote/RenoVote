@@ -28,6 +28,7 @@ export type {
   TaskCost,
   TaskPhoto,
   TaskRoom,
+  TaskVisibilityOverride,
   User,
   Vendor,
 } from "../server/database/schema";

@@ -487,6 +487,7 @@ async function applySchema() {
     "ALTER TABLE featured_items ADD COLUMN renovote_affiliate INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE featured_items ADD COLUMN purchased_price REAL",
     "ALTER TABLE users ADD COLUMN preferred_currency TEXT NOT NULL DEFAULT 'USD'",
+    "ALTER TABLE vendors ADD COLUMN show_price_public INTEGER NOT NULL DEFAULT 0",
   ];
 
   const postgresAlterStatements = [
@@ -560,6 +561,7 @@ async function applySchema() {
     "ALTER TABLE featured_items ADD COLUMN IF NOT EXISTS renovote_affiliate BOOLEAN NOT NULL DEFAULT FALSE",
     "ALTER TABLE featured_items ADD COLUMN IF NOT EXISTS purchased_price NUMERIC(12,2)",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS preferred_currency VARCHAR(3) NOT NULL DEFAULT 'USD'",
+    "ALTER TABLE vendors ADD COLUMN IF NOT EXISTS show_price_public BOOLEAN NOT NULL DEFAULT FALSE",
   ];
 
   if (connections.libsql) {

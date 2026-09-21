@@ -212,7 +212,15 @@ describe("Better Auth email flow", () => {
     }
     for (const cost of [...phaseCosts, ...taskCosts]) {
       expect(cost).not.toHaveProperty("receiptUrls");
+    }
+    for (const cost of phaseCosts) {
       expect(cost).not.toHaveProperty("vendorId");
+    }
+    // Task costs may carry a vendorId/vendorName, but only when that vendor opted in to public pricing;
+    // otherwise both are anonymized so a hidden vendor's identity never reaches the client.
+    for (const cost of taskCosts) {
+      if (cost.vendorId) expect(cost.vendorName).toEqual(expect.any(String));
+      else expect(cost.vendorName === null || cost.vendorName === "Vendor").toBe(true);
     }
   });
 

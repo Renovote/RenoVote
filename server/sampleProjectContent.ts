@@ -66,7 +66,7 @@ export async function seedSampleProjectContent({
       description: "Protect the kitchen and remove existing cabinets, countertops, and appliances.",
       status: "completed",
       progress: 100,
-      estimatedCost: "2500",
+      estimatedCost: "850",
       order: 1,
       startDaysFromNow: -100,
       endDaysFromNow: -60,
@@ -77,7 +77,7 @@ export async function seedSampleProjectContent({
       description: "Repair the walls and position and secure the new cabinets using the existing utility locations.",
       status: "completed",
       progress: 100,
-      estimatedCost: "19000",
+      estimatedCost: "700",
       order: 2,
       startDaysFromNow: -59,
       endDaysFromNow: -7,
@@ -88,7 +88,7 @@ export async function seedSampleProjectContent({
       description: "Install countertops, backsplash, and appliances to complete the kitchen.",
       status: "in_progress",
       progress: 20,
-      estimatedCost: "12000",
+      estimatedCost: "500",
       order: 3,
       startDaysFromNow: -6,
       endDaysFromNow: 35,
@@ -142,7 +142,7 @@ export async function seedSampleProjectContent({
       phaseName: "Rough",
       category: "Cabinetry",
       description: "Oak cabinets and installation materials",
-      estimatedCost: "18000",
+      estimatedCost: "17500",
       actualCost: "18000",
     },
     {
@@ -414,6 +414,7 @@ export async function seedSampleProjectContent({
         website: sample.website,
         description: sample.description,
         logoUrl: sample.logoUrl,
+        showPricePublic: true,
         updatedAt: new Date(),
       }).where(eq(vendors.id, vendorId));
       continue;
@@ -429,6 +430,7 @@ export async function seedSampleProjectContent({
         website: sample.website,
         description: sample.description,
         logoUrl: sample.logoUrl,
+        showPricePublic: true,
         updatedAt: new Date(),
       }).where(eq(vendors.id, legacyVendorId));
       vendorMap.delete(legacyName!);
@@ -447,6 +449,7 @@ export async function seedSampleProjectContent({
       website: sample.website,
       logoUrl: sample.logoUrl ?? "",
       description: sample.description,
+      showPricePublic: true,
     });
     vendorMap.set(sample.businessName, vendorId);
   }
@@ -456,7 +459,6 @@ export async function seedSampleProjectContent({
       taskName: "Remove Cabinets, Countertops, and Appliances",
       amount: "750",
       description: "Floor protection, disposal, and demolition supplies",
-      receiptUrls: [] as string[],
       vendorName: "ClearSite Demolition",
       paidDaysFromNow: -65,
     },
@@ -464,7 +466,6 @@ export async function seedSampleProjectContent({
       taskName: "Install Countertops and Backsplash",
       amount: "1800",
       description: "Countertop and backsplash samples",
-      receiptUrls: [] as string[],
       vendorName: "Northline Kitchens",
       paidDaysFromNow: -14,
     },
@@ -472,9 +473,15 @@ export async function seedSampleProjectContent({
       taskName: "Place Cabinets and Repair Walls",
       amount: "950",
       description: "Wall patching, primer, and cabinet leveling supplies",
-      receiptUrls: [] as string[],
       vendorName: "Northline Kitchens",
       paidDaysFromNow: -28,
+    },
+    {
+      taskName: "Install Appliances",
+      amount: "150",
+      description: "Building permit fee",
+      vendorName: null as string | null,
+      paidDaysFromNow: -3,
     },
   ];
 
@@ -495,8 +502,7 @@ export async function seedSampleProjectContent({
         taskId,
         amount: sample.amount,
         description: sample.description,
-        receiptUrls: sample.receiptUrls,
-        vendorId: vendorMap.get(sample.vendorName) ?? null,
+        vendorId: (sample.vendorName ? vendorMap.get(sample.vendorName) : null) ?? null,
         paidDate: daysFromNow(sample.paidDaysFromNow),
       });
       taskCostKeys.add(key);

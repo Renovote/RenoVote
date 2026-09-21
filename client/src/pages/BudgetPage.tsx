@@ -1,3 +1,4 @@
+import { AddTaskCostDialog } from "@/components/AddTaskCostDialog";
 import { BudgetEntryEditor } from "@/components/BudgetEntryEditor";
 import { FeaturedItemCard } from "@/components/FeaturedItemCard";
 import { ShowcaseBudget, type BudgetPhase } from "@/components/ShowcaseBudget";
@@ -41,6 +42,7 @@ type BudgetPhaseSummary = {
   name: string;
   progress: number | null;
   order: number | null;
+  isCompleted: boolean;
   totals: {
     actual: number;
     estimated: number;
@@ -75,6 +77,20 @@ type ComputedPhase = BudgetPhaseSummary & {
 
 function formatCurrency(value: number, currency = "USD"): string {
   return formatCurrencyValue(Math.round(value) === 0 ? 0 : Math.round(value), currency);
+}
+
+/**
+ * A phase still in progress has budget "Remaining" (neutral) rather than a
+ * final verdict. Once it's done — or for the project-wide total, which never
+ * represents a single finished phase — it's a definitive "Under budget"
+ * (green) or "Over budget" (red), always shown as a plain positive amount.
+ */
+function varianceStat(variance: number, allowRemaining: boolean): { label: string; amount: number; colorClass: string } {
+  if (allowRemaining) {
+    return { label: "Remaining", amount: -variance, colorClass: "text-foreground" };
+  }
+  if (variance > 0) return { label: "Over budget", amount: variance, colorClass: "text-destructive" };
+  return { label: "Under budget", amount: -variance, colorClass: "text-chart-3" };
 }
 
 interface AnimatedCurrencyProps {
@@ -303,6 +319,7 @@ export default function BudgetPage() {
   const totalEstimated = computedPhases.reduce((sum, phase) => sum + phase.computedTotals.estimated, 0);
   const totalActual = computedPhases.reduce((sum, phase) => sum + phase.computedTotals.actual, 0);
   const totalVariance = totalActual - totalEstimated;
+  const totalVarianceStat = varianceStat(totalVariance, false);
 
   const entryById = useMemo(() => {
     const map = new Map<string, BudgetLedgerEntry>();
@@ -316,11 +333,11 @@ export default function BudgetPage() {
 
   const chartPhases = useMemo<BudgetPhase[]>(() => {
     return computedPhases.map((phase) => {
-      const groups = new Map<string, { id: string; name: string; rows: { id: string; name: string; amount: number }[] }>();
+      const groups = new Map<string, { id: string; name: string; rows: { id: string; name: string; amount: number; vendorName?: string | null }[] }>();
       for (const entry of phase.filteredLedger) {
         const key = entry.category || entry.label;
         if (!groups.has(key)) groups.set(key, { id: `${phase.id}-${key}`, name: key, rows: [] });
-        groups.get(key)!.rows.push({ id: entry.id, name: entry.description || entry.label, amount: entry.amount });
+        groups.get(key)!.rows.push({ id: entry.id, name: entry.description || entry.label, amount: entry.amount, vendorName: entry.vendorName });
       }
       const groupList = Array.from(groups.values()).map((group) => ({ ...group, products: [] as { item: FeaturedItem; showPrice: boolean }[] }));
 
@@ -355,11 +372,19 @@ export default function BudgetPage() {
         className={checklist.className}
       />
 
-      <div>
-        <h1 className="text-3xl font-bold">Budget</h1>
-        <p className="text-muted-foreground">
-          See where the money is going, the same view your supporters see on the showcase.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-bold">Budget</h1>
+          <p className="text-muted-foreground">
+            See where the money is going, the same view your supporters see on the showcase.
+          </p>
+        </div>
+        {currentProject && (
+          <AddTaskCostDialog
+            trigger={<Button variant="outline" data-testid="button-add-cost-budget"><Plus className="mr-2 h-4 w-4" />Add cost</Button>}
+            projectId={currentProject.id}
+          />
+        )}
       </div>
 
       {loadingProjects ? (
@@ -395,9 +420,9 @@ export default function BudgetPage() {
                 <AnimatedCurrency value={totalActual} currency={currency} className="budget-stat-value" />
               </div>
               <div className="budget-stat-tile">
-                <p className="budget-stat-label">Variance</p>
-                <span className={`budget-stat-value ${totalVariance > 0 ? "text-destructive" : "text-chart-3"}`}>
-                  {totalVariance > 0 ? "+" : ""}{formatCurrency(totalVariance, currency)}
+                <p className="budget-stat-label">{totalVarianceStat.label}</p>
+                <span className={`budget-stat-value ${totalVarianceStat.colorClass}`}>
+                  {formatCurrency(totalVarianceStat.amount, currency)}
                 </span>
               </div>
             </div>
@@ -510,12 +535,15 @@ export default function BudgetPage() {
                 renderPhaseVariance={(phase) => {
                   const computed = computedPhaseById.get(phase.id);
                   if (!computed) return null;
-                  const variance = computed.computedTotals.variance;
-                  return (
-                    <span className={`text-sm font-medium tabular-nums ${variance > 0 ? "text-destructive" : "text-chart-3"}`}>
-                      {variance > 0 ? "+" : ""}{formatCurrency(variance, currency)}
-                    </span>
-                  );
+                  const stat = varianceStat(computed.computedTotals.variance, !computed.isCompleted);
+                  return {
+                    label: stat.label,
+                    value: (
+                      <span className={`text-sm font-medium tabular-nums ${stat.colorClass}`}>
+                        {formatCurrency(stat.amount, currency)}
+                      </span>
+                    ),
+                  };
                 }}
               />
             </div>

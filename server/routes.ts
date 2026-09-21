@@ -2400,7 +2400,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .where(and(eq(publishedVersions.projectId, req.params.projectId), eq(publishedVersions.isLatestPublished, true), eq(projects.isPublic, true)))
         .limit(1);
       if (!published) return res.json([]);
-      res.json(projectPublicCosts("task", published.tasks, published.costs, published.settings, published.overrides));
+      const costs = projectPublicCosts("task", published.tasks, published.costs, published.settings, published.overrides);
+      const vendors = await storage.getVendorsByProjectId(req.params.projectId);
+      const vendorsById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
+      res.json(costs.map(({ vendorId, ...cost }) => {
+        const vendor = vendorId ? vendorsById.get(vendorId as string) : undefined;
+        if (vendor?.showPricePublic) {
+          return { ...cost, vendorId: vendor.id, vendorName: vendor.businessName ?? vendor.contactName ?? "Vendor" };
+        }
+        // Hide vendor identity but keep the amount so public totals still add up.
+        return { ...cost, vendorId: null, vendorName: vendorId ? "Vendor" : null };
+      }));
     } catch (error) {
       console.error("Error fetching showcase task costs:", error);
       res.status(500).json({ message: "Failed to fetch task costs" });
@@ -2659,11 +2669,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
           ledger.map((entry) => ({ amount: entry.amount, occurredOn: entry.occurredOn })),
         );
 
+        // Mirrors the client's derived phase status (PhaseCard computes it from tasks
+        // rather than the phase's own, no-longer-written `status` column).
+        const isCompleted = phaseTasks.length > 0 && phaseTasks.every((task) => task.status === "completed");
+
         return {
           id: phase.id,
           name: phase.name ?? "Phase",
           progress: typeof (phase as any)?.progress === "number" ? (phase as any)?.progress : null,
           order: typeof (phase as any)?.order === "number" ? (phase as any)?.order : null,
+          isCompleted,
           totals: {
             actual: actualTotal,
             estimated: estimatedTotal,
@@ -2824,15 +2839,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!task) {
         return res.status(404).json({ message: "Task not found" });
       }
-      const [photos, costs, ideas] = await Promise.all([
+      const [photos, ideas] = await Promise.all([
         storage.getTaskPhotos(task.id),
-        storage.getTaskCosts(task.id),
         storage.getIdeasByTaskId(task.id),
       ]);
       const rollbackAssets = await removeManagedAssets([
         task.featuredPhotoUrl,
         ...photos.map((photo) => photo.photoUrl),
-        ...costs.flatMap((cost) => cost.receiptUrls ?? []),
         ...ideas.flatMap((idea) => idea.imageUrls ?? []),
       ]);
       try {
@@ -2990,9 +3003,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/tasks/:taskId/costs", isAuthenticated, upload.array("receipts"), async (req: AuthRequest, res) => {
+  app.post("/api/tasks/:taskId/costs", isAuthenticated, async (req: AuthRequest, res) => {
     try {
-      const receiptUrls: string[] = [];
       const task = await storage.getTask(req.params.taskId);
       if (!task || !await canAccessProject(task.projectId, req.user!.claims.sub, true)) return res.status(403).json({ message: "Task access denied" });
       if (!/^\d{1,10}(\.\d{1,2})?$/.test(String(req.body.amount))) return res.status(400).json({ message: "Invalid amount" });
@@ -3000,23 +3012,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const vendors = await storage.getVendorsByProjectId(task.projectId);
         if (!vendors.some(vendor => vendor.id === req.body.vendorId)) return res.status(400).json({ message: "Vendor does not belong to this project" });
       }
-      
-      if (req.files && Array.isArray(req.files)) {
-        for (const file of req.files) {
-          const { url } = await storeUploadedAsset("tasks/receipts", file, {
-            projectId: task?.projectId,
-            uploadedBy: req.user?.claims.sub,
-          });
-          receiptUrls.push(url);
-        }
-      }
 
       const data = insertTaskCostSchema.parse({
         taskId: req.params.taskId,
         description: req.body.description,
         amount: req.body.amount,
         vendorId: req.body.vendorId || null,
-        receiptUrls,
       });
       const cost = await storage.createTaskCost(data);
       res.json(cost);
@@ -3048,13 +3049,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!cost) {
         return res.status(404).json({ message: "Task cost not found" });
       }
-      const rollbackAssets = await removeManagedAssets(cost.receiptUrls ?? []);
-      try {
-        await storage.deleteTaskCost(cost.id);
-      } catch (error) {
-        await rollbackAssets();
-        throw error;
-      }
+      await storage.deleteTaskCost(cost.id);
       res.json({ success: true });
     } catch (error) {
       console.error("Error deleting task cost:", error);
@@ -3387,6 +3382,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error updating vendor logo:", error);
       res.status(400).json({ message: "Failed to update vendor logo" });
+    }
+  });
+
+  app.get("/api/vendors/:id/costs", isAuthenticated, async (req: AuthRequest, res) => {
+    try {
+      const vendor = await storage.getVendor(req.params.id);
+      if (!vendor) return res.status(404).json({ message: "Vendor not found" });
+      if (!await canAccessProject(vendor.projectId, req.user!.claims.sub, false)) return res.status(403).json({ message: "Vendor access denied" });
+
+      const [costs, tasks, phases] = await Promise.all([
+        storage.getTaskCostsByVendorId(vendor.id),
+        storage.getTasksByProjectId(vendor.projectId),
+        storage.getPhasesByProjectId(vendor.projectId),
+      ]);
+      const tasksById = new Map(tasks.map((task) => [task.id, task]));
+      const phasesById = new Map(phases.map((phase) => [phase.id, phase]));
+
+      const phaseTotals = new Map<string, { phaseId: string; phaseName: string; total: number }>();
+      let total = 0;
+      for (const cost of costs) {
+        const amount = Number(cost.amount) || 0;
+        total += amount;
+        const task = tasksById.get(cost.taskId);
+        const phase = task ? phasesById.get(task.phaseId) : undefined;
+        const phaseId = phase?.id ?? "unknown";
+        const phaseName = phase?.name ?? "Other";
+        const existing = phaseTotals.get(phaseId);
+        if (existing) existing.total += amount;
+        else phaseTotals.set(phaseId, { phaseId, phaseName, total: amount });
+      }
+
+      res.json({ total, phases: Array.from(phaseTotals.values()) });
+    } catch (error) {
+      console.error("Error fetching vendor costs:", error);
+      res.status(500).json({ message: "Failed to fetch vendor costs" });
     }
   });
 

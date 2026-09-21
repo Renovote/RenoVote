@@ -40,14 +40,9 @@ export function normalizeCostItems<T extends {
   actual?: unknown;
   estimatedCost?: unknown;
   actualCost?: unknown;
-  receiptUrls?: unknown;
   description?: unknown;
 }>(items: Array<T | null | undefined>) {
   return ensureArray(items).map((item, index) => {
-    const receipts = ensureArray((item?.receiptUrls as unknown[]) ?? [])
-      .map((receipt) => (typeof receipt === "string" ? receipt.trim() : ""))
-      .filter((receipt): receipt is string => receipt.length > 0);
-
     const description = typeof item?.description === "string" && item.description.trim().length > 0
       ? item.description.trim()
       : undefined;
@@ -58,7 +53,6 @@ export function normalizeCostItems<T extends {
         : `Item ${index + 1}`,
       estimated: toNumberOrZero((item as any)?.estimated ?? item?.estimatedCost),
       actual: toNumberOrZero((item as any)?.actual ?? item?.actualCost),
-      receiptUrls: receipts,
       description,
     };
   });

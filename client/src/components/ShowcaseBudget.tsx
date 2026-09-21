@@ -5,7 +5,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { Cell, Label, Pie, PieChart } from "recharts";
 import { FeaturedItemCard } from "@/components/FeaturedItemCard";
 import { Badge } from "@/components/ui/badge";
-import { ChevronDown, Wrench, Package } from "lucide-react";
+import { ChevronDown, Store, Wrench, Package } from "lucide-react";
 import { taskSavings } from "@/lib/taskSavings";
 import { Accordion, AccordionContent, AccordionItem } from "@/components/ui/accordion";
 import { Card, CardContent } from "@/components/ui/card";
@@ -18,7 +18,7 @@ export interface BudgetGroup {
   diySavings?: number;
   showPrice?: boolean;
   completed?: boolean;
-  rows: { id: string; name: string; amount: number }[];
+  rows: { id: string; name: string; amount: number; vendorName?: string | null }[];
   products: { item: FeaturedItem; showPrice: boolean }[];
 }
 
@@ -47,8 +47,8 @@ export function ShowcaseBudget({ phases, showPrices, showItems, estimatedBudget,
   renderProduct?: (product: { item: FeaturedItem; showPrice: boolean }) => ReactNode;
   /** Admin-only: an editable per-phase estimate shown next to the phase's actual total. Never rendered on the public showcase. */
   renderPhaseEstimate?: (phase: BudgetPhase) => ReactNode;
-  /** Admin-only: the phase's variance (actual − estimated), shown alongside the estimate and actual. Never rendered on the public showcase. */
-  renderPhaseVariance?: (phase: BudgetPhase) => ReactNode;
+  /** Admin-only: the phase's variance/remaining-budget stat, shown alongside the estimate and actual. Never rendered on the public showcase. */
+  renderPhaseVariance?: (phase: BudgetPhase) => { label: string; value: ReactNode } | null;
 }) {
   const [openPhaseId, setOpenPhaseId] = useState("");
   const reduceMotion = useReducedMotion();
@@ -109,11 +109,12 @@ export function ShowcaseBudget({ phases, showPrices, showItems, estimatedBudget,
                     <span className="whitespace-nowrap">{value}</span>
                   </span>
                 );
+                const varianceStat = renderPhaseVariance?.(phase);
                 const amounts = renderPhaseEstimate ? (
                   <span className="flex shrink-0 flex-wrap items-center justify-end gap-x-4 gap-y-1 max-sm:order-3 max-sm:w-full max-sm:justify-between">
                     {stat("Estimated", renderPhaseEstimate(phase))}
                     {stat("Actual", actualNode)}
-                    {renderPhaseVariance && stat("Variance", renderPhaseVariance(phase))}
+                    {varianceStat && stat(varianceStat.label, varianceStat.value)}
                   </span>
                 ) : (
                   <span className="flex shrink-0 items-center gap-3">{actualNode}</span>
@@ -155,7 +156,15 @@ export function ShowcaseBudget({ phases, showPrices, showItems, estimatedBudget,
                         </div>}
                         <dl className="mt-1 text-sm text-muted-foreground">
                           {group.rows.map((row) => <div key={row.id} className="flex items-baseline justify-between gap-2 py-1">
-                            <dt className="min-w-0 break-words">{row.name}</dt>
+                            <dt className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 break-words">
+                              <span className="min-w-0">{row.name}</span>
+                              {row.vendorName && (
+                                <Badge variant="outline" className="gap-1 text-[10px] font-normal text-muted-foreground">
+                                  <Store className="size-3" aria-hidden="true" />
+                                  {row.vendorName}
+                                </Badge>
+                              )}
+                            </dt>
                             <dd className="flex shrink-0 items-baseline gap-2">
                               {renderRowAmount ? renderRowAmount(row) : <span className={`tabular-nums ${pricesVisible && row.amount < 0 ? "font-medium text-emerald-700 dark:text-emerald-400" : ""}`}>{pricesVisible ? money(row.amount) : "—"}</span>}
                             </dd>

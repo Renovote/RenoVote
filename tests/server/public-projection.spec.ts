@@ -24,7 +24,9 @@ describe("public item projection", () => {
       { id: "c", taskId: "redacted", amount: "500" },
     ];
     const projected = projectPublicCosts("task", tasks, costs, { showPricesPublic: true }, [{ taskId: "redacted", showPrice: false }]);
-    expect(projected).toEqual([{ id: "a", taskId: "shared", description: null, amount: "10", paidDate: null }]);
+    // vendorId passes through here so the route can resolve public vendor attribution
+    // (or fall back to a generic "Vendor" bucket); it never reaches the client raw.
+    expect(projected).toEqual([{ id: "a", taskId: "shared", description: null, amount: "10", paidDate: null, vendorId: "secret" }]);
     expect(projected.reduce((total, cost) => total + Number(cost.amount), 0)).toBe(10);
   });
 

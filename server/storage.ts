@@ -203,6 +203,7 @@ export interface IStorage {
   // Task cost operations
   getTaskCost(id: string): Promise<TaskCost | undefined>;
   getTaskCosts(taskId: string): Promise<TaskCost[]>;
+  getTaskCostsByVendorId(vendorId: string): Promise<TaskCost[]>;
   createTaskCost(cost: InsertTaskCost): Promise<TaskCost>;
   updateTaskCost(id: string, cost: Partial<InsertTaskCost>): Promise<TaskCost>;
   deleteTaskCost(id: string): Promise<void>;
@@ -952,6 +953,10 @@ export class DatabaseStorage implements IStorage {
 
   async getTaskCosts(taskId: string): Promise<TaskCost[]> {
     return db.select().from(taskCosts).where(eq(taskCosts.taskId, taskId)).orderBy(desc(taskCosts.createdAt));
+  }
+
+  async getTaskCostsByVendorId(vendorId: string): Promise<TaskCost[]> {
+    return db.select().from(taskCosts).where(eq(taskCosts.vendorId, vendorId)).orderBy(desc(taskCosts.createdAt));
   }
 
   async createTaskCost(costData: InsertTaskCost): Promise<TaskCost> {

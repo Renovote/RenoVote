@@ -1,17 +1,25 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type { InsertVendor, Vendor } from "@contracts/models";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Download, Globe, Mail, Pencil, Phone, Trash2 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Download, Globe, Layers, Mail, Pencil, Phone, Trash2 } from "lucide-react";
 import { resolveAssetUrl } from "@/lib/assetUrls";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+import { formatCurrency } from "@/lib/currency";
 import { InlineProjectField } from "@/components/InlineProjectField";
+import { AddTaskCostDialog } from "@/components/AddTaskCostDialog";
+
+type VendorCostSummary = { total: number; phases: { phaseId: string; phaseName: string; total: number }[] };
 
 interface VendorCardProps {
   vendor: Vendor;
   onDelete?: (vendor: Vendor) => void;
+  /** Public-showcase only: a pre-computed, privacy-safe cost summary (the admin card fetches its own instead). */
+  costSummary?: VendorCostSummary | null;
 }
 
 function vCardEscape(value: string): string {
@@ -61,8 +69,11 @@ function normalizeWebsite(value: string): string {
   return /^https?:\/\//i.test(value) ? value : `https://${value}`;
 }
 
-export function VendorCard({ vendor, onDelete }: VendorCardProps) {
+export function VendorCard({ vendor, onDelete, costSummary }: VendorCardProps) {
   const { toast } = useToast();
+  const { user } = useAuth();
+  const currency = user?.preferredCurrency || "USD";
+  const isAdmin = Boolean(onDelete);
   const initials = vendor.businessName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
 
   const update = useMutation({
@@ -70,6 +81,13 @@ export function VendorCard({ vendor, onDelete }: VendorCardProps) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/projects", vendor.projectId, "vendors"] }),
     onError: () => toast({ title: "Could not save vendor", variant: "destructive" }),
   });
+
+  const { data: adminCostSummary } = useQuery<VendorCostSummary>({
+    queryKey: ["/api/vendors", vendor.id, "costs"],
+    enabled: isAdmin,
+  });
+
+  const summary = isAdmin ? adminCostSummary : (vendor.showPricePublic ? costSummary : undefined);
 
   const uploadLogo = useMutation({
     mutationFn: async (file: File) => {
@@ -123,11 +141,44 @@ export function VendorCard({ vendor, onDelete }: VendorCardProps) {
           </div>
         </div>
       </CardContent>
-      <CardFooter className="justify-end border-t bg-muted/20 pt-4">
-        <Button variant="outline" size="sm" onClick={() => downloadVCard(vendor)} data-testid={`button-download-vcard-${vendor.id}`}>
-          <Download data-icon="inline-start" />
-          Save contact
-        </Button>
+      <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t bg-muted/20 pt-4">
+        <div className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground" data-testid={`text-vendor-cost-summary-${vendor.id}`}>
+          {summary && summary.phases.length > 0 ? (
+            <>
+              <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <Layers className="size-3.5 shrink-0" />
+                {summary.phases.map((phase) => phase.phaseName).join(", ")}
+              </span>
+              <span className="font-medium text-foreground">Paid {formatCurrency(summary.total, currency)}</span>
+            </>
+          ) : isAdmin ? (
+            <span>No costs linked yet</span>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {isAdmin && (
+            <>
+              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Switch
+                  checked={vendor.showPricePublic}
+                  onCheckedChange={(showPricePublic) => update.mutate({ showPricePublic })}
+                  className="scale-90"
+                  aria-label={vendor.showPricePublic ? "Hide price on public showcase" : "Show price on public showcase"}
+                />
+                Show price
+              </label>
+              <AddTaskCostDialog
+                trigger={<Button variant="outline" size="sm" data-testid={`button-add-cost-vendor-${vendor.id}`}>Add cost</Button>}
+                projectId={vendor.projectId}
+                defaultVendorId={vendor.id}
+              />
+            </>
+          )}
+          <Button variant="outline" size="sm" onClick={() => downloadVCard(vendor)} data-testid={`button-download-vcard-${vendor.id}`}>
+            <Download data-icon="inline-start" />
+            Save contact
+          </Button>
+        </div>
       </CardFooter>
     </Card>
   );

@@ -10,7 +10,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Upload, Image as ImageIcon, X, Edit, Trash2 } from "lucide-react";
+import { Plus, Upload, Image as ImageIcon, Store, X, Edit, Trash2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { BudgetEntryEditor } from "@/components/BudgetEntryEditor";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { IdeaCardCollection } from "@/components/IdeaCardCollection";
 import { IdeaCard } from "@/components/IdeaCard";
@@ -22,8 +24,9 @@ import type { FeaturedItem } from "@contracts/models";
 import { resolveAssetUrl } from "@/lib/assetUrls";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import type { Phase, Task, TaskCost, Idea, TaskPhoto, TaskVisibilityOverride } from "@contracts/models";
+import type { Phase, Task, TaskCost, Idea, TaskPhoto, TaskVisibilityOverride, Vendor } from "@contracts/models";
 import { ItemVisibilitySettings } from "@/components/ItemVisibilitySettings";
+import { AddTaskCostDialog } from "@/components/AddTaskCostDialog";
 import type { FloorplanSummary } from "@/types/floorplan";
 import { CreateProjectDialog } from "@/components/CreateProjectDialog";
 import { InlineProjectField } from "@/components/InlineProjectField";
@@ -913,6 +916,15 @@ function TaskCard({ task, onViewIdeas }: { task: Task; onViewIdeas: (task: Task)
     queryKey: ["/api/tasks", task.id, "visibility-override"],
   });
 
+  const { data: costs = [] } = useQuery<TaskCost[]>({
+    queryKey: ["/api/tasks", task.id, "costs"],
+  });
+
+  const { data: taskVendors = [] } = useQuery<Vendor[]>({
+    queryKey: ["/api/projects", task.projectId, "vendors"],
+  });
+  const vendorNameById = new Map(taskVendors.map(vendor => [vendor.id, vendor.businessName || vendor.contactName || "Vendor"]));
+
   return (
     <div className="project-card-slot"><Card className="public-address-card relative" data-testid={`card-task-${task.id}`}>
       <div className="absolute right-3 top-3 z-10"><Button variant="outline" size="icon" aria-label={`Delete ${task.name}`} disabled={remove.isPending} data-testid={`button-delete-task-${task.id}`} onClick={() => {
@@ -937,10 +949,37 @@ function TaskCard({ task, onViewIdeas }: { task: Task; onViewIdeas: (task: Task)
             }}>Progress · {task.progress ?? 0}%</InlineProjectField>
           </span>
         </div>
-        <Button size="sm" variant="outline" onClick={() => onViewIdeas(task)} data-testid={`button-view-ideas-${task.id}`}>
-          <ImageIcon className="h-4 w-4 mr-2" />
-          View Ideas ({ideas?.length || 0})
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" onClick={() => onViewIdeas(task)} data-testid={`button-view-ideas-${task.id}`}>
+            <ImageIcon className="h-4 w-4 mr-2" />
+            View Ideas ({ideas?.length || 0})
+          </Button>
+          <AddTaskCostDialog
+            trigger={<Button size="sm" variant="outline" data-testid={`button-add-cost-task-${task.id}`}>Add cost</Button>}
+            projectId={task.projectId}
+            defaultTaskId={task.id}
+          />
+        </div>
+        {costs.length > 0 && (
+          <div className="flex flex-col gap-1 text-sm" data-testid={`text-task-costs-${task.id}`}>
+            {costs.map(cost => (
+              <div key={cost.id} className="flex items-center justify-between gap-2">
+                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
+                  <span className="truncate text-foreground">{cost.description || "Task cost"}</span>
+                  {cost.vendorId && vendorNameById.get(cost.vendorId) && (
+                    <Badge variant="outline" className="gap-1 text-[10px] font-normal text-muted-foreground">
+                      <Store className="size-3" aria-hidden="true" />
+                      {vendorNameById.get(cost.vendorId)}
+                    </Badge>
+                  )}
+                </span>
+                <span className="flex shrink-0 items-center gap-1">
+                  <BudgetEntryEditor entry={{ id: cost.id, type: "taskCost", label: cost.description || "Task cost", amount: Number(cost.amount) }} />
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t pt-2 text-sm">
           <InlineStatus label="Task phase" value={task.phaseId} disabled={update.isPending} onChange={phaseId => update.mutate({ phaseId })} options={phases.map(phase => ({ value: phase.id, label: phase.name }))} />
           <span className="flex items-center gap-1 whitespace-nowrap">

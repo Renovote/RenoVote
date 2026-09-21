@@ -30,13 +30,14 @@ const summary = {
   projectId: "proj-1",
   generatedAt: "2024-01-01T00:00:00.000Z",
   vendors: [],
-  categories: ["Cabinetry"],
+  categories: ["Cabinetry", "Demo"],
   phases: [
     {
       id: "phase-1",
       name: "Finishing",
       progress: 0,
       order: 1,
+      isCompleted: false,
       totals: { actual: 500, estimated: 500, variance: 0, costItemActual: 500, taskActual: 0, phaseEstimate: 0 },
       categories: ["Cabinetry"],
       ledger: [
@@ -47,6 +48,30 @@ const summary = {
           category: "Cabinetry",
           description: "Custom cabinets",
           amount: 500,
+          estimated: 500,
+          occurredOn: null,
+          vendorId: null,
+          vendorName: null,
+        },
+      ],
+      sparkline: [],
+    },
+    {
+      id: "phase-2",
+      name: "Demo",
+      progress: 100,
+      order: 2,
+      isCompleted: true,
+      totals: { actual: 900, estimated: 500, variance: 400, costItemActual: 900, taskActual: 0, phaseEstimate: 0 },
+      categories: ["Demo"],
+      ledger: [
+        {
+          id: "cost-2",
+          type: "costItem",
+          label: "Demo",
+          category: "Demo",
+          description: "Dumpster rental",
+          amount: 900,
           estimated: 500,
           occurredOn: null,
           vendorId: null,
@@ -137,13 +162,27 @@ describe("BudgetPage inline editing", () => {
     const accordion = await screen.findByTestId("costs-accordion");
     await user.click(within(accordion).getByText("Finishing"));
 
-    const estimateButton = await screen.findByRole("button", { name: /change phase estimated budget/i });
-    await user.click(estimateButton);
+    const estimateButtons = await screen.findAllByRole("button", { name: /change phase estimated budget/i });
+    await user.click(estimateButtons[0]);
     const input = screen.getByLabelText("Phase estimated budget");
     await user.clear(input);
     await user.type(input, "5000");
     await user.keyboard("{Enter}");
 
     expect(apiRequestMock).toHaveBeenCalledWith("PATCH", "/api/phases/phase-1", { estimatedCost: "5000" });
+  });
+
+  test("shows Remaining for an active phase and Over budget for a finished one", async () => {
+    renderPage();
+
+    const accordion = await screen.findByTestId("costs-accordion");
+    const finishingRow = within(accordion).getByText("Finishing").closest("button")!.parentElement!;
+    expect(within(finishingRow).getByText("Remaining")).toBeInTheDocument();
+    expect(within(finishingRow).getByText("$0")).toBeInTheDocument();
+
+    const demoRow = within(accordion).getByText("Demo").closest("button")!.parentElement!;
+    expect(within(demoRow).getByText("Over budget")).toBeInTheDocument();
+    const overAmount = within(demoRow).getByText("$400");
+    expect(overAmount.className).toContain("text-destructive");
   });
 });
