@@ -5,6 +5,8 @@ import type { User } from "@contracts/models";
 
 interface AuthFeatureFlags {
   emailTemplates: boolean;
+  billing: boolean;
+  billingUrl: string;
 }
 
 interface AuthStatusResponse {
@@ -48,7 +50,11 @@ export function useAuth() {
   const isLoading = statusLoading || (shouldFetchUser && userLoading);
   // Test mode's fixture-backed status response has no `features` field, so
   // default every flag on there rather than hiding dev-only UI in test runs.
-  const features: AuthFeatureFlags = status?.features ?? { emailTemplates: testMode };
+  const features: AuthFeatureFlags = status?.features ?? {
+    emailTemplates: testMode,
+    billing: testMode,
+    billingUrl: "https://openstarterkit.dev/billing",
+  };
 
   return {
     user,

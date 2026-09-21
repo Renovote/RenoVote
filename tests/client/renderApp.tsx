@@ -76,7 +76,7 @@ export async function renderApp({ route = "/", authenticated = true }: RenderApp
         isAuthenticated: true,
         logout: vi.fn(),
         isTestMode: true,
-        features: { emailTemplates: true },
+        features: { emailTemplates: true, billing: true, billingUrl: "https://openstarterkit.dev/billing" },
       }),
     }));
   } else {
@@ -87,7 +87,7 @@ export async function renderApp({ route = "/", authenticated = true }: RenderApp
         isAuthenticated: false,
         logout: vi.fn(),
         isTestMode: true,
-        features: { emailTemplates: true },
+        features: { emailTemplates: true, billing: true, billingUrl: "https://openstarterkit.dev/billing" },
       }),
     }));
   }

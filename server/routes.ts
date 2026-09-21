@@ -54,7 +54,7 @@ import {
   type User
 } from "@database/schema";
 import { databaseAdapter, db } from "./db";
-import { isSelfHost } from "./config/runtime";
+import { isSelfHost, runtimeConfig } from "./config/runtime";
 import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import multer from "multer";
@@ -442,7 +442,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/session/status", async (req, res) => {
     const authReq = req as AuthRequest;
-    const features = { emailTemplates: isSelfHost };
+    const features = {
+      emailTemplates: isSelfHost,
+      billing: !isSelfHost,
+      billingUrl: runtimeConfig.billingPortalUrl,
+    };
     if (!authReq.user) {
       res.json({ authenticated: false, features });
       return;

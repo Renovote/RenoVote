@@ -964,7 +964,10 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
   const searchParams = url.searchParams;
 
   if (method === "GET" && pathname === "/api/session/status") {
-    return jsonResponse({ authenticated: true, features: { emailTemplates: true } });
+    return jsonResponse({
+      authenticated: true,
+      features: { emailTemplates: true, billing: true, billingUrl: "https://openstarterkit.dev/billing" },
+    });
   }
 
   if (method === "GET" && pathname === "/api/auth/user") {

@@ -34,6 +34,10 @@ if (configuredPlanTier && !isPlanTier(configuredPlanTier)) {
 }
 const planTier: PlanTier = (configuredPlanTier as PlanTier | undefined) ?? "free";
 
+// Where the commercial billing nav item sends people to manage their plan.
+// openstarterkit.dev doesn't exist yet, so this is a placeholder destination.
+const billingPortalUrl = nonEmpty(process.env.BILLING_PORTAL_URL) ?? "https://openstarterkit.dev/billing";
+
 const dataDir = nonEmpty(process.env.DATA_DIR) ?? "/data";
 const configuredDatabaseUrl = nonEmpty(process.env.DATABASE_URL);
 const databaseUrl = configuredDatabaseUrl ?? `file:${path.join(dataDir, "app.db")}`;
@@ -46,6 +50,7 @@ if (configuredDatabaseProvider && configuredDatabaseProvider !== "libsql" && con
 export const runtimeConfig = {
   deploymentMode,
   planTier,
+  billingPortalUrl,
   dataDir,
   database: {
     provider: configuredDatabaseProvider === "cockroach"

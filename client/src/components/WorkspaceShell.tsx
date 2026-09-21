@@ -13,6 +13,7 @@ import {
   Folder,
   UserCircle,
   Mail,
+  CreditCard,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
@@ -33,17 +34,28 @@ import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { RenoVoteBrand } from "@/components/RenoVoteBrand";
 
+interface NavItem {
+  path: string;
+  label: string;
+  icon: typeof Mail;
+  /** Renders as a plain external link instead of a client-side route. */
+  external?: boolean;
+}
+
 // The email template editor is gated at runtime (self-host only, never
 // commercial — see useAuth's `features` and server/config/runtime.ts), so
 // it's always listed here and filtered out in the component body based on
-// that flag rather than a build-time constant.
+// that flag rather than a build-time constant. Billing (commercial only,
+// external link to openstarterkit.dev) isn't in these arrays at all, since
+// its destination URL is only known at runtime — it's appended last in the
+// component body instead.
 const EMAILS_PATH = "/email-templates";
 
-const primary = [
+const primary: NavItem[] = [
   { path: "/ideas", label: "Ideas", icon: Lightbulb },
   { path: "/public-preview", label: "Showcase", icon: Eye },
 ];
-const tools = [
+const tools: NavItem[] = [
   { path: "/projects", label: "Projects & Phases", icon: Folder },
   { path: "/tasks", label: "Tasks", icon: CheckSquare },
   { path: "/floorplan", label: "Floorplan", icon: Map },
@@ -55,7 +67,7 @@ const tools = [
 ];
 // The desktop rail reads top to bottom, so it uses its own explicit order
 // rather than the mobile primary/tools split (bottom-tab vs "More" sheet).
-const desktopNav = [
+const desktopNav: NavItem[] = [
   { path: "/public-preview", label: "Showcase", icon: Eye },
   { path: "/projects", label: "Projects & Phases", icon: Folder },
   { path: "/tasks", label: "Tasks", icon: CheckSquare },
@@ -80,27 +92,50 @@ export function WorkspaceShell({
   const [menuOpen, setMenuOpen] = useState(false);
   const [railCollapsed, setRailCollapsed] = useState(() => globalThis.localStorage?.getItem("renovote:rail-collapsed") === "true");
   const { logout, features } = useAuth();
-  const toolsItems = features.emailTemplates ? tools : tools.filter((item) => item.path !== EMAILS_PATH);
-  const desktopNavItems = features.emailTemplates ? desktopNav : desktopNav.filter((item) => item.path !== EMAILS_PATH);
+  // Billing links out to openstarterkit.dev to manage the plan, so it's
+  // commercial-only and always last — appended here rather than kept in the
+  // static arrays, since its URL is only known once `features` loads.
+  const billingItem: NavItem | null = features.billing
+    ? { path: features.billingUrl, label: "Billing", icon: CreditCard, external: true }
+    : null;
+  const withEmailsAndBilling = (items: NavItem[]) => {
+    const filtered = features.emailTemplates ? items : items.filter((item) => item.path !== EMAILS_PATH);
+    return billingItem ? [...filtered, billingItem] : filtered;
+  };
+  const toolsItems = withEmailsAndBilling(tools);
+  const desktopNavItems = withEmailsAndBilling(desktopNav);
   useEffect(() => {
     setMenuOpen(false);
   }, [location]);
   const active = (target: string) =>
     path === target || (target === "/dashboard" && path === "/");
-  const links = (items: typeof primary) =>
-    items.map((item) => (
-      <Link
-        key={item.path}
-        href={item.path}
-        className={cn("workspace-link", active(item.path) && "is-active")}
-        aria-current={active(item.path) ? "page" : undefined}
-        aria-label={item.label}
-        onClick={() => setMenuOpen(false)}
-      >
-        <item.icon aria-hidden="true" />
-        <span>{item.label}</span>
-      </Link>
-    ));
+  const links = (items: NavItem[]) =>
+    items.map((item) =>
+      item.external ? (
+        <a
+          key={item.path}
+          href={item.path}
+          className="workspace-link"
+          aria-label={item.label}
+          onClick={() => setMenuOpen(false)}
+        >
+          <item.icon aria-hidden="true" />
+          <span>{item.label}</span>
+        </a>
+      ) : (
+        <Link
+          key={item.path}
+          href={item.path}
+          className={cn("workspace-link", active(item.path) && "is-active")}
+          aria-current={active(item.path) ? "page" : undefined}
+          aria-label={item.label}
+          onClick={() => setMenuOpen(false)}
+        >
+          <item.icon aria-hidden="true" />
+          <span>{item.label}</span>
+        </Link>
+      ),
+    );
   return (
     <div className={cn("workspace-shell", railCollapsed && "workspace-rail-collapsed")}>
       <a className="skip-link" href="#workspace-content">
