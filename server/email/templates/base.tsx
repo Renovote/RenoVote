@@ -22,11 +22,13 @@ export interface RenderedEmailTemplate {
 export const BRAND = {
   primary: "#2f5148",
   primaryDark: "#24403a",
-  background: "#f5f2eb",
+  primarySoft: "#eaf0ed",
+  background: "#f0ede4",
   card: "#ffffff",
   border: "#e7e2d6",
-  text: "#1f2a24",
+  text: "#1a231f",
   muted: "#6b7668",
+  mutedSoft: "#9aa39c",
 };
 
 /** Splits admin-authored body copy on blank lines into separate paragraphs. */
@@ -60,11 +62,14 @@ export async function renderEmailTemplate(options: {
   return { subject: options.subject, previewText: options.previewText, html, text };
 }
 
+const FONT_STACK =
+  "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif";
+
 /**
- * Shared chrome around every transactional email: brand header, a rounded
- * card, a decorative emoji badge (no hosted image asset to depend on), and a
- * footer. Table-based layout (via react-email's Section/Row) because Outlook
- * desktop ignores flexbox/grid.
+ * Shared chrome around every transactional email: a restrained wordmark
+ * lockup, a left-aligned card with a soft border/shadow, and a quiet footer.
+ * Table-based layout (via react-email's Section) because Outlook desktop
+ * ignores flexbox/grid.
  */
 export function EmailLayout(props: {
   previewText: string;
@@ -81,63 +86,88 @@ export function EmailLayout(props: {
     <Html lang="en">
       <Head />
       <Preview>{previewText}</Preview>
-      <Body style={{ margin: 0, padding: 0, backgroundColor: BRAND.background, fontFamily: "'Segoe UI', Helvetica, Arial, sans-serif" }}>
-        <Container style={{ maxWidth: 560, margin: "32px auto", backgroundColor: BRAND.card, border: `1px solid ${BRAND.border}`, borderRadius: 16, overflow: "hidden" }}>
-          <Section style={{ backgroundColor: BRAND.primary, padding: "20px 32px" }}>
-            <table role="presentation" cellPadding={0} cellSpacing={0}>
+      <Body style={{ margin: 0, padding: 0, backgroundColor: BRAND.background, fontFamily: FONT_STACK, WebkitFontSmoothing: "antialiased" }}>
+        <Container style={{ maxWidth: 560, margin: "40px auto", padding: "0 20px" }}>
+          <table role="presentation" cellPadding={0} cellSpacing={0} style={{ marginBottom: 24 }}>
+            <tr>
+              <td style={{ width: 28, height: 28, backgroundColor: BRAND.primary, borderRadius: 7, textAlign: "center", verticalAlign: "middle", fontSize: 14, lineHeight: "28px" }}>
+                🏠
+              </td>
+              <td style={{ paddingLeft: 9, color: BRAND.text, fontSize: 15, fontWeight: 600, letterSpacing: "-0.01em" }}>
+                RenoVote
+              </td>
+            </tr>
+          </table>
+
+          <Section
+            style={{
+              backgroundColor: BRAND.card,
+              border: `1px solid ${BRAND.border}`,
+              borderRadius: 16,
+              boxShadow: "0 1px 2px rgba(26, 35, 31, 0.04), 0 8px 24px rgba(26, 35, 31, 0.05)",
+              padding: "44px 40px",
+            }}
+          >
+            <table role="presentation" cellPadding={0} cellSpacing={0} style={{ marginBottom: 20 }}>
               <tr>
-                <td style={{ width: 32, height: 32, backgroundColor: BRAND.primaryDark, borderRadius: 8, textAlign: "center", verticalAlign: "middle", fontSize: 16 }}>
-                  🏠
-                </td>
-                <td style={{ paddingLeft: 10, color: "#ffffff", fontSize: 16, fontWeight: 700, letterSpacing: "-0.01em" }}>
-                  RenoVote
+                <td
+                  style={{
+                    backgroundColor: BRAND.primarySoft,
+                    color: BRAND.primary,
+                    borderRadius: 7,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    letterSpacing: "0.06em",
+                    textTransform: "uppercase",
+                    padding: "5px 10px",
+                  }}
+                >
+                  {icon} {eyebrow}
                 </td>
               </tr>
             </table>
-          </Section>
-          <Section style={{ padding: "40px 32px 8px", textAlign: "center" }}>
-            <div style={{ fontSize: 40, lineHeight: 1 }}>{icon}</div>
-          </Section>
-          <Section style={{ padding: "8px 40px 0", textAlign: "center" }}>
-            <Text style={{ margin: "0 0 6px", color: BRAND.muted, fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>
-              {eyebrow}
-            </Text>
-            <Heading style={{ margin: "0 0 20px", color: BRAND.text, fontSize: 24, lineHeight: "1.3", fontWeight: 700 }}>
+
+            <Heading style={{ margin: "0 0 18px", color: BRAND.text, fontSize: 26, lineHeight: "1.25", fontWeight: 700, letterSpacing: "-0.015em" }}>
               {heading}
             </Heading>
-          </Section>
-          <Section style={{ padding: "0 40px", color: BRAND.text, fontSize: 15, lineHeight: "1.6" }}>
-            {children}
-          </Section>
-          {cta ? (
-            <>
-              <Section style={{ padding: "28px 40px 8px", textAlign: "center" }}>
+
+            <div style={{ color: BRAND.text, fontSize: 15, lineHeight: "1.65" }}>{children}</div>
+
+            {cta ? (
+              <div style={{ marginTop: 32 }}>
                 <Button
                   href={cta.url}
-                  style={{ backgroundColor: BRAND.primary, color: "#ffffff", fontSize: 15, fontWeight: 600, textDecoration: "none", padding: "14px 32px", borderRadius: 8 }}
+                  style={{
+                    backgroundColor: BRAND.primary,
+                    color: "#ffffff",
+                    fontSize: 15,
+                    fontWeight: 600,
+                    textDecoration: "none",
+                    padding: "13px 28px",
+                    borderRadius: 9,
+                    display: "inline-block",
+                  }}
                 >
                   {cta.label}
                 </Button>
-              </Section>
-              <Section style={{ padding: "8px 40px 0", textAlign: "center" }}>
-                <Text style={{ margin: 0, color: BRAND.muted, fontSize: 12, lineHeight: "1.6", wordBreak: "break-all" }}>
-                  Or paste this link into your browser:
-                  <br />
-                  {cta.url}
+                <Text style={{ margin: "16px 0 0", color: BRAND.mutedSoft, fontSize: 12.5, lineHeight: "1.6", wordBreak: "break-all" }}>
+                  Or paste this link into your browser: <br />
+                  <span style={{ color: BRAND.muted }}>{cta.url}</span>
                 </Text>
-              </Section>
-            </>
-          ) : null}
-          {footnoteText ? (
-            <Section style={{ padding: "24px 40px 0", textAlign: "center" }}>
-              <Text style={{ margin: 0, color: BRAND.muted, fontSize: 12, lineHeight: "1.6" }}>{footnoteText}</Text>
-            </Section>
-          ) : null}
-          <Section style={{ padding: "32px 40px 32px", textAlign: "center", borderTop: `1px solid ${BRAND.border}`, marginTop: 24 }}>
-            <Text style={{ margin: "24px 0 0", color: BRAND.muted, fontSize: 12 }}>
-              Sent by RenoVote &middot; Cast your vote, shape the renovation
-            </Text>
+              </div>
+            ) : null}
+
+            {footnoteText ? (
+              <>
+                <div style={{ borderTop: `1px solid ${BRAND.border}`, margin: "28px 0 0" }} />
+                <Text style={{ margin: "16px 0 0", color: BRAND.mutedSoft, fontSize: 13, lineHeight: "1.6" }}>{footnoteText}</Text>
+              </>
+            ) : null}
           </Section>
+
+          <Text style={{ margin: "24px 4px 0", color: BRAND.mutedSoft, fontSize: 12.5, textAlign: "center" }}>
+            Sent by RenoVote &middot; Cast your vote, shape the renovation
+          </Text>
         </Container>
       </Body>
     </Html>
@@ -145,5 +175,5 @@ export function EmailLayout(props: {
 }
 
 export function EmailBodyText({ children }: { children: ReactNode }) {
-  return <Text style={{ margin: "0 0 16px" }}>{children}</Text>;
+  return <Text style={{ margin: "0 0 14px", color: BRAND.text, fontSize: 15, lineHeight: "1.65" }}>{children}</Text>;
 }
