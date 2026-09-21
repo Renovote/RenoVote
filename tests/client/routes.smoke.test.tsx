@@ -67,11 +67,16 @@ describe("App route smoke tests", () => {
     expect(within(card).getByLabelText("Featured image URL")).toBeInTheDocument();
   });
 
-  test("renders phases grid", async () => {
+  test("redirects the retired phases route to projects", async () => {
     await renderAuthenticatedRoute("/phases");
+    await waitFor(() => expect(window.location.pathname).toBe("/projects"));
+  });
 
-    expect(await screen.findByTestId("text-page-title")).toHaveTextContent("Phases");
-    expect(await screen.findByText("Planning & Design")).toBeInTheDocument();
+  test("manages phases directly on the project card", async () => {
+    await renderAuthenticatedRoute("/projects");
+    const card = await screen.findByTestId("card-project-proj-heritage-kitchen");
+    expect(await within(card).findByText("Planning & Design")).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: /add phase/i })).toBeInTheDocument();
   });
 
   test("renders tasks board", async () => {

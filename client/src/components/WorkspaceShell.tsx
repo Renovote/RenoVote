@@ -6,7 +6,6 @@ import {
   Eye,
   Menu,
   LayoutDashboard,
-  Layers,
   CheckSquare,
   Users,
   Map,
@@ -38,8 +37,7 @@ const primary = [
   { path: "/public-preview", label: "Showcase", icon: Eye },
 ];
 const tools = [
-  { path: "/projects", label: "Projects", icon: Folder },
-  { path: "/phases", label: "Phases", icon: Layers },
+  { path: "/projects", label: "Projects & Phases", icon: Folder },
   { path: "/tasks", label: "Tasks", icon: CheckSquare },
   { path: "/floorplan", label: "Floorplan", icon: Map },
   { path: "/budget", label: "Budget", icon: DollarSign },

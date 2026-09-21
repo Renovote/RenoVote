@@ -1,16 +1,12 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
-import { CostBreakdown } from "./CostBreakdown";
-import { ProgressBar } from "./ProgressBar";
+import { StatusBadge, type Status } from "./StatusBadge";
 import { InlineProjectField } from "./InlineProjectField";
-import { InlineStatus } from "./InlineStatus";
 import { ItemVisibilitySettings } from "./ItemVisibilitySettings";
-import { DollarSign, Trash2, Settings } from "lucide-react";
+import { Calendar, DollarSign, Trash2 } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import type { Phase, PhaseVisibilityOverride, Idea, CostItem } from "@contracts/models";
+import type { Phase, PhaseVisibilityOverride, Idea, Task } from "@contracts/models";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,27 +17,31 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { useState } from "react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { formatCurrency } from "@/lib/currency";
-import { ensureArray, normalizeCostItems, toNumberOrZero } from "@/lib/utils";
+import { ensureArray, toNumberOrZero } from "@/lib/utils";
 
 interface PhaseCardProps {
   phase: Phase;
 }
 
+/** A phase's status and completion aren't set by hand; they follow its tasks. */
+function deriveFromTasks(tasks: Task[]): { status: Status; progress: number } {
+  if (tasks.length === 0) return { status: "pending", progress: 0 };
+  const progress = Math.round(tasks.reduce((sum, task) => sum + toNumberOrZero(task.progress), 0) / tasks.length);
+  const status: Status = tasks.every(task => task.status === "completed")
+    ? "completed"
+    : tasks.some(task => task.status === "in_progress" || task.status === "completed")
+      ? "in-progress"
+      : "pending";
+  return { status, progress };
+}
+
 export function PhaseCard({ phase }: PhaseCardProps) {
-  const { id, projectId, name: title, status, progress, description, startDate, endDate, isPublic } = phase;
+  const { id, projectId, name: title, description, startDate, endDate, isPublic } = phase;
   const estimatedCost = toNumberOrZero(phase.estimatedCost);
   const { user } = useAuth();
   const currency = user?.preferredCurrency || "USD";
@@ -49,32 +49,21 @@ export function PhaseCard({ phase }: PhaseCardProps) {
   const { data: phaseIdeas } = useQuery<Idea[]>({
     queryKey: [`/api/phases/${id}/ideas`],
   });
+  const { data: phaseTasks } = useQuery<Task[]>({
+    queryKey: ["/api/phases", id, "tasks"],
+  });
 
   const ideaList = ensureArray(phaseIdeas);
-  const ideaActualCost = ideaList.reduce((sum, idea) => sum + toNumberOrZero(idea.actualCost), 0);
+  const taskList = ensureArray(phaseTasks);
+  const { status, progress } = deriveFromTasks(taskList);
+
   const [showDeleteAlert, setShowDeleteAlert] = useState(false);
   const [showBulkPublicAlert, setShowBulkPublicAlert] = useState(false);
-  const [showBudgetDialog, setShowBudgetDialog] = useState(false);
-  const [visibilityOpen, setVisibilityOpen] = useState(false);
   const { toast } = useToast();
 
   const { data: visibilityOverride } = useQuery<PhaseVisibilityOverride | null>({
     queryKey: ["/api/phases", id, "visibility-override"],
   });
-
-  const { data: costItems, isLoading: loadingCostItems } = useQuery<CostItem[]>({
-    queryKey: ["/api/phases", id, "cost-items"],
-    enabled: showBudgetDialog,
-  });
-
-  const costBreakdownItems = normalizeCostItems(costItems ?? []);
-
-  const detailedEstimatedTotal = costBreakdownItems.reduce((sum, item) => sum + item.estimated, 0);
-  const detailedActualTotal = costBreakdownItems.reduce((sum, item) => sum + item.actual, 0);
-
-  const displayEstimated = costBreakdownItems.length > 0 ? detailedEstimatedTotal : estimatedCost;
-  const displayActual = costBreakdownItems.length > 0 ? detailedActualTotal : ideaActualCost;
-  const isOverBudget = displayActual > displayEstimated;
 
   const deletePhaseMutation = useMutation({
     mutationFn: async () => apiRequest("DELETE", `/api/phases/${id}`),
@@ -126,101 +115,63 @@ export function PhaseCard({ phase }: PhaseCardProps) {
 
   return (
     <>
-      <Card className="phase-card relative overflow-hidden hover-elevate transition-all" data-testid={`card-phase-${id}`}>
-        <div className="absolute right-3 top-3 z-10">
-          <Button variant="outline" size="icon" aria-label={`Delete ${title}`} disabled={deletePhaseMutation.isPending} onClick={() => setShowDeleteAlert(true)} data-testid="button-delete-phase">
-            <Trash2 className="size-4" />
-          </Button>
-        </div>
-
-        <CardHeader className="phase-card-header pb-3">
-          <CardTitle className="pr-10 text-xl">
-            <InlineProjectField label="Phase name" value={title} required onSave={name => update.mutateAsync({ name: name.trim() })}>{title}</InlineProjectField>
-          </CardTitle>
-          <div className="text-sm text-muted-foreground"><InlineProjectField label="Phase description" value={description ?? ""} multiline onSave={description => update.mutateAsync({ description })}>{description || "Add a description"}</InlineProjectField></div>
-        </CardHeader>
-
-        <CardContent className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <InlineStatus label="Phase status" value={status} disabled={update.isPending} onChange={status => update.mutate({ status })} options={[{ value: "pending", label: "Pending" }, { value: "in_progress", label: "In Progress" }, { value: "completed", label: "Completed" }]} />
-            <Label htmlFor={`phase-public-${id}`}><Badge variant={isPublic ? "default" : "secondary"}>{isPublic ? "Public" : "Private"}</Badge></Label>
-            <Switch id={`phase-public-${id}`} checked={isPublic} disabled={update.isPending} onCheckedChange={handlePublicToggle} />
-          </div>
-
-          <div>
-            <div className="mb-2 flex justify-between text-sm">
-              <span className="text-muted-foreground">Progress</span>
-              <InlineProjectField label="Phase progress" inputType="number" value={String(progress ?? 0)} onSave={value => {
-                const amount = Number(value);
-                if (!Number.isInteger(amount) || amount < 0 || amount > 100) return Promise.reject(new Error("Enter a percentage between 0 and 100"));
-                return update.mutateAsync({ progress: amount });
-              }}><span className="font-semibold">{progress}%</span></InlineProjectField>
+      <Card className="phase-card-compact relative overflow-hidden hover-elevate transition-all" data-testid={`card-phase-${id}`}>
+        <div className="flex flex-col gap-1.5 p-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-[8rem] flex-1">
+              <h3 className="text-sm font-semibold leading-tight">
+                <InlineProjectField label="Phase name" value={title} required onSave={name => update.mutateAsync({ name: name.trim() })}>{title}</InlineProjectField>
+              </h3>
             </div>
-            <ProgressBar value={progress} />
-          </div>
-
-          <div className="grid gap-2 border-t pt-2 sm:grid-cols-2">
-            <InlineProjectField label="Phase start date" inputType="date" value={startDate ? new Date(startDate).toISOString().slice(0, 10) : ""} onSave={value => update.mutateAsync({ startDate: value || null })}>Start date · {startDate ? new Date(startDate).toLocaleDateString() : "Add"}</InlineProjectField>
-            <InlineProjectField label="Phase end date" inputType="date" value={endDate ? new Date(endDate).toISOString().slice(0, 10) : ""} onSave={value => update.mutateAsync({ endDate: value || null })}>End date · {endDate ? new Date(endDate).toLocaleDateString() : "Add"}</InlineProjectField>
-          </div>
-
-          <div className="flex flex-col gap-2 border-t pt-2 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2">
-              <DollarSign className="h-4 w-4 text-muted-foreground" />
-              <div className="text-sm">
-                <span className="text-muted-foreground">Budget: </span>
-                <span className="font-mono font-semibold" data-testid="text-estimated-cost">
-                  <InlineProjectField label="Phase estimated cost" inputType="number" value={estimatedCost.toString()} onSave={value => update.mutateAsync({ estimatedCost: value || "0" })}>{formatCurrency(estimatedCost, currency)}</InlineProjectField>
-                </span>
-              </div>
-            </div>
-            <div className="flex flex-col items-start gap-1 text-sm sm:items-end">
-              <span>
-                <span className="text-muted-foreground">Spent: </span>
-                <span className={`font-mono font-semibold ${isOverBudget ? "text-destructive" : "text-chart-3"}`} data-testid="text-actual-cost">
-                  {formatCurrency(displayActual, currency)}
-                </span>
-              </span>
-              <Button variant="ghost" size="sm" className="h-auto px-0 underline underline-offset-4" onClick={() => setShowBudgetDialog(true)} data-testid="button-phase-budget">
-                View breakdown
+            <div className="flex shrink-0 items-center gap-1.5">
+              <StatusBadge status={status} />
+              <Button variant="ghost" size="icon" className="size-7 text-muted-foreground hover:text-destructive" aria-label={`Delete ${title}`} disabled={deletePhaseMutation.isPending} onClick={() => setShowDeleteAlert(true)} data-testid="button-delete-phase">
+                <Trash2 className="size-3.5" />
               </Button>
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2 border-t pt-2">
-            <Button size="sm" variant="outline" onClick={() => setVisibilityOpen(!visibilityOpen)} data-testid="button-phase-visibility">
-              <Settings data-icon="inline-start" />
-              Sharing
-            </Button>
+          <div className="text-xs text-muted-foreground">
+            <InlineProjectField label="Phase description" value={description ?? ""} multiline onSave={description => update.mutateAsync({ description })} className="line-clamp-1">{description || "Add a description"}</InlineProjectField>
           </div>
 
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-1.5 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1 whitespace-nowrap">
+              <Calendar className="size-3 shrink-0" />
+              <InlineProjectField label="Phase start date" inputType="date" value={startDate ? new Date(startDate).toISOString().slice(0, 10) : ""} onSave={value => update.mutateAsync({ startDate: value || null })}>{startDate ? new Date(startDate).toLocaleDateString() : "Start"}</InlineProjectField>
+              <span>–</span>
+              <InlineProjectField label="Phase end date" inputType="date" value={endDate ? new Date(endDate).toISOString().slice(0, 10) : ""} onSave={value => update.mutateAsync({ endDate: value || null })}>{endDate ? new Date(endDate).toLocaleDateString() : "End"}</InlineProjectField>
+            </span>
+            <span className="flex items-center gap-1 whitespace-nowrap">
+              <DollarSign className="size-3 shrink-0" />
+              <span data-testid="text-estimated-cost"><InlineProjectField label="Phase estimated cost" inputType="number" value={estimatedCost.toString()} onSave={value => update.mutateAsync({ estimatedCost: value || "0" })}>{formatCurrency(estimatedCost, currency)}</InlineProjectField></span>
+              <span>budget</span>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted" title="Progress follows this phase's task statuses">
+              <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${Math.max(0, Math.min(100, progress))}%` }} />
+            </div>
+            <span className="shrink-0 text-xs font-medium text-muted-foreground">{progress}%</span>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 border-t pt-1.5">
+            <span className="text-xs font-medium text-muted-foreground">Sharing</span>
+            <Switch aria-label={isPublic ? "Make phase private" : "Make phase public"} checked={isPublic} disabled={update.isPending} onCheckedChange={handlePublicToggle} className="scale-90" />
+          </div>
           <ItemVisibilitySettings
             inline
-            open={visibilityOpen}
-            onClose={() => setVisibilityOpen(false)}
+            compact
+            open
+            onClose={() => {}}
             type="phase"
             item={phase}
             override={visibilityOverride ?? null}
             projectId={projectId}
           />
-        </CardContent>
+        </div>
       </Card>
-
-      <Dialog open={showBudgetDialog} onOpenChange={setShowBudgetDialog}>
-        <DialogContent className="sm:max-w-[520px]">
-          <DialogHeader>
-            <DialogTitle>Budget Breakdown</DialogTitle>
-            <DialogDescription>View detailed estimated and actual costs for {title}.</DialogDescription>
-          </DialogHeader>
-          {loadingCostItems ? (
-            <div className="py-6 text-sm text-muted-foreground">Loading cost items…</div>
-          ) : costBreakdownItems.length > 0 ? (
-            <CostBreakdown items={costBreakdownItems} title={title} showReceipts />
-          ) : (
-            <div className="py-6 text-sm text-muted-foreground">No detailed cost items recorded for this phase yet.</div>
-          )}
-        </DialogContent>
-      </Dialog>
 
       <AlertDialog open={showDeleteAlert} onOpenChange={setShowDeleteAlert}>
         <AlertDialogContent>

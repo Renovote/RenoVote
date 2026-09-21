@@ -11,7 +11,6 @@ import LandingPage from "@/pages/LandingPage";
 import LoginPage from "@/pages/LoginPage";
 import ProjectsPage from "@/pages/ProjectsPage";
 import PublicPreviewPage from "@/pages/PublicPreviewPage";
-import PhasesPage from "@/pages/PhasesPage";
 import TasksPage from "@/pages/TasksPage";
 import VendorsPage from "@/pages/VendorsPage";
 import ProfilePage from "@/pages/ProfilePage";
@@ -241,7 +240,7 @@ function Router() {
             <Route path="/public-preview" component={PublicPreviewPage} />
             <Route path="/floorplan" component={FloorplanPage} />
             <Route path="/projects" component={ProjectsPage} />
-            <Route path="/phases" component={PhasesPage} />
+            <Route path="/phases"><Redirect to="/projects" /></Route>
             <Route path="/tasks" component={TasksPage} />
             <Route path="/ideas" component={IdeasPage} />
             <Route path="/vendors" component={VendorsPage} />

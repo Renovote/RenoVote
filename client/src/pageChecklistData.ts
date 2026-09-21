@@ -272,44 +272,6 @@ export const PAGE_CHECKLISTS: Record<string, PageChecklistEntry> = {
       },
     ],
   },
-  PhasesPage: {
-    intent:
-      "List project phases in an interactive roadmap so teams can monitor progress, costs, and public visibility for each milestone while understanding downstream dependencies.",
-    title: "Phases page TODOs",
-    className: "px-6",
-    todos: [
-      {
-        id: "phases-status-alignment",
-        label:
-          "Normalize Phase.status values to the PhaseCard status enum, ensuring badges render consistently and animate between states with color transitions.",
-        completed: false,
-      },
-      {
-        id: "phases-ordering",
-        label:
-          "Enable drag-and-drop or manual ordering of phases with optimistic reordering animations so the roadmap reflects the intended sequence.",
-        completed: false,
-      },
-      {
-        id: "phases-error-state",
-        label:
-          "Add error handling for the phases query to inform the user when fetching phase data fails, including inline retry buttons.",
-        completed: false,
-      },
-      {
-        id: "phases-progress-bar",
-        label:
-          "Display an aggregate progress bar at the top that updates in real time as phases change status, with tooltips explaining percentage logic.",
-        completed: false,
-      },
-      {
-        id: "phases-detail-panel",
-        label:
-          "Open a phase detail side panel when a card is clicked, showing upcoming tasks, budget summary, and visibility toggles with tabs.",
-        completed: false,
-      },
-    ],
-  },
   ProfilePage: {
     intent:
       "Let each collaborator manage personal details, addresses, and communication preferences in a rich account hub that surfaces security insights and personalization options.",

@@ -3,6 +3,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { useAddress } from "@/contexts/AddressContext";
 import { ProjectCard } from "@/components/ProjectCard";
+import { ProjectPhasesEditor, ProjectPhasesOverflow } from "@/components/ProjectPhasesEditor";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Trash2, Eye, EyeOff, Star } from "lucide-react";
@@ -28,11 +29,10 @@ import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 import { Field, FieldGroup, FieldLabel, FieldDescription } from "@/components/ui/field";
 
 function ProjectCounts({ projectId }: { projectId: string }) {
-  const phases = useQuery<unknown[]>({ queryKey: ["/api/projects", projectId, "phases"] });
   const tasks = useQuery<unknown[]>({ queryKey: ["/api/projects", projectId, "tasks"] });
   const ideas = useQuery<unknown[]>({ queryKey: ["/api/projects", projectId, "ideas"] });
   return <dl className="public-address-highlights" aria-label="Project counts">
-    {[{ label: "Phases", query: phases }, { label: "Tasks", query: tasks }, { label: "Ideas", query: ideas }].map(({ label, query }) => (
+    {[{ label: "Tasks", query: tasks }, { label: "Ideas", query: ideas }].map(({ label, query }) => (
       <div key={label}><dt>{label}</dt><dd>{query.data?.length ?? "—"}</dd></div>
     ))}
   </dl>;
@@ -313,7 +313,8 @@ export default function ProjectsPage() {
                   <Switch id={`project-public-${project.id}`} checked={project.isPublic} disabled={updateMutation.isPending} onCheckedChange={isPublic => updateMutation.mutate({ id: project.id, isPublic })} />
                 </div>
               </>}
-            ><ProjectCounts projectId={project.id} /></ProjectCard>
+              fullWidthContent={<ProjectPhasesOverflow projectId={project.id} />}
+            ><ProjectCounts projectId={project.id} /><ProjectPhasesEditor projectId={project.id} /></ProjectCard>
           ))}
         </div>
       ) : (

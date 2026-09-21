@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "wouter";
-import { ArrowRight, House } from "lucide-react";
+import { ArrowRight, ArrowUpRight, House } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { resolveAssetUrl } from "@/lib/assetUrls";
@@ -16,13 +16,15 @@ interface ProjectCardProps {
   testId?: string;
   onExplore?: () => void;
   children?: ReactNode;
+  /** Rendered full-width beneath the image and story columns, breaking out of the 2-col layout. */
+  fullWidthContent?: ReactNode;
   showAdminControls?: boolean;
   adminControls?: ReactNode;
   cornerActions?: ReactNode;
   onUpdate?: (changes: { name?: string; description?: string; featuredImageUrl?: string | null; startingImageUrl?: string | null }) => Promise<unknown>;
 }
 
-export function ProjectCard({ project, href, contextLabel, testId, onExplore, children, showAdminControls = false, adminControls, cornerActions, onUpdate }: ProjectCardProps) {
+export function ProjectCard({ project, href, contextLabel, testId, onExplore, children, fullWidthContent, showAdminControls = false, adminControls, cornerActions, onUpdate }: ProjectCardProps) {
   const [failedImage, setFailedImage] = useState<string | null>(null);
   const editable = showAdminControls && onUpdate;
   const visual = project.imageUrl && project.imageUrl !== failedImage
@@ -30,7 +32,7 @@ export function ProjectCard({ project, href, contextLabel, testId, onExplore, ch
     : <div className="public-address-placeholder"><House aria-hidden="true" /><span>A renovation story</span></div>;
   return (
     <div className="project-card-slot">
-      <Card className="public-address-card project-card relative" data-testid={testId ?? `card-project-${project.id}`}>
+      <Card className={`public-address-card project-card relative ${editable ? "project-card-editing" : ""}`} data-testid={testId ?? `card-project-${project.id}`}>
         {showAdminControls && cornerActions && <div className="absolute right-3 top-3 z-10">{cornerActions}</div>}
         {editable ? <div className="public-address-visual project-editable-visual">
           {visual}
@@ -38,21 +40,31 @@ export function ProjectCard({ project, href, contextLabel, testId, onExplore, ch
         </div> : <Link href={href} onClick={onExplore} className="public-address-visual" aria-label={`Explore ${project.name}`}>{visual}</Link>}
         <div className="public-address-story">
           <CardHeader>
-            {contextLabel && <p className="eyebrow">{contextLabel}</p>}
-            <CardTitle><h2 className="public-address-title">{editable
-              ? <InlineProjectField label="Project name" value={project.name} required onSave={name => onUpdate!({ name: name.trim() })}>{project.name}</InlineProjectField>
-              : <Link href={href} onClick={onExplore}>{project.name}</Link>}</h2></CardTitle>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                {contextLabel && <p className="eyebrow">{contextLabel}</p>}
+                <CardTitle><h2 className="public-address-title">{editable
+                  ? <InlineProjectField label="Project name" value={project.name} required onSave={name => onUpdate!({ name: name.trim() })}>{project.name}</InlineProjectField>
+                  : <Link href={href} onClick={onExplore}>{project.name}</Link>}</h2></CardTitle>
+              </div>
+              {editable && (
+                <Button asChild variant="ghost" size="icon" aria-label={`Explore ${project.name}`} className="shrink-0" data-testid={`button-explore-${project.id}`}>
+                  <Link href={href} onClick={onExplore}><ArrowUpRight /></Link>
+                </Button>
+              )}
+            </div>
             {editable ? <CardDescription><InlineProjectField label="Description" value={project.description ?? ""} multiline onSave={description => onUpdate!({ description })}>{project.description || "Add a description"}</InlineProjectField></CardDescription> : project.description && <CardDescription>{project.description}</CardDescription>}
+            {showAdminControls && adminControls && <div className="flex flex-wrap items-center gap-2 pt-1" aria-label="Project settings">{adminControls}</div>}
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-col gap-4">
             {!!project.highlights?.length && <dl className="public-address-highlights">
               {project.highlights.map(highlight => <div key={highlight.key}><dt>{highlight.label}</dt><dd>{highlight.value}</dd></div>)}
             </dl>}
             {children}
-            {showAdminControls && adminControls && <div className="mt-4 flex flex-col gap-3" aria-label="Project settings">{adminControls}</div>}
           </CardContent>
-          <CardFooter><Button asChild><Link href={href} onClick={onExplore}>Explore project <ArrowRight data-icon="inline-end" /></Link></Button></CardFooter>
+          {!editable && <CardFooter><Button asChild><Link href={href} onClick={onExplore}>Explore project <ArrowRight data-icon="inline-end" /></Link></Button></CardFooter>}
         </div>
+        {fullWidthContent && <div className="project-card-full-width empty:hidden">{fullWidthContent}</div>}
       </Card>
     </div>
   );

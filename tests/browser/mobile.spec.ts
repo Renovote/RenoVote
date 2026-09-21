@@ -12,7 +12,7 @@ test("project cards flex between compact pairs and the full public layout", asyn
   expect(first!.width / list!.width).toBeLessThan(0.55);
   expect(Math.abs(first!.y - second!.y)).toBeLessThan(2);
   await expect(cards.first().getByRole("button", { name: "Change project name" })).toBeVisible();
-  const toggle = await cards.first().getByRole("switch").boundingBox();
+  const toggle = await cards.first().locator('[id^="project-public-"]').boundingBox();
   expect(toggle!.width).toBe(44);
   expect(toggle!.height).toBe(24);
   await expect(cards.first().getByRole("button", { name: "Change featured image url" })).toHaveCount(1);

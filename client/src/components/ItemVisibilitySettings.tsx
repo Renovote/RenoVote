@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
 import {
   Sheet,
@@ -30,6 +30,8 @@ interface ItemVisibilitySettingsProps {
   override: PhaseVisibilityOverride | TaskVisibilityOverride | IdeaVisibilityOverride | null;
   projectId?: string;
   inline?: boolean;
+  /** Always-visible inline placement with no heading, disclaimer copy, or close button. */
+  compact?: boolean;
 }
 
 export function ItemVisibilitySettings({
@@ -40,6 +42,7 @@ export function ItemVisibilitySettings({
   override,
   projectId,
   inline = false,
+  compact = false,
 }: ItemVisibilitySettingsProps) {
   const { toast } = useToast();
   const [isPublic, setIsPublic] = useState(item.isPublic);
@@ -164,6 +167,43 @@ export function ItemVisibilitySettings({
 
   const title = type === "idea" ? (item as Idea).title : (item as Phase | Task).name;
 
+  const overrideFields = [
+    { key: "showPrice" as const, label: "Price", testId: "price" },
+    ...(type !== "idea" ? [{ key: "showProgress" as const, label: "Progress", testId: "progress" }] : []),
+    { key: "showDates" as const, label: "Dates", testId: "dates" },
+  ];
+
+  // Turning the item private makes per-field overrides moot, so untoggle them
+  // together rather than leaving stale Show/Hide state behind.
+  const wasPublicRef = useRef(item.isPublic);
+  useEffect(() => {
+    if (wasPublicRef.current && !item.isPublic) {
+      const cleared = { showPrice: false, showProgress: type !== "idea" ? false : null, showDates: false };
+      setOverrideSettings(cleared);
+      updateOverride.mutate(cleared);
+    }
+    wasPublicRef.current = item.isPublic;
+  }, [item.isPublic]);
+
+  if (compact) {
+    if (!item.isPublic) return null;
+    return (
+      <section aria-label="Sharing overrides" className="ml-3 flex flex-col gap-1.5 border-l pl-3">
+        {overrideFields.map(field => (
+          <label key={field.key} className="flex items-center justify-between gap-2">
+            <span className="text-xs text-muted-foreground">Show {field.label.toLowerCase()}</span>
+            <Switch
+              checked={overrideSettings[field.key] !== false}
+              onCheckedChange={checked => handleOverrideToggle(field.key, checked)}
+              className="scale-90"
+              data-testid={`toggle-${field.testId}`}
+            />
+          </label>
+        ))}
+      </section>
+    );
+  }
+
   const content = <>
         {inline ? <h3 className="font-semibold">Sharing settings</h3> : <SheetHeader>
           <SheetTitle>Edit Visibility</SheetTitle>
@@ -197,61 +237,25 @@ export function ItemVisibilitySettings({
             </div>
 
             <div className="space-y-3">
-              <div>
-                <Label className="text-sm">Price</Label>
-                <div className="flex gap-1 mt-2">
-                  {getOverrideOptions(overrideSettings.showPrice).map((opt) => (
-                    <Button
-                      key={opt.label}
-                      variant={overrideSettings.showPrice === opt.value ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => handleOverrideToggle("showPrice", opt.value)}
-                      className="flex-1"
-                      data-testid={`button-price-${opt.label.toLowerCase().replace(" ", "-")}`}
-                    >
-                      {opt.label}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-
-              {type !== "idea" && (
-                <div>
-                  <Label className="text-sm">Progress</Label>
+              {overrideFields.map(field => (
+                <div key={field.key}>
+                  <Label className="text-sm">{field.label}</Label>
                   <div className="flex gap-1 mt-2">
-                    {getOverrideOptions(overrideSettings.showProgress).map((opt) => (
+                    {getOverrideOptions(overrideSettings[field.key]).map((opt) => (
                       <Button
                         key={opt.label}
-                        variant={overrideSettings.showProgress === opt.value ? "default" : "outline"}
+                        variant={overrideSettings[field.key] === opt.value ? "default" : "outline"}
                         size="sm"
-                        onClick={() => handleOverrideToggle("showProgress", opt.value)}
+                        onClick={() => handleOverrideToggle(field.key, opt.value)}
                         className="flex-1"
-                        data-testid={`button-progress-${opt.label.toLowerCase().replace(" ", "-")}`}
+                        data-testid={`button-${field.testId}-${opt.label.toLowerCase().replace(" ", "-")}`}
                       >
                         {opt.label}
                       </Button>
                     ))}
                   </div>
                 </div>
-              )}
-
-              <div>
-                <Label className="text-sm">Dates</Label>
-                <div className="flex gap-1 mt-2">
-                  {getOverrideOptions(overrideSettings.showDates).map((opt) => (
-                    <Button
-                      key={opt.label}
-                      variant={overrideSettings.showDates === opt.value ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => handleOverrideToggle("showDates", opt.value)}
-                      className="flex-1"
-                      data-testid={`button-dates-${opt.label.toLowerCase().replace(" ", "-")}`}
-                    >
-                      {opt.label}
-                    </Button>
-                  ))}
-                </div>
-              </div>
+              ))}
             </div>
           </div>
 
