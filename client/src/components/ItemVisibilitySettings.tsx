@@ -59,10 +59,13 @@ export function ItemVisibilitySettings({
   useEffect(() => {
     setIsPublic(item.isPublic);
     if (override) {
+      // SQLite has no native boolean type, so a legacy row can surface as 0/1
+      // here instead of false/true; normalize before it round-trips back out.
+      const toBoolOrNull = (value: unknown): boolean | null => value == null ? null : Boolean(value);
       setOverrideSettings({
-        showPrice: (override as PhaseVisibilityOverride).showPrice ?? null,
-        showProgress: type !== "idea" ? (override as PhaseVisibilityOverride | TaskVisibilityOverride).showProgress ?? null : null,
-        showDates: (override as PhaseVisibilityOverride | TaskVisibilityOverride | IdeaVisibilityOverride).showDates ?? null,
+        showPrice: toBoolOrNull((override as PhaseVisibilityOverride).showPrice),
+        showProgress: type !== "idea" ? toBoolOrNull((override as PhaseVisibilityOverride | TaskVisibilityOverride).showProgress) : null,
+        showDates: toBoolOrNull((override as PhaseVisibilityOverride | TaskVisibilityOverride | IdeaVisibilityOverride).showDates),
       });
     } else {
       setOverrideSettings({
