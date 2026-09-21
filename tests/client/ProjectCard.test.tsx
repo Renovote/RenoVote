@@ -26,7 +26,7 @@ test("saves only the field being edited and keeps a failed draft available to re
   render(<ProjectCard project={{ id: "p", name: "Kitchen", description: "Oak cabinets" }} href="/public-preview" showAdminControls onUpdate={update} />);
   fireEvent.click(screen.getByRole("button", { name: "Change project name" }));
   fireEvent.change(screen.getByLabelText("Project name"), { target: { value: "New kitchen" } });
-  fireEvent.click(screen.getByRole("button", { name: "Save", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Could not save");
   expect(screen.getByLabelText("Project name")).toHaveValue("New kitchen");
   expect(update).toHaveBeenCalledWith({ name: "New kitchen" });

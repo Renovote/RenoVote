@@ -204,7 +204,7 @@ function Router() {
     }
     return (
       <Switch>
-        <Route path="/login" component={LoginPage} />
+        <Route path="/login">{() => <LoginPage />}</Route>
         <Route path="/accept-invitation" component={AcceptInvitationPage} />
         <Route path="/" component={HomePage} />
         <Route path="/showcase/:projectId">

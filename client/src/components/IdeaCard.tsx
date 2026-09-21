@@ -270,6 +270,8 @@ export function IdeaCard({
                       verified,
                       estimatedCost: null,
                       actualCost: actualCost?.toString() || null,
+                      plannedDate: null,
+                      reportedAt: null,
                       isPublic,
                       createdById: "",
                       createdAt: new Date(),

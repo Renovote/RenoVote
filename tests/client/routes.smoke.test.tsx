@@ -61,7 +61,7 @@ describe("App route smoke tests", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Change project name" }));
     expect(within(card).getByLabelText("Project name")).toHaveValue("Historic Loft Kitchen");
     fireEvent.change(within(card).getByLabelText("Project name"), { target: { value: "Unsaved change" } });
-    fireEvent.click(within(card).getByRole("button", { name: "Cancel", exact: true }));
+    fireEvent.click(within(card).getByRole("button", { name: "Cancel" }));
     expect(within(card).getByRole("button", { name: "Change project name" })).toHaveTextContent("Historic Loft Kitchen");
     fireEvent.click(within(card).getByRole("button", { name: "Change featured image url" }));
     expect(within(card).getByLabelText("Featured image URL")).toBeInTheDocument();
@@ -111,7 +111,7 @@ describe("App route smoke tests", () => {
     expect(within(dialog).getAllByRole("button", { name: "Remove from task" })).toHaveLength(cards.length);
     fireEvent.click(within(approvedCard).getByRole("button", { name: "Change idea title" }));
     expect(within(approvedCard).getByLabelText("Idea title")).toHaveValue("Oak Cabinetry with Brass Rails");
-    fireEvent.click(within(approvedCard).getByRole("button", { name: "Cancel", exact: true }));
+    fireEvent.click(within(approvedCard).getByRole("button", { name: "Cancel" }));
     expect(within(approvedCard).getByTestId("select-edit-idea-status")).toHaveTextContent("Approved");
     expect(within(approvedCard).getByRole("region", { name: "Idea items" })).toBeInTheDocument();
     expect(within(approvedCard).getByRole("button", { name: "Add item" })).toBeInTheDocument();

@@ -43,6 +43,11 @@ function toSqliteBool(value: boolean | null): number | null {
   return value ? 1 : 0;
 }
 
+/** Row values read back from sqlite (ids, TEXT timestamps) are always strings. */
+function asText(value: unknown): string {
+  return String(value);
+}
+
 function parseJsonObject(raw: unknown): Record<string, unknown> {
   if (typeof raw !== "string") {
     return {};
@@ -158,14 +163,14 @@ async function migrateSqliteProjectVisibilitySettings(): Promise<void> {
           (id, project_id, default_new_items_public, show_prices_public, show_progress_public, show_dates_public, created_at, updated_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         args: [
-          row["id"],
-          row["project_id"],
+          asText(row["id"]),
+          asText(row["project_id"]),
           toSqliteBool(coerceBoolean(settings["defaultNewItemsPublic"], false)),
           toSqliteBool(coerceBoolean(settings["showPricesPublic"] ?? settings["showPrices"], true)),
           toSqliteBool(coerceBoolean(settings["showProgressPublic"] ?? settings["showProgress"], true)),
           toSqliteBool(coerceBoolean(settings["showDatesPublic"] ?? settings["showDates"], true)),
-          createdAt,
-          updatedAt,
+          asText(createdAt),
+          asText(updatedAt),
         ],
       });
     }
@@ -210,13 +215,13 @@ async function migrateSqliteVisibilityOverrides(): Promise<void> {
             (id, phase_id, show_price, show_progress, show_dates, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?)`,
           args: [
-            row["id"],
-            row["phase_id"],
+            asText(row["id"]),
+            asText(row["phase_id"]),
             toSqliteBool(coerceNullableBoolean(overrides["showPrice"] ?? overrides["show_price"])),
             toSqliteBool(coerceNullableBoolean(overrides["showProgress"] ?? overrides["show_progress"])),
             toSqliteBool(coerceNullableBoolean(overrides["showDates"] ?? overrides["show_dates"])),
-            createdAt,
-            updatedAt,
+            asText(createdAt),
+            asText(updatedAt),
           ],
         });
       }
@@ -255,13 +260,13 @@ async function migrateSqliteVisibilityOverrides(): Promise<void> {
             (id, task_id, show_price, show_progress, show_dates, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?)`,
           args: [
-            row["id"],
-            row["task_id"],
+            asText(row["id"]),
+            asText(row["task_id"]),
             toSqliteBool(coerceNullableBoolean(overrides["showPrice"] ?? overrides["show_price"])),
             toSqliteBool(coerceNullableBoolean(overrides["showProgress"] ?? overrides["show_progress"])),
             toSqliteBool(coerceNullableBoolean(overrides["showDates"] ?? overrides["show_dates"])),
-            createdAt,
-            updatedAt,
+            asText(createdAt),
+            asText(updatedAt),
           ],
         });
       }
@@ -298,11 +303,11 @@ async function migrateSqliteVisibilityOverrides(): Promise<void> {
             (id, idea_id, show_price, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?)`,
           args: [
-            row["id"],
-            row["idea_id"],
+            asText(row["id"]),
+            asText(row["idea_id"]),
             toSqliteBool(coerceNullableBoolean(overrides["showPrice"] ?? overrides["show_price"])),
-            createdAt,
-            updatedAt,
+            asText(createdAt),
+            asText(updatedAt),
           ],
         });
       }

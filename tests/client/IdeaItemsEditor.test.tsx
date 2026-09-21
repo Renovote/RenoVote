@@ -30,7 +30,7 @@ test("edits one of multiple linked items without changing the other items", asyn
   await user.click(screen.getAllByRole("button", { name: "Change item name" })[0]);
   await user.clear(screen.getByLabelText("Item name"));
   await user.type(screen.getByLabelText("Item name"), "Oak cabinets");
-  await user.click(screen.getByRole("button", { name: "Save", exact: true }));
+  await user.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(request).toHaveBeenCalledWith("PATCH", "/api/featured-items/a", { name: "Oak cabinets" }));
   expect(request).toHaveBeenCalledTimes(1);
   await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["/api/projects", "project", "budget-summary"] }));
@@ -57,7 +57,7 @@ test("confirms removal and keeps edits open when a save fails", async () => {
   await user.click(screen.getAllByRole("button", { name: "Change item name" })[0]);
   await user.clear(screen.getByLabelText("Item name"));
   await user.type(screen.getByLabelText("Item name"), "New cabinets");
-  await user.click(screen.getByRole("button", { name: "Save", exact: true }));
+  await user.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(screen.getAllByRole("alert").some(alert => alert.textContent?.includes("Unable to save"))).toBe(true));
   expect(screen.getByLabelText("Item name")).toHaveValue("New cabinets");
 });

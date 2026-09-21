@@ -557,9 +557,7 @@ export async function seedSampleProjectContent({
   ];
 
   for (const sample of ideaSamples) {
-    const reportedAt = sample.reportedDate
-      ? sql`${sample.reportedDate.replace("T", " ").replace("Z", "")}`
-      : daysFromNow(sample.reportedDaysFromNow);
+    const reportedAt = daysFromNow(sample.reportedDaysFromNow);
     const existingIdeaId = ideaMap.get(sample.title) ?? (sample.legacyTitle ? ideaMap.get(sample.legacyTitle) : undefined);
     if (existingIdeaId) {
       // Keep an existing demo database useful after the seed evolves.

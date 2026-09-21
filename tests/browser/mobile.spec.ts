@@ -197,9 +197,11 @@ test("private showcase, editing, navigation and direct idea votes work on mobile
   await page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("link", { name: "Ideas", exact: true }).click();
   await expect(page.getByTestId("button-vote-up").first()).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.locator('[data-testid="button-vote-up"]:not(:disabled)').first().click();
-  await page.locator('[data-testid^="button-images-idea-"]').first().click();
-  await expect(page.locator('[data-testid^="idea-inline-settings-"]').first()).toBeVisible();
+  const voteButton = page.locator('[data-testid="button-vote-up"]:not(:disabled)').first();
+  const voteCount = voteButton.locator("..").getByTestId("text-vote-count");
+  const initialVotes = Number(await voteCount.textContent());
+  await voteButton.click();
+  await expect(voteCount).toHaveText(String(initialVotes + 1));
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

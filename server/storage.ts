@@ -455,25 +455,11 @@ export class DatabaseStorage implements IStorage {
 
   async getAddressesByMemberId(userId: string): Promise<Address[]> {
     const results = await db
-      .select({
-        id: addresses.id,
-        userId: addresses.userId,
-        name: addresses.name,
-        street: addresses.street,
-        city: addresses.city,
-        state: addresses.state,
-        zipCode: addresses.zipCode,
-        country: addresses.country,
-        isDefault: addresses.isDefault,
-        isPublic: addresses.isPublic,
-        floorplanUrl: addresses.floorplanUrl,
-        createdAt: addresses.createdAt,
-        updatedAt: addresses.updatedAt,
-      })
+      .select({ address: addresses })
       .from(addressMemberships)
       .innerJoin(addresses, eq(addressMemberships.addressId, addresses.id))
       .where(eq(addressMemberships.userId, userId));
-    return results;
+    return results.map((row) => row.address);
   }
 
   async createAddressMembership(membership: AddressMembershipInput): Promise<AddressMembership> {
@@ -612,6 +598,7 @@ export class DatabaseStorage implements IStorage {
         projectId,
         userId: project.ownerId,
         role: "owner",
+        scope: buildProjectScope(projectId),
         createdAt: new Date(),
         updatedAt: new Date(),
         user: usersById.get(project.ownerId) ?? null,

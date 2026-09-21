@@ -168,6 +168,12 @@ const sampleAddresses: Address[] = [
     isDefault: true,
     isPublic: true,
     floorplanUrl: getSampleAssetUrl("floorplanLoft"),
+    showNamePublic: true,
+    showStreetPublic: false,
+    showCityPublic: true,
+    showStatePublic: true,
+    showZipCodePublic: false,
+    showCountryPublic: false,
     createdAt: baseDate,
     updatedAt: baseDate,
   },
@@ -183,6 +189,12 @@ const sampleAddresses: Address[] = [
     isDefault: false,
     isPublic: false,
     floorplanUrl: null,
+    showNamePublic: true,
+    showStreetPublic: false,
+    showCityPublic: true,
+    showStatePublic: true,
+    showZipCodePublic: false,
+    showCountryPublic: false,
     createdAt: baseDate,
     updatedAt: baseDate,
   },
@@ -200,7 +212,7 @@ const sampleProjects: Project[] = [
     name: "Historic Loft Kitchen",
     featuredImageUrl: getSampleAssetUrl("marketingHero"),
     estimatedBudget: null, actualBudget: null, showcaseCopy: null,
-    startingImageUrl: getSampleAssetUrl("taskDemolitionBefore"),
+    startingImageUrl: getSampleAssetUrl("taskLayoutSketch"),
     description: "Transform the loft kitchen with warm oak cabinetry and brass fixtures.",
     floorplanUrl: null,
     useAddressFloorplan: true,
@@ -342,6 +354,9 @@ const sampleTasks: Task[] = [
     description: "Capture existing conditions and draft the new floorplan.",
     status: "completed",
     progress: 100,
+    featuredPhotoUrl: null,
+    isDiy: false,
+    diySavings: "0",
     startDate: daysFrom(baseDate, -50),
     endDate: daysFrom(baseDate, -42),
     isPublic: true,
@@ -356,6 +371,9 @@ const sampleTasks: Task[] = [
     description: "Source cabinetry, tile, and countertop samples.",
     status: "in_progress",
     progress: 60,
+    featuredPhotoUrl: null,
+    isDiy: false,
+    diySavings: "0",
     startDate: daysFrom(baseDate, -30),
     endDate: daysFrom(baseDate, -5),
     isPublic: true,
@@ -370,6 +388,9 @@ const sampleTasks: Task[] = [
     description: "Add recessed lighting and relocate appliance circuits.",
     status: "in_progress",
     progress: 35,
+    featuredPhotoUrl: null,
+    isDiy: false,
+    diySavings: "0",
     startDate: daysFrom(baseDate, -4),
     endDate: daysFrom(baseDate, 10),
     isPublic: false,
@@ -384,6 +405,9 @@ const sampleTasks: Task[] = [
     description: "Prime surfaces and apply the approved color palette.",
     status: "pending",
     progress: 0,
+    featuredPhotoUrl: null,
+    isDiy: false,
+    diySavings: "0",
     startDate: daysFrom(baseDate, 32),
     endDate: daysFrom(baseDate, 45),
     isPublic: false,
@@ -499,6 +523,7 @@ const sampleTaskPhotos: TaskPhoto[] = [
     photoUrl: getSampleAssetUrl("taskLayoutSketch"),
     caption: "Initial layout sketch exploring the island proportions.",
     order: 1,
+    photoType: "before",
     createdAt: baseDate,
   },
   {
@@ -507,6 +532,7 @@ const sampleTaskPhotos: TaskPhoto[] = [
     photoUrl: getSampleAssetUrl("taskElectrical"),
     caption: "Electricians rerouting circuits behind the brick wall.",
     order: 1,
+    photoType: "after",
     createdAt: baseDate,
   },
 ];
@@ -560,6 +586,8 @@ const sampleIdeas: Idea[] = [
     verified: true,
     estimatedCost: "18000",
     actualCost: "0",
+    plannedDate: null,
+    reportedAt: null,
     isPublic: true,
     createdById: demoUser.id,
     createdAt: baseDate,
@@ -576,6 +604,8 @@ const sampleIdeas: Idea[] = [
     verified: false,
     estimatedCost: "3200",
     actualCost: "0",
+    plannedDate: null,
+    reportedAt: null,
     isPublic: true,
     createdById: demoUser.id,
     createdAt: baseDate,
@@ -592,6 +622,8 @@ const sampleIdeas: Idea[] = [
     verified: false,
     estimatedCost: "7200",
     actualCost: "0",
+    plannedDate: null,
+    reportedAt: null,
     isPublic: false,
     createdById: demoUser.id,
     createdAt: baseDate,
@@ -661,6 +693,8 @@ const sampleVisibilitySettings: ProjectVisibilitySettings[] = [
     showPhasesPublic: true,
     showTasksPublic: true,
     showIdeasPublic: true,
+    showVendorsPublic: true,
+    showCostItemsPublic: true,
     showFloorplanPublic: true,
     showFooterPublic: true,
     heroDisplayMode: "static",
@@ -689,6 +723,7 @@ const sampleIdeaOverrides: IdeaVisibilityOverride[] = [
     id: "ideaoverride-banquette",
     ideaId: banquetteIdeaId,
     showPrice: false,
+    showDates: null,
     createdAt: baseDate,
     updatedAt: baseDate,
   },
@@ -777,6 +812,8 @@ const samplePublishedVersions: PublishedVersion[] = [
     projectSnapshot: sampleProjects[0],
     costItems: sampleCostItems,
     taskCosts: sampleTaskCosts,
+    taskPhotos: sampleTaskPhotos,
+    featuredItems: [],
     floorplanRooms: sampleFloorplanRooms,
     publishedBy: demoUser.id,
     description: "Initial public share of the heritage loft renovation.",
@@ -859,10 +896,12 @@ function ensureVisibilitySettings(projectId: string): ProjectVisibilitySettings 
       showPhasesPublic: true,
       showTasksPublic: true,
       showIdeasPublic: true,
+      showVendorsPublic: true,
+      showCostItemsPublic: true,
       showFloorplanPublic: true,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-    } as ProjectVisibilitySettings;
+    } as unknown as ProjectVisibilitySettings;
     mutableState.visibilitySettings.push(settings);
   }
   return settings;
@@ -963,7 +1002,7 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       floorplanUrl: body.floorplanUrl ?? getSampleAssetUrl("floorplanLoft"),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-    } satisfies Partial<Address> as Address;
+    } as unknown as Address;
 
     if (address.isDefault) {
       mutableState.addresses.forEach((existing) => {
@@ -1459,10 +1498,14 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
           const idea = mutableState.ideas.find((item) => item.id === override.ideaId);
           return idea?.projectId === projectId;
         }),
+        taskPhotos: mutableState.taskPhotos.filter((photo) =>
+          mutableState.tasks.some((task) => task.id === photo.taskId && task.projectId === projectId),
+        ),
+        featuredItems: [],
         publishedBy: mutableState.user.id,
         description: body.description ?? null,
         createdAt: new Date().toISOString(),
-      } as PublishedVersion;
+      } as unknown as PublishedVersion;
       mutableState.publishedVersions.push(version);
       return jsonResponse(serialize(version));
     }
@@ -1482,7 +1525,7 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
           visibilitySettings,
         },
         createdAt: new Date().toISOString(),
-      } as DraftSnapshot;
+      } as unknown as DraftSnapshot;
       mutableState.draftSnapshots.push(snapshot);
       return jsonResponse(serialize(snapshot));
     }
@@ -1525,7 +1568,7 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
         expiresAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
-      } as ProjectInvitation;
+      } as unknown as ProjectInvitation;
       mutableState.invitations.push(invitation);
       return jsonResponse(serialize(invitation));
     }
@@ -1548,7 +1591,7 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       }
 
       if (method === "POST" && invitationSuffix === "/resend") {
-        invitation.updatedAt = new Date().toISOString();
+        invitation.updatedAt = new Date().toISOString() as unknown as Date;
         return jsonResponse({ success: true });
       }
     }
@@ -1565,11 +1608,11 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       }
 
       if (method === "PATCH" && memberSuffix === "/role") {
-        const body = (payload ?? {}) as { role?: string };
+        const body = (payload ?? {}) as { role?: ProjectMemberWithUser["role"] };
         if (body.role) {
           member.role = body.role;
         }
-        member.updatedAt = new Date().toISOString();
+        member.updatedAt = new Date().toISOString() as unknown as Date;
         return jsonResponse(serialize(member));
       }
 
@@ -1729,7 +1772,7 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       isPublic: Boolean(body.isPublic ?? false),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-    } as Phase;
+    } as unknown as Phase;
     mutableState.phases.push(phase);
     return jsonResponse(serialize(phase));
   }
@@ -1753,7 +1796,7 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       if (typeof body.isPublic === "boolean") {
         phase.isPublic = body.isPublic;
       }
-      phase.updatedAt = new Date().toISOString();
+      phase.updatedAt = new Date().toISOString() as unknown as Date;
       return jsonResponse(serialize(phase));
     }
 
@@ -1815,12 +1858,15 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       description: body.description ?? null,
       status: body.status ?? "pending",
       progress: body.progress ?? 0,
+      featuredPhotoUrl: body.featuredPhotoUrl ?? null,
+      isDiy: Boolean(body.isDiy ?? false),
+      diySavings: body.diySavings ?? "0",
       startDate: body.startDate ?? null,
       endDate: body.endDate ?? null,
       isPublic: Boolean(body.isPublic ?? false),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-    } as Task;
+    } as unknown as Task;
     mutableState.tasks.push(task);
     return jsonResponse(serialize(task));
   }
@@ -1929,7 +1975,7 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       if (typeof body.isPublic === "boolean") {
         idea.isPublic = body.isPublic;
       }
-      idea.updatedAt = new Date().toISOString();
+      idea.updatedAt = new Date().toISOString() as unknown as Date;
       return jsonResponse(serialize(idea));
     }
 
@@ -2025,7 +2071,7 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       showPricePublic: body.showPricePublic ?? false,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-    } as Vendor;
+    } as unknown as Vendor;
     mutableState.vendors.push(vendor);
     return jsonResponse(serialize(vendor));
   }
