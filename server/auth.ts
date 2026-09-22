@@ -19,6 +19,17 @@ const AUTH_SECRET =
   process.env.BETTER_AUTH_SECRET ??
   "dev-secret-change-me";
 
+// A production run using the dev fallback secret would silently make every
+// session token forgeable — refuse to start instead. This also catches the
+// case where a Workers deployment's env/secrets didn't actually reach
+// process.env (e.g. nodejs_compat_populate_process_env not enabled): the
+// symptom would otherwise be a silently-broken deploy, not a startup error.
+if (AUTH_SECRET === "dev-secret-change-me" && process.env.NODE_ENV === "production") {
+  throw new Error(
+    "AUTH_JWT_SECRET (or BETTER_AUTH_SECRET) is not set. Refusing to start in production with the dev fallback auth secret.",
+  );
+}
+
 const adapterProvider = dbDialect === "postgres" ? "pg" : "sqlite";
 
 export const auth = betterAuth({

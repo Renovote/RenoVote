@@ -110,6 +110,17 @@ using Cloudflare's own bindings instead of connection strings:
   controller, in the commercial case), not committed here — `main` should
   point at `server/worker-entry.ts`, which just needs to be told which env
   keys hold the D1/R2 bindings (`env.DB`/`env.ASSETS_BUCKET` by convention).
+  Two things that `wrangler.toml` must get right or config silently
+  degrades instead of failing loudly:
+  - `compatibility_flags` needs `nodejs_compat_populate_process_env` (or a
+    `compatibility_date` of 2025-04-01 or later, which enables it by
+    default) — without it, every `process.env.X` read in this codebase
+    (secrets, `DEPLOYMENT_MODE`, OAuth config, all of `runtimeConfig`) can
+    come back empty even though the var/secret is genuinely set in Wrangler.
+  - `NODE_ENV` must be set to `production` — `server/auth.ts` throws on
+    startup if `AUTH_JWT_SECRET`/`BETTER_AUTH_SECRET` is missing, but only
+    when `NODE_ENV=production`; without it, a missing secret silently falls
+    back to a hardcoded dev value instead of refusing to start.
 - **HTTP layer**: the API is Hono (see [Server architecture](#server-architecture)),
   which runs unmodified on Workers, Node, and Bun — this is what makes one
   source tree cover both deploy targets. `sql/schema.sql` is bundled into the
@@ -119,6 +130,36 @@ using Cloudflare's own bindings instead of connection strings:
   serving for the Workers target (the client SPA would typically be served
   via Cloudflare's own Workers Assets, not through `server/worker-entry.ts`)
   — that's the provisioning controller's side of this integration.
+
+### Before the first real Workers deploy
+
+Unfinished items that need real Cloudflare access (or a product decision) to
+resolve, so they couldn't be closed out from this environment:
+
+- **Decide the OAuth role first, before provisioning any secrets.** The
+  `genericOAuth` plugin config in `server/auth.ts` and `OAUTH_ISSUER_URL`
+  (defaults to `https://openstarterkit.dev`) assume this app is an OAuth
+  *client* delegating to an upstream provider — not the provider itself. If
+  this Workers deployment is meant to *be* the central auth endpoint other
+  services delegate to, that's a different role the code doesn't currently
+  implement. Settling this changes what "auth config" means for the deploy,
+  so it should be answered before secrets are pushed.
+- Write `wrangler.toml`: `main = server/worker-entry.ts`, D1/R2 bindings
+  (`DB` / `ASSETS_BUCKET` by convention — see `server/worker-entry.ts`),
+  `compatibility_flags = ["nodejs_compat", "nodejs_compat_populate_process_env"]`
+  (or a `compatibility_date` ≥ 2025-04-01), and `NODE_ENV = "production"` in
+  `[vars]` — both flagged above as things that degrade silently if missed.
+- Push real secrets via `wrangler secret put`: `AUTH_JWT_SECRET` (boot now
+  fails loudly without it, see above), `OAUTH_CLIENT_ID`/`OAUTH_CLIENT_SECRET`/
+  `OAUTH_TENANT_ID` if acting as an OAuth client, `SYSTEM_BACKUP_TOKEN`, and
+  the Cloudflare email vars (`CLOUDFLARE_EMAIL_API_TOKEN`,
+  `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_EMAIL_FROM`).
+- Run `bootstrapDatabase()` (schema bootstrap in `server/sql-bootstrap.ts`)
+  against a real D1 instance at least once before it's load-bearing — it has
+  only ever been exercised against libSQL locally, not real D1.
+- Wire up Workers Assets (or an equivalent static host) for the client SPA
+  build, with SPA fallback routing — `server/worker-entry.ts` only serves
+  the API today.
 
 In short: a Cloudflare deploy is the same application code, pointed at
 Cloudflare's own bindings instead of a connection string and a disk path — it
