@@ -3,20 +3,20 @@ import { genericOAuth } from "better-auth/plugins";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import * as schema from "@database/schema";
 import { db, dbDialect } from "./db";
-import { runtimeConfig } from "./config/runtime";
+import { nonEmpty, runtimeConfig } from "./config/runtime";
 import { verifyTenantAccessToken } from "./services/tenant-oauth";
 
-const AUTH_BASE_PATH = process.env.BETTER_AUTH_BASE_PATH ?? "/api/auth";
-const API_PORT = process.env.PORT ?? "5000";
+const AUTH_BASE_PATH = nonEmpty(process.env.BETTER_AUTH_BASE_PATH) ?? "/api/auth";
+const API_PORT = nonEmpty(process.env.PORT) ?? "5000";
 const BASE_URL_ENV =
-  process.env.BASE_URL ??
-  process.env.APP_BASE_URL ??
-  process.env.BETTER_AUTH_URL ??
-  process.env.VITE_API_BASE_URL;
+  nonEmpty(process.env.BASE_URL) ??
+  nonEmpty(process.env.APP_BASE_URL) ??
+  nonEmpty(process.env.BETTER_AUTH_URL) ??
+  nonEmpty(process.env.VITE_API_BASE_URL);
 const DEFAULT_BASE_URL = BASE_URL_ENV ?? `http://localhost:${API_PORT}`;
 const AUTH_SECRET =
-  process.env.AUTH_JWT_SECRET ??
-  process.env.BETTER_AUTH_SECRET ??
+  nonEmpty(process.env.AUTH_JWT_SECRET) ??
+  nonEmpty(process.env.BETTER_AUTH_SECRET) ??
   "dev-secret-change-me";
 
 // A production run using the dev fallback secret would silently make every

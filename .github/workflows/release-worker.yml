@@ -1,0 +1,72 @@
+name: Release Worker Artifact
+
+# Builds server/worker-entry.ts into a deployable Cloudflare Workers bundle
+# and publishes it (plus the built client) as a dated GitHub Release, so
+# openstarterkit's provisioning deployer can fetch a specific version instead
+# of the placeholder holding-page script it uses today.
+#
+# Trigger manually (Actions tab -> Release Worker Artifact -> Run workflow)
+# when a release is actually wanted — this does not run on every push.
+# Release version is just today's UTC date (e.g. 2026-09-22); re-running on
+# the same day updates that release in place rather than failing.
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: bun run check
+
+      - name: Test
+        run: bun run test
+
+      - name: Build Cloudflare Workers bundle (server/worker-entry.ts)
+        run: bun run build:worker
+
+      - name: Build client (Vite)
+        run: bunx vite build
+
+      - name: Compute release version
+        id: version
+        run: echo "tag=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Package release assets
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          cp dist-worker/worker.js "release/renovote-worker-${{ steps.version.outputs.tag }}.js"
+          cp dist-worker/worker.js.map "release/renovote-worker-${{ steps.version.outputs.tag }}.js.map"
+          tar -C dist/public -czf "release/renovote-client-${{ steps.version.outputs.tag }}.tar.gz" .
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: "RenoVote Worker ${{ steps.version.outputs.tag }}"
+          body: |
+            Cloudflare Workers bundle built from ${{ github.sha }}.
+
+            - `renovote-worker-${{ steps.version.outputs.tag }}.js` — the Worker script (`server/worker-entry.ts`, bundled). Point `wrangler.toml`'s `main` at this file, or upload it directly as the Worker's script content.
+            - `renovote-worker-${{ steps.version.outputs.tag }}.js.map` — source map for the above.
+            - `renovote-client-${{ steps.version.outputs.tag }}.tar.gz` — the built client (`dist/public`, i.e. Vite's output), for Workers Assets / static hosting. Not yet wired to the Worker script itself — see README's Cloudflare section.
+          files: |
+            release/renovote-worker-${{ steps.version.outputs.tag }}.js
+            release/renovote-worker-${{ steps.version.outputs.tag }}.js.map
+            release/renovote-client-${{ steps.version.outputs.tag }}.tar.gz

@@ -1,5 +1,6 @@
 import type { Context, MiddlewareHandler } from "hono";
 import { auth, type AuthenticatedUser } from "../../auth";
+import { nonEmpty } from "../../config/runtime";
 
 // Hono port of the Express-facing half of server/auth.ts (setupAuth,
 // isAuthenticated, attachUser, appendSetCookie, hydrateRequestWithSession,
@@ -7,16 +8,16 @@ import { auth, type AuthenticatedUser } from "../../auth";
 // headers, not on Express req/res, is reused as-is from ../../auth — only the
 // req/res plumbing changes here, to Hono's Context.
 
-const DEFAULT_USER_ID = process.env.DEFAULT_USER_ID ?? "demo-user";
-const DEFAULT_TENANT_ID = process.env.DEFAULT_TENANT_ID ?? "demo-tenant";
-const TENANT_HEADER = process.env.TENANT_HEADER_NAME ?? "X-Tenant-ID";
-const USER_HEADER = process.env.USER_HEADER_NAME ?? "X-User-ID";
+const DEFAULT_USER_ID = nonEmpty(process.env.DEFAULT_USER_ID) ?? "demo-user";
+const DEFAULT_TENANT_ID = nonEmpty(process.env.DEFAULT_TENANT_ID) ?? "demo-tenant";
+const TENANT_HEADER = nonEmpty(process.env.TENANT_HEADER_NAME) ?? "X-Tenant-ID";
+const USER_HEADER = nonEmpty(process.env.USER_HEADER_NAME) ?? "X-User-ID";
 const DEV_AUTOLOGIN_ENABLED = process.env.AUTH_DEV_AUTOLOGIN === "true";
 
 export const DEV_LOGOUT_COOKIE_NAME = "rv_dev_auth_disabled";
 const DEV_LOGOUT_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24;
 
-export const AUTH_BASE_PATH = process.env.BETTER_AUTH_BASE_PATH ?? "/api/auth";
+export const AUTH_BASE_PATH = nonEmpty(process.env.BETTER_AUTH_BASE_PATH) ?? "/api/auth";
 
 export interface AuthVariables {
   user?: AuthenticatedUser;

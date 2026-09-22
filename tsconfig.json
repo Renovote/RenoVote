@@ -4,6 +4,7 @@
     "contracts/**/*",
     "server/**/*",
     "sql/**/*",
+    "scripts/**/*",
     "tests/**/*"
   ],
   "exclude": ["node_modules", "build", "dist", "**/*.test.ts"],

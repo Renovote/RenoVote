@@ -1,17 +1,18 @@
 import { log } from "./log";
 import { projectInvitationTemplate } from "./email/templates";
 import { storage } from "./storage";
+import { nonEmpty } from "./config/runtime";
 
-const CLOUDFLARE_API_TOKEN = process.env.CLOUDFLARE_EMAIL_API_TOKEN;
-const CLOUDFLARE_ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID;
-const CLOUDFLARE_FROM_EMAIL = process.env.CLOUDFLARE_EMAIL_FROM;
+const CLOUDFLARE_API_TOKEN = nonEmpty(process.env.CLOUDFLARE_EMAIL_API_TOKEN);
+const CLOUDFLARE_ACCOUNT_ID = nonEmpty(process.env.CLOUDFLARE_ACCOUNT_ID);
+const CLOUDFLARE_FROM_EMAIL = nonEmpty(process.env.CLOUDFLARE_EMAIL_FROM);
 const BASE_URL =
-  process.env.BASE_URL ??
-  process.env.APP_BASE_URL ??
-  `http://localhost:${process.env.PORT ?? "5000"}`;
+  nonEmpty(process.env.BASE_URL) ??
+  nonEmpty(process.env.APP_BASE_URL) ??
+  `http://localhost:${nonEmpty(process.env.PORT) ?? "5000"}`;
 
 const INVITE_BASE_URL =
-  process.env.INVITATION_ACCEPT_BASE_URL ?? `${BASE_URL}/accept-invitation`;
+  nonEmpty(process.env.INVITATION_ACCEPT_BASE_URL) ?? `${BASE_URL}/accept-invitation`;
 
 const isConfigured = Boolean(
   CLOUDFLARE_API_TOKEN && CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_FROM_EMAIL,

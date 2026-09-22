@@ -10,3 +10,7 @@ vite.config.ts.*
 .env.*
 sql/bucket-id.json
 data/assets/
+dist-worker
+.wrangler
+wrangler.toml
+wrangler.jsonc

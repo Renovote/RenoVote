@@ -4,7 +4,7 @@ import { constantTimeEqual, hashPassword } from "better-auth/crypto";
 import { auth } from "../../auth";
 import { db } from "../../db";
 import { storage } from "../../storage";
-import { isSelfHost, runtimeConfig } from "../../config/runtime";
+import { isSelfHost, nonEmpty, runtimeConfig } from "../../config/runtime";
 import { seedSampleProjectContent } from "../../sampleProjectContent";
 import {
   AUTH_BASE_PATH,
@@ -103,7 +103,7 @@ authSessionRoutes.post("/api/auth/backup-login", async (c) => {
   }
 
   try {
-    const ownerId = process.env.DEFAULT_USER_ID ?? "demo-user";
+    const ownerId = nonEmpty(process.env.DEFAULT_USER_ID) ?? "demo-user";
     const owner = await storage.getUser(ownerId);
     if (!owner) {
       return c.json({ message: "Tenant owner account is not configured" }, 500);

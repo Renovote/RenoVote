@@ -5,6 +5,7 @@ import { seedDatabase, seedDemoCredentials } from "../sql/seed";
 import { seedSampleAssets } from "../sql/seed-assets";
 import { users, projects } from "@database/schema";
 import { eq } from "drizzle-orm";
+import { nonEmpty } from "./config/runtime";
 
 const TRUE_STRINGS = new Set(["1", "true", "yes", "on"]);
 const FALSE_STRINGS = new Set(["0", "false", "no", "off"]);
@@ -782,7 +783,7 @@ async function shouldSeed(force: boolean) {
 
   const existingUser = await db.query.users.findFirst({
     columns: { id: true },
-    where: eq(users.id, process.env.DEFAULT_USER_ID ?? "demo-user"),
+    where: eq(users.id, nonEmpty(process.env.DEFAULT_USER_ID) ?? "demo-user"),
   });
 
   return !existingUser;

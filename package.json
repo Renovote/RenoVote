@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "NODE_ENV=development bun run server/dev.ts",
     "build": "vite build && esbuild server/node-entry.ts --platform=node --packages=external --bundle --format=esm --loader:.sql=text --outdir=dist",
+    "build:worker": "bun run scripts/worker-build/build.ts",
     "start": "NODE_ENV=production node dist/node-entry.js",
     "check": "tsc",
     "test:browser": "playwright test",
@@ -110,7 +111,8 @@
     "tsx": "^4.20.6",
     "typescript": "5.6.3",
     "vite": "^5.4.20",
-    "vitest": "^1.6.0"
+    "vitest": "^1.6.0",
+    "wrangler": "^4.136.3"
   },
   "optionalDependencies": {
     "bufferutil": "^4.0.9"

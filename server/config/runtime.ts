@@ -5,7 +5,13 @@ export type DatabaseProvider = "libsql" | "postgres" | "d1";
 export type AssetStorageProvider = "local" | "s3" | "r2";
 export type DeploymentMode = "commercial" | "selfhost";
 
-function nonEmpty(value: string | undefined): string | undefined {
+// Exported for reuse anywhere else that reads process.env directly (e.g.
+// server/auth.ts) — on Cloudflare Workers, an env var that's merely unset in
+// wrangler.toml can come back as "" rather than undefined depending on how
+// it's populated, and a bare `??` chain treats "" as present, which is how
+// server/auth.ts's baseURL ended up empty and crashed better-auth's own URL
+// parsing at construction time. Normalizing here catches that everywhere.
+export function nonEmpty(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
   return trimmed || undefined;
 }
