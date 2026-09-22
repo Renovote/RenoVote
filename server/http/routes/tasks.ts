@@ -1,0 +1,337 @@
+import { Hono } from "hono";
+import { storage } from "../../storage";
+import {
+  insertTaskSchema,
+  insertTaskRoomSchema,
+  insertTaskPhotoSchema,
+  insertTaskCostSchema,
+} from "@database/schema";
+import { canAccessProject } from "../../services/project-access";
+import { removeManagedAssets, storeUploadedAsset } from "../../services/assets";
+import { checkStorageLimit, entitlementMessages } from "../../entitlements";
+import { requireAuth, type AuthVariables } from "../middleware/auth";
+import { toUploadedFile } from "../lib/multipart";
+
+async function readJsonBody(c: import("hono").Context): Promise<any> {
+  try {
+    return await c.req.json();
+  } catch {
+    return {};
+  }
+}
+
+const tasksRoutes = new Hono<{ Variables: AuthVariables }>();
+
+tasksRoutes.get("/api/projects/:projectId/tasks", requireAuth, async (c) => {
+  try {
+    const tasksList = await storage.getTasksByProjectId(c.req.param("projectId"));
+    return c.json(tasksList);
+  } catch (error) {
+    console.error("Error fetching tasks:", error);
+    return c.json({ message: "Failed to fetch tasks" }, 500);
+  }
+});
+
+tasksRoutes.get("/api/phases/:phaseId/tasks", requireAuth, async (c) => {
+  try {
+    const tasksList = await storage.getTasksByPhaseId(c.req.param("phaseId"));
+    return c.json(tasksList);
+  } catch (error) {
+    console.error("Error fetching tasks:", error);
+    return c.json({ message: "Failed to fetch tasks" }, 500);
+  }
+});
+
+tasksRoutes.get("/api/tasks/:id", requireAuth, async (c) => {
+  try {
+    const task = await storage.getTask(c.req.param("id"));
+    if (!task) {
+      return c.json({ message: "Task not found" }, 404);
+    }
+    return c.json(task);
+  } catch (error) {
+    console.error("Error fetching task:", error);
+    return c.json({ message: "Failed to fetch task" }, 500);
+  }
+});
+
+tasksRoutes.post("/api/tasks", requireAuth, async (c) => {
+  try {
+    const body = await readJsonBody(c);
+    const data = insertTaskSchema.parse(body);
+    const task = await storage.createTask(data);
+    return c.json(task);
+  } catch (error) {
+    console.error("Error creating task:", error);
+    return c.json({ message: "Failed to create task" }, 400);
+  }
+});
+
+tasksRoutes.patch("/api/tasks/:id", requireAuth, async (c) => {
+  try {
+    const body = await readJsonBody(c);
+    const data = insertTaskSchema.partial().parse(body);
+    const task = await storage.updateTask(c.req.param("id"), data);
+    return c.json(task);
+  } catch (error) {
+    console.error("Error updating task:", error);
+    return c.json({ message: "Failed to update task" }, 400);
+  }
+});
+
+tasksRoutes.delete("/api/tasks/:id", requireAuth, async (c) => {
+  try {
+    const task = await storage.getTask(c.req.param("id"));
+    if (!task) {
+      return c.json({ message: "Task not found" }, 404);
+    }
+    const [photos, ideas] = await Promise.all([storage.getTaskPhotos(task.id), storage.getIdeasByTaskId(task.id)]);
+    const rollbackAssets = await removeManagedAssets([
+      task.featuredPhotoUrl,
+      ...photos.map((photo) => photo.photoUrl),
+      ...ideas.flatMap((idea) => idea.imageUrls ?? []),
+    ]);
+    try {
+      await storage.deleteTask(task.id);
+    } catch (error) {
+      await rollbackAssets();
+      throw error;
+    }
+    return c.json({ success: true });
+  } catch (error) {
+    console.error("Error deleting task:", error);
+    return c.json({ message: "Failed to delete task" }, 400);
+  }
+});
+
+tasksRoutes.patch("/api/tasks/:id/visibility", requireAuth, async (c) => {
+  try {
+    const body = await readJsonBody(c);
+    const { isPublic } = body ?? {};
+    const task = await storage.updateTask(c.req.param("id"), { isPublic });
+    return c.json(task);
+  } catch (error) {
+    console.error("Error updating task visibility:", error);
+    return c.json({ message: "Failed to update task visibility" }, 400);
+  }
+});
+
+// Task room routes
+tasksRoutes.get("/api/tasks/:taskId/rooms", requireAuth, async (c) => {
+  try {
+    const taskRooms = await storage.getTaskRooms(c.req.param("taskId"));
+    return c.json(taskRooms);
+  } catch (error) {
+    console.error("Error fetching task rooms:", error);
+    return c.json({ message: "Failed to fetch task rooms" }, 500);
+  }
+});
+
+tasksRoutes.post("/api/tasks/:taskId/rooms", requireAuth, async (c) => {
+  try {
+    const body = await readJsonBody(c);
+    const data = insertTaskRoomSchema.parse({
+      taskId: c.req.param("taskId"),
+      roomId: body?.roomId,
+    });
+    const taskRoom = await storage.createTaskRoom(data);
+    return c.json(taskRoom);
+  } catch (error) {
+    console.error("Error adding task room:", error);
+    return c.json({ message: "Failed to add task room" }, 400);
+  }
+});
+
+tasksRoutes.delete("/api/task-rooms/:id", requireAuth, async (c) => {
+  try {
+    await storage.deleteTaskRoom(c.req.param("id"));
+    return c.json({ success: true });
+  } catch (error) {
+    console.error("Error deleting task room:", error);
+    return c.json({ message: "Failed to delete task room" }, 400);
+  }
+});
+
+// Task photo routes
+tasksRoutes.get("/api/tasks/:taskId/photos", requireAuth, async (c) => {
+  try {
+    const photos = await storage.getTaskPhotos(c.req.param("taskId"));
+    return c.json(photos);
+  } catch (error) {
+    console.error("Error fetching task photos:", error);
+    return c.json({ message: "Failed to fetch task photos" }, 500);
+  }
+});
+
+tasksRoutes.post("/api/tasks/:taskId/photos", requireAuth, async (c) => {
+  try {
+    const taskId = c.req.param("taskId");
+    const form = await c.req.parseBody();
+    const file = await toUploadedFile(form.photo);
+    let photoUrl = typeof form.photoUrl === "string" ? form.photoUrl : undefined;
+
+    if (file) {
+      const storageLimit = await checkStorageLimit(file.size);
+      if (!storageLimit.allowed) {
+        return c.json({ message: entitlementMessages.storageBytes(storageLimit.limit) }, 403);
+      }
+      const task = await storage.getTask(taskId);
+      const { url } = await storeUploadedAsset("tasks/photos", file, {
+        projectId: task?.projectId,
+        uploadedBy: c.get("user")?.claims.sub,
+      });
+      photoUrl = url;
+    }
+
+    const data = insertTaskPhotoSchema.parse({
+      taskId,
+      photoUrl,
+      caption: form.caption,
+      photoType: form.photoType || null,
+      order: parseInt((form.order as string) || "0"),
+    });
+    const photo = await storage.createTaskPhoto(data);
+    return c.json(photo);
+  } catch (error) {
+    console.error("Error adding task photo:", error);
+    return c.json({ message: "Failed to add task photo" }, 400);
+  }
+});
+
+tasksRoutes.post("/api/tasks/:taskId/featured-photo", requireAuth, async (c) => {
+  const form = await c.req.parseBody();
+  const file = await toUploadedFile(form.photo);
+  if (!file) return c.json({ message: "Photo is required" }, 400);
+  const task = await storage.getTask(c.req.param("taskId"));
+  if (!task) return c.json({ message: "Task not found" }, 404);
+  const storageLimit = await checkStorageLimit(file.size);
+  if (!storageLimit.allowed) {
+    return c.json({ message: entitlementMessages.storageBytes(storageLimit.limit) }, 403);
+  }
+  const uploaded = await storeUploadedAsset("tasks/featured", file, {
+    projectId: task.projectId,
+    uploadedBy: c.get("user")?.claims.sub,
+  });
+  const restoreOld = await removeManagedAssets([task.featuredPhotoUrl], { replacing: true });
+  try {
+    return c.json(await storage.updateTask(task.id, { featuredPhotoUrl: uploaded.url }));
+  } catch (error) {
+    await restoreOld();
+    await removeManagedAssets([uploaded.url]);
+    throw error;
+  }
+});
+
+tasksRoutes.patch("/api/task-photos/:id", requireAuth, async (c) => {
+  try {
+    const body = await readJsonBody(c);
+    const data = insertTaskPhotoSchema.partial().parse(body);
+    const photo = await storage.updateTaskPhoto(c.req.param("id"), data);
+    return c.json(photo);
+  } catch (error) {
+    console.error("Error updating task photo:", error);
+    return c.json({ message: "Failed to update task photo" }, 400);
+  }
+});
+
+tasksRoutes.delete("/api/task-photos/:id", requireAuth, async (c) => {
+  try {
+    const photo = await storage.getTaskPhoto(c.req.param("id"));
+    if (!photo) {
+      return c.json({ message: "Task photo not found" }, 404);
+    }
+    const rollbackAssets = await removeManagedAssets([photo.photoUrl]);
+    try {
+      await storage.deleteTaskPhoto(photo.id);
+    } catch (error) {
+      await rollbackAssets();
+      throw error;
+    }
+    return c.json({ success: true });
+  } catch (error) {
+    console.error("Error deleting task photo:", error);
+    return c.json({ message: "Failed to delete task photo" }, 400);
+  }
+});
+
+// Task cost routes
+tasksRoutes.get("/api/tasks/:taskId/costs", requireAuth, async (c) => {
+  try {
+    const costs = await storage.getTaskCosts(c.req.param("taskId"));
+    return c.json(costs);
+  } catch (error) {
+    console.error("Error fetching task costs:", error);
+    return c.json({ message: "Failed to fetch task costs" }, 500);
+  }
+});
+
+tasksRoutes.post("/api/tasks/:taskId/costs", requireAuth, async (c) => {
+  try {
+    const taskId = c.req.param("taskId");
+    const task = await storage.getTask(taskId);
+    if (!task || !(await canAccessProject(task.projectId, c.get("user")!.claims.sub, true))) {
+      return c.json({ message: "Task access denied" }, 403);
+    }
+    const body = await readJsonBody(c);
+    if (!/^\d{1,10}(\.\d{1,2})?$/.test(String(body.amount))) {
+      return c.json({ message: "Invalid amount" }, 400);
+    }
+    if (body.vendorId) {
+      const vendors = await storage.getVendorsByProjectId(task.projectId);
+      if (!vendors.some((vendor) => vendor.id === body.vendorId)) {
+        return c.json({ message: "Vendor does not belong to this project" }, 400);
+      }
+    }
+
+    const data = insertTaskCostSchema.parse({
+      taskId,
+      description: body.description,
+      amount: body.amount,
+      vendorId: body.vendorId || null,
+    });
+    const cost = await storage.createTaskCost(data);
+    return c.json(cost);
+  } catch (error) {
+    console.error("Error adding task cost:", error);
+    return c.json({ message: "Failed to add task cost" }, 400);
+  }
+});
+
+tasksRoutes.patch("/api/task-costs/:id", requireAuth, async (c) => {
+  try {
+    const existing = await storage.getTaskCost(c.req.param("id"));
+    const task = existing ? await storage.getTask(existing.taskId) : undefined;
+    if (!task || !(await canAccessProject(task.projectId, c.get("user")!.claims.sub, true))) {
+      return c.json({ message: "Task access denied" }, 403);
+    }
+    const body = await readJsonBody(c);
+    const data = insertTaskCostSchema.partial().omit({ taskId: true }).parse(body);
+    if (data.amount != null && (!Number.isFinite(Number(data.amount)) || Number(data.amount) < 0)) {
+      return c.json({ message: "Invalid amount" }, 400);
+    }
+    if (data.vendorId && !(await storage.getVendorsByProjectId(task.projectId)).some((vendor) => vendor.id === data.vendorId)) {
+      return c.json({ message: "Invalid vendor" }, 400);
+    }
+    const cost = await storage.updateTaskCost(c.req.param("id"), data);
+    return c.json(cost);
+  } catch (error) {
+    console.error("Error updating task cost:", error);
+    return c.json({ message: "Failed to update task cost" }, 400);
+  }
+});
+
+tasksRoutes.delete("/api/task-costs/:id", requireAuth, async (c) => {
+  try {
+    const cost = await storage.getTaskCost(c.req.param("id"));
+    if (!cost) {
+      return c.json({ message: "Task cost not found" }, 404);
+    }
+    await storage.deleteTaskCost(cost.id);
+    return c.json({ success: true });
+  } catch (error) {
+    console.error("Error deleting task cost:", error);
+    return c.json({ message: "Failed to delete task cost" }, 400);
+  }
+});
+
+export default tasksRoutes;

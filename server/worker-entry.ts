@@ -1,0 +1,36 @@
+/// <reference types="@cloudflare/workers-types" />
+import { createApp } from "./http/app";
+import { bindD1Database } from "./db";
+import { bindR2Bucket } from "./storage/index";
+import { bootstrapDatabase } from "./sql-bootstrap";
+
+// Cloudflare Workers entrypoint — the `main` a generated wrangler.toml should
+// point at for the commercial Cloudflare-native runtime (see the
+// "Cloudflare-native commercial runtime" section in README.md). Binding
+// names (DB, ASSETS_BUCKET) are conventions, not requirements — whatever
+// provisions this Worker's wrangler.toml just needs to pass the right
+// binding through to bindD1Database/bindR2Bucket below.
+
+export interface WorkerEnv {
+  DB: D1Database;
+  ASSETS_BUCKET: R2Bucket;
+  [key: string]: unknown;
+}
+
+const app = createApp();
+
+let bootstrapped = false;
+
+export default {
+  async fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext): Promise<Response> {
+    bindD1Database(env.DB);
+    bindR2Bucket(env.ASSETS_BUCKET);
+
+    if (!bootstrapped) {
+      bootstrapped = true;
+      await bootstrapDatabase();
+    }
+
+    return app.fetch(request, env, ctx);
+  },
+};

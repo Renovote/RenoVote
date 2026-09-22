@@ -1,4 +1,4 @@
-import { log } from "./vite";
+import { log } from "./log";
 import { projectInvitationTemplate } from "./email/templates";
 import { storage } from "./storage";
 

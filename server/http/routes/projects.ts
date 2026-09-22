@@ -1,0 +1,816 @@
+import { Hono } from "hono";
+import { z } from "zod";
+import { eq, and } from "drizzle-orm";
+import { db } from "../../db";
+import { storage } from "../../storage";
+import {
+  insertProjectSchema,
+  insertProjectVisibilitySettingsSchema,
+  insertPhaseVisibilityOverrideSchema,
+  insertIdeaVisibilityOverrideSchema,
+  insertTaskVisibilityOverrideSchema,
+  projects,
+  phases,
+  ideas,
+  tasks,
+  phaseVisibilityOverrides,
+  ideaVisibilityOverrides,
+  taskVisibilityOverrides,
+  publishedVersions,
+  type Project,
+} from "@database/schema";
+import {
+  checkActiveProjectLimit,
+  checkPublicShowcaseLimit,
+  entitlementMessages,
+} from "../../entitlements";
+import { projectPublicSettings } from "../../services/public-projection";
+import { requireAuth, type AuthVariables } from "../middleware/auth";
+
+async function readJsonBody(c: import("hono").Context): Promise<any> {
+  try {
+    return await c.req.json();
+  } catch {
+    return {};
+  }
+}
+
+const capturePublicSnapshotSources = async (projectId: string) => {
+  const project = await storage.getProject(projectId);
+  if (!project) throw new Error("Project not found");
+  const [projectPhases, projectTasks, projectIdeas, settings] = await Promise.all([
+    storage.getPhasesByProjectId(projectId),
+    storage.getTasksByProjectId(projectId),
+    storage.getIdeasByProjectId(projectId),
+    storage.getVisibilitySettings(projectId),
+  ]);
+  const [costItems, taskCosts, featuredItems, taskPhotoGroups, addressRooms, projectRooms] = await Promise.all([
+    Promise.all(projectPhases.map((phase) => storage.getCostItemsByPhaseId(phase.id))).then((groups) => groups.flat()),
+    Promise.all(projectTasks.map((task) => storage.getTaskCosts(task.id))).then((groups) => groups.flat()),
+    storage.getFeaturedItemsByProjectId(projectId),
+    Promise.all(projectTasks.map((task) => storage.getTaskPhotos(task.id))),
+    storage.getAddressFloorplanRooms(project.addressId),
+    storage.getFloorplanRoomsByProjectId(project.id),
+  ]);
+  const floorplanRooms =
+    project.useAddressFloorplan || (projectRooms.length === 0 && addressRooms.length > 0) ? addressRooms : projectRooms;
+  return {
+    project,
+    phases: projectPhases,
+    tasks: projectTasks,
+    ideas: projectIdeas,
+    settings,
+    costItems,
+    taskCosts,
+    featuredItems,
+    taskPhotos: taskPhotoGroups.flat(),
+    floorplanRooms,
+  };
+};
+
+const projectsRoutes = new Hono<{ Variables: AuthVariables }>();
+
+projectsRoutes.get("/api/projects", requireAuth, async (c) => {
+  try {
+    const userId = c.get("user")!.claims.sub;
+    const addressId = c.req.query("addressId");
+
+    let userProjects: Project[];
+    if (addressId) {
+      userProjects = await storage.getProjectsByAddressId(addressId);
+    } else {
+      userProjects = await storage.getAllUserProjects(userId);
+    }
+
+    return c.json(userProjects);
+  } catch (error) {
+    console.error("Error fetching projects:", error);
+    return c.json({ message: "Failed to fetch projects" }, 500);
+  }
+});
+
+projectsRoutes.get("/api/projects/:id", requireAuth, async (c) => {
+  try {
+    const project = await storage.getProject(c.req.param("id"));
+    if (!project) {
+      return c.json({ message: "Project not found" }, 404);
+    }
+    return c.json(project);
+  } catch (error) {
+    console.error("Error fetching project:", error);
+    return c.json({ message: "Failed to fetch project" }, 500);
+  }
+});
+
+projectsRoutes.post("/api/projects", requireAuth, async (c) => {
+  try {
+    const projectLimit = await checkActiveProjectLimit();
+    if (!projectLimit.allowed) {
+      return c.json({ message: entitlementMessages.maxActiveProjects(projectLimit.limit) }, 403);
+    }
+    const userId = c.get("user")!.claims.sub;
+    const body = await readJsonBody(c);
+    const data = insertProjectSchema.parse({ ...body, ownerId: userId });
+    const project = await storage.createProject(data);
+    return c.json(project);
+  } catch (error) {
+    console.error("Error creating project:", error);
+    return c.json({ message: "Failed to create project" }, 400);
+  }
+});
+
+projectsRoutes.patch("/api/projects/:id", requireAuth, async (c) => {
+  try {
+    const id = c.req.param("id");
+    const project = await storage.getProject(id);
+    if (!project) {
+      return c.json({ message: "Project not found" }, 404);
+    }
+
+    const body = (await readJsonBody(c)) as Record<string, unknown>;
+    const { floorplanScope, setAsAddressDefault, floorplanUrl, useAddressFloorplan, ...projectUpdates } = body;
+
+    const updates: Record<string, unknown> = { ...projectUpdates };
+    delete updates.ownerId;
+    delete updates.addressId;
+    delete updates.id;
+    for (const key of ["estimatedBudget", "actualBudget"]) {
+      if (updates[key] !== undefined) {
+        updates[key] = z.union([z.null(), z.string().regex(/^\d{1,10}(\.\d{1,2})?$/)]).parse(updates[key]);
+      }
+    }
+    if (updates.showcaseCopy !== undefined) {
+      updates.showcaseCopy = z
+        .object(
+          Object.fromEntries(
+            [
+              "overviewTitle",
+              "overviewDescription",
+              "timelineTitle",
+              "timelineDescription",
+              "currentProgressTitle",
+              "currentProgressDescription",
+              "ideasTitle",
+              "ideasDescription",
+            ].map((key) => [key, z.string().max(10000).optional()]),
+          ),
+        )
+        .strict()
+        .parse(updates.showcaseCopy);
+    }
+
+    if (updates.isPublic === true && !project.isPublic) {
+      const showcaseLimit = await checkPublicShowcaseLimit();
+      if (!showcaseLimit.allowed) {
+        return c.json({ message: entitlementMessages.maxPublicShowcases(showcaseLimit.limit) }, 403);
+      }
+    }
+
+    let addressFloorplanUrlToApply: string | null = null;
+
+    if (typeof floorplanScope === "string" && typeof floorplanUrl === "string") {
+      if (floorplanScope === "project") {
+        updates.floorplanUrl = floorplanUrl;
+        updates.useAddressFloorplan = false;
+      } else if (floorplanScope === "address") {
+        updates.useAddressFloorplan = true;
+        addressFloorplanUrlToApply = floorplanUrl;
+      }
+    } else {
+      if (typeof floorplanUrl === "string") {
+        updates.floorplanUrl = floorplanUrl;
+      }
+      if (floorplanUrl === null) {
+        updates.floorplanUrl = null;
+      }
+    }
+
+    if (typeof useAddressFloorplan === "boolean") {
+      updates.useAddressFloorplan = useAddressFloorplan;
+    }
+
+    if (setAsAddressDefault && typeof floorplanUrl === "string") {
+      addressFloorplanUrlToApply = floorplanUrl;
+    }
+
+    const updatedProject = await storage.updateProject(id, updates);
+
+    if (addressFloorplanUrlToApply !== null) {
+      await storage.updateAddress(project.addressId, { floorplanUrl: addressFloorplanUrlToApply });
+    }
+
+    return c.json(updatedProject);
+  } catch (error) {
+    console.error("Error updating project:", error);
+    return c.json({ message: "Failed to update project" }, 400);
+  }
+});
+
+projectsRoutes.post("/api/projects/:id/set-default", requireAuth, async (c) => {
+  try {
+    const id = c.req.param("id");
+    const project = await storage.getProject(id);
+    if (!project) {
+      return c.json({ message: "Project not found" }, 404);
+    }
+
+    const userId = c.get("user")!.claims.sub;
+    if (project.ownerId !== userId) {
+      return c.json({ message: "Unauthorized to update this project" }, 403);
+    }
+
+    await storage.setDefaultProject(project.addressId, project.id);
+    return c.json({ success: true });
+  } catch (error) {
+    console.error("Error setting default project:", error);
+    return c.json({ message: "Failed to set default project" }, 400);
+  }
+});
+
+projectsRoutes.delete("/api/projects/:id", requireAuth, async (c) => {
+  try {
+    await storage.deleteProject(c.req.param("id"));
+    return c.json({ success: true });
+  } catch (error) {
+    console.error("Error deleting project:", error);
+    return c.json({ message: "Failed to delete project" }, 400);
+  }
+});
+
+projectsRoutes.patch("/api/projects/:id/visibility", requireAuth, async (c) => {
+  try {
+    const body = await readJsonBody(c);
+    const { isPublic } = body ?? {};
+    const project = await storage.updateProject(c.req.param("id"), { isPublic });
+    return c.json(project);
+  } catch (error) {
+    console.error("Error updating project visibility:", error);
+    return c.json({ message: "Failed to update project visibility" }, 400);
+  }
+});
+
+// Visibility settings routes
+projectsRoutes.get("/api/projects/:projectId/visibility-settings", requireAuth, async (c) => {
+  try {
+    const projectId = c.req.param("projectId");
+    const settings = await storage.getVisibilitySettings(projectId);
+    if (!settings) {
+      return c.json({
+        projectId,
+        defaultNewItemsPublic: false,
+        showPricesPublic: true,
+        showProgressPublic: true,
+        showDatesPublic: true,
+        showPhasesPublic: true,
+        showTasksPublic: true,
+        showIdeasPublic: true,
+        showVendorsPublic: false,
+        showCostItemsPublic: false,
+        showFloorplanPublic: true,
+        showFooterPublic: true,
+        heroDisplayMode: "static",
+        footerContactEmail: null,
+        footerInstagramUrl: null,
+        footerPinterestUrl: null,
+      });
+    }
+    return c.json(settings);
+  } catch (error) {
+    console.error("Error fetching visibility settings:", error);
+    return c.json({ message: "Failed to fetch visibility settings" }, 500);
+  }
+});
+
+projectsRoutes.put("/api/projects/:projectId/visibility-settings", requireAuth, async (c) => {
+  try {
+    const projectId = c.req.param("projectId");
+    const current = await storage.getVisibilitySettings(projectId);
+    const body = await readJsonBody(c);
+    const data = insertProjectVisibilitySettingsSchema.parse({
+      ...(current ?? {}),
+      projectId,
+      ...body,
+    });
+    const settings = await storage.upsertVisibilitySettings(data);
+    return c.json(settings);
+  } catch (error) {
+    console.error("Error updating visibility settings:", error);
+    return c.json({ message: "Failed to update visibility settings" }, 400);
+  }
+});
+
+projectsRoutes.get("/api/showcase/:projectId/visibility-settings", async (c) => {
+  try {
+    const projectId = c.req.param("projectId");
+    const [latest] = await (db as any)
+      .select({ visibilitySettings: publishedVersions.visibilitySettings })
+      .from(publishedVersions)
+      .innerJoin(projects, eq(projects.id, publishedVersions.projectId))
+      .where(and(eq(publishedVersions.projectId, projectId), eq(publishedVersions.isLatestPublished, true), eq(projects.isPublic, true)))
+      .limit(1);
+    return c.json(projectPublicSettings(latest?.visibilitySettings));
+  } catch (error) {
+    console.error("Error fetching public showcase settings:", error);
+    return c.json({ message: "Failed to fetch showcase settings" }, 500);
+  }
+});
+
+projectsRoutes.get("/api/showcase/:projectId/vendors", async (c) => {
+  try {
+    const projectId = c.req.param("projectId");
+    const [latest] = await (db as any)
+      .select({ visibilitySettings: publishedVersions.visibilitySettings })
+      .from(publishedVersions)
+      .innerJoin(projects, eq(projects.id, publishedVersions.projectId))
+      .where(and(eq(publishedVersions.projectId, projectId), eq(publishedVersions.isLatestPublished, true), eq(projects.isPublic, true)))
+      .limit(1);
+    const settings = projectPublicSettings(latest?.visibilitySettings);
+    if (settings.showVendorsPublic !== true) return c.json([]);
+    const vendors = await storage.getVendorsByProjectId(projectId);
+    return c.json(
+      vendors.map(({ id, businessName, contactName, email, phone, website, logoUrl, description }) => ({
+        id,
+        businessName,
+        contactName,
+        email,
+        phone,
+        website,
+        logoUrl,
+        description,
+      })),
+    );
+  } catch (error) {
+    console.error("Error fetching public vendors:", error);
+    return c.json({ message: "Failed to fetch public vendors" }, 500);
+  }
+});
+
+// Phase visibility override routes
+projectsRoutes.get("/api/phases/:phaseId/visibility-override", requireAuth, async (c) => {
+  try {
+    const override = await storage.getPhaseVisibilityOverride(c.req.param("phaseId"));
+    return c.json(override || null);
+  } catch (error) {
+    console.error("Error fetching phase visibility override:", error);
+    return c.json({ message: "Failed to fetch visibility override" }, 500);
+  }
+});
+
+projectsRoutes.put("/api/phases/:phaseId/visibility-override", requireAuth, async (c) => {
+  try {
+    const body = await readJsonBody(c);
+    const data = insertPhaseVisibilityOverrideSchema.parse({
+      phaseId: c.req.param("phaseId"),
+      ...body,
+    });
+    const override = await storage.upsertPhaseVisibilityOverride(data);
+    return c.json(override);
+  } catch (error) {
+    console.error("Error updating phase visibility override:", error);
+    return c.json({ message: "Failed to update visibility override" }, 400);
+  }
+});
+
+projectsRoutes.delete("/api/phases/:phaseId/visibility-override", requireAuth, async (c) => {
+  try {
+    await storage.deletePhaseVisibilityOverride(c.req.param("phaseId"));
+    return c.json({ success: true });
+  } catch (error) {
+    console.error("Error deleting phase visibility override:", error);
+    return c.json({ message: "Failed to delete visibility override" }, 500);
+  }
+});
+
+// Idea visibility override routes
+projectsRoutes.get("/api/ideas/:ideaId/visibility-override", requireAuth, async (c) => {
+  try {
+    const override = await storage.getIdeaVisibilityOverride(c.req.param("ideaId"));
+    return c.json(override || null);
+  } catch (error) {
+    console.error("Error fetching idea visibility override:", error);
+    return c.json({ message: "Failed to fetch visibility override" }, 500);
+  }
+});
+
+projectsRoutes.put("/api/ideas/:ideaId/visibility-override", requireAuth, async (c) => {
+  try {
+    const body = await readJsonBody(c);
+    const data = insertIdeaVisibilityOverrideSchema.parse({
+      ideaId: c.req.param("ideaId"),
+      ...body,
+    });
+    const override = await storage.upsertIdeaVisibilityOverride(data);
+    return c.json(override);
+  } catch (error) {
+    console.error("Error updating idea visibility override:", error);
+    return c.json({ message: "Failed to update visibility override" }, 400);
+  }
+});
+
+projectsRoutes.delete("/api/ideas/:ideaId/visibility-override", requireAuth, async (c) => {
+  try {
+    await storage.deleteIdeaVisibilityOverride(c.req.param("ideaId"));
+    return c.json({ success: true });
+  } catch (error) {
+    console.error("Error deleting idea visibility override:", error);
+    return c.json({ message: "Failed to delete visibility override" }, 500);
+  }
+});
+
+projectsRoutes.get("/api/tasks/:taskId/visibility-override", requireAuth, async (c) => {
+  try {
+    return c.json((await storage.getTaskVisibilityOverride(c.req.param("taskId"))) ?? null);
+  } catch (error) {
+    console.error("Error fetching task visibility override:", error);
+    return c.json({ message: "Failed to fetch visibility override" }, 500);
+  }
+});
+
+projectsRoutes.put("/api/tasks/:taskId/visibility-override", requireAuth, async (c) => {
+  try {
+    const body = await readJsonBody(c);
+    const data = insertTaskVisibilityOverrideSchema.parse({ taskId: c.req.param("taskId"), ...body });
+    return c.json(await storage.upsertTaskVisibilityOverride(data));
+  } catch (error) {
+    console.error("Error updating task visibility override:", error);
+    return c.json({ message: "Failed to update visibility override" }, 400);
+  }
+});
+
+projectsRoutes.delete("/api/tasks/:taskId/visibility-override", requireAuth, async (c) => {
+  try {
+    await storage.deleteTaskVisibilityOverride(c.req.param("taskId"));
+    return c.json({ success: true });
+  } catch (error) {
+    console.error("Error deleting task visibility override:", error);
+    return c.json({ message: "Failed to delete visibility override" }, 500);
+  }
+});
+
+// Batch routes to get all overrides for a project
+projectsRoutes.get("/api/projects/:projectId/phase-visibility-overrides", requireAuth, async (c) => {
+  try {
+    const projectId = c.req.param("projectId");
+    const overrides = await (db as any)
+      .select()
+      .from(phaseVisibilityOverrides)
+      .innerJoin(phases, eq(phaseVisibilityOverrides.phaseId, phases.id))
+      .where(eq(phases.projectId, projectId));
+    return c.json(overrides.map((o: any) => o.phase_visibility_overrides));
+  } catch (error) {
+    console.error("Error fetching phase visibility overrides:", error);
+    return c.json({ message: "Failed to fetch phase visibility overrides" }, 500);
+  }
+});
+
+projectsRoutes.get("/api/projects/:projectId/idea-visibility-overrides", requireAuth, async (c) => {
+  try {
+    const projectId = c.req.param("projectId");
+    const overrides = await (db as any)
+      .select()
+      .from(ideaVisibilityOverrides)
+      .innerJoin(ideas, eq(ideaVisibilityOverrides.ideaId, ideas.id))
+      .where(eq(ideas.projectId, projectId));
+    return c.json(overrides.map((o: any) => o.idea_visibility_overrides));
+  } catch (error) {
+    console.error("Error fetching idea visibility overrides:", error);
+    return c.json({ message: "Failed to fetch idea visibility overrides" }, 500);
+  }
+});
+
+projectsRoutes.get("/api/projects/:projectId/task-visibility-overrides", requireAuth, async (c) => {
+  try {
+    const projectId = c.req.param("projectId");
+    const overrides = await (db as any)
+      .select()
+      .from(taskVisibilityOverrides)
+      .innerJoin(tasks, eq(taskVisibilityOverrides.taskId, tasks.id))
+      .where(eq(tasks.projectId, projectId));
+    return c.json(overrides.map((o: any) => o.task_visibility_overrides));
+  } catch (error) {
+    console.error("Error fetching task visibility overrides:", error);
+    return c.json({ message: "Failed to fetch task visibility overrides" }, 500);
+  }
+});
+
+// Published version routes
+projectsRoutes.get("/api/projects/:projectId/published-versions", requireAuth, async (c) => {
+  try {
+    const versions = await storage.getPublishedVersions(c.req.param("projectId"));
+    return c.json(versions);
+  } catch (error) {
+    console.error("Error fetching published versions:", error);
+    return c.json({ message: "Failed to fetch published versions" }, 500);
+  }
+});
+
+projectsRoutes.get("/api/projects/:projectId/published-versions/latest", requireAuth, async (c) => {
+  try {
+    const version = await storage.getLatestPublishedVersion(c.req.param("projectId"));
+    return c.json(version || null);
+  } catch (error) {
+    console.error("Error fetching latest published version:", error);
+    return c.json({ message: "Failed to fetch latest published version" }, 500);
+  }
+});
+
+projectsRoutes.get("/api/projects/:projectId/changes-summary", requireAuth, async (c) => {
+  try {
+    const projectId = c.req.param("projectId");
+
+    const currentPhases = await storage.getPhasesByProjectId(projectId);
+    const currentIdeas = await storage.getIdeasByProjectId(projectId);
+    const currentSettings = await storage.getVisibilitySettings(projectId);
+
+    const latestVersion = await storage.getLatestPublishedVersion(projectId);
+
+    if (!latestVersion) {
+      const publicPhases = currentPhases.filter((p) => p.isPublic);
+      const publicIdeas = currentIdeas.filter((i) => i.isPublic);
+
+      return c.json({
+        isFirstPublish: true,
+        changes: [
+          ...publicPhases.map((p) => ({ type: "phase", action: "added", id: p.id, name: p.name, item: p })),
+          ...publicIdeas.map((i) => ({ type: "idea", action: "added", id: i.id, name: i.title, item: i })),
+        ],
+        totalChanges: Math.max(1, publicPhases.length + publicIdeas.length),
+      });
+    }
+
+    const publishedPhases = latestVersion.phases as any[];
+    const publishedIdeas = latestVersion.ideas as any[];
+    const publishedSettings = latestVersion.visibilitySettings;
+    const currentSnapshot = await capturePublicSnapshotSources(projectId);
+    const contentChanged = Object.entries({
+      projectSnapshot: currentSnapshot.project,
+      phases: currentSnapshot.phases,
+      tasks: currentSnapshot.tasks,
+      ideas: currentSnapshot.ideas,
+      visibilitySettings: currentSnapshot.settings || {},
+      costItems: currentSnapshot.costItems,
+      taskCosts: currentSnapshot.taskCosts,
+      taskPhotos: currentSnapshot.taskPhotos,
+      featuredItems: currentSnapshot.featuredItems,
+      floorplanRooms: currentSnapshot.floorplanRooms,
+    }).some(([key, value]) => JSON.stringify(value) !== JSON.stringify((latestVersion as any)[key]));
+
+    const newPhases = currentPhases.filter(
+      (p) => p.isPublic && !publishedPhases?.some((pp: any) => pp.id === p.id && pp.isPublic),
+    );
+    const removedPhases =
+      publishedPhases?.filter((pp: any) => pp.isPublic && !currentPhases.some((p) => p.id === pp.id && p.isPublic)) || [];
+
+    const newIdeas = currentIdeas.filter(
+      (i) => i.isPublic && !publishedIdeas?.some((pi: any) => pi.id === i.id && pi.isPublic),
+    );
+    const removedIdeas =
+      publishedIdeas?.filter((pi: any) => pi.isPublic && !currentIdeas.some((i) => i.id === pi.id && i.isPublic)) || [];
+
+    const changes = [
+      ...newPhases.map((p) => ({ type: "phase" as const, action: "added" as const, id: p.id, name: p.name, item: p })),
+      ...removedPhases.map((p: any) => ({ type: "phase" as const, action: "removed" as const, id: p.id, name: p.name, item: p })),
+      ...newIdeas.map((i) => ({ type: "idea" as const, action: "added" as const, id: i.id, name: i.title, item: i })),
+      ...removedIdeas.map((i: any) => ({ type: "idea" as const, action: "removed" as const, id: i.id, name: i.title, item: i })),
+    ];
+
+    return c.json({
+      isFirstPublish: false,
+      changes,
+      newPhases,
+      removedPhases,
+      newIdeas,
+      removedIdeas,
+      settingsChanged: JSON.stringify(currentSettings) !== JSON.stringify(publishedSettings),
+      totalChanges: newPhases.length + removedPhases.length + newIdeas.length + removedIdeas.length + (contentChanged ? 1 : 0),
+    });
+  } catch (error) {
+    console.error("Error getting changes summary:", error);
+    return c.json({ message: "Failed to get changes summary" }, 500);
+  }
+});
+
+projectsRoutes.post("/api/projects/:projectId/publish", requireAuth, async (c) => {
+  try {
+    const projectId = c.req.param("projectId");
+    const body = await readJsonBody(c);
+    const { description } = body ?? {};
+
+    const snapshotSources = await capturePublicSnapshotSources(projectId);
+    const { phases: currentPhases, tasks: currentTasks, ideas: currentIdeas, settings } = snapshotSources;
+    const phaseOverrides = await (db as any)
+      .select()
+      .from(phaseVisibilityOverrides)
+      .innerJoin(phases, eq(phaseVisibilityOverrides.phaseId, phases.id))
+      .where(eq(phases.projectId, projectId));
+    const taskOverrides = await (db as any)
+      .select()
+      .from(taskVisibilityOverrides)
+      .innerJoin(tasks, eq(taskVisibilityOverrides.taskId, tasks.id))
+      .where(eq(tasks.projectId, projectId));
+    const ideaOverrides = await (db as any)
+      .select()
+      .from(ideaVisibilityOverrides)
+      .innerJoin(ideas, eq(ideaVisibilityOverrides.ideaId, ideas.id))
+      .where(eq(ideas.projectId, projectId));
+
+    const latestVersion = await storage.getLatestPublishedVersion(projectId);
+    const versionNumber = (latestVersion?.versionNumber || 0) + 1;
+
+    await (db as any).update(publishedVersions).set({ isLatestPublished: false }).where(eq(publishedVersions.projectId, projectId));
+
+    const version = await storage.createPublishedVersion({
+      projectId,
+      versionNumber,
+      description,
+      publishedBy: c.get("user")!.claims.sub,
+      isSnapshot: true,
+      isLatestPublished: true,
+      label: description || `Version ${versionNumber}`,
+      phases: currentPhases,
+      tasks: currentTasks,
+      ideas: currentIdeas,
+      visibilitySettings: settings || {},
+      phaseOverrides: phaseOverrides.map((o: any) => o.phase_visibility_overrides),
+      taskOverrides: taskOverrides.map((o: any) => o.task_visibility_overrides),
+      ideaOverrides: ideaOverrides.map((o: any) => o.idea_visibility_overrides),
+      projectSnapshot: snapshotSources.project,
+      costItems: snapshotSources.costItems,
+      taskCosts: snapshotSources.taskCosts,
+      featuredItems: snapshotSources.featuredItems,
+      taskPhotos: snapshotSources.taskPhotos,
+      floorplanRooms: snapshotSources.floorplanRooms,
+    });
+
+    return c.json(version);
+  } catch (error) {
+    console.error("Error publishing version:", error);
+    return c.json({ message: "Failed to publish version" }, 500);
+  }
+});
+
+projectsRoutes.post("/api/projects/:projectId/snapshot", requireAuth, async (c) => {
+  try {
+    const projectId = c.req.param("projectId");
+    const body = await readJsonBody(c);
+    const { description } = body ?? {};
+
+    const snapshotSources = await capturePublicSnapshotSources(projectId);
+    const { phases: currentPhases, tasks: currentTasks, ideas: currentIdeas, settings } = snapshotSources;
+    const phaseOverrides = await (db as any)
+      .select()
+      .from(phaseVisibilityOverrides)
+      .innerJoin(phases, eq(phaseVisibilityOverrides.phaseId, phases.id))
+      .where(eq(phases.projectId, projectId));
+    const taskOverrides = await (db as any)
+      .select()
+      .from(taskVisibilityOverrides)
+      .innerJoin(tasks, eq(taskVisibilityOverrides.taskId, tasks.id))
+      .where(eq(tasks.projectId, projectId));
+    const ideaOverrides = await (db as any)
+      .select()
+      .from(ideaVisibilityOverrides)
+      .innerJoin(ideas, eq(ideaVisibilityOverrides.ideaId, ideas.id))
+      .where(eq(ideas.projectId, projectId));
+
+    const latestVersion = await storage.getLatestPublishedVersion(projectId);
+    const versionNumber = (latestVersion?.versionNumber || 0) + 1;
+
+    const version = await storage.createPublishedVersion({
+      projectId,
+      versionNumber,
+      description,
+      publishedBy: c.get("user")!.claims.sub,
+      isSnapshot: true,
+      isLatestPublished: false,
+      label: description || `Snapshot ${versionNumber}`,
+      phases: currentPhases,
+      tasks: currentTasks,
+      ideas: currentIdeas,
+      visibilitySettings: settings || {},
+      phaseOverrides: phaseOverrides.map((o: any) => o.phase_visibility_overrides),
+      taskOverrides: taskOverrides.map((o: any) => o.task_visibility_overrides),
+      ideaOverrides: ideaOverrides.map((o: any) => o.idea_visibility_overrides),
+      projectSnapshot: snapshotSources.project,
+      costItems: snapshotSources.costItems,
+      taskCosts: snapshotSources.taskCosts,
+      featuredItems: snapshotSources.featuredItems,
+      taskPhotos: snapshotSources.taskPhotos,
+      floorplanRooms: snapshotSources.floorplanRooms,
+    });
+
+    return c.json(version);
+  } catch (error) {
+    console.error("Error creating snapshot:", error);
+    return c.json({ message: "Failed to create snapshot" }, 500);
+  }
+});
+
+projectsRoutes.post("/api/projects/:projectId/rollback/:versionId", requireAuth, async (c) => {
+  try {
+    const projectId = c.req.param("projectId");
+    const versionId = c.req.param("versionId");
+
+    const versions = await storage.getPublishedVersions(projectId);
+    const targetVersion = versions.find((v) => v.id === versionId);
+
+    if (!targetVersion) {
+      return c.json({ message: "Version not found" }, 404);
+    }
+
+    const snapshotPhases = targetVersion.phases as any[];
+    const snapshotIdeas = targetVersion.ideas as any[];
+    const snapshotSettings = targetVersion.visibilitySettings as any;
+
+    const currentPhases = await storage.getPhasesByProjectId(projectId);
+    for (const phase of currentPhases) {
+      const versionPhase = snapshotPhases.find((p: any) => p.id === phase.id);
+      await storage.updatePhase(phase.id, { isPublic: versionPhase?.isPublic || false });
+    }
+
+    const currentIdeas = await storage.getIdeasByProjectId(projectId);
+    for (const idea of currentIdeas) {
+      const versionIdea = snapshotIdeas.find((i: any) => i.id === idea.id);
+      await storage.updateIdea(idea.id, { isPublic: versionIdea?.isPublic || false });
+    }
+
+    if (snapshotSettings) {
+      const { createdAt, updatedAt, id, ...settingsToRestore } = snapshotSettings;
+      await storage.upsertVisibilitySettings({ ...settingsToRestore, projectId });
+    }
+
+    await (db as any).update(publishedVersions).set({ isLatestPublished: false }).where(eq(publishedVersions.projectId, projectId));
+    await (db as any).update(publishedVersions).set({ isLatestPublished: true }).where(eq(publishedVersions.id, versionId));
+
+    return c.json({ success: true, version: targetVersion });
+  } catch (error) {
+    console.error("Error rolling back version:", error);
+    return c.json({ message: "Failed to rollback version" }, 500);
+  }
+});
+
+// Draft snapshot routes
+projectsRoutes.get("/api/projects/:projectId/draft-snapshots", requireAuth, async (c) => {
+  try {
+    const snapshots = await storage.getDraftSnapshots(c.req.param("projectId"));
+    return c.json(snapshots);
+  } catch (error) {
+    console.error("Error fetching draft snapshots:", error);
+    return c.json({ message: "Failed to fetch draft snapshots" }, 500);
+  }
+});
+
+projectsRoutes.post("/api/projects/:projectId/draft-snapshots", requireAuth, async (c) => {
+  try {
+    const projectId = c.req.param("projectId");
+    const body = await readJsonBody(c);
+    const { name, description } = body ?? {};
+
+    const currentPhases = await storage.getPhasesByProjectId(projectId);
+    const currentIdeas = await storage.getIdeasByProjectId(projectId);
+    const settings = await storage.getVisibilitySettings(projectId);
+    const phaseOverrides = await (db as any)
+      .select()
+      .from(phaseVisibilityOverrides)
+      .innerJoin(phases, eq(phaseVisibilityOverrides.phaseId, phases.id))
+      .where(eq(phases.projectId, projectId));
+    const ideaOverrides = await (db as any)
+      .select()
+      .from(ideaVisibilityOverrides)
+      .innerJoin(ideas, eq(ideaVisibilityOverrides.ideaId, ideas.id))
+      .where(eq(ideas.projectId, projectId));
+
+    const snapshot = {
+      phases: currentPhases.filter((p) => p.isPublic),
+      ideas: currentIdeas.filter((i) => i.isPublic),
+      settings,
+      phaseOverrides: phaseOverrides.map((o: any) => o.phase_visibility_overrides),
+      ideaOverrides: ideaOverrides.map((o: any) => o.idea_visibility_overrides),
+    };
+
+    const draft = await storage.createDraftSnapshot({
+      projectId,
+      name,
+      description,
+      savedBy: c.get("user")!.claims.sub,
+      snapshot,
+    });
+
+    return c.json(draft);
+  } catch (error) {
+    console.error("Error creating draft snapshot:", error);
+    return c.json({ message: "Failed to create draft snapshot" }, 500);
+  }
+});
+
+projectsRoutes.delete("/api/projects/:projectId/draft-snapshots/:snapshotId", requireAuth, async (c) => {
+  try {
+    await storage.deleteDraftSnapshot(c.req.param("snapshotId"));
+    return c.json({ success: true });
+  } catch (error) {
+    console.error("Error deleting draft snapshot:", error);
+    return c.json({ message: "Failed to delete draft snapshot" }, 500);
+  }
+});
+
+export default projectsRoutes;

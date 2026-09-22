@@ -1,5 +1,4 @@
 import crypto from "node:crypto";
-import type { Express } from "express";
 import { assetMetadata } from "@database/schema";
 import { db } from "../db";
 import { assetStorage } from "../storage/index";
@@ -16,9 +15,19 @@ export interface AssetOwnership {
   uploadedBy?: string | null;
 }
 
+// Structural, not Express.Multer.File: both multer (Node/Express) and the
+// Hono multipart adapter (server/http/lib/multipart.ts) produce objects
+// shaped like this, so this function works unchanged on both HTTP layers.
+export interface UploadedFileLike {
+  buffer: Buffer;
+  originalname: string;
+  mimetype: string;
+  size: number;
+}
+
 export async function storeUploadedAsset(
   folder: string,
-  file: Express.Multer.File,
+  file: UploadedFileLike,
   ownership: AssetOwnership = {},
 ): Promise<{ key: string; url: string }> {
   await assertWithinStorageLimit(file.size);

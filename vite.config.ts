@@ -28,6 +28,14 @@ export default defineConfig({
       strict: true,
       deny: ["**/.*"],
     },
+    // Dev mode runs two processes (see server/dev.ts): Vite here for the
+    // client, and the Hono API (server/node-entry.ts) on API_PORT. This is
+    // the same app used in production and on Workers — just proxied in dev
+    // so the client keeps real Vite HMR/Fast Refresh.
+    proxy: {
+      "/api": `http://127.0.0.1:${process.env.API_PORT ?? "5001"}`,
+      "/assets": `http://127.0.0.1:${process.env.API_PORT ?? "5001"}`,
+    },
   },
   optimizeDeps: {
     exclude: ["better-auth"],

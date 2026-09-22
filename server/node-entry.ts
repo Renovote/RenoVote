@@ -1,0 +1,48 @@
+import { serve } from "@hono/node-server";
+import { serveStatic } from "@hono/node-server/serve-static";
+import fs from "node:fs";
+import path from "node:path";
+import { createApp } from "./http/app";
+import { bootstrapDatabase } from "./sql-bootstrap";
+import { log } from "./log";
+
+// Node/Bun entrypoint for the Hono-based server (the eventual replacement
+// for server/index.ts once every route group in server/routes.ts has been
+// ported — see server/http/routes/*.ts and the migration plan). Not wired
+// into package.json's dev/start scripts yet: server/index.ts (Express) stays
+// the default until the port is complete, so this can be exercised and
+// tested independently without disrupting the running app.
+//
+// Dev-mode Vite integration (HMR) is intentionally not implemented here yet
+// — it's a cutover-phase decision (see the migration plan), not something to
+// bolt on mid-port. This entrypoint currently only serves the production
+// build output.
+
+const TRUTHY_VALUES = new Set(["1", "true", "yes", "on"]);
+const envTestMode = TRUTHY_VALUES.has((process.env.TEST_MODE ?? "").toLowerCase());
+
+async function main() {
+  if (envTestMode) {
+    log("TEST_MODE enabled: skipping database bootstrap");
+  } else {
+    await bootstrapDatabase();
+  }
+
+  const app = createApp();
+
+  const distPath = path.resolve(import.meta.dirname, "public");
+  if (fs.existsSync(distPath)) {
+    app.use("*", serveStatic({ root: path.relative(process.cwd(), distPath) }));
+    app.get("*", (c) => {
+      const indexPath = path.join(distPath, "index.html");
+      return c.html(fs.readFileSync(indexPath, "utf-8"));
+    });
+  }
+
+  const port = parseInt(process.env.PORT || "5000", 10);
+  serve({ fetch: app.fetch, port, hostname: "0.0.0.0" }, () => {
+    log(`serving on http://localhost:${port}`);
+  });
+}
+
+main();

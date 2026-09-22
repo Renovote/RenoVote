@@ -1,0 +1,132 @@
+import { Hono } from "hono";
+import { auth } from "../auth";
+import { log } from "../log";
+import { canAccessProject } from "../services/project-access";
+import { isSelfHost } from "../config/runtime";
+import {
+  AUTH_BASE_PATH,
+  hydrateSession,
+  isAuthBypassPath,
+  type AuthVariables,
+} from "./middleware/auth";
+import authSessionRoutes from "./routes/auth-session";
+import assetsHealthRoutes from "./routes/assets-health";
+import addressesRoutes from "./routes/addresses";
+import invitationsRoutes from "./routes/invitations";
+import projectsRoutes from "./routes/projects";
+import showcasePublicRoutes from "./routes/showcase-public";
+import phasesRoutes from "./routes/phases";
+import tasksRoutes from "./routes/tasks";
+import ideasRoutes from "./routes/ideas";
+import vendorsRoutes from "./routes/vendors";
+import floorplanRoutes from "./routes/floorplan";
+import emailTemplatesRoutes from "./routes/email-templates";
+
+const TRUTHY_VALUES = new Set(["1", "true", "yes", "on"]);
+const envTestMode = TRUTHY_VALUES.has((process.env.TEST_MODE ?? "").toLowerCase());
+
+function hasUrlTestFlag(url: URL): boolean {
+  const value = url.searchParams.get("testMode") ?? url.searchParams.get("test");
+  if (value === null) {
+    return false;
+  }
+  if (value === "") {
+    return true;
+  }
+  return TRUTHY_VALUES.has(value.toLowerCase());
+}
+
+export function createApp(): Hono<{ Variables: AuthVariables }> {
+  const app = new Hono<{ Variables: AuthVariables }>();
+
+  app.use("*", async (c, next) => {
+    const url = new URL(c.req.url);
+    if (envTestMode || hasUrlTestFlag(url)) {
+      c.header("X-RenoVote-Test-Mode", "1");
+    }
+    await next();
+  });
+
+  app.use("*", async (c, next) => {
+    const start = Date.now();
+    const path = new URL(c.req.url).pathname;
+    await next();
+    if (path.startsWith("/api")) {
+      const duration = Date.now() - start;
+      log(`${c.req.method} ${path} ${c.res.status} in ${duration}ms`);
+    }
+  });
+
+  // better-auth's own Fetch-API handler, mounted directly — no Node adapter
+  // needed since Hono already hands us a real Request/Headers. The "/user"
+  // bypass matches server/auth.ts's setupAuth: requests to
+  // `${AUTH_BASE_PATH}/user*` skip better-auth's handler and fall through to
+  // the actual GET/PATCH /api/auth/user routes in ./routes/auth-session.ts.
+  app.use(`${AUTH_BASE_PATH}/*`, async (c, next) => {
+    const pathname = new URL(c.req.url).pathname;
+    if (isAuthBypassPath(pathname)) {
+      await hydrateSession(c, next);
+      return;
+    }
+    return auth.handler(c.req.raw);
+  });
+
+  app.use("*", async (c, next) => {
+    const pathname = new URL(c.req.url).pathname;
+    if (pathname.startsWith(AUTH_BASE_PATH)) {
+      await next();
+      return;
+    }
+    await hydrateSession(c, next);
+  });
+
+  // Applies to every /api/projects/:projectId(/*) route regardless of which
+  // route module registers it — mirrors the single app.use(...) chain
+  // Express had in server/routes.ts (which, being prefix-based, matched both
+  // the bare /api/projects/:id route and every sub-path), run before any of
+  // those routes. Registered against both patterns since Hono's routing
+  // treats them as distinct matches.
+  const projectAccessMiddleware = async (c: import("hono").Context<{ Variables: AuthVariables }>, next: () => Promise<void>) => {
+    const user = c.get("user");
+    if (!user) {
+      return c.json({ message: "Unauthorized" }, 401);
+    }
+    try {
+      const projectId = c.req.param("projectId") ?? "";
+      const mutating = !["GET", "HEAD"].includes(c.req.method);
+      if (!(await canAccessProject(projectId, user.claims.sub, mutating))) {
+        return c.json({ message: "Project access denied" }, 403);
+      }
+      await next();
+    } catch (error) {
+      console.error(error);
+      return c.json({ message: "Project access denied" }, 403);
+    }
+  };
+  app.use("/api/projects/:projectId", projectAccessMiddleware);
+  app.use("/api/projects/:projectId/*", projectAccessMiddleware);
+
+  app.route("/", authSessionRoutes);
+  app.route("/", assetsHealthRoutes);
+  app.route("/", addressesRoutes);
+  app.route("/", invitationsRoutes);
+  app.route("/", projectsRoutes);
+  app.route("/", showcasePublicRoutes);
+  app.route("/", phasesRoutes);
+  app.route("/", tasksRoutes);
+  app.route("/", ideasRoutes);
+  app.route("/", vendorsRoutes);
+  app.route("/", floorplanRoutes);
+  if (isSelfHost) {
+    app.route("/", emailTemplatesRoutes);
+  }
+
+  app.onError((err, c) => {
+    const status = (err as any).status || (err as any).statusCode || 500;
+    const message = err instanceof Error ? err.message : "Internal Server Error";
+    console.error(err);
+    return c.json({ message }, status);
+  });
+
+  return app;
+}

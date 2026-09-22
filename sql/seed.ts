@@ -525,7 +525,12 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
   }
 }
 
-if (require.main === module) {
+// Deliberately doesn't compare against import.meta — once this module is
+// bundled together with a larger entrypoint (e.g. dist/node-entry.js),
+// every merged module's import.meta collapses to that same bundle, which
+// would make this guard fire on every boot and kill the process. Checking
+// the invoked script path itself survives bundling correctly.
+if (process.argv[1]?.endsWith("sql/seed.ts")) {
   const force = process.env.DB_FORCE_RESEED === "true";
   seedDatabase({ force })
     .then(() => {

@@ -1,6 +1,6 @@
 import { beforeAll, afterAll, describe, expect, it } from "vitest";
-import express from "express";
-import type { Server } from "http";
+import { serve } from "@hono/node-server";
+import type { ServerType } from "@hono/node-server";
 import type { AddressInfo } from "net";
 import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
@@ -21,7 +21,7 @@ process.env.AUTH_DEV_AUTOLOGIN = "false";
 process.env.DB_FORCE_RESEED = "false";
 process.env.SEED_DEMO_PASSWORD = "demo1234";
 
-let server: Server | undefined;
+let server: ServerType | undefined;
 let baseUrl: string;
 let defaultProjectId: string;
 let defaultProjectOwnerId: string;
@@ -105,23 +105,18 @@ beforeAll(async () => {
   await mkdir(tmpDir, { recursive: true });
   await rm(dbPath, { force: true });
 
-  const [{ bootstrapDatabase }, { registerRoutes }] = await Promise.all([
+  const [{ bootstrapDatabase }, { createApp }] = await Promise.all([
     import("../../server/sql-bootstrap"),
-    import("../../server/routes"),
+    import("../../server/http/app"),
   ]);
 
   await bootstrapDatabase();
 
-  const app = express();
-  app.use(express.json());
-  app.use(express.urlencoded({ extended: false }));
-
-  server = await registerRoutes(app);
+  const app = createApp();
 
   await new Promise<void>((resolve) => {
-    server!.listen(0, "127.0.0.1", () => {
-      const address = server!.address() as AddressInfo;
-      baseUrl = `http://127.0.0.1:${address.port}`;
+    server = serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" }, (address) => {
+      baseUrl = `http://127.0.0.1:${(address as AddressInfo).port}`;
       resolve();
     });
   });
