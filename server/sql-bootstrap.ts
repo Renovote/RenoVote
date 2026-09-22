@@ -1,4 +1,3 @@
-/// <reference types="@cloudflare/workers-types" />
 import schemaSql from "../sql/schema.sql?raw";
 import { db, connections } from "./db";
 import { seedDatabase, seedDemoCredentials } from "../sql/seed";

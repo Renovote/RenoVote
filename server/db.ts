@@ -1,4 +1,3 @@
-/// <reference types="@cloudflare/workers-types" />
 import { createClient } from "@libsql/client";
 import { mkdirSync } from "node:fs";
 import { drizzle as drizzleLibsql } from "drizzle-orm/libsql";

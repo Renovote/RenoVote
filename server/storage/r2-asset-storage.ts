@@ -1,4 +1,3 @@
-/// <reference types="@cloudflare/workers-types" />
 import { Readable } from "node:stream";
 import type { AssetStorageAdapter, PutAssetInput, StoredAsset } from "./asset-storage";
 

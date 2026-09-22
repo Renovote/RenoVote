@@ -84,7 +84,7 @@ export async function apiRequest(
 type UnauthorizedBehavior = "returnNull" | "throw";
 export function getQueryFn<T>(options: { on401: UnauthorizedBehavior }): QueryFunction<T> {
   const { on401: unauthorizedBehavior } = options;
-  return async ({ queryKey }) => {
+  return (async ({ queryKey }) => {
     const rawUrl = queryKey.join("/") as string;
     const urlWithCacheBuster = rawUrl.includes("?")
       ? `${rawUrl}&ts=${Date.now()}`
@@ -114,7 +114,7 @@ export function getQueryFn<T>(options: { on401: UnauthorizedBehavior }): QueryFu
 
     await throwIfResNotOk(res);
     return await res.json();
-  };
+  }) as QueryFunction<T>;
 }
 
 export const queryClient = new QueryClient({

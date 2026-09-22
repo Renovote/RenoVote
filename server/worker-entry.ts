@@ -1,4 +1,4 @@
-/// <reference types="@cloudflare/workers-types" />
+import type { ExecutionContext } from "hono";
 import { createApp } from "./http/app";
 import { bindD1Database } from "./db";
 import { bindR2Bucket } from "./storage/index";
