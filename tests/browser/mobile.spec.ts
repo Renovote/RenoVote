@@ -254,3 +254,31 @@ test("navigation brand stays on one line across desktop routes", async ({ page }
     expect(bounds.height).toBeLessThan(40);
   }
 });
+
+test("editorial theme keeps navigation usable in light, dark, and collapsed layouts", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/ideas?testMode=1");
+  await expect(page.getByTestId("idea-card-grid")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: "test-results/theme-ideas-light.png", fullPage: true });
+  await page.getByTestId("button-theme-toggle").click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await page.reload();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect(page.getByTestId("idea-card-grid")).toBeVisible();
+  await page.screenshot({ path: "test-results/theme-ideas-dark.png", fullPage: true });
+  await page.getByRole("button", { name: "Collapse navigation" }).click();
+  const navigation = page.getByRole("navigation", { name: "Main navigation" });
+  await navigation.getByRole("link", { name: "Budget", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Budget", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Expand navigation" })).toBeVisible();
+  await page.getByRole("button", { name: "Expand navigation" }).click();
+  await page.getByTestId("button-theme-toggle").click();
+  await expect(page.locator("html")).not.toHaveClass(/dark/);
+  await page.screenshot({ path: "test-results/theme-budget-light.png", fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("navigation", { name: "Mobile navigation" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: "test-results/theme-budget-mobile.png", fullPage: true });
+});
