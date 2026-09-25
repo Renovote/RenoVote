@@ -20,6 +20,14 @@ function requireBucket(): R2Bucket {
   return bucket;
 }
 
+// For server/http/lib/r2-static.ts, which serves the built client bundle
+// (index.html, /assets/<hash>.js|css) out of this same bucket — a distinct
+// concern from AssetStorageAdapter's user-upload semantics, but the same
+// underlying binding, bound once by the same bindR2Bucket call above.
+export function getBoundR2Bucket(): R2Bucket | undefined {
+  return bucket;
+}
+
 export class R2AssetStorage implements AssetStorageAdapter {
   async put({ key, body, contentType }: PutAssetInput): Promise<void> {
     await requireBucket().put(key, body, {

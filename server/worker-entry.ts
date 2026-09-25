@@ -3,6 +3,7 @@ import { createApp } from "./http/app";
 import { bindD1Database } from "./db";
 import { bindR2Bucket } from "./storage/index";
 import { bootstrapDatabase } from "./sql-bootstrap";
+import { serveIndexHtmlFromR2, serveStaticFromR2 } from "./http/lib/r2-static";
 
 // Cloudflare Workers entrypoint — the `main` a generated wrangler.toml should
 // point at for the commercial Cloudflare-native runtime (see the
@@ -17,7 +18,13 @@ export interface WorkerEnv {
   [key: string]: unknown;
 }
 
-const app = createApp();
+const app = createApp({ staticAssets: serveStaticFromR2 });
+
+// SPA fallback: anything not matched by an API route or the client-bundle
+// middleware above (client-side routes like /dashboard, and "/" itself) —
+// same position server/node-entry.ts registers its own index.html fallback
+// in, just reading from R2 instead of local disk.
+app.get("*", () => serveIndexHtmlFromR2());
 
 let bootstrapped = false;
 

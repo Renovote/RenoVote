@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 import { auth } from "../auth";
 import { log } from "../log";
 import { canAccessProject } from "../services/project-access";
@@ -36,7 +36,20 @@ function hasUrlTestFlag(url: URL): boolean {
   return TRUTHY_VALUES.has(value.toLowerCase());
 }
 
-export function createApp(): Hono<{ Variables: AuthVariables }> {
+export interface CreateAppOptions {
+  // Runtime-specific static-file middleware (built client bundle: index.html,
+  // /assets/<hash>.js, /assets/<hash>.css), tried at /assets/* BEFORE the
+  // user-uploaded-content API route below. It must matter that this runs
+  // first: both live under the same /assets/* URL prefix (one from a local
+  // disk build on Node, one from the same R2 bucket as user uploads on
+  // Workers), and the user-content route (`/assets/:key{.+}`) is a terminal
+  // handler that never falls through — registered ahead of it, this always
+  // wins for a client-bundle path, and calling next() on a miss correctly
+  // falls through to the user-content route for real upload keys.
+  staticAssets?: MiddlewareHandler<{ Variables: AuthVariables }>;
+}
+
+export function createApp(options: CreateAppOptions = {}): Hono<{ Variables: AuthVariables }> {
   const app = new Hono<{ Variables: AuthVariables }>();
 
   app.use("*", async (c, next) => {
@@ -107,6 +120,9 @@ export function createApp(): Hono<{ Variables: AuthVariables }> {
   app.use("/api/projects/:projectId/*", projectAccessMiddleware);
 
   app.route("/", authSessionRoutes);
+  if (options.staticAssets) {
+    app.use("/assets/*", options.staticAssets);
+  }
   app.route("/", assetsHealthRoutes);
   app.route("/", addressesRoutes);
   app.route("/", invitationsRoutes);

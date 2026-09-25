@@ -28,11 +28,20 @@ async function main() {
     await bootstrapDatabase();
   }
 
-  const app = createApp();
-
   const distPath = path.resolve(import.meta.dirname, "public");
-  if (fs.existsSync(distPath)) {
-    app.use("*", serveStatic({ root: path.relative(process.cwd(), distPath) }));
+  const hasClientBuild = fs.existsSync(distPath);
+
+  const app = createApp({
+    // Registered ahead of the user-upload /assets/* API route (see
+    // createApp's staticAssets option) — without that ordering, the API
+    // route always wins since it never falls through, and the client's own
+    // bundle (e.g. /assets/index-XXXX.js) 404s despite being right there on
+    // disk. serveStatic calls next() on a miss, so real upload keys still
+    // reach the API route correctly.
+    staticAssets: hasClientBuild ? serveStatic({ root: path.relative(process.cwd(), distPath) }) : undefined,
+  });
+
+  if (hasClientBuild) {
     app.get("*", (c) => {
       const indexPath = path.join(distPath, "index.html");
       return c.html(fs.readFileSync(indexPath, "utf-8"));
