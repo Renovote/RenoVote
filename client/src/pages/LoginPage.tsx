@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -23,14 +23,19 @@ export default function LoginPage({ embedded = false }: { embedded?: boolean }):
   const [password, setPassword] = useState("");
   const [location] = useLocation();
   const checklist = PAGE_CHECKLISTS.LoginPage;
-  const { features } = useAuth();
+  const { features, isLoading: authLoading } = useAuth();
 
-  const { redirectTo, projectId } = useMemo(() => {
+  const { redirectTo, projectId, skipSilentSso } = useMemo(() => {
     const [, search = ""] = location.split("?");
     const params = new URLSearchParams(search);
     return {
       redirectTo: params.get("redirect") ?? "/dashboard",
       projectId: params.get("projectId") ?? undefined,
+      // Set only on the way back from a silent attempt that didn't find a
+      // session (see errorCallbackURL below) - without this, landing back
+      // here would immediately fire the same attempt again: authorize,
+      // login_required, back here, authorize, login_required, forever.
+      skipSilentSso: params.get("sso") === "skip",
     };
   }, [location]);
 
@@ -75,18 +80,73 @@ export default function LoginPage({ embedded = false }: { embedded?: boolean }):
   // features.oauth (from /api/session/status, backed by runtimeConfig.
   // oauthConfigured) hides the button entirely on a selfhost instance or one
   // not fully wired up - clicking it there would have nowhere to go.
+  //
+  // `silent` adds `prompt=none` (RFC-standard OIDC, confirmed supported by
+  // @better-auth/oauth-provider's authorize endpoint) and an
+  // `errorCallbackURL` back to this same page: with a live
+  // openstarterkit.dev session already open, the whole round trip completes
+  // with no visible interruption and the owner lands signed in without
+  // touching anything; with no session, the provider redirects straight to
+  // `login_required` at that errorCallbackURL instead of its own generic
+  // error page, which lands back here looking exactly like a normal page
+  // load - not an error a visitor should ever see, since most people
+  // reaching this page are invited collaborators who were never going to use
+  // this path at all. The visible button below runs the exact same call
+  // without `prompt=none`, for anyone the silent attempt didn't sign in.
+  const runOAuthSignIn = async (silent: boolean) => {
+    const res = await apiRequest("POST", "/api/auth/sign-in/oauth2", {
+      providerId: "openstarterkit",
+      callbackURL: redirectTo,
+      ...(silent
+        ? { errorCallbackURL: "/login?sso=skip", additionalParams: { prompt: "none" } }
+        : {}),
+    });
+    return (await res.json()) as { url?: string };
+  };
+
   const oauthMutation = useMutation({
-    mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/auth/sign-in/oauth2", {
-        providerId: "openstarterkit",
-        callbackURL: redirectTo,
-      });
-      return (await res.json()) as { url?: string };
-    },
+    mutationFn: () => runOAuthSignIn(false),
     onSuccess: (data) => {
       if (data.url) window.location.href = data.url;
     },
   });
+
+  // "deciding" covers the gap before useAuth's real features have loaded
+  // (its own fallback defaults oauth to false, so firing on that value would
+  // sometimes skip a silent attempt it should have made). "checking" is the
+  // in-flight window this page will normally just navigate away from
+  // entirely; it only ever reaches "done" on the branches that were never
+  // going to redirect - oauth unavailable, a just-failed attempt routed back
+  // here, or (defensively) the sign-in call itself throwing.
+  const [silentSso, setSilentSso] = useState<"deciding" | "checking" | "done">("deciding");
+  useEffect(() => {
+    if (authLoading) return;
+    if (!features.oauth || skipSilentSso) {
+      setSilentSso("done");
+      return;
+    }
+    if (silentSso !== "deciding") return;
+    setSilentSso("checking");
+    runOAuthSignIn(true)
+      .then((data) => {
+        if (data.url) window.location.href = data.url;
+        else setSilentSso("done");
+      })
+      .catch(() => setSilentSso("done"));
+  }, [authLoading, features.oauth, skipSilentSso, silentSso]);
+
+  // "deciding"/"checking" mean either the real answer isn't in yet or a
+  // redirect is already on its way - the plain login form (and its
+  // eventual "no session, here's the button" state) would just flash for a
+  // moment first otherwise, which is exactly the visible interruption this
+  // was meant to avoid for the common case (a session already exists).
+  if (silentSso !== "done") {
+    return (
+      <div className={`${embedded ? "flex items-center justify-center px-3 py-6" : "min-h-screen flex items-center justify-center bg-muted/40 px-3 py-10 sm:px-4"}`}>
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-label="Checking your account" />
+      </div>
+    );
+  }
 
   return (
     <div className={`${embedded ? "flex items-center justify-center px-3 py-6" : "min-h-screen flex items-center justify-center bg-muted/40 px-3 py-10 sm:px-4"}`}>
