@@ -198,19 +198,31 @@ authSessionRoutes.get("/api/auth/user", requireAuth, async (c) => {
         isPublic: false,
       });
 
-      const newProject = await storage.createProject({
-        addressId: newAddress.id,
-        name: "Ice House Renovation",
-        description: "Transform a historic ice house into a modern home",
-        ownerId: userId,
-      });
+      // The address above is real scaffolding a brand-new account needs -
+      // ProjectsPage's own routing hangs a project off an address, so
+      // something has to exist for "Create Your First Project" to attach
+      // to. A fictional "Ice House Renovation" project with a full fake
+      // budget/tasks/photo history is a different thing entirely: fine for
+      // a demo/selfhost install trying the product out, not for a real
+      // paying customer's own tenant. Confirmed by hand: a genuinely fresh
+      // commercial account was landing on a project it never asked for
+      // instead of the empty state ProjectsPage already has for this exact
+      // case ("Create your first renovation project to get started!").
+      if (runtimeConfig.deploymentMode !== "commercial") {
+        const newProject = await storage.createProject({
+          addressId: newAddress.id,
+          name: "Ice House Renovation",
+          description: "Transform a historic ice house into a modern home",
+          ownerId: userId,
+        });
 
-      await seedSampleProjectContent({
-        db,
-        projectId: newProject.id,
-        addressId: newAddress.id,
-        ownerUserId: userId,
-      });
+        await seedSampleProjectContent({
+          db,
+          projectId: newProject.id,
+          addressId: newAddress.id,
+          ownerUserId: userId,
+        });
+      }
     }
 
     return c.json(dbUser);
