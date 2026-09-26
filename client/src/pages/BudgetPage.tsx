@@ -9,7 +9,7 @@ import { Plus, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CreateProjectDialog } from "@/components/CreateProjectDialog";
+import { ProjectRequiredState } from "@/components/ProjectRequiredState";
 import { useProject } from "@/contexts/ProjectContext";
 import { useAuth } from "@/hooks/useAuth";
 import { PageChecklist } from "@/components/PageChecklist";
@@ -394,19 +394,7 @@ export default function BudgetPage() {
           ))}
         </div>
       ) : !currentProject ? (
-        <div className="rounded-lg border border-dashed p-8 text-center text-muted-foreground">
-          <p className="mb-4 text-sm">
-            Create a project to unlock detailed budget intelligence and ledger drill-downs.
-          </p>
-          <CreateProjectDialog
-            trigger={
-              <Button data-testid="button-create-first-project">
-                <Plus className="mr-2 h-4 w-4" />
-                Create your first project
-              </Button>
-            }
-          />
-        </div>
+        <ProjectRequiredState />
       ) : (
         <>
           {!showSkeleton && (

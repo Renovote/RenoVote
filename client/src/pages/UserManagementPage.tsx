@@ -12,7 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Users, Mail, Shield, Eye, FileEdit, Trash2, RefreshCw, X, UserPlus } from "lucide-react";
 import type { Project, ProjectMemberWithUser, ProjectInvitation, User } from "@contracts/models";
-import { CreateProjectDialog } from "@/components/CreateProjectDialog";
+import { ProjectRequiredState } from "@/components/ProjectRequiredState";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 
@@ -30,14 +30,14 @@ export default function UserManagementPage() {
   });
 
   // Fetch projects
-  const { data: projects = [] } = useQuery<Project[]>({
+  const { data: projects = [], isLoading: loadingProjects } = useQuery<Project[]>({
     queryKey: ["/api/projects"],
   });
 
-  // Use first project as default
+  // Keep the local selection valid as projects are added or removed.
   useEffect(() => {
-    if (projects.length > 0 && !selectedProjectId) {
-      setSelectedProjectId(projects[0].id);
+    if (!projects.some(project => project.id === selectedProjectId)) {
+      setSelectedProjectId(projects[0]?.id ?? null);
     }
   }, [projects, selectedProjectId]);
 
@@ -208,22 +208,7 @@ export default function UserManagementPage() {
           todoTitle={checklist.title}
           className={checklist.className}
         />
-        <Card>
-          <CardHeader>
-            <CardTitle>No Project Found</CardTitle>
-            <CardDescription className="mb-4">Create your first renovation project to get started!</CardDescription>
-          </CardHeader>
-          <CardContent className="flex justify-center">
-            <CreateProjectDialog
-              trigger={
-                <Button data-testid="button-create-first-project">
-                  <UserPlus className="h-4 w-4 mr-2" />
-                  Create Your First Project
-                </Button>
-              }
-            />
-          </CardContent>
-        </Card>
+        <ProjectRequiredState isLoading={loadingProjects || projects.length > 0} />
       </div>
     );
   }

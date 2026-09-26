@@ -4,8 +4,7 @@ import { useProject } from "@/contexts/ProjectContext";
 import { ShowcaseEditorOverlay } from "@/components/ShowcaseEditorOverlay";
 import { PreviewModeContext } from "@/contexts/PreviewModeContext";
 import LandingPage from "@/pages/LandingPage";
-import { Skeleton } from "@/components/ui/skeleton";
-import { CreateProjectDialog } from "@/components/CreateProjectDialog";
+import { ProjectRequiredState } from "@/components/ProjectRequiredState";
 
 export default function PublicPreviewPage() {
   const { currentProject, isLoading } = useProject();
@@ -17,8 +16,7 @@ export default function PublicPreviewPage() {
       setEditingProjectId(currentProject.id);
     }
   }, [search, currentProject]);
-  if (isLoading) return <Skeleton className="h-64 w-full" />;
-  if (!currentProject) return <div className="flex flex-col items-center gap-4 p-8"><p>Create a project to explore your showcase.</p><CreateProjectDialog /></div>;
+  if (isLoading || !currentProject) return <ProjectRequiredState isLoading={isLoading} />;
   const editing = editingProjectId === currentProject.id;
   return <div className="flex min-w-0 flex-col gap-4 p-3 sm:p-6">
     <div className="flex flex-wrap items-center justify-between gap-3">

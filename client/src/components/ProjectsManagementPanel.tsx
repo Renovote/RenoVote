@@ -1,3 +1,4 @@
+import { ProjectRequiredState } from "@/components/ProjectRequiredState";
 import { useState } from "react";
 import { ProjectCard } from "./ProjectCard";
 import { useQuery } from "@tanstack/react-query";
@@ -75,10 +76,7 @@ export function ProjectsManagementPanel({ addressId }: ProjectsManagementPanelPr
 
   if (!projects || projects.length === 0) {
     return (
-      <div className="p-6 text-center">
-        <p className="text-muted-foreground">No projects found for this address.</p>
-        <p className="text-sm text-muted-foreground mt-2">Create a project to get started.</p>
-      </div>
+      <ProjectRequiredState />
     );
   }
 

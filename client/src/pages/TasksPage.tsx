@@ -28,7 +28,7 @@ import type { Phase, Task, TaskCost, Idea, TaskPhoto, TaskVisibilityOverride, Ve
 import { ItemVisibilitySettings } from "@/components/ItemVisibilitySettings";
 import { AddTaskCostDialog } from "@/components/AddTaskCostDialog";
 import type { FloorplanSummary } from "@/types/floorplan";
-import { CreateProjectDialog } from "@/components/CreateProjectDialog";
+import { ProjectRequiredState } from "@/components/ProjectRequiredState";
 import { InlineProjectField } from "@/components/InlineProjectField";
 import { Switch } from "@/components/ui/switch";
 import { InlineStatus } from "@/components/InlineStatus";
@@ -338,18 +338,7 @@ export default function TasksPage() {
       </div>
 
       {!currentProject ? (
-        <div className="text-center py-12 text-muted-foreground">
-          <h2 className="text-xl font-semibold mb-2">No Project Found</h2>
-          <p className="mb-4" data-testid="text-no-project">Create your first renovation project to get started!</p>
-          <CreateProjectDialog 
-            trigger={
-              <Button data-testid="button-create-first-project">
-                <Plus className="h-4 w-4 mr-2" />
-                Create Your First Project
-              </Button>
-            }
-          />
-        </div>
+        <ProjectRequiredState />
       ) : hasTasks ? (
         <div className="project-card-grid" data-testid="task-card-grid">
           {taskList.map((task) => (

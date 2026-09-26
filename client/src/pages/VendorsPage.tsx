@@ -23,7 +23,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import type { InsertVendor, Vendor } from "@contracts/models";
-import { CreateProjectDialog } from "@/components/CreateProjectDialog";
+import { ProjectRequiredState } from "@/components/ProjectRequiredState";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 import { VendorCard } from "@/components/VendorCard";
@@ -199,18 +199,7 @@ export default function VendorsPage() {
       </div>
 
       {!currentProject ? (
-        <div className="text-center py-12 text-muted-foreground">
-          <h2 className="text-xl font-semibold mb-2">No Project Found</h2>
-          <p className="mb-4">Create your first renovation project to add vendors.</p>
-          <CreateProjectDialog
-            trigger={
-              <Button data-testid="button-create-first-project">
-                <Plus className="h-4 w-4 mr-2" />
-                Create Your First Project
-              </Button>
-            }
-          />
-        </div>
+        <ProjectRequiredState />
       ) : hasVendors ? (
         <div className="flex flex-wrap gap-4" data-testid="vendor-card-list">
           {vendorList.map((vendor) => (
