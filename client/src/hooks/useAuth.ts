@@ -7,6 +7,7 @@ interface AuthFeatureFlags {
   emailTemplates: boolean;
   billing: boolean;
   billingUrl: string;
+  oauth: boolean;
 }
 
 interface AuthStatusResponse {
@@ -50,10 +51,13 @@ export function useAuth() {
   const isLoading = statusLoading || (shouldFetchUser && userLoading);
   // Test mode's fixture-backed status response has no `features` field, so
   // default every flag on there rather than hiding dev-only UI in test runs.
+  // oauth stays false even then - see the fixture's own comment in
+  // testFixtures.ts for why.
   const features: AuthFeatureFlags = status?.features ?? {
     emailTemplates: testMode,
     billing: testMode,
     billingUrl: "https://openstarterkit.dev/billing",
+    oauth: false,
   };
 
   return {

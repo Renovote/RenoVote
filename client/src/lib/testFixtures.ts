@@ -966,7 +966,10 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
   if (method === "GET" && pathname === "/api/session/status") {
     return jsonResponse({
       authenticated: true,
-      features: { emailTemplates: true, billing: true, billingUrl: "https://openstarterkit.dev/billing" },
+      // oauth: false - a test run has no real openstarterkit.dev tenant to
+      // redirect to, unlike the other two flags this fixture turns on to
+      // exercise their UI.
+      features: { emailTemplates: true, billing: true, billingUrl: "https://openstarterkit.dev/billing", oauth: false },
     });
   }
 

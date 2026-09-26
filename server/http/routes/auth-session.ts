@@ -136,6 +136,12 @@ authSessionRoutes.get("/api/session/status", (c) => {
     emailTemplates: isSelfHost,
     billing: !isSelfHost,
     billingUrl: runtimeConfig.billingPortalUrl,
+    // Lets LoginPage show/hide "Continue with your account" without ever
+    // guessing: a selfhost instance (or one whose OAuth env vars aren't all
+    // three set - see oauthConfigured in config/runtime.ts) has no
+    // openstarterkit.dev tenant to authenticate against at all, and offering
+    // the button there would be a dead end on click.
+    oauth: runtimeConfig.oauthConfigured,
   };
   if (!user) {
     return c.json({ authenticated: false, features });

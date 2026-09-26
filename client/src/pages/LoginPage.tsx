@@ -2,12 +2,13 @@ import { useState, useMemo } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useAuth } from "@/hooks/useAuth";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Loader2, LogIn } from "lucide-react";
+import { Loader2, LogIn, ArrowRight } from "lucide-react";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 
@@ -22,6 +23,7 @@ export default function LoginPage({ embedded = false }: { embedded?: boolean }):
   const [password, setPassword] = useState("");
   const [location] = useLocation();
   const checklist = PAGE_CHECKLISTS.LoginPage;
+  const { features } = useAuth();
 
   const { redirectTo, projectId } = useMemo(() => {
     const [, search = ""] = location.split("?");
@@ -65,6 +67,27 @@ export default function LoginPage({ embedded = false }: { embedded?: boolean }):
     mutation.mutate(payload);
   };
 
+  // The account this workspace was provisioned for signs in through
+  // openstarterkit.dev, not the invitation-only email/password form below -
+  // there is no invite for the owner to have received. Better Auth's own
+  // genericOAuth client (server/auth.ts) does the actual PKCE dance; this
+  // just starts it and hands the browser the authorize URL it returns.
+  // features.oauth (from /api/session/status, backed by runtimeConfig.
+  // oauthConfigured) hides the button entirely on a selfhost instance or one
+  // not fully wired up - clicking it there would have nowhere to go.
+  const oauthMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/auth/sign-in/oauth2", {
+        providerId: "openstarterkit",
+        callbackURL: redirectTo,
+      });
+      return (await res.json()) as { url?: string };
+    },
+    onSuccess: (data) => {
+      if (data.url) window.location.href = data.url;
+    },
+  });
+
   return (
     <div className={`${embedded ? "flex items-center justify-center px-3 py-6" : "min-h-screen flex items-center justify-center bg-muted/40 px-3 py-10 sm:px-4"}`}>
       <div className="w-full max-w-md space-y-6">
@@ -80,11 +103,50 @@ export default function LoginPage({ embedded = false }: { embedded?: boolean }):
               Welcome Back
             </CardTitle>
             <CardDescription className="text-center">
-              Sign in with the email address that received your project invitation.
+              {features.oauth
+                ? "Continue with your account, or sign in with the email address that received your project invitation."
+                : "Sign in with the email address that received your project invitation."}
             </CardDescription>
           </CardHeader>
 
-          <CardContent>
+          <CardContent className="space-y-4">
+            {features.oauth && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full gap-2"
+                  onClick={() => oauthMutation.mutate()}
+                  disabled={oauthMutation.isPending}
+                >
+                  {oauthMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <ArrowRight className="h-4 w-4" />
+                  )}
+                  Continue with your account
+                </Button>
+
+                {oauthMutation.isError && (
+                  <Alert variant="destructive">
+                    <AlertDescription>
+                      {(oauthMutation.error as Error)?.message ??
+                        "Something went wrong. Please try again."}
+                    </AlertDescription>
+                  </Alert>
+                )}
+
+                <div className="relative">
+                  <div className="absolute inset-0 flex items-center">
+                    <span className="w-full border-t" />
+                  </div>
+                  <div className="relative flex justify-center text-xs uppercase">
+                    <span className="bg-card px-2 text-muted-foreground">Or continue with an invitation</span>
+                  </div>
+                </div>
+              </>
+            )}
+
             <form className="space-y-4" onSubmit={handleSubmit}>
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
