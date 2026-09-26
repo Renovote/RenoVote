@@ -12,6 +12,14 @@ const tmpDir = path.join(testDir, ".tmp");
 const dbPath = path.join(tmpDir, "auth-integration.db");
 
 process.env.NODE_ENV = process.env.NODE_ENV ?? "test";
+// This suite exercises the classic demo-seeded install (a default project
+// owned by DEFAULT_USER_ID, invitations against it, etc.) - deploymentMode
+// otherwise defaults to "commercial", which skips exactly that seeding
+// (server/sql-bootstrap.ts) since a real paying tenant shouldn't get a fake
+// demo project. Explicit here rather than relying on that default, since
+// what this suite actually wants is the selfhost/demo seeding path, not
+// "whatever bootstrapDatabase() happens to default to."
+process.env.DEPLOYMENT_MODE = process.env.DEPLOYMENT_MODE ?? "selfhost";
 process.env.DATA_DIR = tmpDir;
 process.env.DATABASE_URL = `file:${dbPath}`;
 const TEST_BASE_URL = "http://127.0.0.1:4000";

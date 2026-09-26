@@ -4,7 +4,7 @@ import { seedDatabase, seedDemoCredentials } from "../sql/seed";
 import { seedSampleAssets } from "../sql/seed-assets";
 import { users, projects } from "@database/schema";
 import { eq } from "drizzle-orm";
-import { nonEmpty } from "./config/runtime";
+import { nonEmpty, runtimeConfig } from "./config/runtime";
 
 const TRUE_STRINGS = new Set(["1", "true", "yes", "on"]);
 const FALSE_STRINGS = new Set(["0", "false", "no", "off"]);
@@ -799,6 +799,27 @@ export async function bootstrapDatabase(
   await applySchema();
 
   if (options.skipSeed) {
+    return;
+  }
+
+  // A commercial tenant is provisioned for one real paying customer, not a
+  // demo install - it should never get a fake "Demo User"/"Casey
+  // Collaborator" account, a fictional "Sample Renovation Project," or a
+  // pending invitation addressed to nobody real. Confirmed by hand: this was
+  // showing up in a genuinely new commercial tenant, entirely disconnected
+  // from the real owner's own account (JIT-provisioned separately through
+  // SSO). Sample assets still get seeded here regardless - the owner's own
+  // starter project, created lazily on their first real login
+  // (seedSampleProjectContent in server/http/routes/auth-session.ts),
+  // references these same demo images, so skipping this too would just
+  // trade one broken-image cause for another.
+  if (runtimeConfig.deploymentMode === "commercial") {
+    await seedSampleAssets({ force: false }).catch((error) => {
+      console.warn(
+        "Sample asset seeding failed; the owner's first-login starter project may be missing images.",
+        error,
+      );
+    });
     return;
   }
 
