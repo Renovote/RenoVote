@@ -118,6 +118,17 @@ export const runtimeConfig = {
       secretAccessKey: nonEmpty(process.env.S3_SECRET_ACCESS_KEY),
     },
   },
+  // Public read-only base URL for a shared bucket holding the demo/sample
+  // project's images (sql/demo-assets.ts's SAMPLE_ASSETS) - what
+  // sql/seed-assets.ts fetches from when the local disk this repo normally
+  // seeds from (data/images) doesn't exist, i.e. every commercial (r2/s3)
+  // tenant. A plain public URL rather than an authenticated S3 read: the
+  // Worker bundle stubs out @aws-sdk/client-s3 entirely (see
+  // scripts/worker-build/build.ts), so anything reachable from inside a
+  // Worker has to be a plain fetch(), and this bucket holds nothing but
+  // publicly-fine stock/demo imagery to begin with.
+  sampleAssetsBaseUrl:
+    nonEmpty(process.env.SAMPLE_ASSETS_BASE_URL) ?? "https://pub-d2c50b693f1b473ebbe720bf5a04ac12.r2.dev",
 } as const;
 
 // Gates admin tooling that's only for a self-hoster (who owns their own
