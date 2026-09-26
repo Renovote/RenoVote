@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 
 // `just dev` / `bun run dev` entrypoint. Runs two processes so the client
 // keeps real Vite dev middleware (HMR, React Fast Refresh) exactly as
@@ -8,6 +8,15 @@ import { spawn } from "node:child_process";
 // config in vite.config.ts.
 const clientPort = process.env.PORT ?? "5000";
 const apiPort = process.env.API_PORT ?? String(Number(clientPort) + 1);
+
+// Reset once before the watched API starts. Never carry the destructive flag
+// into hot reloads (or silently skip it when TEST_MODE is enabled).
+if (process.env.DB_FORCE_RESEED === "true") {
+  const reset = spawnSync("bun", ["server/dev-reset.ts"], { stdio: "inherit", env: process.env });
+  if (reset.error) throw reset.error;
+  if (reset.status !== 0) process.exit(reset.status ?? 1);
+  process.env.DB_FORCE_RESEED = "false";
+}
 
 const apiEnv = { ...process.env, PORT: apiPort, API_PORT: apiPort };
 const clientEnv = { ...process.env, API_PORT: apiPort };

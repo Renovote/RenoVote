@@ -6,11 +6,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 interface ProjectRequiredStateProps {
   isLoading?: boolean;
-  /** Reuse an existing creation dialog when the surrounding page owns one. */
-  onCreate?: () => void;
 }
 
-export function ProjectRequiredState({ isLoading = false, onCreate }: ProjectRequiredStateProps) {
+export function ProjectRequiredState({ isLoading = false }: ProjectRequiredStateProps) {
   if (isLoading) {
     return (
       <div role="status" aria-label="Loading projects" className="flex flex-col items-center gap-4 p-8">
@@ -22,7 +20,7 @@ export function ProjectRequiredState({ isLoading = false, onCreate }: ProjectReq
   }
 
   const trigger = (
-    <Button onClick={onCreate} data-testid="button-create-first-project">
+    <Button data-testid="button-create-first-project">
       <Plus data-icon="inline-start" />
       Create Your First Project
     </Button>
@@ -38,7 +36,7 @@ export function ProjectRequiredState({ isLoading = false, onCreate }: ProjectReq
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
-        {onCreate ? trigger : <CreateProjectDialog trigger={trigger} />}
+        <CreateProjectDialog trigger={trigger} />
       </EmptyContent>
     </Empty>
   );

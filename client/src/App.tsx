@@ -1,3 +1,4 @@
+import { RequireProject } from "@/components/RequireProject";
 import { Switch, Route, Redirect, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -238,15 +239,15 @@ function Router() {
 
             <Route path="/dashboard"><Redirect to="/public-preview" /></Route>
             <Route path="/overview"><Redirect to="/public-preview" /></Route>
-            <Route path="/public-preview" component={PublicPreviewPage} />
-            <Route path="/floorplan" component={FloorplanPage} />
-            <Route path="/projects" component={ProjectsPage} />
+            <Route path="/public-preview"><RequireProject><PublicPreviewPage /></RequireProject></Route>
+            <Route path="/floorplan"><RequireProject><FloorplanPage /></RequireProject></Route>
+            <Route path="/projects"><RequireProject><ProjectsPage /></RequireProject></Route>
             <Route path="/phases"><Redirect to="/projects" /></Route>
-            <Route path="/tasks" component={TasksPage} />
-            <Route path="/ideas" component={IdeasPage} />
-            <Route path="/vendors" component={VendorsPage} />
-            <Route path="/budget" component={BudgetPage} />
-            <Route path="/user-management" component={UserManagementPage} />
+            <Route path="/tasks"><RequireProject><TasksPage /></RequireProject></Route>
+            <Route path="/ideas"><RequireProject><IdeasPage /></RequireProject></Route>
+            <Route path="/vendors"><RequireProject><VendorsPage /></RequireProject></Route>
+            <Route path="/budget"><RequireProject><BudgetPage /></RequireProject></Route>
+            <Route path="/user-management"><RequireProject><UserManagementPage /></RequireProject></Route>
             <Route path="/email-templates" component={EmailTemplatesPage} />
             <Route path="/profile" component={ProfilePage} />
             <Route path="/public" component={PublicDefaultRoute} />

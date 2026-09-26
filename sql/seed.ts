@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { runtimeConfig } from "../server/config/runtime";
 import { and, eq } from "drizzle-orm";
 import { hashPassword } from "better-auth/crypto";
 import {
@@ -108,6 +109,21 @@ export async function seedDemoCredentials(): Promise<void> {
   console.log(`Seeded demo credentials for ${defaultEmail}.`);
 }
 
+/** Provision the configured login without creating any sample content.
+ * Existing accounts keep their password; reset explicitly to recreate them.
+ */
+export async function seedConfiguredAdmin(): Promise<void> {
+  const { email, password } = runtimeConfig.seedAdmin;
+  if (!password) return;
+  const existing = await (db as any).select().from(users).where(eq(users.email, email));
+  if (existing.length) return;
+  await auth.api.signUpEmail({
+    body: { name: "Admin User", email, password, rememberMe: false },
+    headers: new Headers(),
+  });
+  console.log(`Seeded admin account ${email}.`);
+}
+
 export async function seedDatabase(options: { force?: boolean } = {}) {
   const { force = false } = options;
   const defaultUserId = process.env.DEFAULT_USER_ID ?? "demo-user";
@@ -115,8 +131,6 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
   const collaboratorUserId = process.env.SEED_COLLABORATOR_ID ?? "demo-collaborator";
   const collaboratorEmail = process.env.SEED_COLLABORATOR_EMAIL ?? "collaborator@example.com";
   const defaultTenant = process.env.DEFAULT_TENANT_ID ?? "demo-tenant";
-  const seededAdminEmail = process.env.SEED_ADMIN_EMAIL ?? "admin@example.com";
-  const seededAdminPassword = process.env.SEED_ADMIN_PASSWORD?.trim();
   const now = new Date();
   const daysFromNow = (days: number) => {
     const date = new Date(now);
@@ -180,34 +194,7 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
     console.log(`Seeded collaborator user ${collaboratorEmail} (${collaboratorUserId})`);
   }
 
-  // Seed BetterAuth admin user with email/password credentials
-  const existingAdminArr = await (db as any)
-    .select()
-    .from(users)
-    .where(eq(users.email, seededAdminEmail));
-  const existingAdmin = existingAdminArr[0];
-
-  if (!existingAdmin && seededAdminPassword) {
-    try {
-      await auth.api.signUpEmail({
-        body: {
-          name: "Admin User",
-          email: seededAdminEmail,
-          password: seededAdminPassword,
-          rememberMe: false,
-        },
-        headers: new Headers(),
-      });
-      console.log(`Seeded admin account ${seededAdminEmail}.`);
-    } catch (error) {
-      console.error(
-        "Failed to seed admin credentials via BetterAuth:",
-        error,
-      );
-    }
-  } else if (!existingAdmin) {
-    console.warn("Skipping seeded admin account because SEED_ADMIN_PASSWORD is not set.");
-  }
+  await seedConfiguredAdmin();
 
   // Seed address
   const existingAddressArr = await (db as any).select().from(addresses).where(eq(addresses.userId, defaultUserId));

@@ -12,7 +12,6 @@ import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Users, Mail, Shield, Eye, FileEdit, Trash2, RefreshCw, X, UserPlus } from "lucide-react";
 import type { Project, ProjectMemberWithUser, ProjectInvitation, User } from "@contracts/models";
-import { ProjectRequiredState } from "@/components/ProjectRequiredState";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 
@@ -30,7 +29,7 @@ export default function UserManagementPage() {
   });
 
   // Fetch projects
-  const { data: projects = [], isLoading: loadingProjects } = useQuery<Project[]>({
+  const { data: projects = [] } = useQuery<Project[]>({
     queryKey: ["/api/projects"],
   });
 
@@ -199,19 +198,7 @@ export default function UserManagementPage() {
     }
   };
 
-  if (!selectedProjectId || !selectedProject) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-6 p-6">
-        <PageChecklist
-          intent={checklist.intent}
-          items={checklist.todos}
-          todoTitle={checklist.title}
-          className={checklist.className}
-        />
-        <ProjectRequiredState isLoading={loadingProjects || projects.length > 0} />
-      </div>
-    );
-  }
+  if (!selectedProjectId || !selectedProject) return null;
 
   return (
     <div className="flex flex-col gap-6 p-6" data-testid="page-user-management">

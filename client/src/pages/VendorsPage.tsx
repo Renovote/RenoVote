@@ -23,7 +23,6 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import type { InsertVendor, Vendor } from "@contracts/models";
-import { ProjectRequiredState } from "@/components/ProjectRequiredState";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 import { VendorCard } from "@/components/VendorCard";
@@ -199,7 +198,7 @@ export default function VendorsPage() {
       </div>
 
       {!currentProject ? (
-        <ProjectRequiredState />
+        null
       ) : hasVendors ? (
         <div className="flex flex-wrap gap-4" data-testid="vendor-card-list">
           {vendorList.map((vendor) => (

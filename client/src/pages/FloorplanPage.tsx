@@ -1,12 +1,11 @@
 import { FloorplanViewer } from "@/components/FloorplanViewer";
 import { useProject } from "@/contexts/ProjectContext";
 import { useLocation } from "wouter";
-import { ProjectRequiredState } from "@/components/ProjectRequiredState";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 
 export default function FloorplanPage() {
-  const { currentProject, isLoading } = useProject();
+  const { currentProject } = useProject();
   const [, navigate] = useLocation();
   const checklist = PAGE_CHECKLISTS.FloorplanPage;
 
@@ -34,7 +33,7 @@ export default function FloorplanPage() {
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-3 pb-4 pt-3 sm:px-6 sm:pb-6 sm:pt-4">
         <div className="mx-auto flex h-full w-full max-w-7xl flex-1 flex-col">
           {!currentProject ? (
-            <ProjectRequiredState isLoading={isLoading} />
+            null
           ) : (
             <div className="flex h-full flex-1 flex-col overflow-hidden">
               <FloorplanViewer projectId={currentProject?.id} onRoomClick={handleRoomClick} />

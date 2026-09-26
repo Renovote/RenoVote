@@ -28,7 +28,6 @@ import type { Phase, Task, TaskCost, Idea, TaskPhoto, TaskVisibilityOverride, Ve
 import { ItemVisibilitySettings } from "@/components/ItemVisibilitySettings";
 import { AddTaskCostDialog } from "@/components/AddTaskCostDialog";
 import type { FloorplanSummary } from "@/types/floorplan";
-import { ProjectRequiredState } from "@/components/ProjectRequiredState";
 import { InlineProjectField } from "@/components/InlineProjectField";
 import { Switch } from "@/components/ui/switch";
 import { InlineStatus } from "@/components/InlineStatus";
@@ -338,7 +337,7 @@ export default function TasksPage() {
       </div>
 
       {!currentProject ? (
-        <ProjectRequiredState />
+        null
       ) : hasTasks ? (
         <div className="project-card-grid" data-testid="task-card-grid">
           {taskList.map((task) => (

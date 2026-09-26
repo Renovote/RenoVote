@@ -1,4 +1,3 @@
-import { ProjectRequiredState } from "@/components/ProjectRequiredState";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
@@ -319,7 +318,7 @@ export default function ProjectsPage() {
           ))}
         </div>
       ) : (
-        <ProjectRequiredState onCreate={() => setDialogOpen(true)} />
+        null
       )}
     </div>
   );

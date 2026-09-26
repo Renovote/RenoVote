@@ -9,7 +9,6 @@ import { Plus, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ProjectRequiredState } from "@/components/ProjectRequiredState";
 import { useProject } from "@/contexts/ProjectContext";
 import { useAuth } from "@/hooks/useAuth";
 import { PageChecklist } from "@/components/PageChecklist";
@@ -394,7 +393,7 @@ export default function BudgetPage() {
           ))}
         </div>
       ) : !currentProject ? (
-        <ProjectRequiredState />
+        null
       ) : (
         <>
           {!showSkeleton && (

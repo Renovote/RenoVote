@@ -94,6 +94,10 @@ export const runtimeConfig = {
   oauth,
   oauthConfigured,
   systemBackupToken,
+  seedAdmin: {
+    email: nonEmpty(process.env.SEED_ADMIN_EMAIL) ?? "admin@example.com",
+    password: nonEmpty(process.env.SEED_ADMIN_PASSWORD),
+  },
   dataDir,
   database: {
     provider: configuredDatabaseProvider === "cockroach"

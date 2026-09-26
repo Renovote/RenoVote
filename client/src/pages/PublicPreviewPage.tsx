@@ -4,7 +4,6 @@ import { useProject } from "@/contexts/ProjectContext";
 import { ShowcaseEditorOverlay } from "@/components/ShowcaseEditorOverlay";
 import { PreviewModeContext } from "@/contexts/PreviewModeContext";
 import LandingPage from "@/pages/LandingPage";
-import { ProjectRequiredState } from "@/components/ProjectRequiredState";
 
 export default function PublicPreviewPage() {
   const { currentProject, isLoading } = useProject();
@@ -16,7 +15,7 @@ export default function PublicPreviewPage() {
       setEditingProjectId(currentProject.id);
     }
   }, [search, currentProject]);
-  if (isLoading || !currentProject) return <ProjectRequiredState isLoading={isLoading} />;
+  if (isLoading || !currentProject) return null;
   const editing = editingProjectId === currentProject.id;
   return <div className="flex min-w-0 flex-col gap-4 p-3 sm:p-6">
     <div className="flex flex-wrap items-center justify-between gap-3">

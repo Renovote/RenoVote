@@ -20,7 +20,6 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Label } from "@/components/ui/label";
 import { Filter } from "lucide-react";
-import { ProjectRequiredState } from "@/components/ProjectRequiredState";
 import {
   Select,
   SelectContent,
@@ -123,7 +122,7 @@ export default function IdeasPage() {
           <Skeleton className="h-64 w-full rounded-lg mb-4" />
         </div>
       ) : !currentProject ? (
-        <ProjectRequiredState />
+        null
       ) : (
         <>
           <div className="flex items-center gap-3 p-4 bg-muted rounded-lg flex-wrap">

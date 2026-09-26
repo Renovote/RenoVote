@@ -29,21 +29,23 @@ describe("Project requirement", () => {
       expect(addressProjects?.state.status).toBe("success");
       expect(queryClient.isFetching()).toBe(0);
     });
-    const state = await screen.findByTestId("project-required-state");
+    const page = await screen.findByTestId("project-required-page");
+    const state = within(page).getByTestId("project-required-state");
+    expect(page.children).toHaveLength(1);
+    expect(state.parentElement).toBe(page);
+    expect(within(screen.getByRole("main")).getAllByRole("heading")).toHaveLength(1);
     expect(within(state).getByRole("heading", { name: "Create a project to get started" })).toBeInTheDocument();
     fireEvent.click(within(state).getByRole("button", { name: "Create Your First Project" }));
-    expect(await screen.findByRole("dialog", { name: "Create New Project" })).toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog", { name: "Create New Project" });
+    expect(within(dialog).getByLabelText("Project Name")).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText(/featured image/i)).not.toBeInTheDocument();
   });
 
   test("waits for loading to finish before offering creation", async () => {
     const { ProjectRequiredState } = await import("@/components/ProjectRequiredState");
-    const onCreate = vi.fn();
-    const view = render(<ProjectRequiredState isLoading onCreate={onCreate} />);
+    render(<ProjectRequiredState isLoading />);
     expect(screen.getByRole("status", { name: "Loading projects" })).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
 
-    view.rerender(<ProjectRequiredState onCreate={onCreate} />);
-    fireEvent.click(screen.getByRole("button", { name: "Create Your First Project" }));
-    expect(onCreate).toHaveBeenCalledOnce();
   });
 });

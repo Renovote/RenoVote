@@ -1,6 +1,6 @@
 import schemaSql from "../sql/schema.sql?raw";
 import { db, connections } from "./db";
-import { seedDatabase, seedDemoCredentials } from "../sql/seed";
+import { seedDatabase, seedDemoCredentials, seedConfiguredAdmin, wipeSeedData } from "../sql/seed";
 import { seedSampleAssets } from "../sql/seed-assets";
 import { users, projects } from "@database/schema";
 import { eq } from "drizzle-orm";
@@ -802,6 +802,9 @@ export async function bootstrapDatabase(
     return;
   }
 
+  const envForce = process.env.DB_FORCE_RESEED === "true";
+  const force = options.forceSeed ?? envForce;
+
   // A commercial tenant is provisioned for one real paying customer, not a
   // demo install - it should never get a fake "Demo User"/"Casey
   // Collaborator" account, a fictional "Sample Renovation Project," or a
@@ -814,6 +817,13 @@ export async function bootstrapDatabase(
   // references these same demo images, so skipping this too would just
   // trade one broken-image cause for another.
   if (runtimeConfig.deploymentMode === "commercial") {
+    if (force) {
+      await wipeSeedData();
+      console.log("Commercial database reset complete; no demo data created.");
+    }
+    if (process.env.NODE_ENV === "development") {
+      await seedConfiguredAdmin();
+    }
     await seedSampleAssets({ force: false }).catch((error) => {
       console.warn(
         "Sample asset seeding failed; the owner's first-login starter project may be missing images.",
@@ -823,8 +833,6 @@ export async function bootstrapDatabase(
     return;
   }
 
-  const envForce = process.env.DB_FORCE_RESEED === "true";
-  const force = options.forceSeed ?? envForce;
   const needsSeed = await shouldSeed(force);
 
   if (needsSeed) {
