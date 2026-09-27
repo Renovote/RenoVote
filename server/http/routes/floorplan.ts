@@ -71,6 +71,9 @@ floorplanRoutes.post("/api/floorplan-rooms", requireAuth, async (c) => {
     if (!address) {
       return c.json({ message: "Address not found" }, 404);
     }
+    if (address.isArchived) {
+      return c.json({ message: "This address is archived and can't accept new floorplan rooms. Unarchive it first." }, 409);
+    }
 
     if (data.projectId) {
       const project = await storage.getProject(data.projectId);
@@ -79,6 +82,9 @@ floorplanRoutes.post("/api/floorplan-rooms", requireAuth, async (c) => {
       }
       if (project.addressId !== data.addressId) {
         return c.json({ message: "Project does not belong to provided address" }, 400);
+      }
+      if (project.isArchived) {
+        return c.json({ message: "This project is archived and can't accept new floorplan rooms. Unarchive it first." }, 409);
       }
     }
 
@@ -95,9 +101,20 @@ floorplanRoutes.post("/api/floorplan-rooms", requireAuth, async (c) => {
 
 floorplanRoutes.patch("/api/floorplan-rooms/:id", requireAuth, async (c) => {
   try {
+    const id = c.req.param("id");
+    const existing = await storage.getFloorplanRoom(id);
+    if (existing) {
+      const [address, project] = await Promise.all([
+        storage.getAddress(existing.addressId),
+        existing.projectId ? storage.getProject(existing.projectId) : Promise.resolve(undefined),
+      ]);
+      if (address?.isArchived || project?.isArchived) {
+        return c.json({ message: "This is archived and its floorplan can't be edited. Unarchive it first." }, 409);
+      }
+    }
     const body = await readJsonBody(c);
     const data = updateFloorplanRoomSchema.parse(body);
-    const room = await storage.updateFloorplanRoom(c.req.param("id"), data);
+    const room = await storage.updateFloorplanRoom(id, data);
     return c.json(room);
   } catch (error) {
     console.error("Error updating floorplan room:", error);
@@ -130,6 +147,10 @@ floorplanRoutes.post("/api/cost-items", requireAuth, async (c) => {
   try {
     const body = await readJsonBody(c);
     const data = insertCostItemSchema.parse(body);
+    const phase = await storage.getPhase(data.phaseId);
+    if (phase?.isArchived) {
+      return c.json({ message: "This phase is archived and can't accept new cost items. Unarchive it first." }, 409);
+    }
     const item = await storage.createCostItem(data);
     return c.json(item);
   } catch (error) {
@@ -213,14 +234,24 @@ floorplanRoutes.post("/api/upload/floorplan", requireAuth, async (c) => {
     if (!address) {
       return c.json({ message: "Address not found" }, 404);
     }
+    if (address.isArchived) {
+      return c.json({ message: "This address is archived and can't accept new floorplans. Unarchive it first." }, 409);
+    }
+
+    const label = (form.label as string | undefined)?.trim() || null;
+    const projectId = (form.projectId as string | undefined)?.trim() || null;
+    if (projectId) {
+      const project = await storage.getProject(projectId);
+      if (project?.isArchived) {
+        return c.json({ message: "This project is archived and can't accept new floorplans. Unarchive it first." }, 409);
+      }
+    }
 
     const storageLimit = await checkStorageLimit(file.size);
     if (!storageLimit.allowed) {
       return c.json({ message: entitlementMessages.storageBytes(storageLimit.limit) }, 403);
     }
 
-    const label = (form.label as string | undefined)?.trim() || null;
-    const projectId = (form.projectId as string | undefined)?.trim() || null;
     const userId = c.get("user")?.claims.sub;
     const { url } = await storeUploadedAsset("floorplans", file, {
       addressId,

@@ -75,6 +75,8 @@ CREATE TABLE IF NOT EXISTS addresses (
   show_zip_code_public INTEGER NOT NULL DEFAULT 0,
   show_country_public INTEGER NOT NULL DEFAULT 0,
   floorplan_url TEXT,
+  is_archived INTEGER NOT NULL DEFAULT 0,
+  archived_at TEXT,
   created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -125,6 +127,8 @@ CREATE TABLE IF NOT EXISTS projects (
   use_address_floorplan INTEGER NOT NULL DEFAULT 1,
   is_default INTEGER NOT NULL DEFAULT 0,
   is_public INTEGER NOT NULL DEFAULT 0,
+  is_archived INTEGER NOT NULL DEFAULT 0,
+  archived_at TEXT,
   created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   FOREIGN KEY (address_id) REFERENCES addresses(id) ON DELETE CASCADE,
@@ -148,6 +152,8 @@ CREATE TABLE IF NOT EXISTS phases (
   start_date TEXT,
   end_date TEXT,
   is_public INTEGER NOT NULL DEFAULT 0,
+  is_archived INTEGER NOT NULL DEFAULT 0,
+  archived_at TEXT,
   created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
@@ -183,6 +189,8 @@ CREATE TABLE IF NOT EXISTS tasks (
   start_date TEXT,
   end_date TEXT,
   is_public INTEGER NOT NULL DEFAULT 0,
+  is_archived INTEGER NOT NULL DEFAULT 0,
+  archived_at TEXT,
   created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
@@ -291,6 +299,8 @@ CREATE TABLE IF NOT EXISTS ideas (
   created_by_id TEXT NOT NULL,
   verified INTEGER NOT NULL DEFAULT 0,
   is_public INTEGER NOT NULL DEFAULT 0,
+  is_archived INTEGER NOT NULL DEFAULT 0,
+  archived_at TEXT,
   created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
@@ -433,6 +443,15 @@ CREATE TABLE IF NOT EXISTS draft_snapshots (
   created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
   FOREIGN KEY (saved_by) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS entitlement_reconciliations (
+  id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+  archived_project_ids TEXT NOT NULL,
+  unpublished_project_ids TEXT NOT NULL,
+  archived_items TEXT NOT NULL,
+  acknowledged_at TEXT,
+  created_at TEXT DEFAULT (CURRENT_TIMESTAMP)
 );
 
 CREATE TABLE IF NOT EXISTS project_members (

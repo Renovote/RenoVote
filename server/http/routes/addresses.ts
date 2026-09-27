@@ -11,6 +11,8 @@ import {
   roleHasPermission,
 } from "../../rbac";
 import { fetchLinkMetadata, linkMetadataErrorMessage } from "../../adapters/link-metadata";
+import { archiveAddress, NotFoundError, unarchiveAddress } from "../../services/archive";
+import { EntitlementLimitError } from "../../entitlements";
 import { requireAuth, type AuthVariables } from "../middleware/auth";
 
 const addressesRoutes = new Hono<{ Variables: AuthVariables }>();
@@ -52,6 +54,9 @@ addressesRoutes.patch("/api/addresses/:id", requireAuth, async (c) => {
     if (address.userId !== userId) {
       return c.json({ message: "Unauthorized to update this address" }, 403);
     }
+    if (address.isArchived) {
+      return c.json({ message: "This address is archived and can't be edited. Unarchive it first." }, 409);
+    }
 
     const body = await c.req.json().catch(() => ({}));
     const updateData = insertAddressSchema.partial().omit({ userId: true }).parse(body);
@@ -60,6 +65,47 @@ addressesRoutes.patch("/api/addresses/:id", requireAuth, async (c) => {
   } catch (error) {
     console.error("Error updating address:", error);
     return c.json({ message: "Failed to update address" }, 400);
+  }
+});
+
+addressesRoutes.post("/api/addresses/:id/archive", requireAuth, async (c) => {
+  try {
+    const userId = c.get("user")!.claims.sub;
+    const id = c.req.param("id");
+    const address = await storage.getAddress(id);
+    if (!address) {
+      return c.json({ message: "Address not found" }, 404);
+    }
+    if (address.userId !== userId) {
+      return c.json({ message: "Unauthorized to archive this address" }, 403);
+    }
+    await archiveAddress(id);
+    return c.json(await storage.getAddress(id));
+  } catch (error) {
+    console.error("Error archiving address:", error);
+    return c.json({ message: "Failed to archive address" }, 500);
+  }
+});
+
+addressesRoutes.post("/api/addresses/:id/unarchive", requireAuth, async (c) => {
+  try {
+    const userId = c.get("user")!.claims.sub;
+    const id = c.req.param("id");
+    const address = await storage.getAddress(id);
+    if (!address) {
+      return c.json({ message: "Address not found" }, 404);
+    }
+    if (address.userId !== userId) {
+      return c.json({ message: "Unauthorized to unarchive this address" }, 403);
+    }
+    const result = await unarchiveAddress(id);
+    return c.json({ address: await storage.getAddress(id), ...result });
+  } catch (error) {
+    if (error instanceof EntitlementLimitError || error instanceof NotFoundError) {
+      return c.json({ message: error.message }, error.status);
+    }
+    console.error("Error unarchiving address:", error);
+    return c.json({ message: "Failed to unarchive address" }, 500);
   }
 });
 

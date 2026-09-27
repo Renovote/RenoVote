@@ -33,6 +33,12 @@ vendorsRoutes.get("/api/projects/:projectId/vendors", requireAuth, async (c) => 
 vendorsRoutes.post("/api/vendors", requireAuth, async (c) => {
   try {
     const data = await readJsonBody(c);
+    if (data?.projectId) {
+      const project = await storage.getProject(data.projectId);
+      if (project?.isArchived) {
+        return c.json({ message: "This project is archived and can't accept new vendors. Unarchive it first." }, 409);
+      }
+    }
     const vendor = await storage.createVendor(data);
     return c.json(vendor);
   } catch (error) {
@@ -43,8 +49,16 @@ vendorsRoutes.post("/api/vendors", requireAuth, async (c) => {
 
 vendorsRoutes.patch("/api/vendors/:id", requireAuth, async (c) => {
   try {
+    const id = c.req.param("id");
+    const existing = await storage.getVendor(id);
+    if (existing) {
+      const project = await storage.getProject(existing.projectId);
+      if (project?.isArchived) {
+        return c.json({ message: "This project is archived and its vendors can't be edited. Unarchive it first." }, 409);
+      }
+    }
     const body = await readJsonBody(c);
-    const vendor = await storage.updateVendor(c.req.param("id"), body);
+    const vendor = await storage.updateVendor(id, body);
     return c.json(vendor);
   } catch (error) {
     console.error("Error updating vendor:", error);
@@ -69,6 +83,10 @@ vendorsRoutes.post("/api/vendors/:id/logo", requireAuth, async (c) => {
     if (!file) return c.json({ message: "Logo is required" }, 400);
     const vendor = await storage.getVendor(c.req.param("id"));
     if (!vendor) return c.json({ message: "Vendor not found" }, 404);
+    const project = await storage.getProject(vendor.projectId);
+    if (project?.isArchived) {
+      return c.json({ message: "This project is archived and its vendors can't be edited. Unarchive it first." }, 409);
+    }
     const storageLimit = await checkStorageLimit(file.size);
     if (!storageLimit.allowed) {
       return c.json({ message: entitlementMessages.storageBytes(storageLimit.limit) }, 403);

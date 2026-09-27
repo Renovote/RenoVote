@@ -3,7 +3,7 @@ import { assetMetadata } from "@database/schema";
 import { db } from "../db";
 import { assetStorage } from "../storage/index";
 import { inArray } from "drizzle-orm";
-import { assertWithinStorageLimit, getEntitlements } from "../entitlements";
+import { assertWithinStorageLimit, getEntitlements, withEntitlementLock } from "../entitlements";
 
 function sanitizeFilename(filename: string): string {
   return filename.toLowerCase().replace(/[^a-z0-9.\-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "") || "asset";
@@ -30,23 +30,31 @@ export async function storeUploadedAsset(
   file: UploadedFileLike,
   ownership: AssetOwnership = {},
 ): Promise<{ key: string; url: string }> {
-  await assertWithinStorageLimit(file.size);
-  const key = `${folder}/${crypto.randomUUID()}-${sanitizeFilename(file.originalname)}`;
-  await assetStorage.put({ key, body: file.buffer, contentType: file.mimetype });
-  try {
-    await db.insert(assetMetadata).values({
-      ...ownership,
-      originalFilename: file.originalname,
-      storageKey: key,
-      mimeType: file.mimetype || null,
-      size: file.size,
-      assetType: folder,
-    });
-  } catch (error) {
-    await assetStorage.delete(key).catch(() => undefined);
-    throw error;
-  }
-  return { key, url: `/assets/${key}` };
+  // The storage entitlement is tenant-wide (sum of assetMetadata.size), so
+  // "check used bytes, then write" has to be one atomic unit — otherwise two
+  // concurrent uploads can each see room and jointly exceed the cap. This is
+  // the single funnel point for every upload path in the app, so locking
+  // here closes the race everywhere at once (see withEntitlementLock's docs
+  // for what it does and doesn't cover).
+  return withEntitlementLock(async () => {
+    await assertWithinStorageLimit(file.size);
+    const key = `${folder}/${crypto.randomUUID()}-${sanitizeFilename(file.originalname)}`;
+    await assetStorage.put({ key, body: file.buffer, contentType: file.mimetype });
+    try {
+      await db.insert(assetMetadata).values({
+        ...ownership,
+        originalFilename: file.originalname,
+        storageKey: key,
+        mimeType: file.mimetype || null,
+        size: file.size,
+        assetType: folder,
+      });
+    } catch (error) {
+      await assetStorage.delete(key).catch(() => undefined);
+      throw error;
+    }
+    return { key, url: `/assets/${key}` };
+  });
 }
 
 export async function readAsset(key: string) {

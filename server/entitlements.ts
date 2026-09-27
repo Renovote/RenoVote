@@ -1,8 +1,34 @@
-import { count, countDistinct, eq, sum } from "drizzle-orm";
+import { and, count, countDistinct, eq, sum } from "drizzle-orm";
 import { db } from "./db";
-import { assetMetadata, projectMembers, projects } from "@database/schema";
+import { assetMetadata, featuredItems, ideas, projectMembers, projects, tasks } from "@database/schema";
 import { runtimeConfig } from "./config/runtime";
 import { ENTITLEMENT_LIMITS, UNLIMITED_ENTITLEMENTS, type EntitlementLimits } from "../contracts/entitlements";
+
+/**
+ * Serializes every "read current usage, then write" quota check onto a single
+ * queue within this process. A commercial tenant is one running instance, so
+ * for the normal single-process deployment (the Bun server this repo ships)
+ * this closes the TOCTOU race completely: two concurrent requests that would
+ * otherwise both read "9 of 10" and both write can no longer interleave.
+ *
+ * This does NOT serialize across multiple processes/isolates sharing one
+ * database (e.g. a multi-isolate Cloudflare Workers deployment on D1) — the
+ * lock is process-local, not a DB-level lock. The database layer here spans
+ * three engines (libsql, Postgres, D1) with no portable cross-engine locking
+ * primitive (advisory locks and SELECT ... FOR UPDATE are Postgres-only), so
+ * closing that remaining multi-process gap is left as follow-up rather than
+ * solved here.
+ */
+let entitlementLockTail: Promise<unknown> = Promise.resolve();
+
+export function withEntitlementLock<T>(fn: () => Promise<T>): Promise<T> {
+  const result = entitlementLockTail.then(fn, fn);
+  entitlementLockTail = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  return result;
+}
 
 /**
  * Resolves this tenant's entitlement limits. A commercial "tenant" is one
@@ -20,13 +46,20 @@ export function getEntitlements(): EntitlementLimits {
   return ENTITLEMENT_LIMITS[runtimeConfig.planTier];
 }
 
+// Archived projects don't count as "active" and can't be published, so both
+// counts below exclude them — that's the whole point of archiving: it's the
+// customer-facing lever for a downgrade to stop counting against the new,
+// lower limits without deleting anything. See server/services/archive.ts.
 export async function countActiveProjects(): Promise<number> {
-  const [row] = await db.select({ value: count() }).from(projects);
+  const [row] = await db.select({ value: count() }).from(projects).where(eq(projects.isArchived, false));
   return row?.value ?? 0;
 }
 
 export async function countPublicShowcases(): Promise<number> {
-  const [row] = await db.select({ value: count() }).from(projects).where(eq(projects.isPublic, true));
+  const [row] = await db
+    .select({ value: count() })
+    .from(projects)
+    .where(and(eq(projects.isPublic, true), eq(projects.isArchived, false)));
   return row?.value ?? 0;
 }
 
@@ -39,6 +72,25 @@ export async function countCollaborators(): Promise<number> {
 export async function getStorageUsedBytes(): Promise<number> {
   const [row] = await db.select({ value: sum(assetMetadata.size) }).from(assetMetadata);
   return Number(row?.value ?? 0);
+}
+
+/**
+ * "Items" for the per-project cap: everything a user adds to a project that
+ * the plan is meant to bound — ideas, tasks, and the featured (shoppable)
+ * items hung off an idea. Featured items have no projectId of their own, so
+ * they're counted via a join through their idea.
+ */
+export async function countItemsForProject(projectId: string): Promise<number> {
+  const [[ideaRow], [taskRow], [itemRow]] = await Promise.all([
+    db.select({ value: count() }).from(ideas).where(and(eq(ideas.projectId, projectId), eq(ideas.isArchived, false))),
+    db.select({ value: count() }).from(tasks).where(and(eq(tasks.projectId, projectId), eq(tasks.isArchived, false))),
+    db
+      .select({ value: count() })
+      .from(featuredItems)
+      .innerJoin(ideas, eq(featuredItems.ideaId, ideas.id))
+      .where(and(eq(ideas.projectId, projectId), eq(ideas.isArchived, false))),
+  ]);
+  return (ideaRow?.value ?? 0) + (taskRow?.value ?? 0) + (itemRow?.value ?? 0);
 }
 
 export interface EntitlementCheck {
@@ -80,8 +132,8 @@ export async function checkCollaboratorLimit(): Promise<EntitlementCheck> {
   return check(countCollaborators, getEntitlements().maxCollaborators);
 }
 
-export async function checkItemsPerProjectLimit(currentCount: number): Promise<EntitlementCheck> {
-  return check(async () => currentCount, getEntitlements().maxItemsPerProject);
+export async function checkItemsPerProjectLimit(projectId: string): Promise<EntitlementCheck> {
+  return check(() => countItemsForProject(projectId), getEntitlements().maxItemsPerProject);
 }
 
 export async function checkStorageLimit(incomingBytes: number): Promise<EntitlementCheck> {
@@ -107,4 +159,45 @@ export async function assertWithinStorageLimit(incomingBytes: number): Promise<v
   if (!result.allowed) {
     throw new EntitlementLimitError(entitlementMessages.storageBytes(result.limit));
   }
+}
+
+export interface EntitlementUsageMeter {
+  current: number;
+  limit: number | null;
+}
+
+export interface EntitlementUsageSnapshot {
+  unlimited: boolean;
+  planTier: string;
+  activeProjects: EntitlementUsageMeter;
+  publicShowcases: EntitlementUsageMeter;
+  collaborators: EntitlementUsageMeter;
+  storageBytes: EntitlementUsageMeter;
+  originalImageRetention: boolean;
+  renovoteBranding: boolean;
+}
+
+/** Instance-wide usage vs. limits, for the "what am I allowed" surface. */
+export async function getEntitlementUsage(): Promise<EntitlementUsageSnapshot> {
+  const entitlements = getEntitlements();
+  const unlimited = runtimeConfig.deploymentMode === "selfhost";
+  const toLimit = (value: number) => (Number.isFinite(value) ? value : null);
+
+  const [activeProjects, publicShowcases, collaborators, storageUsed] = await Promise.all([
+    countActiveProjects(),
+    countPublicShowcases(),
+    countCollaborators(),
+    getStorageUsedBytes(),
+  ]);
+
+  return {
+    unlimited,
+    planTier: runtimeConfig.planTier,
+    activeProjects: { current: activeProjects, limit: toLimit(entitlements.maxActiveProjects) },
+    publicShowcases: { current: publicShowcases, limit: toLimit(entitlements.maxPublicShowcases) },
+    collaborators: { current: collaborators, limit: toLimit(entitlements.maxCollaborators) },
+    storageBytes: { current: storageUsed, limit: toLimit(entitlements.storageBytes) },
+    originalImageRetention: entitlements.originalImageRetention,
+    renovoteBranding: entitlements.renovoteBranding,
+  };
 }

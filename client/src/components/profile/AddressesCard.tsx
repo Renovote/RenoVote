@@ -38,7 +38,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { MapPin, Plus, Pencil, Trash2, Star, Globe, Lock } from "lucide-react";
+import { MapPin, Plus, Pencil, Trash2, Star, Globe, Lock, Archive, ArchiveRestore } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -135,6 +135,21 @@ export function AddressesCard({ user }: AddressesCardProps) {
     },
     onError: () => {
       toast({ title: "Failed to set default address", variant: "destructive" });
+    },
+  });
+
+  const archiveAddressMutation = useMutation({
+    mutationFn: async ({ id, archived }: { id: string; archived: boolean }) => {
+      const response = await apiRequest("POST", `/api/addresses/${id}/${archived ? "archive" : "unarchive"}`);
+      return response.json();
+    },
+    onSuccess: (_data, { archived }) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/addresses"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
+      toast({ title: archived ? "Address archived" : "Address restored" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to update address", description: error.message, variant: "destructive" });
     },
   });
 
@@ -353,6 +368,11 @@ export function AddressesCard({ user }: AddressesCardProps) {
                                 Default
                               </Badge>
                             )}
+                            {address.isArchived && (
+                              <Badge variant="outline" data-testid={`badge-archived-${address.id}`}>
+                                Archived
+                              </Badge>
+                            )}
                             <Badge
                               variant={address.isPublic ? "default" : "secondary"}
                               className="gap-1"
@@ -420,9 +440,20 @@ export function AddressesCard({ user }: AddressesCardProps) {
                           variant="outline"
                           size="icon"
                           onClick={() => openEditDialog(address)}
+                          disabled={address.isArchived}
                           data-testid={`button-edit-address-${address.id}`}
                         >
                           <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          aria-label={address.isArchived ? `Unarchive ${address.name}` : `Archive ${address.name}`}
+                          disabled={archiveAddressMutation.isPending}
+                          onClick={() => archiveAddressMutation.mutate({ id: address.id, archived: !address.isArchived })}
+                          data-testid={`button-archive-address-${address.id}`}
+                        >
+                          {address.isArchived ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
                         </Button>
                         <Button
                           variant="outline"

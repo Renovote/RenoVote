@@ -21,6 +21,7 @@ import ideasRoutes from "./routes/ideas";
 import vendorsRoutes from "./routes/vendors";
 import floorplanRoutes from "./routes/floorplan";
 import emailTemplatesRoutes from "./routes/email-templates";
+import entitlementsRoutes from "./routes/entitlements";
 
 const TRUTHY_VALUES = new Set(["1", "true", "yes", "on"]);
 const envTestMode = TRUTHY_VALUES.has((process.env.TEST_MODE ?? "").toLowerCase());
@@ -106,8 +107,12 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Variables: Aut
     }
     try {
       const projectId = c.req.param("projectId") ?? "";
+      const pathname = new URL(c.req.url).pathname;
       const mutating = !["GET", "HEAD"].includes(c.req.method);
-      if (!(await canAccessProject(projectId, user.claims.sub, mutating))) {
+      // .../unarchive is itself a write against an already-archived project
+      // — without this exception it could never be called at all.
+      const allowWhenArchived = pathname.endsWith("/unarchive");
+      if (!(await canAccessProject(projectId, user.claims.sub, mutating, { allowWhenArchived }))) {
         return c.json({ message: "Project access denied" }, 403);
       }
       await next();
@@ -133,6 +138,7 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Variables: Aut
   app.route("/", ideasRoutes);
   app.route("/", vendorsRoutes);
   app.route("/", floorplanRoutes);
+  app.route("/", entitlementsRoutes);
   if (isSelfHost) {
     app.route("/", emailTemplatesRoutes);
   }

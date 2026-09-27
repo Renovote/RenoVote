@@ -251,6 +251,7 @@ export default function IdeasPage() {
                         }
                         rooms={ensureArray<string>((idea as any).rooms)}
                         isPublic={idea.isPublic}
+                        isArchived={(idea as any).isArchived}
                         verified={(idea as any).verified || false}
                         onRoomClick={handleRoomClick}
                       />

@@ -175,6 +175,8 @@ const sampleAddresses: Address[] = [
     showZipCodePublic: false,
     showCountryPublic: false,
     createdAt: baseDate,
+    isArchived: false,
+    archivedAt: null,
     updatedAt: baseDate,
   },
   {
@@ -196,6 +198,8 @@ const sampleAddresses: Address[] = [
     showZipCodePublic: false,
     showCountryPublic: false,
     createdAt: baseDate,
+    isArchived: false,
+    archivedAt: null,
     updatedAt: baseDate,
   },
 ];
@@ -219,6 +223,8 @@ const sampleProjects: Project[] = [
     isDefault: true,
     isPublic: true,
     createdAt: baseDate,
+    isArchived: false,
+    archivedAt: null,
     updatedAt: baseDate,
   },
   {
@@ -235,6 +241,8 @@ const sampleProjects: Project[] = [
     isDefault: false,
     isPublic: false,
     createdAt: baseDate,
+    isArchived: false,
+    archivedAt: null,
     updatedAt: baseDate,
   },
   {
@@ -251,6 +259,8 @@ const sampleProjects: Project[] = [
     isDefault: true,
     isPublic: false,
     createdAt: baseDate,
+    isArchived: false,
+    archivedAt: null,
     updatedAt: baseDate,
   },
 ];
@@ -273,6 +283,8 @@ const samplePhases: Phase[] = [
     endDate: daysFrom(baseDate, -7),
     isPublic: true,
     createdAt: baseDate,
+    isArchived: false,
+    archivedAt: null,
     updatedAt: baseDate,
   },
   {
@@ -288,6 +300,8 @@ const samplePhases: Phase[] = [
     endDate: daysFrom(baseDate, 28),
     isPublic: true,
     createdAt: baseDate,
+    isArchived: false,
+    archivedAt: null,
     updatedAt: baseDate,
   },
   {
@@ -303,6 +317,8 @@ const samplePhases: Phase[] = [
     endDate: daysFrom(baseDate, 60),
     isPublic: false,
     createdAt: baseDate,
+    isArchived: false,
+    archivedAt: null,
     updatedAt: baseDate,
   },
 ];
@@ -361,6 +377,8 @@ const sampleTasks: Task[] = [
     endDate: daysFrom(baseDate, -42),
     isPublic: true,
     createdAt: baseDate,
+    isArchived: false,
+    archivedAt: null,
     updatedAt: baseDate,
   },
   {
@@ -378,6 +396,8 @@ const sampleTasks: Task[] = [
     endDate: daysFrom(baseDate, -5),
     isPublic: true,
     createdAt: baseDate,
+    isArchived: false,
+    archivedAt: null,
     updatedAt: baseDate,
   },
   {
@@ -395,6 +415,8 @@ const sampleTasks: Task[] = [
     endDate: daysFrom(baseDate, 10),
     isPublic: false,
     createdAt: baseDate,
+    isArchived: false,
+    archivedAt: null,
     updatedAt: baseDate,
   },
   {
@@ -412,6 +434,8 @@ const sampleTasks: Task[] = [
     endDate: daysFrom(baseDate, 45),
     isPublic: false,
     createdAt: baseDate,
+    isArchived: false,
+    archivedAt: null,
     updatedAt: baseDate,
   },
 ];
@@ -591,6 +615,8 @@ const sampleIdeas: Idea[] = [
     isPublic: true,
     createdById: demoUser.id,
     createdAt: baseDate,
+    isArchived: false,
+    archivedAt: null,
     updatedAt: baseDate,
   },
   {
@@ -609,6 +635,8 @@ const sampleIdeas: Idea[] = [
     isPublic: true,
     createdById: demoUser.id,
     createdAt: baseDate,
+    isArchived: false,
+    archivedAt: null,
     updatedAt: baseDate,
   },
   {
@@ -627,6 +655,8 @@ const sampleIdeas: Idea[] = [
     isPublic: false,
     createdById: demoUser.id,
     createdAt: baseDate,
+    isArchived: false,
+    archivedAt: null,
     updatedAt: baseDate,
   },
 ];
@@ -977,6 +1007,23 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
     return jsonResponse(serialize(mutableState.user));
   }
 
+  if (method === "GET" && pathname === "/api/entitlements/reconciliation-events") {
+    return jsonResponse([]);
+  }
+
+  if (method === "GET" && pathname === "/api/entitlements/usage") {
+    return jsonResponse({
+      unlimited: false,
+      planTier: "free",
+      activeProjects: { current: 1, limit: 1 },
+      publicShowcases: { current: 0, limit: 1 },
+      collaborators: { current: 1, limit: 3 },
+      storageBytes: { current: 0, limit: 100 * 1024 * 1024 },
+      originalImageRetention: false,
+      renovoteBranding: true,
+    });
+  }
+
   if (method === "POST" && pathname === "/api/auth/sign-out") {
     return noContentResponse();
   }
@@ -1087,6 +1134,8 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       useAddressFloorplan: true,
       isDefault: Boolean(body.isDefault),
       isPublic: Boolean(body.isPublic),
+      isArchived: false,
+      archivedAt: null,
       createdAt: new Date(),
       updatedAt: new Date(),
     };

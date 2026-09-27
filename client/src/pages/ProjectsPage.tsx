@@ -6,7 +6,7 @@ import { ProjectCard } from "@/components/ProjectCard";
 import { ProjectPhasesEditor, ProjectPhasesOverflow } from "@/components/ProjectPhasesEditor";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2, Eye, EyeOff, Star } from "lucide-react";
+import { Plus, Trash2, Eye, EyeOff, Star, Archive, ArchiveRestore } from "lucide-react";
 import type { Project } from "@contracts/models";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import {
@@ -121,6 +121,24 @@ export default function ProjectsPage() {
         title: "Success",
         description: "Project deleted successfully",
       });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const archiveMutation = useMutation({
+    mutationFn: async ({ id, archived }: { id: string; archived: boolean }) => {
+      const response = await apiRequest("POST", `/api/projects/${id}/${archived ? "archive" : "unarchive"}`);
+      return response.json() as Promise<Project>;
+    },
+    onSuccess: (_project, { archived }) => {
+      queryClient.invalidateQueries({ queryKey: projectsQueryKey });
+      toast({ title: archived ? "Project archived" : "Project restored" });
     },
     onError: (error: Error) => {
       toast({
@@ -300,17 +318,30 @@ export default function ProjectsPage() {
               href="/public-preview"
               onExplore={() => setCurrentProjectId(project.id)}
               showAdminControls
-              cornerActions={<Button variant="outline" size="icon" aria-label={`Delete ${project.name}`} disabled={deleteMutation.isPending} onClick={() => handleDelete(project.id)} data-testid={`button-delete-project-${project.id}`}><Trash2 className="size-4" /></Button>}
-              onUpdate={changes => updateMutation.mutateAsync({ id: project.id, ...changes })}
+              cornerActions={<>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label={project.isArchived ? `Unarchive ${project.name}` : `Archive ${project.name}`}
+                  disabled={archiveMutation.isPending}
+                  onClick={() => archiveMutation.mutate({ id: project.id, archived: !project.isArchived })}
+                  data-testid={`button-archive-project-${project.id}`}
+                >
+                  {project.isArchived ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}
+                </Button>
+                <Button variant="outline" size="icon" aria-label={`Delete ${project.name}`} disabled={deleteMutation.isPending} onClick={() => handleDelete(project.id)} data-testid={`button-delete-project-${project.id}`}><Trash2 className="size-4" /></Button>
+              </>}
+              onUpdate={project.isArchived ? undefined : changes => updateMutation.mutateAsync({ id: project.id, ...changes })}
               adminControls={<>
                 <div className="flex flex-wrap items-center gap-2">
+                  {project.isArchived && <Badge variant="outline" data-testid={`badge-archived-${project.id}`}>Archived</Badge>}
                   {project.isDefault && <Badge variant="secondary">Default</Badge>}
-                  <Button size="icon" variant="ghost" aria-label={`Set ${project.name} as default`} onClick={() => handleSetDefault(project.id)} disabled={project.isDefault} data-testid={`button-set-default-${project.id}`}>
+                  <Button size="icon" variant="ghost" aria-label={`Set ${project.name} as default`} onClick={() => handleSetDefault(project.id)} disabled={project.isDefault || project.isArchived} data-testid={`button-set-default-${project.id}`}>
                     <Star className="size-4" fill={project.isDefault ? "currentColor" : "transparent"} />
                   </Button>
                   {project.isPublic ? <Eye className="size-4 text-muted-foreground" data-testid={`icon-public-${project.id}`} /> : <EyeOff className="size-4 text-muted-foreground" data-testid={`icon-private-${project.id}`} />}
                   <Label htmlFor={`project-public-${project.id}`}>{project.isPublic ? "Public" : "Private"}</Label>
-                  <Switch id={`project-public-${project.id}`} checked={project.isPublic} disabled={updateMutation.isPending} onCheckedChange={isPublic => updateMutation.mutate({ id: project.id, isPublic })} />
+                  <Switch id={`project-public-${project.id}`} checked={project.isPublic} disabled={updateMutation.isPending || project.isArchived} onCheckedChange={isPublic => updateMutation.mutate({ id: project.id, isPublic })} />
                 </div>
               </>}
               fullWidthContent={<ProjectPhasesOverflow projectId={project.id} />}

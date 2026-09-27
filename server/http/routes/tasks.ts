@@ -8,9 +8,16 @@ import {
 } from "@database/schema";
 import { canAccessProject } from "../../services/project-access";
 import { removeManagedAssets, storeUploadedAsset } from "../../services/assets";
-import { checkStorageLimit, entitlementMessages } from "../../entitlements";
+import {
+  checkItemsPerProjectLimit,
+  checkStorageLimit,
+  entitlementMessages,
+  EntitlementLimitError,
+  withEntitlementLock,
+} from "../../entitlements";
 import { requireAuth, type AuthVariables } from "../middleware/auth";
 import { toUploadedFile } from "../lib/multipart";
+import { archiveTask, NotFoundError, unarchiveTask } from "../../services/archive";
 
 async function readJsonBody(c: import("hono").Context): Promise<any> {
   try {
@@ -59,9 +66,31 @@ tasksRoutes.post("/api/tasks", requireAuth, async (c) => {
   try {
     const body = await readJsonBody(c);
     const data = insertTaskSchema.parse(body);
-    const task = await storage.createTask(data);
+
+    const [project, phase] = await Promise.all([
+      storage.getProject(data.projectId),
+      storage.getPhase(data.phaseId),
+    ]);
+    if (project?.isArchived) {
+      return c.json({ message: "This project is archived and can't accept new tasks. Unarchive it first." }, 409);
+    }
+    if (phase?.isArchived) {
+      return c.json({ message: "This phase is archived and can't accept new tasks. Unarchive it first." }, 409);
+    }
+
+    const task = await withEntitlementLock(async () => {
+      const itemLimit = await checkItemsPerProjectLimit(data.projectId);
+      if (!itemLimit.allowed) {
+        throw new EntitlementLimitError(entitlementMessages.maxItemsPerProject(itemLimit.limit));
+      }
+      return storage.createTask(data);
+    });
+
     return c.json(task);
   } catch (error) {
+    if (error instanceof EntitlementLimitError) {
+      return c.json({ message: error.message }, error.status);
+    }
     console.error("Error creating task:", error);
     return c.json({ message: "Failed to create task" }, 400);
   }
@@ -69,13 +98,47 @@ tasksRoutes.post("/api/tasks", requireAuth, async (c) => {
 
 tasksRoutes.patch("/api/tasks/:id", requireAuth, async (c) => {
   try {
+    const id = c.req.param("id");
+    const existing = await storage.getTask(id);
+    if (existing?.isArchived) {
+      return c.json({ message: "This task is archived and can't be edited. Unarchive it first." }, 409);
+    }
     const body = await readJsonBody(c);
     const data = insertTaskSchema.partial().parse(body);
-    const task = await storage.updateTask(c.req.param("id"), data);
+    const task = await storage.updateTask(id, data);
     return c.json(task);
   } catch (error) {
     console.error("Error updating task:", error);
     return c.json({ message: "Failed to update task" }, 400);
+  }
+});
+
+tasksRoutes.post("/api/tasks/:id/archive", requireAuth, async (c) => {
+  try {
+    const id = c.req.param("id");
+    const task = await storage.getTask(id);
+    if (!task) {
+      return c.json({ message: "Task not found" }, 404);
+    }
+    await archiveTask(id);
+    return c.json(await storage.getTask(id));
+  } catch (error) {
+    console.error("Error archiving task:", error);
+    return c.json({ message: "Failed to archive task" }, 500);
+  }
+});
+
+tasksRoutes.post("/api/tasks/:id/unarchive", requireAuth, async (c) => {
+  try {
+    const id = c.req.param("id");
+    await unarchiveTask(id);
+    return c.json(await storage.getTask(id));
+  } catch (error) {
+    if (error instanceof EntitlementLimitError || error instanceof NotFoundError) {
+      return c.json({ message: error.message }, error.status);
+    }
+    console.error("Error unarchiving task:", error);
+    return c.json({ message: "Failed to unarchive task" }, 500);
   }
 });
 

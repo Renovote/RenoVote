@@ -8,6 +8,8 @@ import {
   getEntitlements,
   checkItemsPerProjectLimit,
   entitlementMessages,
+  EntitlementLimitError,
+  withEntitlementLock,
 } from "../../entitlements";
 import {
   fieldIsPublic,
@@ -371,11 +373,6 @@ showcasePublicRoutes.post("/api/ideas/:ideaId/featured-items", requireAuth, asyn
     if (!(await canAccessProject(idea.projectId, c.get("user")!.claims.sub, true))) {
       return c.json({ message: "Item access denied" }, 403);
     }
-    const existingItems = await storage.getFeaturedItemsByProjectId(idea.projectId);
-    const itemLimit = await checkItemsPerProjectLimit(existingItems.length);
-    if (!itemLimit.allowed) {
-      return c.json({ message: entitlementMessages.maxItemsPerProject(itemLimit.limit) }, 403);
-    }
     const body = await readJsonBody(c);
     const parsed = insertFeaturedItemSchema.parse({ ...body, ideaId: idea.id });
     for (const value of [parsed.observedPrice, parsed.purchasedPrice]) {
@@ -384,8 +381,20 @@ showcasePublicRoutes.post("/api/ideas/:ideaId/featured-items", requireAuth, asyn
       }
     }
     parsed.taskId = idea.taskId;
-    return c.json(await storage.createFeaturedItem(parsed), 201);
+
+    const item = await withEntitlementLock(async () => {
+      const itemLimit = await checkItemsPerProjectLimit(idea.projectId);
+      if (!itemLimit.allowed) {
+        throw new EntitlementLimitError(entitlementMessages.maxItemsPerProject(itemLimit.limit));
+      }
+      return storage.createFeaturedItem(parsed);
+    });
+
+    return c.json(item, 201);
   } catch (error) {
+    if (error instanceof EntitlementLimitError) {
+      return c.json({ message: error.message }, error.status);
+    }
     return c.json({ message: "Failed to create featured item" }, 400);
   }
 });

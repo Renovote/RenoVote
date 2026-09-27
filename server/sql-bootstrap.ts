@@ -5,6 +5,7 @@ import { seedSampleAssets } from "../sql/seed-assets";
 import { users, projects } from "@database/schema";
 import { eq } from "drizzle-orm";
 import { nonEmpty, runtimeConfig } from "./config/runtime";
+import { reconcileEntitlements } from "./services/entitlements-reconcile";
 
 const TRUE_STRINGS = new Set(["1", "true", "yes", "on"]);
 const FALSE_STRINGS = new Set(["0", "false", "no", "off"]);
@@ -524,6 +525,20 @@ async function applySchema() {
     "ALTER TABLE featured_items ADD COLUMN purchased_price REAL",
     "ALTER TABLE users ADD COLUMN preferred_currency TEXT NOT NULL DEFAULT 'USD'",
     "ALTER TABLE vendors ADD COLUMN show_price_public INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE addresses ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE addresses ADD COLUMN archived_at TEXT",
+    "ALTER TABLE projects ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE projects ADD COLUMN archived_at TEXT",
+    "ALTER TABLE phases ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE phases ADD COLUMN archived_at TEXT",
+    "ALTER TABLE tasks ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE tasks ADD COLUMN archived_at TEXT",
+    "ALTER TABLE ideas ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE ideas ADD COLUMN archived_at TEXT",
+    `CREATE TABLE IF NOT EXISTS entitlement_reconciliations (
+      id TEXT PRIMARY KEY, archived_project_ids TEXT NOT NULL, unpublished_project_ids TEXT NOT NULL,
+      archived_items TEXT NOT NULL, acknowledged_at TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )`,
   ];
 
   const postgresAlterStatements = [
@@ -598,6 +613,20 @@ async function applySchema() {
     "ALTER TABLE featured_items ADD COLUMN IF NOT EXISTS purchased_price NUMERIC(12,2)",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS preferred_currency VARCHAR(3) NOT NULL DEFAULT 'USD'",
     "ALTER TABLE vendors ADD COLUMN IF NOT EXISTS show_price_public BOOLEAN NOT NULL DEFAULT FALSE",
+    "ALTER TABLE addresses ADD COLUMN IF NOT EXISTS is_archived BOOLEAN NOT NULL DEFAULT FALSE",
+    "ALTER TABLE addresses ADD COLUMN IF NOT EXISTS archived_at TIMESTAMP",
+    "ALTER TABLE projects ADD COLUMN IF NOT EXISTS is_archived BOOLEAN NOT NULL DEFAULT FALSE",
+    "ALTER TABLE projects ADD COLUMN IF NOT EXISTS archived_at TIMESTAMP",
+    "ALTER TABLE phases ADD COLUMN IF NOT EXISTS is_archived BOOLEAN NOT NULL DEFAULT FALSE",
+    "ALTER TABLE phases ADD COLUMN IF NOT EXISTS archived_at TIMESTAMP",
+    "ALTER TABLE tasks ADD COLUMN IF NOT EXISTS is_archived BOOLEAN NOT NULL DEFAULT FALSE",
+    "ALTER TABLE tasks ADD COLUMN IF NOT EXISTS archived_at TIMESTAMP",
+    "ALTER TABLE ideas ADD COLUMN IF NOT EXISTS is_archived BOOLEAN NOT NULL DEFAULT FALSE",
+    "ALTER TABLE ideas ADD COLUMN IF NOT EXISTS archived_at TIMESTAMP",
+    `CREATE TABLE IF NOT EXISTS entitlement_reconciliations (
+      id TEXT PRIMARY KEY, archived_project_ids JSONB NOT NULL, unpublished_project_ids JSONB NOT NULL,
+      archived_items JSONB NOT NULL, acknowledged_at TIMESTAMP, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`,
   ];
 
   if (connections.libsql) {
@@ -797,6 +826,14 @@ export async function bootstrapDatabase(
   options: BootstrapDatabaseOptions = {},
 ) {
   await applySchema();
+
+  // Runs on every boot, not just after a detected downgrade — there's no
+  // live billing webhook (PLAN_TIER is a static env var flipped by whoever
+  // provisions the instance, then it restarts), so "the plan changed" has no
+  // event to hook other than "the process started up again." The pass is
+  // idempotent, so a boot where nothing changed just confirms usage is
+  // already within limits and does nothing.
+  await reconcileEntitlements();
 
   if (options.skipSeed) {
     return;

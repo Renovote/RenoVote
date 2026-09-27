@@ -255,6 +255,7 @@ export interface IStorage {
   deleteVote(ideaId: string, userId: string): Promise<void>;
 
   // Floorplan room operations
+  getFloorplanRoom(id: string): Promise<FloorplanRoom | undefined>;
   getFloorplanRoomsByProjectId(projectId: string): Promise<FloorplanRoom[]>;
   getAddressFloorplanRooms(addressId: string): Promise<FloorplanRoom[]>;
   deleteFloorplanRoomsByProjectId(projectId: string): Promise<void>;
@@ -1171,6 +1172,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Floorplan room operations
+  async getFloorplanRoom(id: string): Promise<FloorplanRoom | undefined> {
+    const [room] = await db.select().from(floorplanRooms).where(eq(floorplanRooms.id, id));
+    return room;
+  }
+
   async getFloorplanRoomsByProjectId(projectId: string): Promise<FloorplanRoom[]> {
     return db.select().from(floorplanRooms).where(eq(floorplanRooms.projectId, projectId));
   }
@@ -1401,7 +1407,13 @@ export class DatabaseStorage implements IStorage {
       projectSnapshot: publishedVersions.projectSnapshot,
     }).from(projects).innerJoin(publishedVersions, eq(publishedVersions.projectId, projects.id))
       .innerJoin(addresses, eq(addresses.id, projects.addressId))
-      .where(and(eq(projects.isPublic, true), eq(addresses.isPublic, true), eq(publishedVersions.isLatestPublished, true)))
+      .where(and(
+        eq(projects.isPublic, true),
+        eq(projects.isArchived, false),
+        eq(addresses.isPublic, true),
+        eq(addresses.isArchived, false),
+        eq(publishedVersions.isLatestPublished, true),
+      ))
       .orderBy(desc(publishedVersions.createdAt));
     return groupPublicAddresses(rows);
   }

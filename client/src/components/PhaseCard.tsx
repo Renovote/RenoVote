@@ -1,10 +1,11 @@
 import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { StatusBadge, type Status } from "./StatusBadge";
 import { InlineProjectField } from "./InlineProjectField";
 import { ItemVisibilitySettings } from "./ItemVisibilitySettings";
-import { Calendar, DollarSign, Trash2 } from "lucide-react";
+import { Calendar, DollarSign, Trash2, Archive, ArchiveRestore } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import type { Phase, PhaseVisibilityOverride, Idea, Task } from "@contracts/models";
 import {
@@ -41,7 +42,7 @@ function deriveFromTasks(tasks: Task[]): { status: Status; progress: number } {
 }
 
 export function PhaseCard({ phase }: PhaseCardProps) {
-  const { id, projectId, name: title, description, startDate, endDate, isPublic } = phase;
+  const { id, projectId, name: title, description, startDate, endDate, isPublic, isArchived } = phase;
   const estimatedCost = toNumberOrZero(phase.estimatedCost);
   const { user } = useAuth();
   const currency = user?.preferredCurrency || "USD";
@@ -94,6 +95,15 @@ export function PhaseCard({ phase }: PhaseCardProps) {
     onError: () => toast({ variant: "destructive", title: "Error", description: "Failed to update ideas. Please try again." }),
   });
 
+  const archiveMutation = useMutation({
+    mutationFn: () => apiRequest("POST", `/api/phases/${id}/${isArchived ? "unarchive" : "archive"}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "phases"] });
+      toast({ title: isArchived ? "Phase restored" : "Phase archived" });
+    },
+    onError: (error: Error) => toast({ title: "Could not update phase", description: error.message, variant: "destructive" }),
+  });
+
   const handleDelete = () => {
     deletePhaseMutation.mutate();
     setShowDeleteAlert(false);
@@ -124,7 +134,11 @@ export function PhaseCard({ phase }: PhaseCardProps) {
               </h3>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
+              {isArchived && <Badge variant="outline" data-testid="badge-archived-phase">Archived</Badge>}
               <StatusBadge status={status} />
+              <Button variant="ghost" size="icon" className="size-7 text-muted-foreground" aria-label={isArchived ? `Unarchive ${title}` : `Archive ${title}`} disabled={archiveMutation.isPending} onClick={() => archiveMutation.mutate()} data-testid="button-archive-phase">
+                {isArchived ? <ArchiveRestore className="size-3.5" /> : <Archive className="size-3.5" />}
+              </Button>
               <Button variant="ghost" size="icon" className="size-7 text-muted-foreground hover:text-destructive" aria-label={`Delete ${title}`} disabled={deletePhaseMutation.isPending} onClick={() => setShowDeleteAlert(true)} data-testid="button-delete-phase">
                 <Trash2 className="size-3.5" />
               </Button>

@@ -2,9 +2,16 @@ import { Hono } from "hono";
 import { storage } from "../../storage";
 import { insertIdeaSchema, insertVoteSchema } from "@database/schema";
 import { removeManagedAssets, storeUploadedAsset } from "../../services/assets";
-import { checkStorageLimit, entitlementMessages } from "../../entitlements";
+import {
+  checkItemsPerProjectLimit,
+  checkStorageLimit,
+  entitlementMessages,
+  EntitlementLimitError,
+  withEntitlementLock,
+} from "../../entitlements";
 import { requireAuth, type AuthVariables } from "../middleware/auth";
 import { toUploadedFile, type UploadedFile } from "../lib/multipart";
+import { archiveIdea, NotFoundError, unarchiveIdea } from "../../services/archive";
 
 async function readJsonBody(c: import("hono").Context): Promise<any> {
   try {
@@ -84,6 +91,14 @@ ideasRoutes.post("/api/ideas", requireAuth, async (c) => {
   try {
     const userId = c.get("user")!.claims.sub;
     const form = await c.req.parseBody({ all: true });
+
+    if (typeof form.projectId === "string" && form.projectId) {
+      const project = await storage.getProject(form.projectId);
+      if (project?.isArchived) {
+        return c.json({ message: "This project is archived and can't accept new ideas. Unarchive it first." }, 409);
+      }
+    }
+
     const imageUrls: string[] = [];
 
     if (typeof form.imageUrl === "string" && form.imageUrl) {
@@ -120,9 +135,19 @@ ideasRoutes.post("/api/ideas", requireAuth, async (c) => {
       }
     }
 
-    const idea = await storage.createIdea(data);
+    const idea = await withEntitlementLock(async () => {
+      const itemLimit = await checkItemsPerProjectLimit(data.projectId);
+      if (!itemLimit.allowed) {
+        throw new EntitlementLimitError(entitlementMessages.maxItemsPerProject(itemLimit.limit));
+      }
+      return storage.createIdea(data);
+    });
+
     return c.json(idea);
   } catch (error) {
+    if (error instanceof EntitlementLimitError) {
+      return c.json({ message: error.message }, error.status);
+    }
     console.error("Error creating idea:", error);
     return c.json({ message: "Failed to create idea" }, 400);
   }
@@ -132,6 +157,9 @@ ideasRoutes.patch("/api/ideas/:id", requireAuth, async (c) => {
   try {
     const id = c.req.param("id");
     const existingIdea = await storage.getIdea(id);
+    if (existingIdea?.isArchived) {
+      return c.json({ message: "This idea is archived and can't be edited. Unarchive it first." }, 409);
+    }
     const form = await readIdeaForm(c);
     const updateData: any = { ...form };
 
@@ -227,13 +255,47 @@ ideasRoutes.delete("/api/ideas/:id", requireAuth, async (c) => {
 
 ideasRoutes.patch("/api/ideas/:id/visibility", requireAuth, async (c) => {
   try {
+    const id = c.req.param("id");
+    const existing = await storage.getIdea(id);
+    if (existing?.isArchived) {
+      return c.json({ message: "This idea is archived and can't be published. Unarchive it first." }, 409);
+    }
     const body = await readJsonBody(c);
     const { isPublic } = body ?? {};
-    const idea = await storage.updateIdea(c.req.param("id"), { isPublic });
+    const idea = await storage.updateIdea(id, { isPublic });
     return c.json(idea);
   } catch (error) {
     console.error("Error updating idea visibility:", error);
     return c.json({ message: "Failed to update idea visibility" }, 400);
+  }
+});
+
+ideasRoutes.post("/api/ideas/:id/archive", requireAuth, async (c) => {
+  try {
+    const id = c.req.param("id");
+    const idea = await storage.getIdea(id);
+    if (!idea) {
+      return c.json({ message: "Idea not found" }, 404);
+    }
+    await archiveIdea(id);
+    return c.json(await storage.getIdea(id));
+  } catch (error) {
+    console.error("Error archiving idea:", error);
+    return c.json({ message: "Failed to archive idea" }, 500);
+  }
+});
+
+ideasRoutes.post("/api/ideas/:id/unarchive", requireAuth, async (c) => {
+  try {
+    const id = c.req.param("id");
+    await unarchiveIdea(id);
+    return c.json(await storage.getIdea(id));
+  } catch (error) {
+    if (error instanceof EntitlementLimitError || error instanceof NotFoundError) {
+      return c.json({ message: error.message }, error.status);
+    }
+    console.error("Error unarchiving idea:", error);
+    return c.json({ message: "Failed to unarchive idea" }, 500);
   }
 });
 
@@ -269,6 +331,9 @@ ideasRoutes.post("/api/votes", requireAuth, async (c) => {
     const body = await readJsonBody(c);
     const idea = await storage.getIdea(String(body.ideaId));
     if (!idea) return c.json({ message: "Idea not found" }, 404);
+    if (idea.isArchived) {
+      return c.json({ message: "This idea is archived" }, 409);
+    }
     if (["approved", "rejected"].includes(String(idea.status).toLowerCase())) {
       return c.json({ message: "Voting is closed for this idea" }, 409);
     }

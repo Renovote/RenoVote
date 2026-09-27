@@ -23,8 +23,11 @@ import {
   checkActiveProjectLimit,
   checkPublicShowcaseLimit,
   entitlementMessages,
+  EntitlementLimitError,
+  withEntitlementLock,
 } from "../../entitlements";
 import { projectPublicSettings } from "../../services/public-projection";
+import { archiveProject, NotFoundError, unarchiveProject } from "../../services/archive";
 import { requireAuth, type AuthVariables } from "../middleware/auth";
 
 async function readJsonBody(c: import("hono").Context): Promise<any> {
@@ -104,16 +107,37 @@ projectsRoutes.get("/api/projects/:id", requireAuth, async (c) => {
 
 projectsRoutes.post("/api/projects", requireAuth, async (c) => {
   try {
-    const projectLimit = await checkActiveProjectLimit();
-    if (!projectLimit.allowed) {
-      return c.json({ message: entitlementMessages.maxActiveProjects(projectLimit.limit) }, 403);
-    }
     const userId = c.get("user")!.claims.sub;
     const body = await readJsonBody(c);
     const data = insertProjectSchema.parse({ ...body, ownerId: userId });
-    const project = await storage.createProject(data);
+
+    const address = await storage.getAddress(data.addressId);
+    if (address?.isArchived) {
+      return c.json({ message: "This address is archived and can't accept new projects. Unarchive it first." }, 409);
+    }
+
+    const project = await withEntitlementLock(async () => {
+      const projectLimit = await checkActiveProjectLimit();
+      if (!projectLimit.allowed) {
+        throw new EntitlementLimitError(entitlementMessages.maxActiveProjects(projectLimit.limit));
+      }
+      // A project can be created already public (e.g. cloned/imported), which
+      // would otherwise skip the showcase check entirely — that check only
+      // ever ran on the PATCH transition below.
+      if (data.isPublic) {
+        const showcaseLimit = await checkPublicShowcaseLimit();
+        if (!showcaseLimit.allowed) {
+          throw new EntitlementLimitError(entitlementMessages.maxPublicShowcases(showcaseLimit.limit));
+        }
+      }
+      return storage.createProject(data);
+    });
+
     return c.json(project);
   } catch (error) {
+    if (error instanceof EntitlementLimitError) {
+      return c.json({ message: error.message }, error.status);
+    }
     console.error("Error creating project:", error);
     return c.json({ message: "Failed to create project" }, 400);
   }
@@ -125,6 +149,9 @@ projectsRoutes.patch("/api/projects/:id", requireAuth, async (c) => {
     const project = await storage.getProject(id);
     if (!project) {
       return c.json({ message: "Project not found" }, 404);
+    }
+    if (project.isArchived) {
+      return c.json({ message: "This project is archived and can't be edited. Unarchive it first." }, 409);
     }
 
     const body = (await readJsonBody(c)) as Record<string, unknown>;
@@ -159,12 +186,7 @@ projectsRoutes.patch("/api/projects/:id", requireAuth, async (c) => {
         .parse(updates.showcaseCopy);
     }
 
-    if (updates.isPublic === true && !project.isPublic) {
-      const showcaseLimit = await checkPublicShowcaseLimit();
-      if (!showcaseLimit.allowed) {
-        return c.json({ message: entitlementMessages.maxPublicShowcases(showcaseLimit.limit) }, 403);
-      }
-    }
+    const publishingShowcase = updates.isPublic === true && !project.isPublic;
 
     let addressFloorplanUrlToApply: string | null = null;
 
@@ -193,7 +215,15 @@ projectsRoutes.patch("/api/projects/:id", requireAuth, async (c) => {
       addressFloorplanUrlToApply = floorplanUrl;
     }
 
-    const updatedProject = await storage.updateProject(id, updates);
+    const updatedProject = publishingShowcase
+      ? await withEntitlementLock(async () => {
+          const showcaseLimit = await checkPublicShowcaseLimit();
+          if (!showcaseLimit.allowed) {
+            throw new EntitlementLimitError(entitlementMessages.maxPublicShowcases(showcaseLimit.limit));
+          }
+          return storage.updateProject(id, updates);
+        })
+      : await storage.updateProject(id, updates);
 
     if (addressFloorplanUrlToApply !== null) {
       await storage.updateAddress(project.addressId, { floorplanUrl: addressFloorplanUrlToApply });
@@ -201,6 +231,9 @@ projectsRoutes.patch("/api/projects/:id", requireAuth, async (c) => {
 
     return c.json(updatedProject);
   } catch (error) {
+    if (error instanceof EntitlementLimitError) {
+      return c.json({ message: error.message }, error.status);
+    }
     console.error("Error updating project:", error);
     return c.json({ message: "Failed to update project" }, 400);
   }
@@ -237,13 +270,65 @@ projectsRoutes.delete("/api/projects/:id", requireAuth, async (c) => {
   }
 });
 
+projectsRoutes.post("/api/projects/:id/archive", requireAuth, async (c) => {
+  try {
+    const id = c.req.param("id");
+    const project = await storage.getProject(id);
+    if (!project) {
+      return c.json({ message: "Project not found" }, 404);
+    }
+    await archiveProject(id);
+    return c.json(await storage.getProject(id));
+  } catch (error) {
+    console.error("Error archiving project:", error);
+    return c.json({ message: "Failed to archive project" }, 500);
+  }
+});
+
+projectsRoutes.post("/api/projects/:id/unarchive", requireAuth, async (c) => {
+  try {
+    const id = c.req.param("id");
+    await unarchiveProject(id);
+    return c.json(await storage.getProject(id));
+  } catch (error) {
+    if (error instanceof EntitlementLimitError || error instanceof NotFoundError) {
+      return c.json({ message: error.message }, error.status);
+    }
+    console.error("Error unarchiving project:", error);
+    return c.json({ message: "Failed to unarchive project" }, 500);
+  }
+});
+
 projectsRoutes.patch("/api/projects/:id/visibility", requireAuth, async (c) => {
   try {
+    const id = c.req.param("id");
     const body = await readJsonBody(c);
     const { isPublic } = body ?? {};
-    const project = await storage.updateProject(c.req.param("id"), { isPublic });
+
+    const existing = await storage.getProject(id);
+    if (!existing) {
+      return c.json({ message: "Project not found" }, 404);
+    }
+    if (existing.isArchived) {
+      return c.json({ message: "This project is archived and can't be published. Unarchive it first." }, 409);
+    }
+    const publishingShowcase = isPublic === true && !existing.isPublic;
+
+    const project = publishingShowcase
+      ? await withEntitlementLock(async () => {
+          const showcaseLimit = await checkPublicShowcaseLimit();
+          if (!showcaseLimit.allowed) {
+            throw new EntitlementLimitError(entitlementMessages.maxPublicShowcases(showcaseLimit.limit));
+          }
+          return storage.updateProject(id, { isPublic });
+        })
+      : await storage.updateProject(id, { isPublic });
+
     return c.json(project);
   } catch (error) {
+    if (error instanceof EntitlementLimitError) {
+      return c.json({ message: error.message }, error.status);
+    }
     console.error("Error updating project visibility:", error);
     return c.json({ message: "Failed to update project visibility" }, 400);
   }

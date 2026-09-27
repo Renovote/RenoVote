@@ -72,12 +72,16 @@ export const addresses = pgTable("addresses", {
   showZipCodePublic: boolean("show_zip_code_public").notNull().default(false),
   showCountryPublic: boolean("show_country_public").notNull().default(false),
   floorplanUrl: text("floorplan_url"),
+  isArchived: boolean("is_archived").notNull().default(false),
+  archivedAt: timestamp("archived_at"),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const insertAddressSchema = createInsertSchema(addresses).omit({
   id: true,
+  isArchived: true,
+  archivedAt: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -221,12 +225,16 @@ export const projects = pgTable("projects", {
   useAddressFloorplan: boolean("use_address_floorplan").notNull().default(true),
   isDefault: boolean("is_default").notNull().default(false),
   isPublic: boolean("is_public").notNull().default(false),
+  isArchived: boolean("is_archived").notNull().default(false),
+  archivedAt: timestamp("archived_at"),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const insertProjectSchema = createInsertSchema(projects).omit({
   id: true,
+  isArchived: true,
+  archivedAt: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -247,12 +255,16 @@ export const phases = pgTable("phases", {
   startDate: timestamp("start_date"),
   endDate: timestamp("end_date"),
   isPublic: boolean("is_public").notNull().default(false),
+  isArchived: boolean("is_archived").notNull().default(false),
+  archivedAt: timestamp("archived_at"),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const insertPhaseSchema = createInsertSchema(phases).omit({
   id: true,
+  isArchived: true,
+  archivedAt: true,
   createdAt: true,
   updatedAt: true,
 }).extend({
@@ -304,12 +316,16 @@ export const tasks = pgTable("tasks", {
   startDate: timestamp("start_date"),
   endDate: timestamp("end_date"),
   isPublic: boolean("is_public").notNull().default(false),
+  isArchived: boolean("is_archived").notNull().default(false),
+  archivedAt: timestamp("archived_at"),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const insertTaskSchema = createInsertSchema(tasks).omit({
   id: true,
+  isArchived: true,
+  archivedAt: true,
   createdAt: true,
   updatedAt: true,
 }).extend({
@@ -396,6 +412,8 @@ export const ideas = pgTable("ideas", {
   plannedDate: timestamp("planned_date"),
   reportedAt: timestamp("reported_at"),
   isPublic: boolean("is_public").notNull().default(false),
+  isArchived: boolean("is_archived").notNull().default(false),
+  archivedAt: timestamp("archived_at"),
   createdById: varchar("created_by_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
@@ -403,6 +421,8 @@ export const ideas = pgTable("ideas", {
 
 export const insertIdeaSchema = createInsertSchema(ideas).omit({
   id: true,
+  isArchived: true,
+  archivedAt: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -686,6 +706,21 @@ export const insertDraftSnapshotSchema = createInsertSchema(draftSnapshots).omit
   id: true,
   createdAt: true,
 });
+
+// One row per reconcileEntitlements() pass that actually changed something
+// (see server/services/entitlements-reconcile.ts) — the record a customer
+// sees when a plan downgrade archived or unpublished something on their
+// behalf, so it doesn't just look like data silently vanished.
+export const entitlementReconciliations = pgTable("entitlement_reconciliations", {
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
+  archivedProjectIds: jsonb("archived_project_ids").notNull(),
+  unpublishedProjectIds: jsonb("unpublished_project_ids").notNull(),
+  archivedItems: jsonb("archived_items").notNull(),
+  acknowledgedAt: timestamp("acknowledged_at"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+});
+
+export type EntitlementReconciliation = typeof entitlementReconciliations.$inferSelect;
 
 export type InsertDraftSnapshot = z.infer<typeof insertDraftSnapshotSchema>;
 export type DraftSnapshot = typeof draftSnapshots.$inferSelect;

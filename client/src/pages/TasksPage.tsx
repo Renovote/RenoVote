@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Upload, Image as ImageIcon, Store, X, Edit, Trash2 } from "lucide-react";
+import { Plus, Upload, Image as ImageIcon, Store, X, Edit, Trash2, Archive, ArchiveRestore } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { BudgetEntryEditor } from "@/components/BudgetEntryEditor";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -410,7 +410,7 @@ export default function TasksPage() {
                   <SelectValue placeholder="Select a phase" />
                 </SelectTrigger>
                 <SelectContent>
-                  {phases?.map((phase) => (
+                  {phases?.filter((phase) => !phase.isArchived).map((phase) => (
                     <SelectItem key={phase.id} value={phase.id}>
                       {phase.name}
                     </SelectItem>
@@ -764,6 +764,7 @@ function TaskIdeasDialog({ open, onOpenChange, task }: { open: boolean; onOpenCh
                       votes={safeVotes(idea.votes)}
                       actualCost={toNumberOrZero(idea.actualCost) || undefined}
                       isPublic={idea.isPublic}
+                      isArchived={idea.isArchived}
                       verified={idea.verified}
                       featuredItems={featuredItems.filter((item) => item.ideaId === idea.id)}
                     />
@@ -887,6 +888,14 @@ function TaskCard({ task, onViewIdeas }: { task: Task; onViewIdeas: (task: Task)
     },
     onError: () => toast({ title: "Could not delete task", variant: "destructive" }),
   });
+  const archive = useMutation({
+    mutationFn: () => apiRequest("POST", `/api/tasks/${task.id}/${task.isArchived ? "unarchive" : "archive"}`),
+    onSuccess: async () => {
+      await refresh();
+      toast({ title: task.isArchived ? "Task restored" : "Task archived" });
+    },
+    onError: (error: Error) => toast({ title: "Could not update task", description: error.message, variant: "destructive" }),
+  });
   const roomUpdate = useMutation({
     mutationFn: async ({ roomId, checked }: { roomId: string; checked: boolean }) => {
       const assignment = assignedRooms.find(room => room.roomId === roomId);
@@ -915,14 +924,20 @@ function TaskCard({ task, onViewIdeas }: { task: Task; onViewIdeas: (task: Task)
 
   return (
     <div className="project-card-slot"><Card className="public-address-card relative" data-testid={`card-task-${task.id}`}>
-      <div className="absolute right-3 top-3 z-10"><Button variant="outline" size="icon" aria-label={`Delete ${task.name}`} disabled={remove.isPending} data-testid={`button-delete-task-${task.id}`} onClick={() => {
-        if (confirm("Delete this task and its assigned ideas, photos, and costs?")) remove.mutate();
-      }}><Trash2 className="size-4" /></Button></div>
+      <div className="absolute right-3 top-3 z-10 flex gap-2">
+        <Button variant="outline" size="icon" aria-label={task.isArchived ? `Unarchive ${task.name}` : `Archive ${task.name}`} disabled={archive.isPending} data-testid={`button-archive-task-${task.id}`} onClick={() => archive.mutate()}>
+          {task.isArchived ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}
+        </Button>
+        <Button variant="outline" size="icon" aria-label={`Delete ${task.name}`} disabled={remove.isPending} data-testid={`button-delete-task-${task.id}`} onClick={() => {
+          if (confirm("Delete this task and its assigned ideas, photos, and costs?")) remove.mutate();
+        }}><Trash2 className="size-4" /></Button>
+      </div>
       <TaskMedia task={task} />
       <div className="public-address-story">
       <CardHeader className="py-3 sm:py-4">
-        <div className="flex items-start justify-between">
+        <div className="flex items-start justify-between gap-2">
           <CardTitle className="text-xl" data-testid={`text-task-name-${task.id}`}><InlineProjectField label="Task name" value={task.name} required onSave={name => update.mutateAsync({ name: name.trim() })}>{task.name}</InlineProjectField></CardTitle>
+          {task.isArchived && <Badge variant="outline" data-testid={`badge-archived-task-${task.id}`}>Archived</Badge>}
         </div>
         <CardDescription data-testid={`text-task-description-${task.id}`}><InlineProjectField label="Task description" value={task.description ?? ""} multiline onSave={description => update.mutateAsync({ description })}>{task.description || "Add a description"}</InlineProjectField></CardDescription>
       </CardHeader>

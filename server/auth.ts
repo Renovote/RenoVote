@@ -19,6 +19,17 @@ const AUTH_SECRET =
   nonEmpty(process.env.BETTER_AUTH_SECRET) ??
   "dev-secret-change-me";
 
+// In `just dev`/`bun run dev`, the browser only ever visits the Vite dev
+// server (CLIENT_ORIGIN, set by server/dev.ts) and Vite proxies /api through
+// to this API server on a different internal port (DEFAULT_BASE_URL) — so
+// requests arrive with an Origin header for the client port, not this one.
+// Better-auth's default trustedOrigins is just [baseURL], which would reject
+// every one of those as cross-origin. In production there's a single
+// public origin and CLIENT_ORIGIN is unset, so this is a no-op there.
+const trustedOrigins = [DEFAULT_BASE_URL, nonEmpty(process.env.CLIENT_ORIGIN)].filter(
+  (origin): origin is string => Boolean(origin),
+);
+
 // A production run using the dev fallback secret would silently make every
 // session token forgeable — refuse to start instead. This also catches the
 // case where a Workers deployment's env/secrets didn't actually reach
@@ -37,6 +48,7 @@ export const auth = betterAuth({
   secret: AUTH_SECRET,
   baseURL: DEFAULT_BASE_URL,
   basePath: AUTH_BASE_PATH,
+  trustedOrigins,
   database: drizzleAdapter(db, {
     schema,
     provider: adapterProvider,

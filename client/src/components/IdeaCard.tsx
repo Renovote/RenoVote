@@ -5,7 +5,7 @@ import { Switch } from "@/components/ui/switch";
 import { VoteButton } from "./VoteButton";
 import { Progress } from "@/components/ui/progress";
 import { StatusBadge, type Status } from "./StatusBadge";
-import { DollarSign, MapPin, Trash2, Upload, Settings, Calendar } from "lucide-react";
+import { DollarSign, MapPin, Trash2, Upload, Settings, Calendar, Archive, ArchiveRestore } from "lucide-react";
 import { usePreviewMode } from "@/contexts/PreviewModeContext";
 import type { FeaturedItem, Idea, IdeaVisibilityOverride } from "@contracts/models";
 import {
@@ -64,6 +64,7 @@ interface IdeaCardProps {
   endDate?: string | null;
   rooms?: string[];
   isPublic?: boolean;
+  isArchived?: boolean;
   verified?: boolean;
   onRoomClick?: (room: string) => void;
   showPrice?: boolean;
@@ -93,6 +94,7 @@ export function IdeaCard({
   endDate,
   rooms = [],
   isPublic = false,
+  isArchived = false,
   verified = false,
   onRoomClick,
   showPrice = true,
@@ -223,10 +225,28 @@ export function IdeaCard({
     setShowDeleteAlert(false);
   };
 
+  const archiveMutation = useMutation({
+    mutationFn: () => apiRequest("POST", `/api/ideas/${id}/${isArchived ? "unarchive" : "archive"}`),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "ideas"] });
+      await queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
+      toast({ title: isArchived ? "Idea restored" : "Idea archived" });
+    },
+    onError: (error: Error) => toast({ title: "Could not update idea", description: error.message, variant: "destructive" }),
+  });
+
   return (
     <>
       <Card className={`showcase-timeline-card relative ${size === "half" ? "idea-card-half" : size === "auto" ? "idea-card-auto" : ""} overflow-hidden hover-elevate transition-all break-inside-avoid mb-4 ${className ?? ""}`} data-testid={`card-idea-${id}`} data-card-size={size}>
-        {showAdminControls && projectId && <div className="absolute top-3 right-3 z-10"><Button variant="outline" size="icon" aria-label={`Delete ${title}`} onClick={() => setShowDeleteAlert(true)} data-testid={`button-delete-idea-${id}`}><Trash2 className="size-4" /></Button></div>}
+        {showAdminControls && projectId && (
+          <div className="absolute top-3 right-3 z-10 flex gap-2">
+            <Button variant="outline" size="icon" aria-label={isArchived ? `Unarchive ${title}` : `Archive ${title}`} disabled={archiveMutation.isPending} onClick={() => archiveMutation.mutate()} data-testid={`button-archive-idea-${id}`}>
+              {isArchived ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}
+            </Button>
+            <Button variant="outline" size="icon" aria-label={`Delete ${title}`} onClick={() => setShowDeleteAlert(true)} data-testid={`button-delete-idea-${id}`}><Trash2 className="size-4" /></Button>
+          </div>
+        )}
+        {isArchived && <Badge variant="outline" className="absolute top-3 left-3 z-10" data-testid={`badge-archived-idea-${id}`}>Archived</Badge>}
         <div className="idea-card-media">
         <div className="relative aspect-[4/3] overflow-hidden">
           {imageUrls && imageUrls.length > 0 ? (
@@ -273,6 +293,8 @@ export function IdeaCard({
                       plannedDate: null,
                       reportedAt: null,
                       isPublic,
+                      isArchived: false,
+                      archivedAt: null,
                       createdById: "",
                       createdAt: new Date(),
                       updatedAt: new Date(),

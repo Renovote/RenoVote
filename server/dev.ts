@@ -18,7 +18,17 @@ if (process.env.DB_FORCE_RESEED === "true") {
   process.env.DB_FORCE_RESEED = "false";
 }
 
-const apiEnv = { ...process.env, PORT: apiPort, API_PORT: apiPort };
+// The browser only ever talks to clientPort (Vite proxies /api through to
+// the API server on apiPort) — but its Origin header still says clientPort.
+// Better-auth's default trustedOrigins is just [baseURL] (apiPort), so
+// without this every sign-in gets rejected as a cross-origin request. See
+// server/auth.ts's CLIENT_ORIGIN handling.
+const apiEnv = {
+  ...process.env,
+  PORT: apiPort,
+  API_PORT: apiPort,
+  CLIENT_ORIGIN: `http://localhost:${clientPort}`,
+};
 const clientEnv = { ...process.env, API_PORT: apiPort };
 
 const api = spawn("bun", ["--hot", "server/node-entry.ts"], { env: apiEnv, stdio: "inherit" });

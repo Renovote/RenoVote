@@ -11,7 +11,12 @@ import {
   resolveProjectRole,
   roleHasPermission,
 } from "../../rbac";
-import { checkCollaboratorLimit, entitlementMessages } from "../../entitlements";
+import {
+  checkCollaboratorLimit,
+  entitlementMessages,
+  EntitlementLimitError,
+  withEntitlementLock,
+} from "../../entitlements";
 import { sendProjectInvitationEmail } from "../../email";
 import { requireAuth, type AuthVariables } from "../middleware/auth";
 
@@ -152,13 +157,23 @@ invitationsRoutes.post("/api/public/invitations/:token/signup", async (c) => {
     });
 
     try {
-      await storage.createProjectMember({
-        projectId: invitation.projectId,
-        userId: createdUser.id,
-        role: invitation.role,
-        scope: invitation.scope,
+      await withEntitlementLock(async () => {
+        const collaboratorLimit = await checkCollaboratorLimit();
+        if (!collaboratorLimit.allowed) {
+          throw new EntitlementLimitError(entitlementMessages.maxCollaborators(collaboratorLimit.limit));
+        }
+        await storage.createProjectMember({
+          projectId: invitation.projectId,
+          userId: createdUser.id,
+          role: invitation.role,
+          scope: invitation.scope,
+        });
       });
     } catch (membershipError) {
+      // The account was already created above; failing the whole signup here
+      // would strand it. Same tradeoff as any other membership failure on
+      // this path: the user account exists, they just aren't a project
+      // member yet and can be re-invited or added manually.
       console.warn("Failed to create project membership for invitation signup:", membershipError);
     }
 
@@ -262,16 +277,17 @@ invitationsRoutes.post("/api/invitations/:token/accept", requireAuth, async (c) 
         return c.json({ message: "Already a project member" }, 400);
       }
 
-      const collaboratorLimit = await checkCollaboratorLimit();
-      if (!collaboratorLimit.allowed) {
-        return c.json({ message: entitlementMessages.maxCollaborators(collaboratorLimit.limit) }, 403);
-      }
-
-      await storage.createProjectMember({
-        projectId: projectInvitation.projectId,
-        userId,
-        role: projectInvitation.role,
-        scope: projectInvitation.scope,
+      await withEntitlementLock(async () => {
+        const collaboratorLimit = await checkCollaboratorLimit();
+        if (!collaboratorLimit.allowed) {
+          throw new EntitlementLimitError(entitlementMessages.maxCollaborators(collaboratorLimit.limit));
+        }
+        await storage.createProjectMember({
+          projectId: projectInvitation.projectId,
+          userId,
+          role: projectInvitation.role,
+          scope: projectInvitation.scope,
+        });
       });
 
       await storage.updateProjectInvitation(projectInvitation.id, { status: "accepted" });
@@ -309,11 +325,19 @@ invitationsRoutes.post("/api/invitations/:token/accept", requireAuth, async (c) 
       return c.json({ message: "Already an address member" }, 400);
     }
 
-    await storage.createAddressMembership({
-      addressId: addressInvitation.addressId,
-      userId,
-      role: addressInvitation.role,
-      scope: addressInvitation.scope,
+    // Address membership is a collaborator seat too — it was previously
+    // possible to bypass the collaborator cap entirely via this path.
+    await withEntitlementLock(async () => {
+      const collaboratorLimit = await checkCollaboratorLimit();
+      if (!collaboratorLimit.allowed) {
+        throw new EntitlementLimitError(entitlementMessages.maxCollaborators(collaboratorLimit.limit));
+      }
+      await storage.createAddressMembership({
+        addressId: addressInvitation.addressId,
+        userId,
+        role: addressInvitation.role,
+        scope: addressInvitation.scope,
+      });
     });
 
     await storage.updateAddressInvitation(addressInvitation.id, { status: "accepted" });
@@ -325,6 +349,9 @@ invitationsRoutes.post("/api/invitations/:token/accept", requireAuth, async (c) 
       type: "address",
     });
   } catch (error) {
+    if (error instanceof EntitlementLimitError) {
+      return c.json({ message: error.message }, error.status);
+    }
     console.error("Error accepting invitation:", error);
     return c.json({ message: "Failed to accept invitation" }, 500);
   }

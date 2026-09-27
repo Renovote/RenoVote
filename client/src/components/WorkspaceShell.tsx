@@ -33,6 +33,7 @@ import { ProjectSwitcher } from "@/components/ProjectSwitcher";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { RenoVoteBrand } from "@/components/RenoVoteBrand";
+import { ReconciliationBanner } from "@/components/ReconciliationBanner";
 
 interface NavItem {
   path: string;
@@ -183,6 +184,7 @@ export function WorkspaceShell({
           className="workspace-content"
           tabIndex={-1}
         >
+          {features.billing && <ReconciliationBanner />}
           {children}
         </main>
       </div>

@@ -22,6 +22,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Pencil } from "lucide-react";
 import { z } from "zod";
 import { AddressesCard } from "@/components/profile/AddressesCard";
+import { PlanUsageCard } from "@/components/profile/PlanUsageCard";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 
@@ -46,7 +47,7 @@ const CURRENCIES = [
 ];
 
 export default function ProfilePage() {
-  const { user } = useAuth();
+  const { user, features } = useAuth();
   const { toast } = useToast();
   const [editingUser, setEditingUser] = useState(false);
   const checklist = PAGE_CHECKLISTS.ProfilePage;
@@ -239,6 +240,8 @@ export default function ProfilePage() {
             </CardContent>
           </Card>
         )}
+
+        {features.billing && <PlanUsageCard />}
 
         <AddressesCard user={user} />
       </div>
