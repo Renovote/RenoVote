@@ -40,6 +40,14 @@ export interface EntitlementLimits {
   /** How much of the future paid add-on catalog is bundled in. Informational
    *  only — there's no add-on system yet. */
   addOnsIncluded: AddOnsIncluded;
+  /** Whether the owner can change the workspace's subdomain from its random
+   *  default. Not enforced here — the control plane (RenoVote SaaS) owns
+   *  workspace-address editing; kept in sync for the same reason as the rest
+   *  of this file. */
+  customSubdomain: boolean;
+  /** Whether the workspace can answer on a domain the owner brings
+   *  themselves, via CNAME. Same caveat as customSubdomain above. */
+  customDomain: boolean;
 }
 
 const MB = 1024 * 1024;
@@ -56,6 +64,8 @@ export const ENTITLEMENT_LIMITS: Record<PlanTier, EntitlementLimits> = {
     renovoteBranding: true,
     affiliateControl: "renovote",
     addOnsIncluded: "separate",
+    customSubdomain: false,
+    customDomain: false,
   },
   plus: {
     maxActiveProjects: 3,
@@ -67,6 +77,8 @@ export const ENTITLEMENT_LIMITS: Record<PlanTier, EntitlementLimits> = {
     renovoteBranding: false,
     affiliateControl: "creator",
     addOnsIncluded: "separate",
+    customSubdomain: true,
+    customDomain: false,
   },
   pro: {
     maxActiveProjects: 15,
@@ -78,6 +90,8 @@ export const ENTITLEMENT_LIMITS: Record<PlanTier, EntitlementLimits> = {
     renovoteBranding: false,
     affiliateControl: "creator",
     addOnsIncluded: "some",
+    customSubdomain: true,
+    customDomain: false,
   },
   business: {
     maxActiveProjects: 50,
@@ -89,6 +103,8 @@ export const ENTITLEMENT_LIMITS: Record<PlanTier, EntitlementLimits> = {
     renovoteBranding: false,
     affiliateControl: "creator",
     addOnsIncluded: "most",
+    customSubdomain: true,
+    customDomain: true,
   },
 };
 
@@ -103,4 +119,6 @@ export const UNLIMITED_ENTITLEMENTS: EntitlementLimits = {
   renovoteBranding: false,
   affiliateControl: "creator",
   addOnsIncluded: "most",
+  customSubdomain: true,
+  customDomain: true,
 };

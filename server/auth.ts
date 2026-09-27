@@ -26,9 +26,24 @@ const AUTH_SECRET =
 // Better-auth's default trustedOrigins is just [baseURL], which would reject
 // every one of those as cross-origin. In production there's a single
 // public origin and CLIENT_ORIGIN is unset, so this is a no-op there.
-const trustedOrigins = [DEFAULT_BASE_URL, nonEmpty(process.env.CLIENT_ORIGIN)].filter(
-  (origin): origin is string => Boolean(origin),
-);
+//
+// EXTRA_TRUSTED_ORIGINS is how a tenant with a business-tier custom domain
+// stays trusted on both hostnames at once: a comma-separated list of full
+// origins (e.g. "https://renovations.example.com"), set on this Worker's
+// bindings by the control plane (see settingsBindings in the RenoVote SaaS
+// repo's src/lib/instance-settings.ts) whenever that domain is active. The
+// tenant's subdomain — DEFAULT_BASE_URL — is never removed from this list
+// just because a custom domain was added, since it keeps working as a
+// fallback by design.
+const extraTrustedOrigins = (nonEmpty(process.env.EXTRA_TRUSTED_ORIGINS) ?? "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+const trustedOrigins = [
+  DEFAULT_BASE_URL,
+  nonEmpty(process.env.CLIENT_ORIGIN),
+  ...extraTrustedOrigins,
+].filter((origin): origin is string => Boolean(origin));
 
 // A production run using the dev fallback secret would silently make every
 // session token forgeable — refuse to start instead. This also catches the
