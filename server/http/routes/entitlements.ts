@@ -1,14 +1,30 @@
 import { Hono } from "hono";
 import { getEntitlementUsage } from "../../entitlements";
 import { acknowledgeReconciliationEvent, listReconciliationEvents } from "../../services/entitlements-reconcile";
+import { verifyControlPlaneUsageToken } from "../../services/control-plane-token";
 import { requireAuth, type AuthVariables } from "../middleware/auth";
 
 const entitlementsRoutes = new Hono<{ Variables: AuthVariables }>();
 
 // Instance-wide (not per-user) usage vs. plan limits — lets the UI show
 // customers what they're actually allowed, rather than only finding out on
-// the next 403.
-entitlementsRoutes.get("/api/entitlements/usage", requireAuth, async (c) => {
+// the next 403. Reachable two ways: the app's own session (its Profile page
+// reads this directly), or a short-lived token the control plane signs to
+// read it on the owner's behalf for its billing page — see
+// verifyControlPlaneUsageToken's own comment for why the session cookie
+// alone can't cover that second case.
+entitlementsRoutes.get("/api/entitlements/usage", async (c) => {
+  if (verifyControlPlaneUsageToken(c.req.header("authorization"))) {
+    try {
+      return c.json(await getEntitlementUsage());
+    } catch (error) {
+      console.error("Error fetching entitlement usage:", error);
+      return c.json({ message: "Failed to fetch entitlement usage" }, 500);
+    }
+  }
+  if (!c.get("user")) {
+    return c.json({ message: "Unauthorized" }, 401);
+  }
   try {
     return c.json(await getEntitlementUsage());
   } catch (error) {
