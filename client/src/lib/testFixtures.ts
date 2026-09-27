@@ -1017,7 +1017,7 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       planTier: "free",
       activeProjects: { current: 1, limit: 1 },
       publicShowcases: { current: 0, limit: 1 },
-      collaborators: { current: 1, limit: 3 },
+      collaborators: { current: 1, limit: 1 },
       storageBytes: { current: 0, limit: 100 * 1024 * 1024 },
       originalImageRetention: false,
       renovoteBranding: true,

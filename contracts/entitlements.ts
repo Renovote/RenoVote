@@ -49,7 +49,7 @@ export const ENTITLEMENT_LIMITS: Record<PlanTier, EntitlementLimits> = {
   free: {
     maxActiveProjects: 1,
     storageBytes: 100 * MB,
-    maxCollaborators: 3,
+    maxCollaborators: 1,
     maxPublicShowcases: 1,
     maxItemsPerProject: 50,
     originalImageRetention: false,
@@ -60,7 +60,7 @@ export const ENTITLEMENT_LIMITS: Record<PlanTier, EntitlementLimits> = {
   plus: {
     maxActiveProjects: 3,
     storageBytes: 5 * GB,
-    maxCollaborators: 10,
+    maxCollaborators: 5,
     maxPublicShowcases: 3,
     maxItemsPerProject: 500,
     originalImageRetention: true,
