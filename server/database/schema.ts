@@ -225,6 +225,7 @@ export const projects = pgTable("projects", {
   useAddressFloorplan: boolean("use_address_floorplan").notNull().default(true),
   isDefault: boolean("is_default").notNull().default(false),
   isPublic: boolean("is_public").notNull().default(false),
+  autoPublish: boolean("auto_publish").notNull().default(false),
   isArchived: boolean("is_archived").notNull().default(false),
   archivedAt: timestamp("archived_at"),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),

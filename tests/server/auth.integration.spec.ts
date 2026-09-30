@@ -391,6 +391,25 @@ describe("Better Auth email flow", () => {
     await storage.updateProject(defaultProjectId, { description: original!.description, isPublic: original!.isPublic, showcaseCopy: null });
   });
 
+  it("shares the address with a public project but only goes live on publish, unless autoPublish is on", async () => {
+    const { storage } = await import("../../server/storage");
+    const address = await storage.createAddress({ userId: "demo-user", name: "Share address", street: "1 Share Street", city: "Test", country: "US" });
+    expect(Boolean(address.isPublic)).toBe(false);
+    const created = await httpRequest<any>("POST", "/api/projects", { addressId: address.id, name: "Share project", isPublic: true });
+    expect(created.response.status).toBe(200);
+    expect(Boolean(created.json.autoPublish)).toBe(false);
+    expect(Boolean((await storage.getAddress(address.id))?.isPublic)).toBe(true);
+    const listed = () => fetch(`${baseUrl}/api/public-addresses`).then(response => response.json());
+    expect((await listed()).some((a: any) => a.id === address.id)).toBe(false);
+
+    expect((await httpRequest("POST", `/api/projects/${created.json.id}/publish`, {})).response.status).toBe(200);
+    expect((await listed()).some((a: any) => a.id === address.id)).toBe(true);
+
+    const second = await httpRequest<any>("POST", "/api/projects", { addressId: address.id, name: "Auto project", isPublic: false, autoPublish: true });
+    expect((await httpRequest("PATCH", `/api/projects/${second.json.id}`, { isPublic: true })).response.status).toBe(200);
+    expect(Boolean((await storage.getLatestPublishedVersion(second.json.id))?.isLatestPublished)).toBe(true);
+  });
+
   it("denies private project data and budget edits to nonmembers", async () => {
     const { storage } = await import("../../server/storage");
     const address = await storage.createAddress({ userId: "demo-collaborator", name: "Private address", street: "1 Private Street", city: "Test", country: "US" });

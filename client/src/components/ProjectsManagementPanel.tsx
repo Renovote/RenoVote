@@ -38,7 +38,7 @@ export function ProjectsManagementPanel({ addressId }: ProjectsManagementPanelPr
         title: isCurrentlyPublic ? "Project made private" : "Project made public",
         description: isCurrentlyPublic
           ? "This project is no longer visible in the public showcase"
-          : "This project is now visible in the public showcase",
+          : "Publish it from the showcase to make it live",
       });
     } catch (error) {
       toast({

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { Separator } from "@/components/ui/separator";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { ProjectVisibilitySettings } from "@contracts/models";
+import type { Project, ProjectVisibilitySettings } from "@contracts/models";
 
 interface SettingsPanelProps {
   projectId?: string;
@@ -17,6 +17,21 @@ interface SettingsPanelProps {
 
 export function SettingsPanel({ projectId, visibilitySettings }: SettingsPanelProps) {
   const { toast } = useToast();
+  const { data: project } = useQuery<Project>({
+    queryKey: ["/api/projects", projectId],
+    enabled: !!projectId,
+  });
+  const updateAutoPublish = useMutation({
+    mutationFn: async (autoPublish: boolean) => apiRequest("PATCH", `/api/projects/${projectId}`, { autoPublish }),
+    onSuccess: (_data, autoPublish) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
+      toast({
+        title: autoPublish ? "Auto publish on" : "Auto publish off",
+        description: autoPublish ? "Changes now go live automatically." : "Changes go live only when you publish.",
+      });
+    },
+    onError: () => toast({ title: "Error", description: "Failed to update auto publish", variant: "destructive" }),
+  });
   const [settings, setSettings] = useState({
     defaultNewItemsPublic: false,
     showPricesPublic: true,
@@ -125,6 +140,24 @@ export function SettingsPanel({ projectId, visibilitySettings }: SettingsPanelPr
           <ToggleGroupItem value="static" aria-label="Static hero">Static image</ToggleGroupItem>
           <ToggleGroupItem value="gallery" aria-label="Before and after gallery">Gallery</ToggleGroupItem>
         </ToggleGroup>
+      </div>
+
+      <Separator />
+
+      <div className="flex items-center justify-between">
+        <Label htmlFor="auto-publish" className="flex-1">
+          <div>Auto publish</div>
+          <div className="text-sm font-normal text-muted-foreground">
+            Push changes to the public showcase automatically. Off by default, so nothing goes live until you publish.
+          </div>
+        </Label>
+        <Switch
+          id="auto-publish"
+          checked={Boolean(project?.autoPublish)}
+          disabled={!project || updateAutoPublish.isPending}
+          onCheckedChange={(checked) => updateAutoPublish.mutate(checked)}
+          data-testid="toggle-auto-publish"
+        />
       </div>
 
       <Separator />

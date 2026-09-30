@@ -71,7 +71,84 @@ const capturePublicSnapshotSources = async (projectId: string) => {
   };
 };
 
+// A project only appears in the public showcase when its address is public too,
+// so sharing a project must share its address.
+const ensureAddressPublic = async (addressId: string) => {
+  const address = await storage.getAddress(addressId);
+  if (address && !address.isPublic) await storage.updateAddress(addressId, { isPublic: true });
+};
+
+// Creates the live showcase version from the project's current public content.
+const publishProjectVersion = async (projectId: string, userId: string, description?: string) => {
+  const snapshotSources = await capturePublicSnapshotSources(projectId);
+  const { phases: currentPhases, tasks: currentTasks, ideas: currentIdeas, settings } = snapshotSources;
+  const phaseOverrides = await (db as any)
+    .select()
+    .from(phaseVisibilityOverrides)
+    .innerJoin(phases, eq(phaseVisibilityOverrides.phaseId, phases.id))
+    .where(eq(phases.projectId, projectId));
+  const taskOverrides = await (db as any)
+    .select()
+    .from(taskVisibilityOverrides)
+    .innerJoin(tasks, eq(taskVisibilityOverrides.taskId, tasks.id))
+    .where(eq(tasks.projectId, projectId));
+  const ideaOverrides = await (db as any)
+    .select()
+    .from(ideaVisibilityOverrides)
+    .innerJoin(ideas, eq(ideaVisibilityOverrides.ideaId, ideas.id))
+    .where(eq(ideas.projectId, projectId));
+
+  const latestVersion = await storage.getLatestPublishedVersion(projectId);
+  const versionNumber = (latestVersion?.versionNumber || 0) + 1;
+
+  await (db as any).update(publishedVersions).set({ isLatestPublished: false }).where(eq(publishedVersions.projectId, projectId));
+
+  return storage.createPublishedVersion({
+    projectId,
+    versionNumber,
+    description,
+    publishedBy: userId,
+    isSnapshot: true,
+    isLatestPublished: true,
+    label: description || `Version ${versionNumber}`,
+    phases: currentPhases,
+    tasks: currentTasks,
+    ideas: currentIdeas,
+    visibilitySettings: settings || {},
+    phaseOverrides: phaseOverrides.map((o: any) => o.phase_visibility_overrides),
+    taskOverrides: taskOverrides.map((o: any) => o.task_visibility_overrides),
+    ideaOverrides: ideaOverrides.map((o: any) => o.idea_visibility_overrides),
+    projectSnapshot: snapshotSources.project,
+    costItems: snapshotSources.costItems,
+    taskCosts: snapshotSources.taskCosts,
+    featuredItems: snapshotSources.featuredItems,
+    taskPhotos: snapshotSources.taskPhotos,
+    floorplanRooms: snapshotSources.floorplanRooms,
+  });
+};
+
+// Opt-in per project: nothing goes live on its own unless autoPublish is on.
+const autoPublishIfEnabled = async (projectId: string, userId: string) => {
+  try {
+    const project = await storage.getProject(projectId);
+    if (!project?.autoPublish || !project.isPublic || project.isArchived) return;
+    await publishProjectVersion(projectId, userId, "Auto-published");
+  } catch (error) {
+    console.error("Auto-publish failed:", error);
+  }
+};
+
 const projectsRoutes = new Hono<{ Variables: AuthVariables }>();
+
+// With autoPublish on, successful edits made through project-scoped routes go live.
+projectsRoutes.use("/api/projects/:projectId/*", async (c, next) => {
+  await next();
+  const path = new URL(c.req.url).pathname;
+  if (c.req.method === "GET" || c.res.status >= 400) return;
+  if (/\/(publish|snapshot|rollback|visibility)(\/|$)/.test(path)) return;
+  const userId = c.get("user")?.claims.sub;
+  if (userId) await autoPublishIfEnabled(c.req.param("projectId"), userId);
+});
 
 projectsRoutes.get("/api/projects", requireAuth, async (c) => {
   try {
@@ -133,6 +210,11 @@ projectsRoutes.post("/api/projects", requireAuth, async (c) => {
       return storage.createProject(data);
     });
 
+    if (project.isPublic) {
+      await ensureAddressPublic(project.addressId);
+      await autoPublishIfEnabled(project.id, userId);
+    }
+
     return c.json(project);
   } catch (error) {
     if (error instanceof EntitlementLimitError) {
@@ -186,6 +268,7 @@ projectsRoutes.patch("/api/projects/:id", requireAuth, async (c) => {
         .parse(updates.showcaseCopy);
     }
 
+    if (updates.autoPublish !== undefined) updates.autoPublish = z.boolean().parse(updates.autoPublish);
     const publishingShowcase = updates.isPublic === true && !project.isPublic;
 
     let addressFloorplanUrlToApply: string | null = null;
@@ -229,7 +312,13 @@ projectsRoutes.patch("/api/projects/:id", requireAuth, async (c) => {
       await storage.updateAddress(project.addressId, { floorplanUrl: addressFloorplanUrlToApply });
     }
 
-    return c.json(updatedProject);
+    if (publishingShowcase) await ensureAddressPublic(project.addressId);
+    // Turning autoPublish on (or sharing with it on) publishes right away.
+    if (publishingShowcase || updates.autoPublish === true) {
+      await autoPublishIfEnabled(id, c.get("user")!.claims.sub);
+    }
+
+    return c.json(await storage.getProject(id) ?? updatedProject);
   } catch (error) {
     if (error instanceof EntitlementLimitError) {
       return c.json({ message: error.message }, error.status);
@@ -323,6 +412,11 @@ projectsRoutes.patch("/api/projects/:id/visibility", requireAuth, async (c) => {
           return storage.updateProject(id, { isPublic });
         })
       : await storage.updateProject(id, { isPublic });
+
+    if (publishingShowcase) {
+      await ensureAddressPublic(existing.addressId);
+      await autoPublishIfEnabled(id, c.get("user")!.claims.sub);
+    }
 
     return c.json(project);
   } catch (error) {
@@ -681,53 +775,9 @@ projectsRoutes.post("/api/projects/:projectId/publish", requireAuth, async (c) =
     const body = await readJsonBody(c);
     const { description } = body ?? {};
 
-    const snapshotSources = await capturePublicSnapshotSources(projectId);
-    const { phases: currentPhases, tasks: currentTasks, ideas: currentIdeas, settings } = snapshotSources;
-    const phaseOverrides = await (db as any)
-      .select()
-      .from(phaseVisibilityOverrides)
-      .innerJoin(phases, eq(phaseVisibilityOverrides.phaseId, phases.id))
-      .where(eq(phases.projectId, projectId));
-    const taskOverrides = await (db as any)
-      .select()
-      .from(taskVisibilityOverrides)
-      .innerJoin(tasks, eq(taskVisibilityOverrides.taskId, tasks.id))
-      .where(eq(tasks.projectId, projectId));
-    const ideaOverrides = await (db as any)
-      .select()
-      .from(ideaVisibilityOverrides)
-      .innerJoin(ideas, eq(ideaVisibilityOverrides.ideaId, ideas.id))
-      .where(eq(ideas.projectId, projectId));
-
-    const latestVersion = await storage.getLatestPublishedVersion(projectId);
-    const versionNumber = (latestVersion?.versionNumber || 0) + 1;
-
-    await (db as any).update(publishedVersions).set({ isLatestPublished: false }).where(eq(publishedVersions.projectId, projectId));
-
-    const version = await storage.createPublishedVersion({
-      projectId,
-      versionNumber,
-      description,
-      publishedBy: c.get("user")!.claims.sub,
-      isSnapshot: true,
-      isLatestPublished: true,
-      label: description || `Version ${versionNumber}`,
-      phases: currentPhases,
-      tasks: currentTasks,
-      ideas: currentIdeas,
-      visibilitySettings: settings || {},
-      phaseOverrides: phaseOverrides.map((o: any) => o.phase_visibility_overrides),
-      taskOverrides: taskOverrides.map((o: any) => o.task_visibility_overrides),
-      ideaOverrides: ideaOverrides.map((o: any) => o.idea_visibility_overrides),
-      projectSnapshot: snapshotSources.project,
-      costItems: snapshotSources.costItems,
-      taskCosts: snapshotSources.taskCosts,
-      featuredItems: snapshotSources.featuredItems,
-      taskPhotos: snapshotSources.taskPhotos,
-      floorplanRooms: snapshotSources.floorplanRooms,
-    });
-
-    return c.json(version);
+    const project = await storage.getProject(projectId);
+    if (project?.isPublic) await ensureAddressPublic(project.addressId);
+    return c.json(await publishProjectVersion(projectId, c.get("user")!.claims.sub, description));
   } catch (error) {
     console.error("Error publishing version:", error);
     return c.json({ message: "Failed to publish version" }, 500);

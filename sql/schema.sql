@@ -127,6 +127,7 @@ CREATE TABLE IF NOT EXISTS projects (
   use_address_floorplan INTEGER NOT NULL DEFAULT 1,
   is_default INTEGER NOT NULL DEFAULT 0,
   is_public INTEGER NOT NULL DEFAULT 0,
+  auto_publish INTEGER NOT NULL DEFAULT 0,
   is_archived INTEGER NOT NULL DEFAULT 0,
   archived_at TEXT,
   created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
