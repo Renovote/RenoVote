@@ -159,7 +159,7 @@ function PreviewHeaderControls() {
         <SheetContent className="w-[min(24rem,100vw)] overflow-auto">
           <SheetHeader>
             <SheetTitle>Public Showcase Settings</SheetTitle>
-            <SheetDescription>Control global visibility and footer settings for your public showcase.</SheetDescription>
+            <SheetDescription>Personalize your showcase and control visibility, publishing, and footer settings.</SheetDescription>
           </SheetHeader>
           <div className="mt-6">
             <SettingsPanel projectId={currentProject.id} visibilitySettings={visibilitySettings} />

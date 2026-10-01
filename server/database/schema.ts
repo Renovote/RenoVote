@@ -1,3 +1,4 @@
+import type { ShowcaseCopy } from "../../contracts/showcase";
 import { sql } from "drizzle-orm";
 import {
   index,
@@ -214,7 +215,7 @@ export const authVerifications = pgTable(
 export type AuthVerification = typeof authVerifications.$inferSelect;
 export type InsertAuthVerification = typeof authVerifications.$inferInsert;
 
-export type ShowcaseCopy = Partial<Record<"overviewTitle" | "overviewDescription" | "timelineTitle" | "timelineDescription" | "currentProgressTitle" | "currentProgressDescription" | "ideasTitle" | "ideasDescription", string>>;
+export type { ShowcaseCopy } from "../../contracts/showcase";
 
 // Projects
 export const projects = pgTable("projects", {

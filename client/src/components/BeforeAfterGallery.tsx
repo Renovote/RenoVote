@@ -145,7 +145,7 @@ export function BeforeAfterGallery({ pairs = [], progressPhotos }: { pairs?: Bef
                 onMouseEnter={() => setHoveredIndex(virtualIndex)}
                 aria-pressed={active}
                 aria-label={`${photo.title}, ${photo.type}`}
-                data-testid={`before-after-${photo.id}`}
+                data-note-anchor={`photo:${photo.id}`} data-testid={`before-after-${photo.id}`}
               >
                 <div className="absolute inset-0">
                     <img

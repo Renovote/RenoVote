@@ -12,6 +12,7 @@ import {
 import { requireAuth, type AuthVariables } from "../middleware/auth";
 import { toUploadedFile, type UploadedFile } from "../lib/multipart";
 import { archiveIdea, NotFoundError, unarchiveIdea } from "../../services/archive";
+import { canAccessProject } from "../../services/project-access";
 
 async function readJsonBody(c: import("hono").Context): Promise<any> {
   try {
@@ -55,10 +56,19 @@ async function withVotes<T extends { id: string }>(items: T[]): Promise<Array<T 
   );
 }
 
+// Routes keyed by an idea/phase/task id resolve the owning project here; the
+// /api/projects/:projectId/* middleware doesn't cover them.
+async function canUseProject(c: import("hono").Context<{ Variables: AuthVariables }>, projectId: string | undefined, write: boolean, allowWhenArchived = false) {
+  return Boolean(projectId) && canAccessProject(projectId!, c.get("user")!.claims.sub, write, { allowWhenArchived });
+}
+const ideaDenied = (c: import("hono").Context) => c.json({ message: "Idea access denied" }, 403);
+
 const ideasRoutes = new Hono<{ Variables: AuthVariables }>();
 
 ideasRoutes.get("/api/tasks/:taskId/ideas", requireAuth, async (c) => {
   try {
+    const task = await storage.getTask(c.req.param("taskId"));
+    if (!(await canUseProject(c, task?.projectId, false))) return ideaDenied(c);
     const ideas = await storage.getIdeasByTaskId(c.req.param("taskId"));
     return c.json(await withVotes(ideas));
   } catch (error) {
@@ -92,7 +102,10 @@ ideasRoutes.post("/api/ideas", requireAuth, async (c) => {
     const userId = c.get("user")!.claims.sub;
     const form = await c.req.parseBody({ all: true });
 
-    if (typeof form.projectId === "string" && form.projectId) {
+    if (typeof form.projectId !== "string" || !(await canUseProject(c, form.projectId, true))) {
+      return ideaDenied(c);
+    }
+    {
       const project = await storage.getProject(form.projectId);
       if (project?.isArchived) {
         return c.json({ message: "This project is archived and can't accept new ideas. Unarchive it first." }, 409);
@@ -157,7 +170,11 @@ ideasRoutes.patch("/api/ideas/:id", requireAuth, async (c) => {
   try {
     const id = c.req.param("id");
     const existingIdea = await storage.getIdea(id);
-    if (existingIdea?.isArchived) {
+    if (!existingIdea) {
+      return c.json({ message: "Idea not found" }, 404);
+    }
+    if (!(await canUseProject(c, existingIdea.projectId, true))) return ideaDenied(c);
+    if (existingIdea.isArchived) {
       return c.json({ message: "This idea is archived and can't be edited. Unarchive it first." }, 409);
     }
     const form = await readIdeaForm(c);
@@ -224,7 +241,7 @@ ideasRoutes.patch("/api/ideas/:id", requireAuth, async (c) => {
       updateData.endDate = updateData.endDate ? new Date(updateData.endDate) : null;
     }
 
-    const data = insertIdeaSchema.partial().parse(updateData);
+    const data = insertIdeaSchema.partial().omit({ projectId: true, createdById: true }).parse(updateData);
     const idea = await storage.updateIdea(id, data);
     return c.json(idea);
   } catch (error) {
@@ -239,6 +256,7 @@ ideasRoutes.delete("/api/ideas/:id", requireAuth, async (c) => {
     if (!idea) {
       return c.json({ message: "Idea not found" }, 404);
     }
+    if (!(await canUseProject(c, idea.projectId, true))) return ideaDenied(c);
     const rollbackAssets = await removeManagedAssets(idea.imageUrls ?? []);
     try {
       await storage.deleteIdea(idea.id);
@@ -257,7 +275,11 @@ ideasRoutes.patch("/api/ideas/:id/visibility", requireAuth, async (c) => {
   try {
     const id = c.req.param("id");
     const existing = await storage.getIdea(id);
-    if (existing?.isArchived) {
+    if (!existing) {
+      return c.json({ message: "Idea not found" }, 404);
+    }
+    if (!(await canUseProject(c, existing.projectId, true))) return ideaDenied(c);
+    if (existing.isArchived) {
       return c.json({ message: "This idea is archived and can't be published. Unarchive it first." }, 409);
     }
     const body = await readJsonBody(c);
@@ -277,6 +299,7 @@ ideasRoutes.post("/api/ideas/:id/archive", requireAuth, async (c) => {
     if (!idea) {
       return c.json({ message: "Idea not found" }, 404);
     }
+    if (!(await canUseProject(c, idea.projectId, true, true))) return ideaDenied(c);
     await archiveIdea(id);
     return c.json(await storage.getIdea(id));
   } catch (error) {
@@ -288,6 +311,8 @@ ideasRoutes.post("/api/ideas/:id/archive", requireAuth, async (c) => {
 ideasRoutes.post("/api/ideas/:id/unarchive", requireAuth, async (c) => {
   try {
     const id = c.req.param("id");
+    const existing = await storage.getIdea(id);
+    if (existing && !(await canUseProject(c, existing.projectId, true, true))) return ideaDenied(c);
     await unarchiveIdea(id);
     return c.json(await storage.getIdea(id));
   } catch (error) {
@@ -301,6 +326,8 @@ ideasRoutes.post("/api/ideas/:id/unarchive", requireAuth, async (c) => {
 
 ideasRoutes.get("/api/phases/:phaseId/ideas", requireAuth, async (c) => {
   try {
+    const phase = await storage.getPhase(c.req.param("phaseId"));
+    if (!(await canUseProject(c, phase?.projectId, false))) return ideaDenied(c);
     const ideas = await storage.getIdeasByPhaseId(c.req.param("phaseId"));
     return c.json(ideas);
   } catch (error) {
@@ -313,6 +340,8 @@ ideasRoutes.post("/api/phases/:phaseId/ideas/bulk-visibility", requireAuth, asyn
   try {
     const body = await readJsonBody(c);
     const { isPublic } = body ?? {};
+    const phase = await storage.getPhase(c.req.param("phaseId"));
+    if (!(await canUseProject(c, phase?.projectId, true))) return ideaDenied(c);
     const ideas = await storage.getIdeasByPhaseId(c.req.param("phaseId"));
 
     const updatedIdeas = await Promise.all(ideas.map((idea) => storage.updateIdea(idea.id, { isPublic })));
@@ -331,6 +360,7 @@ ideasRoutes.post("/api/votes", requireAuth, async (c) => {
     const body = await readJsonBody(c);
     const idea = await storage.getIdea(String(body.ideaId));
     if (!idea) return c.json({ message: "Idea not found" }, 404);
+    if (!(await canUseProject(c, idea.projectId, false))) return ideaDenied(c);
     if (idea.isArchived) {
       return c.json({ message: "This idea is archived" }, 409);
     }
@@ -352,6 +382,7 @@ ideasRoutes.delete("/api/votes/:ideaId", requireAuth, async (c) => {
     const ideaId = c.req.param("ideaId");
     const idea = await storage.getIdea(ideaId);
     if (!idea) return c.json({ message: "Idea not found" }, 404);
+    if (!(await canUseProject(c, idea.projectId, false))) return ideaDenied(c);
     if (["approved", "rejected"].includes(String(idea.status).toLowerCase())) {
       return c.json({ message: "Voting is closed for this idea" }, 409);
     }

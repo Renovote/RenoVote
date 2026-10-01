@@ -42,7 +42,7 @@ Open `http://localhost:5001`. This creates `data/app.db` and `data/assets/`; no 
 
 `just dev` (via `server/dev.ts`) runs two processes: Vite on `PORT` for the client (so you keep real HMR/React Fast Refresh), which proxies `/api` and `/assets` to the Hono API server (`server/node-entry.ts`) on an internal `API_PORT` (defaults to `PORT + 1`). This is the same Hono app used in production ([server/node-entry.ts](server/node-entry.ts)) and on Cloudflare Workers ([server/worker-entry.ts](server/worker-entry.ts)) — see [Server architecture](#server-architecture).
 
-Sign in as `demo@example.com` with password `demo1234`. This known password is seeded automatically whenever `NODE_ENV` isn't `production` (which `just dev` always sets), so a plain `just dev` has a working login out of the box. Set `SEED_DEMO_PASSWORD` yourself to use a different password, or leave it unset in a production deployment — there it's never applied, and you should seed a real account via `SEED_ADMIN_EMAIL`/`SEED_ADMIN_PASSWORD` instead. `just dev demo` still works but is no longer required just to get a working login.
+Sign in as `demo@example.com` with password `demo1234`. This known password is seeded automatically whenever `NODE_ENV` isn't `production` (which `just dev` always sets), so a plain `just dev` has a working login out of the box. Set `SEED_DEMO_PASSWORD` yourself to use a different password, or leave it unset in a production deployment — there it's never applied, and you should seed a real account via `SEED_ADMIN_EMAIL`/`SEED_ADMIN_PASSWORD` instead. In self-hosted development, `just dev demo` also gives the separately configured local admin a sample project when that account has no projects, so an existing admin browser session can explore the demo without switching accounts.
 
 To deliberately wipe and reseed the repository-local database, use `just dev demo clean`. Normal `just dev` and `just dev demo` commands preserve existing local data.
 
@@ -224,6 +224,7 @@ See `template.env` for the full list. Key entries:
 - `USER_HEADER_NAME` / `TENANT_HEADER_NAME` – Request headers that identify the current user and tenant (defaults to `X-User-ID` / `X-Tenant-ID`).
 - `DEFAULT_USER_ID`, `DEFAULT_TENANT_ID`, `DEFAULT_USER_EMAIL` – Development fallbacks if headers are omitted.
 - `AUTH_DEV_AUTOLOGIN` – Set to `true` if you want the legacy header-based demo login; defaults to `false` so BetterAuth handles authentication end-to-end.
+- `TRUST_USER_HEADER` – Set to `true` only when a trusted proxy sets/strips the user header (`X-User-ID` by default) on every request; otherwise the header is ignored. Implied by `AUTH_DEV_AUTOLOGIN=true`.
 - `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` – set both to seed an admin BetterAuth account; the account is skipped when no password is supplied.
 - `DB_FORCE_RESEED` – Set to `true` to wipe demo data and reseed on next startup; otherwise the seed step is idempotent.
 - `ASSET_STORAGE_PROVIDER` – `local` (default) or `s3`.

@@ -1,3 +1,4 @@
+import { ShowcaseAppearanceSettings } from "./ShowcaseAppearanceSettings";
 import { useState, useEffect } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Label } from "@/components/ui/label";
@@ -109,7 +110,7 @@ export function SettingsPanel({ projectId, visibilitySettings }: SettingsPanelPr
   };
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <div>
         <h3 className="text-lg font-semibold mb-2">Global Settings</h3>
         <p className="text-sm text-muted-foreground">
@@ -117,6 +118,8 @@ export function SettingsPanel({ projectId, visibilitySettings }: SettingsPanelPr
         </p>
       </div>
 
+      <Separator />
+      <ShowcaseAppearanceSettings project={project} />
       <Separator />
 
       <div className="flex flex-col gap-3">

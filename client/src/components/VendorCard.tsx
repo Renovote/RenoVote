@@ -101,7 +101,7 @@ export function VendorCard({ vendor, onDelete, costSummary }: VendorCardProps) {
   });
 
   return (
-    <Card className="flex min-w-0 grow basis-full flex-col overflow-hidden hover-elevate md:basis-[calc((100%_-_1rem)/2)] lg:basis-[calc((100%_-_2rem)/3)]" data-testid={`card-vendor-${vendor.id}`}>
+    <Card className="flex min-w-0 grow basis-full flex-col overflow-hidden hover-elevate md:basis-[calc((100%_-_1rem)/2)] lg:basis-[calc((100%_-_2rem)/3)]" data-note-anchor={`vendor:${vendor.id}`} data-testid={`card-vendor-${vendor.id}`}>
       <div className="h-2 bg-primary" aria-hidden="true" />
       <CardHeader className="flex flex-row items-start gap-4">
         <label className="group relative block size-14 shrink-0 cursor-pointer rounded-xl" aria-label={`Change logo for ${vendor.businessName}`}>

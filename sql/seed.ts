@@ -124,6 +124,42 @@ export async function seedConfiguredAdmin(): Promise<void> {
   console.log(`Seeded admin account ${email}.`);
 }
 
+/** An explicit local demo also needs content for a separately configured admin login. */
+export async function seedConfiguredAdminDemo(): Promise<void> {
+  if (!process.env.SEED_DEMO_PASSWORD?.trim() || !runtimeConfig.seedAdmin.password) return;
+
+  const [admin] = await (db as any).select().from(users).where(eq(users.email, runtimeConfig.seedAdmin.email));
+  if (!admin || admin.id === (process.env.DEFAULT_USER_ID ?? "demo-user")) return;
+
+  const adminAddresses = await (db as any).select().from(addresses).where(eq(addresses.userId, admin.id));
+  const existingProjects = await (db as any).select({ id: projects.id }).from(projects).where(eq(projects.ownerId, admin.id));
+  if (existingProjects.length) return;
+
+  const address = adminAddresses.find((item: any) => item.isDefault) ?? adminAddresses[0];
+  const addressId = address?.id ?? randomUUID();
+  if (!address) {
+    await (db as any).insert(addresses).values({
+      id: addressId, userId: admin.id, name: "Default Address", street: "123 Main St",
+      city: "Sample City", state: "CA", zipCode: "94016", country: "United States",
+      isDefault: true, isPublic: true,
+    });
+  }
+
+  const projectId = randomUUID();
+  await (db as any).insert(projects).values({
+    id: projectId, addressId, ownerId: admin.id, name: "Sample Renovation Project",
+    description: "Starter project seeded for local development",
+    featuredImageUrl: `/assets/${SAMPLE_ASSETS.marketingHero.objectKey}`,
+    startingImageUrl: `/assets/${SAMPLE_ASSETS.taskDemolitionBefore.objectKey}`,
+    useAddressFloorplan: true, isDefault: true, isPublic: address ? Boolean(address.isPublic) : true,
+  });
+  await (db as any).insert(projectMembers).values({
+    id: randomUUID(), projectId, userId: admin.id, role: "owner", scope: buildProjectScope(projectId),
+  });
+  await seedSampleProjectContent({ db, projectId, addressId, ownerUserId: admin.id });
+  console.log(`Seeded local demo project for configured admin ${runtimeConfig.seedAdmin.email}.`);
+}
+
 export async function seedDatabase(options: { force?: boolean } = {}) {
   const { force = false } = options;
   const defaultUserId = process.env.DEFAULT_USER_ID ?? "demo-user";

@@ -85,14 +85,19 @@ showcasePublicRoutes.get("/api/showcase/:projectId", async (c) => {
   try {
     const projectId = c.req.param("projectId");
     const [row] = await (db as any)
-      .select({ project: projects, projectSnapshot: publishedVersions.projectSnapshot, settings: publishedVersions.visibilitySettings })
+      .select({ project: projects, projectSnapshot: publishedVersions.projectSnapshot, settings: publishedVersions.visibilitySettings, notesSnapshot: { ideas: publishedVersions.ideas, tasks: publishedVersions.tasks, featuredItems: publishedVersions.featuredItems } })
       .from(projects)
       .innerJoin(publishedVersions, and(eq(publishedVersions.projectId, projects.id), eq(publishedVersions.isLatestPublished, true)))
       .where(and(eq(projects.id, projectId), eq(projects.isPublic, true)))
       .limit(1);
     if (!row) return c.json({ message: "Public project not found" }, 404);
     c.header("Cache-Control", "no-cache, no-store, must-revalidate");
-    const projected = projectPublicProject(row.projectSnapshot, row.settings) ?? projectPublicProject(row.project, row.settings);
+    // Vendor visibility uses the current project vendor list, matching the public vendor endpoint.
+    const copy = snapshotRecord(snapshotRecord(row.projectSnapshot).showcaseCopy);
+    if (publicBoolean(snapshotRecord(row.settings).showVendorsPublic) && snapshotArray(copy.notes).some(note => typeof note.anchor === "string" && note.anchor.startsWith("vendor:"))) {
+      row.notesSnapshot.vendors = await storage.getVendorsByProjectId(projectId);
+    }
+    const projected = projectPublicProject(row.projectSnapshot, row.settings, row.notesSnapshot, getEntitlements()) ?? projectPublicProject(row.project, row.settings, row.notesSnapshot, getEntitlements());
     if (!projected) return c.json({ message: "Public project not found" }, 404);
     return c.json(projected);
   } catch (error) {

@@ -1,3 +1,10 @@
+import { InlineProjectField } from "@/components/InlineProjectField";
+import { ShowcaseStory, ShowcaseStoryContext } from "@/components/ShowcaseStory";
+import { useShowcaseFeatures } from "@/hooks/useShowcaseFeatures";
+import type { ShowcaseCopy } from "@contracts/showcase";
+import { ShowcaseNotes } from "@/components/ShowcaseNotes";
+import { fetchFresh } from "@/lib/queryClient";
+import type { ShowcaseNote } from "@contracts/showcase";
 import { PublicHeader } from "@/components/PublicHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ShowcaseBudget } from "@/components/ShowcaseBudget";
@@ -48,13 +55,22 @@ import {
 
 interface LandingPageProps {
   projectId?: string;
-  editorOverrides?: { heroTitle?: string; heroDescription?: string; overviewTitle?: string; overviewDescription?: string; timelineTitle?: string; timelineDescription?: string; currentProgressTitle?: string; currentProgressDescription?: string; ideasTitle?: string; ideasDescription?: string; visibility?: Partial<ProjectVisibilitySettings> };
+  notes?: ShowcaseNote[];
+  onNoteChange?: (note: ShowcaseNote) => void;
+  onNoteSelect?: (id: string | null) => void;
+  selectedNoteId?: string | null;
+  onNoteDelete?: (id: string) => void;
+  onNoteReattach?: () => void;
+  onCopyChange?: (field: string, value: string) => void;
+  onStoryChange?: (anchor: string, text: string) => void;
+  editorOverrides?: ShowcaseCopy & { heroTitle?: string; heroDescription?: string; overviewTitle?: string; overviewDescription?: string; timelineTitle?: string; timelineDescription?: string; currentProgressTitle?: string; currentProgressDescription?: string; ideasTitle?: string; ideasDescription?: string; visibility?: Partial<ProjectVisibilitySettings> };
 }
 
-export default function LandingPage({ projectId, editorOverrides }: LandingPageProps = {}) {
+export default function LandingPage({ projectId, editorOverrides, notes, onNoteChange, onNoteSelect, selectedNoteId, onNoteDelete, onNoteReattach, onStoryChange, onCopyChange }: LandingPageProps = {}) {
 
   const [selectedRooms, setSelectedRooms] = useState<string[]>([]);
   const { inPreviewMode, embeddedPreview, showPrivateContent, onEditPhase, onEditIdea } = usePreviewMode();
+  const { data: features } = useShowcaseFeatures(inPreviewMode);
 
   const { data: phases } = useQuery<Phase[]>({
     queryKey: projectId 
@@ -65,7 +81,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
         const endpoint = inPreviewMode 
           ? `/api/projects/${projectId}/phases`
           : `/api/showcase/${projectId}/phases`;
-        const res = await fetch(endpoint);
+        const res = await fetchFresh(endpoint);
         if (!res.ok) throw new Error("Failed to fetch phases");
         return res.json();
       }
@@ -83,7 +99,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
         const endpoint = inPreviewMode
           ? `/api/projects/${projectId}/ideas`
           : `/api/showcase/${projectId}/ideas`;
-        const res = await fetch(endpoint);
+        const res = await fetchFresh(endpoint);
         if (!res.ok) throw new Error("Failed to fetch ideas");
         return res.json();
       }
@@ -101,7 +117,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
         const endpoint = inPreviewMode
           ? `/api/projects/${projectId}/floorplan-rooms`
           : `/api/showcase/${projectId}/floorplan-rooms`;
-        const res = await fetch(endpoint);
+        const res = await fetchFresh(endpoint);
         if (!res.ok) throw new Error("Failed to fetch floorplan rooms");
         return res.json();
       }
@@ -111,7 +127,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
   });
   const { data: floorplanBackground } = useQuery<{ effectiveFloorplanUrl: string | null }>({
     queryKey: [inPreviewMode ? "/api/projects" : "/api/showcase", projectId, "floorplan-background"],
-    queryFn: async () => { const res = await fetch(`${inPreviewMode ? "/api/projects" : "/api/showcase"}/${projectId}/floorplan-background`); if (!res.ok) throw new Error("Failed to fetch floorplan background"); return res.json(); },
+    queryFn: async () => { const res = await fetchFresh(`${inPreviewMode ? "/api/projects" : "/api/showcase"}/${projectId}/floorplan-background`); if (!res.ok) throw new Error("Failed to fetch floorplan background"); return res.json(); },
     enabled: !!projectId,
   });
   const floorplanRooms = Array.isArray(floorplanData)
@@ -121,7 +137,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
   const { data: brandingConfig } = useQuery<{ renovoteBranding: boolean }>({
     queryKey: ["/api/public/branding"],
     queryFn: async () => {
-      const res = await fetch("/api/public/branding");
+      const res = await fetchFresh("/api/public/branding");
       if (!res.ok) throw new Error("Failed to fetch branding config");
       return res.json();
     },
@@ -136,7 +152,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
         const endpoint = inPreviewMode
           ? `/api/projects/${projectId}`
           : `/api/showcase/${projectId}`;
-        const res = await fetch(endpoint);
+        const res = await fetchFresh(endpoint);
         if (!res.ok) throw new Error("Failed to fetch project");
         return res.json();
       }
@@ -148,7 +164,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
   const { data: publicVendors = [] } = useQuery<Vendor[]>({
     queryKey: projectId ? (inPreviewMode ? ["/api/projects", projectId, "vendors"] : ["/api/showcase", projectId, "vendors"]) : [],
     queryFn: async () => {
-      const response = await fetch(inPreviewMode ? `/api/projects/${projectId}/vendors` : `/api/showcase/${projectId}/vendors`);
+      const response = await fetchFresh(inPreviewMode ? `/api/projects/${projectId}/vendors` : `/api/showcase/${projectId}/vendors`);
       if (!response.ok) throw new Error("Failed to fetch public vendors");
       return response.json();
     },
@@ -159,7 +175,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
     queryKey: projectId ? (inPreviewMode ? ["/api/projects", projectId, "featured-items"] : ["/api/showcase", projectId, "featured-items"]) : [],
     queryFn: async () => {
       const endpoint = inPreviewMode ? `/api/projects/${projectId}/featured-items` : `/api/showcase/${projectId}/featured-items`;
-      const response = await fetch(endpoint);
+      const response = await fetchFresh(endpoint);
       if (!response.ok) throw new Error("Failed to fetch featured items");
       return response.json();
     },
@@ -175,7 +191,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
         const endpoint = inPreviewMode
           ? `/api/projects/${projectId}/cost-items`
           : `/api/showcase/${projectId}/cost-items`;
-        const res = await fetch(endpoint);
+        const res = await fetchFresh(endpoint);
         if (!res.ok) throw new Error("Failed to fetch cost items");
         return res.json();
       }
@@ -193,7 +209,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
         const endpoint = inPreviewMode
           ? `/api/projects/${projectId}/tasks`
           : `/api/showcase/${projectId}/tasks`;
-        const res = await fetch(endpoint);
+        const res = await fetchFresh(endpoint);
         if (!res.ok) throw new Error("Failed to fetch tasks");
         return res.json();
       }
@@ -204,7 +220,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
 
   const { data: publicTaskCosts } = useQuery<(TaskCost & { vendorName?: string | null })[]>({
     queryKey: ["/api/showcase", projectId, "task-costs"],
-    queryFn: async () => { const res = await fetch(`/api/showcase/${projectId}/task-costs`); if (!res.ok) throw new Error("Failed to fetch task costs"); return res.json(); },
+    queryFn: async () => { const res = await fetchFresh(`/api/showcase/${projectId}/task-costs`); if (!res.ok) throw new Error("Failed to fetch task costs"); return res.json(); },
     enabled: !!projectId,
   });
 
@@ -221,7 +237,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
       const endpoint = inPreviewMode
         ? `/api/projects/${projectId}/visibility-settings`
         : `/api/showcase/${projectId}/visibility-settings`;
-      const res = await fetch(endpoint);
+      const res = await fetchFresh(endpoint);
       if (!res.ok) throw new Error("Failed to fetch showcase settings");
       return res.json();
     },
@@ -235,7 +251,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
   const { data: phaseOverrides } = useQuery<PhaseVisibilityOverride[]>({
     queryKey: ["/api/projects", projectId, "phase-visibility-overrides"],
     queryFn: async () => {
-      const res = await fetch(`/api/projects/${projectId}/phase-visibility-overrides`);
+      const res = await fetchFresh(`/api/projects/${projectId}/phase-visibility-overrides`);
       if (!res.ok) throw new Error("Failed to fetch phase overrides");
       return res.json();
     },
@@ -246,7 +262,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
   const { data: ideaOverrides } = useQuery<IdeaVisibilityOverride[]>({
     queryKey: ["/api/projects", projectId, "idea-visibility-overrides"],
     queryFn: async () => {
-      const res = await fetch(`/api/projects/${projectId}/idea-visibility-overrides`);
+      const res = await fetchFresh(`/api/projects/${projectId}/idea-visibility-overrides`);
       if (!res.ok) throw new Error("Failed to fetch idea overrides");
       return res.json();
     },
@@ -257,7 +273,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
   const { data: taskOverrides } = useQuery<TaskVisibilityOverride[]>({
     queryKey: ["/api/projects", projectId, "task-visibility-overrides"],
     queryFn: async () => {
-      const res = await fetch(`/api/projects/${projectId}/task-visibility-overrides`);
+      const res = await fetchFresh(`/api/projects/${projectId}/task-visibility-overrides`);
       if (!res.ok) throw new Error("Failed to fetch task overrides");
       return res.json();
     },
@@ -459,9 +475,17 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
   const plannedIdeas = filteredIdeas.filter(idea => ideaStatus(idea) === "pending");
   const showGalleryHero = effectiveGlobalSettings?.heroDisplayMode === "gallery" && progressPhotos.length > 0;
   const checklist = PAGE_CHECKLISTS.LandingPage;
+  const stories = editorOverrides?.stories ?? publicProject?.showcaseCopy?.stories ?? {};
+  const theme = !inPreviewMode || features?.showcasePersonalization ? publicProject?.showcaseCopy?.theme : null;
+  const editableCopy = (field: string, label: string, value: string, multiline = false) => onCopyChange
+    ? <InlineProjectField label={label} value={value} multiline={multiline} required={!multiline} onSave={async next => onCopyChange(field, next)}>{value}</InlineProjectField>
+    : value;
+  const sectionStory = (section: string) => <ShowcaseStory anchor={`section:${section}`} projectId={projectId} editable={Boolean(onStoryChange)} label="The story behind it" />;
 
   return (
-    <div className="public-journal relative min-h-screen bg-background">
+    <ShowcaseStoryContext.Provider value={{ stories, onChange: onStoryChange }}>
+    <ShowcaseNotes key={projectId} notes={!inPreviewMode || features?.showcaseNotes ? notes ?? publicProject?.showcaseCopy?.notes ?? [] : []} onChange={onNoteChange} onSelect={onNoteSelect} selectedId={selectedNoteId} onDelete={onNoteDelete} onReattach={onNoteReattach} showPrivateBadge={inPreviewMode}>
+    <div className="public-journal showcase-personalized relative min-h-screen bg-background" data-showcase-palette={theme?.palette} data-showcase-font={theme?.font}>
       <PublicHeader projectId={projectId} />
 
       {inPreviewMode && !embeddedPreview && (
@@ -487,10 +511,10 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
         
         <div className="relative z-10 max-w-5xl mx-auto px-4 text-center text-white sm:px-6">
           <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold mb-4 leading-tight">
-            {editorOverrides?.heroTitle ?? publicProject?.name ?? 'A home in the making'}
+            {editableCopy("heroTitle", "Showcase title", editorOverrides?.heroTitle ?? publicProject?.name ?? 'A home in the making')}
           </h1>
           <p className="text-xl md:text-2xl text-white/90 max-w-3xl mx-auto">
-            {editorOverrides?.heroDescription ?? publicProject?.description ?? 'The inspiration, the details, and the transformation.'}
+            {editableCopy("heroDescription", "Showcase description", editorOverrides?.heroDescription ?? publicProject?.description ?? 'The inspiration, the details, and the transformation.', true)}
           </p>
         </div>
       </section>}
@@ -536,17 +560,21 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
               </div>
             </CardContent>
           </Card>
+        {sectionStory("progress")}
         </section>
       )}
 
+      <div className="mx-auto max-w-5xl px-4">{sectionStory("hero")}</div>
       {!showGalleryHero && <BeforeAfterGallery progressPhotos={progressPhotos} />}
+      <div className="mx-auto max-w-5xl px-4">{sectionStory("before-after")}</div>
 
       {(showPrivateContent || effectiveGlobalSettings?.showVendorsPublic !== false) && publicVendors.length > 0 && (
       <section data-showcase-section="vendors" className="max-w-7xl mx-auto px-4 py-12 sm:px-6">
         <div className="mb-8">
-          <h2 className="text-3xl font-bold mb-2">{editorOverrides?.overviewTitle ?? publicProject?.showcaseCopy?.overviewTitle ?? "Vendors"}</h2>
-          <p className="text-muted-foreground">{editorOverrides?.overviewDescription ?? publicProject?.showcaseCopy?.overviewDescription ?? "The people behind this renovation"}</p>
+          <h2 className="text-3xl font-bold mb-2">{editableCopy("overviewTitle", "Section heading", editorOverrides?.overviewTitle ?? publicProject?.showcaseCopy?.overviewTitle ?? "Vendors")}</h2>
+          <p className="text-muted-foreground">{editableCopy("overviewDescription", "Section description", editorOverrides?.overviewDescription ?? publicProject?.showcaseCopy?.overviewDescription ?? "The people behind this renovation", true)}</p>
         </div>
+        {sectionStory("vendors")}
 
         <div className="flex flex-wrap gap-4" data-testid="card-overview-vendors">
               {publicVendors.map((vendor) => {
@@ -564,6 +592,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
       )}
 
       <section data-showcase-section="costs" className="max-w-7xl mx-auto px-4 pb-16 sm:px-6">
+        {sectionStory("costs")}
             <ShowcaseBudget
               estimatedBudget={publicProject?.estimatedBudget}
               actualBudget={publicProject?.actualBudget}
@@ -614,9 +643,10 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
       {(showPrivateContent || effectiveGlobalSettings?.showIdeasPublic !== false) && plannedIdeas.length > 0 && (
         <section data-showcase-section="ideas" className="max-w-7xl mx-auto px-4 pb-16 sm:px-6">
           <div className="mb-8">
-            <h2 className="text-3xl font-bold mb-2">{editorOverrides?.ideasTitle ?? publicProject?.showcaseCopy?.ideasTitle ?? "Renovation Ideas"}</h2>
-            <p className="text-muted-foreground">{editorOverrides?.ideasDescription ?? publicProject?.showcaseCopy?.ideasDescription ?? "Ideas to explore as the renovation takes shape"}</p>
+            <h2 className="text-3xl font-bold mb-2">{editableCopy("ideasTitle", "Section heading", editorOverrides?.ideasTitle ?? publicProject?.showcaseCopy?.ideasTitle ?? "Renovation Ideas")}</h2>
+            <p className="text-muted-foreground">{editableCopy("ideasDescription", "Section description", editorOverrides?.ideasDescription ?? publicProject?.showcaseCopy?.ideasDescription ?? "Ideas to explore as the renovation takes shape", true)}</p>
           </div>
+        {sectionStory("ideas")}
           <IdeaCardCollection>
             {(cardSize) => plannedIdeas.map((idea) => {
               const visibility = getEffectiveVisibility(idea.id, "idea");
@@ -633,6 +663,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
             <h2 className="mb-2 text-3xl font-bold">Featured Items</h2>
             <p className="text-muted-foreground">Products and materials considered for this renovation</p>
           </div>
+        {sectionStory("featured-items")}
           <div className="flex flex-col gap-12">
             {featuredItemGroups.map((group) => (
               <FeaturedItemsCarousel
@@ -658,9 +689,10 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
       {/* Interactive Floorplan */}
       <section data-showcase-section="timeline" className="max-w-7xl mx-auto px-4 py-12 sm:px-6">
         <div className="mb-8">
-          <h2 className="text-3xl font-bold mb-2">{editorOverrides?.timelineTitle ?? publicProject?.showcaseCopy?.timelineTitle ?? "Explore by Room"}</h2>
-          <p className="text-muted-foreground">{editorOverrides?.timelineDescription ?? publicProject?.showcaseCopy?.timelineDescription ?? "Click on rooms to filter ideas by location"}</p>
+          <h2 className="text-3xl font-bold mb-2">{editableCopy("timelineTitle", "Section heading", editorOverrides?.timelineTitle ?? publicProject?.showcaseCopy?.timelineTitle ?? "Explore by Room")}</h2>
+          <p className="text-muted-foreground">{editableCopy("timelineDescription", "Section description", editorOverrides?.timelineDescription ?? publicProject?.showcaseCopy?.timelineDescription ?? "Click on rooms to filter ideas by location", true)}</p>
         </div>
+        {sectionStory("timeline")}
 
         <Card className="overflow-hidden">
           <CardContent className="p-4 sm:p-6">
@@ -730,9 +762,10 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
       {/* Current project work */}
       <section data-showcase-section="current-progress" className="max-w-7xl mx-auto px-4 pb-16 sm:px-6">
         <div className="mb-8">
-          <h2 className="text-3xl font-bold mb-2">{editorOverrides?.currentProgressTitle ?? publicProject?.showcaseCopy?.currentProgressTitle ?? "Current Progress"}</h2>
-          <p className="text-muted-foreground">{editorOverrides?.currentProgressDescription ?? publicProject?.showcaseCopy?.currentProgressDescription ?? "Follow the renovation work currently underway"}</p>
+          <h2 className="text-3xl font-bold mb-2">{editableCopy("currentProgressTitle", "Section heading", editorOverrides?.currentProgressTitle ?? publicProject?.showcaseCopy?.currentProgressTitle ?? "Current Progress")}</h2>
+          <p className="text-muted-foreground">{editableCopy("currentProgressDescription", "Section description", editorOverrides?.currentProgressDescription ?? publicProject?.showcaseCopy?.currentProgressDescription ?? "Follow the renovation work currently underway", true)}</p>
         </div>
+        {sectionStory("current-progress")}
         {progressEvents.length > 0 ? (
           <ShowcaseTimeline data={progressEvents.map((event) => {
             const timelineDate = event.dateValue ? new Date(event.dateValue) : null;
@@ -764,7 +797,7 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
                     <span className="mt-2 inline-flex text-sm font-medium text-primary">View {taskIdeas.length} {taskIdeas.length === 1 ? "idea" : "ideas"}</span>
                   </button>
                 </DialogTrigger>
-                <DialogContent className="max-w-5xl" data-testid={`dialog-timeline-task-${task.id}`}>
+                <DialogContent className="showcase-personalized max-w-5xl" data-showcase-palette={theme?.palette} data-showcase-font={theme?.font} data-testid={`dialog-timeline-task-${task.id}`}>
                   <DialogHeader>
                     <DialogTitle>{task.name}</DialogTitle>
                     <DialogDescription>Ideas assigned to this task that are currently visible in the showcase.</DialogDescription>
@@ -781,7 +814,10 @@ export default function LandingPage({ projectId, editorOverrides }: LandingPageP
         )}
       </section>
 
+      <div className="mx-auto max-w-5xl px-4">{effectiveGlobalSettings?.showFooterPublic !== false && sectionStory("footer")}</div>
       <PublicFooter settings={effectiveGlobalSettings} renovoteBranding={brandingConfig?.renovoteBranding ?? true} />
     </div>
+    </ShowcaseNotes>
+    </ShowcaseStoryContext.Provider>
   );
 }

@@ -1,3 +1,4 @@
+import { ShowcaseStory } from "./ShowcaseStory";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -237,7 +238,7 @@ export function IdeaCard({
 
   return (
     <>
-      <Card className={`showcase-timeline-card relative ${size === "half" ? "idea-card-half" : size === "auto" ? "idea-card-auto" : ""} overflow-hidden hover-elevate transition-all break-inside-avoid mb-4 ${className ?? ""}`} data-testid={`card-idea-${id}`} data-card-size={size}>
+      <Card className={`showcase-timeline-card relative ${size === "half" ? "idea-card-half" : size === "auto" ? "idea-card-auto" : ""} overflow-hidden hover-elevate transition-all break-inside-avoid mb-4 ${className ?? ""}`} data-note-anchor={`card:${id}`} data-testid={`card-idea-${id}`} data-card-size={size}>
         {showAdminControls && projectId && (
           <div className="absolute top-3 right-3 z-10 flex gap-2">
             <Button variant="outline" size="icon" aria-label={isArchived ? `Unarchive ${title}` : `Archive ${title}`} disabled={archiveMutation.isPending} onClick={() => archiveMutation.mutate()} data-testid={`button-archive-idea-${id}`}>
@@ -316,6 +317,7 @@ export function IdeaCard({
       <CardHeader className="idea-card-header pb-3">
         <h3 className="font-semibold text-lg leading-tight">{showAdminControls && projectId ? <InlineProjectField label="Idea title" value={title} required onSave={title => inlineUpdate.mutateAsync({ title: title.trim() })}>{title}</InlineProjectField> : title}</h3>
         <div className="text-sm text-muted-foreground whitespace-pre-wrap mt-1">{showAdminControls && projectId ? <InlineProjectField label="Idea description" value={description ?? ""} multiline onSave={description => inlineUpdate.mutateAsync({ description })}>{description || "Add a description"}</InlineProjectField> : description}</div>
+        <ShowcaseStory anchor={`card:${id}`} projectId={projectId} editable={showAdminControls && !isArchived} />
       </CardHeader>
       
       <CardContent className="idea-card-content space-y-2 pb-3">

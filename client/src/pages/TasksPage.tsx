@@ -1,3 +1,4 @@
+import { ShowcaseStory } from "@/components/ShowcaseStory";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
@@ -940,6 +941,7 @@ function TaskCard({ task, onViewIdeas }: { task: Task; onViewIdeas: (task: Task)
           {task.isArchived && <Badge variant="outline" data-testid={`badge-archived-task-${task.id}`}>Archived</Badge>}
         </div>
         <CardDescription data-testid={`text-task-description-${task.id}`}><InlineProjectField label="Task description" value={task.description ?? ""} multiline onSave={description => update.mutateAsync({ description })}>{task.description || "Add a description"}</InlineProjectField></CardDescription>
+        <ShowcaseStory anchor={`card:${task.id}`} projectId={task.projectId} editable={!task.isArchived} />
       </CardHeader>
       <CardContent className="space-y-2 pb-3 sm:pb-4">
         <div className="flex flex-wrap items-center gap-3">

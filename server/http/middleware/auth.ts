@@ -13,6 +13,9 @@ const DEFAULT_TENANT_ID = nonEmpty(process.env.DEFAULT_TENANT_ID) ?? "demo-tenan
 const TENANT_HEADER = nonEmpty(process.env.TENANT_HEADER_NAME) ?? "X-Tenant-ID";
 const USER_HEADER = nonEmpty(process.env.USER_HEADER_NAME) ?? "X-User-ID";
 const DEV_AUTOLOGIN_ENABLED = process.env.AUTH_DEV_AUTOLOGIN === "true";
+// Header identity is only honored behind a proxy that sets/strips it, so it
+// must be opted into explicitly (or via the dev autologin flag).
+const TRUST_USER_HEADER = DEV_AUTOLOGIN_ENABLED || process.env.TRUST_USER_HEADER === "true";
 
 export const DEV_LOGOUT_COOKIE_NAME = "rv_dev_auth_disabled";
 const DEV_LOGOUT_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24;
@@ -70,6 +73,9 @@ function resolveTenantId(headers: Headers, user?: Partial<{ id: string; tenantId
 }
 
 function resolveFallbackUser(headers: Headers): AuthenticatedUser | null {
+  if (!TRUST_USER_HEADER) {
+    return null;
+  }
   const headerUserId = headers.get(USER_HEADER);
   if (!headerUserId) {
     if (!DEV_AUTOLOGIN_ENABLED || hasDevLogoutFlag(headers)) {

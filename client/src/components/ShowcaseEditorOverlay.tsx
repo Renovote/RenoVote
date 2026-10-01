@@ -1,34 +1,69 @@
+import { useShowcaseFeatures } from "@/hooks/useShowcaseFeatures";
+import { showcaseCopySchema } from "@contracts/showcase";
+import { StickyNote } from "lucide-react";
+import type { ShowcaseNote } from "@contracts/showcase";
+import { noteAnchorId, noteAnchorSelector } from "@/components/ShowcaseNotes";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import LandingPage from "@/pages/LandingPage";
 import { PreviewModeContext } from "@/contexts/PreviewModeContext";
-import { ShowcaseEditorProvider, type ShowcaseSection } from "@/contexts/ShowcaseEditorContext";
 import type { Project } from "@contracts/models";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
-const sections = {
-  vendors: ["overviewTitle", "overviewDescription", "Vendors", "The people behind this renovation"],
-  timeline: ["timelineTitle", "timelineDescription", "Explore by Room", "Click on rooms to filter ideas by location"],
-  "current-progress": ["currentProgressTitle", "currentProgressDescription", "Current Progress", "Follow the renovation work currently underway"],
-  ideas: ["ideasTitle", "ideasDescription", "Renovation Ideas", "Ideas to explore as the renovation takes shape"],
-} as const;
+type ShowcaseDraft = { name: string; description: string; showcaseCopy: NonNullable<Project["showcaseCopy"]> };
 
 export function ShowcaseEditorOverlay({ projectId, onDone }: { projectId: string; onDone?: () => void }) {
+  const { data: features } = useShowcaseFeatures();
   const rootRef = useRef<HTMLDivElement>(null);
-  const [selectedSection, setSelectedSection] = useState<ShowcaseSection | null>("hero");
-  const [draft, setDraft] = useState<{ name: string; description: string; showcaseCopy: NonNullable<Project["showcaseCopy"]> } | null>(null);
+  const [draft, setDraft] = useState<ShowcaseDraft | null>(null);
+  const initialDraft = useRef<ShowcaseDraft | null>(null);
+  const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
+  const [placingNote, setPlacingNote] = useState(false);
+  const [reattachingNoteId, setReattachingNoteId] = useState<string | null>(null);
+  const notes = draft?.showcaseCopy.notes ?? [];
+  const updateNotes = (next: ShowcaseNote[]) => setDraft(previous => previous ? { ...previous, showcaseCopy: { ...previous.showcaseCopy, notes: next } } : previous);
+  const updateNote = (note: ShowcaseNote) => setDraft(previous => previous ? { ...previous, showcaseCopy: { ...previous.showcaseCopy, notes: (previous.showcaseCopy.notes ?? []).map(entry => entry.id === note.id ? note : entry) } } : previous);
+  const attachNote = (anchor: string, x = 50, y = 20) => {
+    const movingNote = notes.find(note => note.id === reattachingNoteId);
+    if (movingNote) updateNote({ ...movingNote, anchor, x, y });
+    else {
+      if (notes.length >= 50) return;
+      const note: ShowcaseNote = { id: crypto.randomUUID(), anchor, text: "", isPublic: false, style: "butter", attachment: "pin", font: "handwritten", size: "medium", x, y };
+      updateNotes([...notes, note]);
+      setSelectedNoteId(note.id);
+    }
+    setPlacingNote(false);
+    setReattachingNoteId(null);
+  };
+  const updateStory = (anchor: string, text: string) => setDraft(previous => previous ? { ...previous, showcaseCopy: { ...previous.showcaseCopy, stories: { ...previous.showcaseCopy.stories, [anchor]: text } } } : previous);
   const { toast } = useToast();
   const { data: project } = useQuery<Project>({ queryKey: ["/api/projects", projectId] });
   useEffect(() => {
-    if (project && !draft) setDraft({ name: project.name, description: project.description ?? "", showcaseCopy: project.showcaseCopy ?? {} });
+    if (project && !draft) {
+      const initial = { name: project.name, description: project.description ?? "", showcaseCopy: project.showcaseCopy ?? {} };
+      initialDraft.current = initial;
+      setDraft(initial);
+    }
   }, [project, draft]);
   const save = useMutation({
-    mutationFn: () => apiRequest("PATCH", `/api/projects/${projectId}`, draft),
+    mutationFn: () => {
+      if (!draft || !initialDraft.current) throw new Error("Showcase is still loading");
+      const initial = initialDraft.current;
+      // The studio edits copy, stories and notes. Appearance belongs to settings;
+      // send only changed fields so saving this draft cannot undo other edits.
+      const copyChanges = Object.fromEntries(Object.entries(draft.showcaseCopy).filter(([key, value]) =>
+        key !== "theme" && key !== "stories" && JSON.stringify(value) !== JSON.stringify(initial.showcaseCopy[key as keyof typeof initial.showcaseCopy]),
+      ));
+      const stories = Object.fromEntries(Object.entries(draft.showcaseCopy.stories ?? {}).filter(([anchor, text]) => text !== initial.showcaseCopy.stories?.[anchor]));
+      if (Object.keys(stories).length) copyChanges.stories = stories;
+      return apiRequest("PATCH", `/api/projects/${projectId}`, {
+        ...(draft.name !== initial.name ? { name: draft.name } : {}),
+        ...(draft.description !== initial.description ? { description: draft.description } : {}),
+        ...(Object.keys(copyChanges).length ? { showcaseCopy: copyChanges } : {}),
+      });
+    },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ predicate: query => String(query.queryKey[0]).startsWith("/api/projects") });
       toast({ title: "Showcase saved" });
@@ -36,41 +71,41 @@ export function ShowcaseEditorOverlay({ projectId, onDone }: { projectId: string
     },
     onError: () => toast({ title: "Could not save showcase", variant: "destructive" }),
   });
-  useEffect(() => {
-    rootRef.current?.querySelectorAll<HTMLElement>("[data-showcase-section]").forEach(section => {
-      if (section.dataset.showcaseSection === selectedSection) section.setAttribute("data-showcase-selected", "true");
-      else section.removeAttribute("data-showcase-selected");
-    });
-  }, [selectedSection, project]);
-  const copyFields = selectedSection && selectedSection in sections ? sections[selectedSection as keyof typeof sections] : null;
-  return <ShowcaseEditorProvider value={{ selectedSection, selectSection: setSelectedSection }}>
-    <PreviewModeContext.Provider value={{ inPreviewMode: true, embeddedPreview: true, showPrivateContent: true }}>
-      <div ref={rootRef} className="showcase-editor-overlay" onClickCapture={event => {
-        const target = event.target as HTMLElement;
-        if (target.closest(".showcase-inspector")) return;
-        const section = target.closest<HTMLElement>("[data-showcase-section]")?.dataset.showcaseSection;
-        if (section) { event.preventDefault(); event.stopPropagation(); setSelectedSection(section as ShowcaseSection); }
+  const updateCopy = (field: string, value: string) => setDraft(previous => previous ? field === "heroTitle"
+    ? { ...previous, name: value }
+    : field === "heroDescription" ? { ...previous, description: value }
+    : { ...previous, showcaseCopy: { ...previous.showcaseCopy, [field]: value } } : previous);
+  const placeAt = (target: HTMLElement, clientX: number, clientY: number) => {
+    const anchor = target.closest<HTMLElement>(noteAnchorSelector) ?? rootRef.current?.querySelector<HTMLElement>('[data-showcase-section="hero"]');
+    if (!anchor) return;
+    const rect = anchor.getBoundingClientRect();
+    attachNote(noteAnchorId(anchor), Math.max(0, Math.min(100, (clientX - rect.left) / Math.max(1, rect.width) * 100)), Math.max(0, Math.min(100, (clientY - rect.top) / Math.max(1, rect.height) * 100)));
+  };
+  return <PreviewModeContext.Provider value={{ inPreviewMode: true, embeddedPreview: true, showPrivateContent: true }}>
+    <div ref={rootRef} className={`showcase-editor-overlay ${placingNote ? "is-placing-note" : ""}`}
+      onContextMenu={event => {
+        if (!features?.showcaseNotes || !draft || (event.target as HTMLElement).closest('[data-showcase-note], .showcase-edit-bar')) return;
+        event.preventDefault();
+        placeAt(event.target as HTMLElement, event.clientX, event.clientY);
+      }}
+      onClickCapture={event => {
+        if (!placingNote || (event.target as HTMLElement).closest('.showcase-edit-bar, [data-showcase-note]')) return;
+        event.preventDefault(); event.stopPropagation();
+        placeAt(event.target as HTMLElement, event.clientX, event.clientY);
       }}>
-        <LandingPage projectId={projectId} editorOverrides={draft ? { heroTitle: draft.name, heroDescription: draft.description, ...draft.showcaseCopy } : undefined} />
-        <aside className="showcase-inspector" aria-label="Section properties">
-          <div className="flex flex-col gap-4">
-            <h2>Showcase editor</h2>
-            <p className="text-sm text-muted-foreground">Select a section to edit its text. Save to keep your draft before publishing.</p>
-            {draft && <FieldGroup>
-              {selectedSection === "hero" && <>
-                <Field><FieldLabel htmlFor="showcase-title">Title</FieldLabel><Input id="showcase-title" value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} /></Field>
-                <Field><FieldLabel htmlFor="showcase-description">Description</FieldLabel><Textarea id="showcase-description" value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} /></Field>
-              </>}
-              {copyFields && <>
-                <Field><FieldLabel htmlFor="section-title">Heading</FieldLabel><Input id="section-title" value={draft.showcaseCopy[copyFields[0]] ?? copyFields[2]} onChange={e => setDraft({ ...draft, showcaseCopy: { ...draft.showcaseCopy, [copyFields[0]]: e.target.value } })} /></Field>
-                <Field><FieldLabel htmlFor="section-description">Description</FieldLabel><Textarea id="section-description" value={draft.showcaseCopy[copyFields[1]] ?? copyFields[3]} onChange={e => setDraft({ ...draft, showcaseCopy: { ...draft.showcaseCopy, [copyFields[1]]: e.target.value } })} /></Field>
-              </>}
-            </FieldGroup>}
-            {selectedSection === "costs" && <p>Manage estimates, actual costs, and item pricing in Budget.</p>}
-            <div className="flex flex-wrap gap-2"><Button disabled={!draft?.name.trim() || save.isPending} onClick={() => save.mutate()}>Save showcase</Button><Button variant="outline" disabled={save.isPending} onClick={onDone}>Cancel</Button></div>
-          </div>
-        </aside>
-      </div>
-    </PreviewModeContext.Provider>
-  </ShowcaseEditorProvider>;
+      <LandingPage projectId={projectId} onStoryChange={updateStory} onCopyChange={updateCopy}
+        notes={notes} onNoteChange={updateNote} selectedNoteId={selectedNoteId}
+        onNoteSelect={setSelectedNoteId}
+        onNoteDelete={id => { updateNotes(notes.filter(note => note.id !== id)); setSelectedNoteId(null); }}
+        onNoteReattach={() => { setReattachingNoteId(selectedNoteId); setPlacingNote(true); setSelectedNoteId(null); }}
+        editorOverrides={draft ? { heroTitle: draft.name, heroDescription: draft.description, ...draft.showcaseCopy } : undefined} />
+      <aside className="showcase-edit-bar" aria-label="Showcase editor">
+        <span className="showcase-edit-hint">Click text to edit{features?.showcaseNotes ? " · Right-click to add a note" : ""}</span>
+        {features?.showcaseNotes && <Button size="sm" variant={placingNote ? "secondary" : "outline"} disabled={!draft || (!placingNote && notes.length >= 50)}
+          onClick={() => { setPlacingNote(!placingNote); setReattachingNoteId(null); }}><StickyNote className="mr-1 h-4 w-4" />{placingNote ? "Cancel placement" : "Add note"}</Button>}
+        <Button size="sm" disabled={!draft?.name.trim() || !showcaseCopySchema.safeParse(draft?.showcaseCopy).success || save.isPending} onClick={() => save.mutate()}>Save showcase</Button>
+        <Button size="sm" variant="ghost" disabled={save.isPending} onClick={onDone}>Cancel</Button>
+      </aside>
+    </div>
+  </PreviewModeContext.Provider>;
 }

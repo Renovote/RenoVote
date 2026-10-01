@@ -1,3 +1,4 @@
+import { mergeShowcaseCopy } from "../../services/showcase-copy";
 import { Hono } from "hono";
 import { z } from "zod";
 import { eq, and } from "drizzle-orm";
@@ -20,6 +21,7 @@ import {
   type Project,
 } from "@database/schema";
 import {
+  getEntitlements,
   checkActiveProjectLimit,
   checkPublicShowcaseLimit,
   entitlementMessages,
@@ -187,6 +189,7 @@ projectsRoutes.post("/api/projects", requireAuth, async (c) => {
     const userId = c.get("user")!.claims.sub;
     const body = await readJsonBody(c);
     const data = insertProjectSchema.parse({ ...body, ownerId: userId });
+    if (body.showcaseCopy !== undefined && body.showcaseCopy !== null) data.showcaseCopy = mergeShowcaseCopy(null, body.showcaseCopy, getEntitlements());
 
     const address = await storage.getAddress(data.addressId);
     if (address?.isArchived) {
@@ -252,23 +255,7 @@ projectsRoutes.patch("/api/projects/:id", requireAuth, async (c) => {
       }
     }
     if (updates.showcaseCopy !== undefined) {
-      updates.showcaseCopy = z
-        .object(
-          Object.fromEntries(
-            [
-              "overviewTitle",
-              "overviewDescription",
-              "timelineTitle",
-              "timelineDescription",
-              "currentProgressTitle",
-              "currentProgressDescription",
-              "ideasTitle",
-              "ideasDescription",
-            ].map((key) => [key, z.string().max(10000).optional()]),
-          ),
-        )
-        .strict()
-        .parse(updates.showcaseCopy);
+      updates.showcaseCopy = mergeShowcaseCopy(project.showcaseCopy, updates.showcaseCopy, getEntitlements());
     }
 
     if (updates.autoPublish !== undefined) updates.autoPublish = z.boolean().parse(updates.autoPublish);
@@ -301,15 +288,17 @@ projectsRoutes.patch("/api/projects/:id", requireAuth, async (c) => {
       addressFloorplanUrlToApply = floorplanUrl;
     }
 
-    const updatedProject = publishingShowcase
-      ? await withEntitlementLock(async () => {
-          const showcaseLimit = await checkPublicShowcaseLimit();
-          if (!showcaseLimit.allowed) {
-            throw new EntitlementLimitError(entitlementMessages.maxPublicShowcases(showcaseLimit.limit));
-          }
-          return storage.updateProject(id, updates);
-        })
-      : await storage.updateProject(id, updates);
+    const updatedProject = await withEntitlementLock(async () => {
+      if (publishingShowcase) {
+        const showcaseLimit = await checkPublicShowcaseLimit();
+        if (!showcaseLimit.allowed) throw new EntitlementLimitError(entitlementMessages.maxPublicShowcases(showcaseLimit.limit));
+      }
+      if (projectUpdates.showcaseCopy !== undefined) {
+        const latest = await storage.getProject(id);
+        updates.showcaseCopy = mergeShowcaseCopy(latest?.showcaseCopy, projectUpdates.showcaseCopy, getEntitlements());
+      }
+      return storage.updateProject(id, updates);
+    });
 
     if (addressFloorplanUrlToApply !== null) {
       await storage.updateAddress(project.addressId, { floorplanUrl: addressFloorplanUrlToApply });
@@ -317,7 +306,7 @@ projectsRoutes.patch("/api/projects/:id", requireAuth, async (c) => {
 
     if (publishingShowcase) await ensureAddressPublic(project.addressId);
     // Turning autoPublish on (or sharing with it on) publishes right away.
-    if (publishingShowcase || updates.autoPublish === true) {
+    if (publishingShowcase || updates.autoPublish === true || updates.showcaseCopy !== undefined) {
       await autoPublishIfEnabled(id, c.get("user")!.claims.sub);
     }
 

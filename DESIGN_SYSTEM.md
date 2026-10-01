@@ -17,6 +17,8 @@ RenoVote shares the warm, editorial visual identity of the marketing site: cream
 - Maintain stable logo geometry, labeled icon buttons, keyboard focus indicators, touch targets, and reduced-motion behavior.
 - Keep editable titles, prices, status controls, voting, menus, and photo actions in their current locations. Typography changes must not remove editing affordances.
 - Preserve wrapping project, idea, and vendor layouts, showcase editing, and private/public boundaries. Restyling must not change data, permissions, visibility, routing, or workflows.
+- Optional showcase stories are plain text, up to two paragraphs and 2,000 characters. Edit them within existing sections and cards; omit empty stories from public views. They follow their attached item's published visibility.
+- Showcase fonts and color palettes are scoped to `.showcase-personalized`, including public detail dialogs. Keep workspace navigation on the default tokens. Curated palettes must retain readable contrast in light and dark mode. Notes and appearance customization require Plus or higher in commercial mode; self-hosted installs retain access.
 
 ## Verification
 

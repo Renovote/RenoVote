@@ -53,7 +53,7 @@ export function FeaturedItemsCarousel({ id, label, items, contextFor, showPriceF
         <Carousel setApi={setApi} opts={{ align: "start", loop: false, duration: 35 }} className="w-full min-w-0 px-10">
           <CarouselContent>
             {items.map((item) => (
-              <CarouselItem key={item.id} className="sm:basis-1/2 lg:basis-1/3">
+              <CarouselItem data-note-anchor={`featured:${item.id}`} key={item.id} className="sm:basis-1/2 lg:basis-1/3">
                 <FeaturedItemCard item={item} contextLabel={contextFor(item)} showPrice={showPriceFor(item)} />
               </CarouselItem>
             ))}

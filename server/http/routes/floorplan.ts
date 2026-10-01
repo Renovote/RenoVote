@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { storage } from "../../storage";
 import { insertFloorplanRoomSchema, insertCostItemSchema } from "@database/schema";
 import { canAccessProject } from "../../services/project-access";
+import { resolveAddressRole } from "../../rbac";
 import { removeManagedAssets, storeUploadedAsset } from "../../services/assets";
 import { checkStorageLimit, entitlementMessages } from "../../entitlements";
 import { requireAuth, type AuthVariables } from "../middleware/auth";
@@ -18,6 +19,21 @@ async function readJsonBody(c: import("hono").Context): Promise<any> {
 const updateFloorplanRoomSchema = insertFloorplanRoomSchema
   .pick({ name: true, x: true, y: true, polygon: true, color: true })
   .partial();
+
+// Floorplan rooms and assets hang off an address, which the
+// /api/projects/:projectId/* middleware doesn't cover, so check address
+// membership directly (same roles as canAccessProject: viewers are read-only).
+async function canUseAddress(c: import("hono").Context<{ Variables: AuthVariables }>, addressId: string | undefined, write: boolean) {
+  if (!addressId) return false;
+  const userId = c.get("user")!.claims.sub;
+  const [address, membership] = await Promise.all([
+    storage.getAddress(addressId),
+    storage.getAddressMembership(addressId, userId),
+  ]);
+  const role = resolveAddressRole(address, membership, userId);
+  return Boolean(role) && (!write || ["owner", "manager", "collaborator"].includes(role!));
+}
+const floorplanDenied = (c: import("hono").Context) => c.json({ message: "Floorplan access denied" }, 403);
 
 const floorplanRoutes = new Hono<{ Variables: AuthVariables }>();
 
@@ -66,6 +82,7 @@ floorplanRoutes.post("/api/floorplan-rooms", requireAuth, async (c) => {
   try {
     const body = await readJsonBody(c);
     const data = insertFloorplanRoomSchema.parse(body);
+    if (!(await canUseAddress(c, data.addressId, true))) return floorplanDenied(c);
 
     const address = await storage.getAddress(data.addressId);
     if (!address) {
@@ -103,7 +120,11 @@ floorplanRoutes.patch("/api/floorplan-rooms/:id", requireAuth, async (c) => {
   try {
     const id = c.req.param("id");
     const existing = await storage.getFloorplanRoom(id);
-    if (existing) {
+    if (!existing) {
+      return c.json({ message: "Floorplan room not found" }, 404);
+    }
+    if (!(await canUseAddress(c, existing.addressId, true))) return floorplanDenied(c);
+    {
       const [address, project] = await Promise.all([
         storage.getAddress(existing.addressId),
         existing.projectId ? storage.getProject(existing.projectId) : Promise.resolve(undefined),
@@ -124,7 +145,12 @@ floorplanRoutes.patch("/api/floorplan-rooms/:id", requireAuth, async (c) => {
 
 floorplanRoutes.delete("/api/floorplan-rooms/:id", requireAuth, async (c) => {
   try {
-    await storage.deleteFloorplanRoom(c.req.param("id"));
+    const existing = await storage.getFloorplanRoom(c.req.param("id"));
+    if (!existing) {
+      return c.json({ message: "Floorplan room not found" }, 404);
+    }
+    if (!(await canUseAddress(c, existing.addressId, true))) return floorplanDenied(c);
+    await storage.deleteFloorplanRoom(existing.id);
     return c.json({ success: true });
   } catch (error) {
     console.error("Error deleting floorplan room:", error);
@@ -135,6 +161,10 @@ floorplanRoutes.delete("/api/floorplan-rooms/:id", requireAuth, async (c) => {
 // Cost item routes
 floorplanRoutes.get("/api/phases/:phaseId/cost-items", requireAuth, async (c) => {
   try {
+    const phase = await storage.getPhase(c.req.param("phaseId"));
+    if (!phase || !(await canAccessProject(phase.projectId, c.get("user")!.claims.sub, false))) {
+      return c.json({ message: "Cost access denied" }, 403);
+    }
     const items = await storage.getCostItemsByPhaseId(c.req.param("phaseId"));
     return c.json(items);
   } catch (error) {
@@ -148,7 +178,10 @@ floorplanRoutes.post("/api/cost-items", requireAuth, async (c) => {
     const body = await readJsonBody(c);
     const data = insertCostItemSchema.parse(body);
     const phase = await storage.getPhase(data.phaseId);
-    if (phase?.isArchived) {
+    if (!phase || !(await canAccessProject(phase.projectId, c.get("user")!.claims.sub, true))) {
+      return c.json({ message: "Cost access denied" }, 403);
+    }
+    if (phase.isArchived) {
       return c.json({ message: "This phase is archived and can't accept new cost items. Unarchive it first." }, 409);
     }
     const item = await storage.createCostItem(data);
@@ -202,6 +235,7 @@ floorplanRoutes.delete("/api/floorplan-assets/:id", requireAuth, async (c) => {
     if (!asset) {
       return c.json({ message: "Floorplan asset not found" }, 404);
     }
+    if (!(await canUseAddress(c, asset.addressId, true))) return floorplanDenied(c);
     const rollbackAssets = await removeManagedAssets([asset.url]);
     try {
       await storage.deleteFloorplanAsset(asset.id);
@@ -230,6 +264,7 @@ floorplanRoutes.post("/api/upload/floorplan", requireAuth, async (c) => {
       return c.json({ message: "addressId is required" }, 400);
     }
 
+    if (!(await canUseAddress(c, addressId, true))) return floorplanDenied(c);
     const address = await storage.getAddress(addressId);
     if (!address) {
       return c.json({ message: "Address not found" }, 404);
@@ -242,7 +277,10 @@ floorplanRoutes.post("/api/upload/floorplan", requireAuth, async (c) => {
     const projectId = (form.projectId as string | undefined)?.trim() || null;
     if (projectId) {
       const project = await storage.getProject(projectId);
-      if (project?.isArchived) {
+      if (!project || project.addressId !== addressId) {
+        return c.json({ message: "Project does not belong to provided address" }, 400);
+      }
+      if (project.isArchived) {
         return c.json({ message: "This project is archived and can't accept new floorplans. Unarchive it first." }, 409);
       }
     }

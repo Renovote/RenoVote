@@ -45,6 +45,10 @@ export interface EntitlementLimits {
    *  workspace-address editing; kept in sync for the same reason as the rest
    *  of this file. */
   customSubdomain: boolean;
+  /** Scrapbook notes on the public showcase. */
+  showcaseNotes: boolean;
+  /** Curated fonts and color palettes for the public showcase. */
+  showcasePersonalization: boolean;
   /** Whether the workspace can answer on a domain the owner brings
    *  themselves, via CNAME. Same caveat as customSubdomain above. */
   customDomain: boolean;
@@ -65,6 +69,8 @@ export const ENTITLEMENT_LIMITS: Record<PlanTier, EntitlementLimits> = {
     affiliateControl: "renovote",
     addOnsIncluded: "separate",
     customSubdomain: false,
+    showcaseNotes: false,
+    showcasePersonalization: false,
     customDomain: false,
   },
   plus: {
@@ -78,6 +84,8 @@ export const ENTITLEMENT_LIMITS: Record<PlanTier, EntitlementLimits> = {
     affiliateControl: "creator",
     addOnsIncluded: "separate",
     customSubdomain: true,
+    showcaseNotes: true,
+    showcasePersonalization: true,
     customDomain: false,
   },
   pro: {
@@ -91,6 +99,8 @@ export const ENTITLEMENT_LIMITS: Record<PlanTier, EntitlementLimits> = {
     affiliateControl: "creator",
     addOnsIncluded: "some",
     customSubdomain: true,
+    showcaseNotes: true,
+    showcasePersonalization: true,
     customDomain: false,
   },
   business: {
@@ -104,6 +114,8 @@ export const ENTITLEMENT_LIMITS: Record<PlanTier, EntitlementLimits> = {
     affiliateControl: "creator",
     addOnsIncluded: "most",
     customSubdomain: true,
+    showcaseNotes: true,
+    showcasePersonalization: true,
     customDomain: true,
   },
 };
@@ -120,5 +132,9 @@ export const UNLIMITED_ENTITLEMENTS: EntitlementLimits = {
   affiliateControl: "creator",
   addOnsIncluded: "most",
   customSubdomain: true,
+  showcaseNotes: true,
+  showcasePersonalization: true,
   customDomain: true,
 };
+
+export type ShowcaseFeatures = Pick<EntitlementLimits, "showcaseNotes" | "showcasePersonalization">;

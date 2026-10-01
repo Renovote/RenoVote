@@ -1,6 +1,6 @@
 import schemaSql from "../sql/schema.sql?raw";
 import { db, connections } from "./db";
-import { seedDatabase, seedDemoCredentials, seedConfiguredAdmin, wipeSeedData } from "../sql/seed";
+import { seedDatabase, seedDemoCredentials, seedConfiguredAdmin, seedConfiguredAdminDemo, wipeSeedData } from "../sql/seed";
 import { seedSampleAssets } from "../sql/seed-assets";
 import { users, projects } from "@database/schema";
 import { eq } from "drizzle-orm";
@@ -879,5 +879,9 @@ export async function bootstrapDatabase(
   } else {
     await seedSampleAssets({ force: false });
     await seedDemoCredentials();
+  }
+  if (process.env.NODE_ENV === "development") {
+    await seedConfiguredAdmin();
+    await seedConfiguredAdminDemo();
   }
 }

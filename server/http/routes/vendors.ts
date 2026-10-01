@@ -14,6 +14,14 @@ async function readJsonBody(c: import("hono").Context): Promise<any> {
   }
 }
 
+
+// Routes keyed by a vendor id resolve the owning project here; the
+// /api/projects/:projectId/* middleware doesn't cover them.
+async function canUseProject(c: import("hono").Context<{ Variables: AuthVariables }>, projectId: string | undefined, write: boolean, allowWhenArchived = false) {
+  return Boolean(projectId) && canAccessProject(projectId!, c.get("user")!.claims.sub, write, { allowWhenArchived });
+}
+const vendorDenied = (c: import("hono").Context) => c.json({ message: "Vendor access denied" }, 403);
+
 const vendorsRoutes = new Hono<{ Variables: AuthVariables }>();
 
 vendorsRoutes.get("/api/projects/:projectId/vendors", requireAuth, async (c) => {
@@ -33,13 +41,14 @@ vendorsRoutes.get("/api/projects/:projectId/vendors", requireAuth, async (c) => 
 vendorsRoutes.post("/api/vendors", requireAuth, async (c) => {
   try {
     const data = await readJsonBody(c);
-    if (data?.projectId) {
-      const project = await storage.getProject(data.projectId);
-      if (project?.isArchived) {
-        return c.json({ message: "This project is archived and can't accept new vendors. Unarchive it first." }, 409);
-      }
+    if (typeof data?.projectId !== "string" || !(await canUseProject(c, data.projectId, true))) {
+      return vendorDenied(c);
     }
-    const vendor = await storage.createVendor(data);
+    const project = await storage.getProject(data.projectId);
+    if (project?.isArchived) {
+      return c.json({ message: "This project is archived and can't accept new vendors. Unarchive it first." }, 409);
+    }
+    const vendor = await storage.createVendor({ ...data, userId: c.get("user")!.claims.sub });
     return c.json(vendor);
   } catch (error) {
     console.error("Error creating vendor:", error);
@@ -51,13 +60,16 @@ vendorsRoutes.patch("/api/vendors/:id", requireAuth, async (c) => {
   try {
     const id = c.req.param("id");
     const existing = await storage.getVendor(id);
-    if (existing) {
-      const project = await storage.getProject(existing.projectId);
-      if (project?.isArchived) {
-        return c.json({ message: "This project is archived and its vendors can't be edited. Unarchive it first." }, 409);
-      }
+    if (!existing) {
+      return c.json({ message: "Vendor not found" }, 404);
     }
-    const body = await readJsonBody(c);
+    if (!(await canUseProject(c, existing.projectId, true, true))) return vendorDenied(c);
+    const project = await storage.getProject(existing.projectId);
+    if (project?.isArchived) {
+      return c.json({ message: "This project is archived and its vendors can't be edited. Unarchive it first." }, 409);
+    }
+    // A vendor can't be re-parented or re-keyed through an edit.
+    const { id: _id, projectId: _projectId, userId: _userId, ...body } = await readJsonBody(c);
     const vendor = await storage.updateVendor(id, body);
     return c.json(vendor);
   } catch (error) {
@@ -68,7 +80,12 @@ vendorsRoutes.patch("/api/vendors/:id", requireAuth, async (c) => {
 
 vendorsRoutes.delete("/api/vendors/:id", requireAuth, async (c) => {
   try {
-    await storage.deleteVendor(c.req.param("id"));
+    const existing = await storage.getVendor(c.req.param("id"));
+    if (!existing) {
+      return c.json({ message: "Vendor not found" }, 404);
+    }
+    if (!(await canUseProject(c, existing.projectId, true))) return vendorDenied(c);
+    await storage.deleteVendor(existing.id);
     return c.json({ success: true });
   } catch (error) {
     console.error("Error deleting vendor:", error);
@@ -83,6 +100,7 @@ vendorsRoutes.post("/api/vendors/:id/logo", requireAuth, async (c) => {
     if (!file) return c.json({ message: "Logo is required" }, 400);
     const vendor = await storage.getVendor(c.req.param("id"));
     if (!vendor) return c.json({ message: "Vendor not found" }, 404);
+    if (!(await canUseProject(c, vendor.projectId, true))) return vendorDenied(c);
     const project = await storage.getProject(vendor.projectId);
     if (project?.isArchived) {
       return c.json({ message: "This project is archived and its vendors can't be edited. Unarchive it first." }, 409);

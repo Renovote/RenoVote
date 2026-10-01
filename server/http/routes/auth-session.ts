@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { z } from "zod";
 import { randomBytes } from "node:crypto";
 import { constantTimeEqual, hashPassword } from "better-auth/crypto";
 import { auth } from "../../auth";
@@ -31,6 +32,19 @@ async function readJsonBody(c: import("hono").Context): Promise<any> {
     return {};
   }
 }
+
+// Only profile fields are self-editable; email, emailVerified and id are
+// owned by the auth layer and must never come from the request body.
+const updateProfileSchema = z
+  .object({
+    name: z.string().trim().min(1).max(200),
+    firstName: z.string().trim().max(100).nullable(),
+    lastName: z.string().trim().max(100).nullable(),
+    profileImageUrl: z.string().max(2048).nullable(),
+    preferredCurrency: z.string().length(3),
+  })
+  .partial()
+  .strip();
 
 const authSessionRoutes = new Hono<{ Variables: AuthVariables }>();
 
@@ -235,8 +249,11 @@ authSessionRoutes.get("/api/auth/user", requireAuth, async (c) => {
 authSessionRoutes.patch("/api/auth/user", requireAuth, async (c) => {
   try {
     const userId = c.get("user")!.claims.sub;
-    const body = await readJsonBody(c);
-    const user = await storage.updateUser(userId, body);
+    const parsed = updateProfileSchema.safeParse(await readJsonBody(c));
+    if (!parsed.success) {
+      return c.json({ message: "Invalid profile update" }, 400);
+    }
+    const user = await storage.updateUser(userId, parsed.data);
     return c.json(user);
   } catch (error) {
     console.error("Error updating user:", error);

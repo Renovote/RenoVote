@@ -110,3 +110,24 @@ describe("plan tier data", () => {
     expect(UNLIMITED_ENTITLEMENTS.maxItemsPerProject).toBe(Infinity);
   });
 });
+
+describe("showcase feature entitlements", () => {
+  it("includes notes and personalization on paid plans and selfhost only", () => {
+    expect(ENTITLEMENT_LIMITS.free.showcaseNotes).toBe(false);
+    expect(ENTITLEMENT_LIMITS.free.showcasePersonalization).toBe(false);
+    for (const limits of [ENTITLEMENT_LIMITS.plus, ENTITLEMENT_LIMITS.pro, ENTITLEMENT_LIMITS.business, UNLIMITED_ENTITLEMENTS]) {
+      expect(limits.showcaseNotes).toBe(true);
+      expect(limits.showcasePersonalization).toBe(true);
+    }
+  });
+  it("preserves unrelated content, permits stories on free, and protects paid writes", async () => {
+    const { mergeShowcaseCopy } = await import("../../server/services/showcase-copy");
+    const note = { id: "note", anchor: "section:hero", text: "Hello", isPublic: true, style: "butter" as const, attachment: "pin" as const, font: "serif" as const, size: "small" as const, x: 10, y: 20 };
+    const current = { ideasTitle: "Our ideas", notes: [note], theme: { palette: "ocean" as const, font: "modern" as const }, stories: { "card:first": "First story" } };
+    expect(mergeShowcaseCopy(current, { stories: { "card:second": "Second story" } }, ENTITLEMENT_LIMITS.free)).toEqual({ ...current, stories: { "card:first": "First story", "card:second": "Second story" } });
+    expect(() => mergeShowcaseCopy(null, { notes: [note] }, ENTITLEMENT_LIMITS.free)).toThrow(EntitlementLimitError);
+    expect(() => mergeShowcaseCopy(null, { theme: current.theme }, ENTITLEMENT_LIMITS.free)).toThrow(EntitlementLimitError);
+    expect(mergeShowcaseCopy(current, current, ENTITLEMENT_LIMITS.free)).toEqual(current);
+    expect(mergeShowcaseCopy(current, { notes: [], theme: null }, ENTITLEMENT_LIMITS.free)).toMatchObject({ notes: [], theme: null });
+  });
+});

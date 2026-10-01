@@ -4,6 +4,7 @@ import { insertPhaseSchema } from "@database/schema";
 import { requireAuth, type AuthVariables } from "../middleware/auth";
 import { archivePhase, NotFoundError, unarchivePhase } from "../../services/archive";
 import { EntitlementLimitError } from "../../entitlements";
+import { canAccessProject } from "../../services/project-access";
 
 async function readJsonBody(c: import("hono").Context): Promise<any> {
   try {
@@ -13,12 +14,21 @@ async function readJsonBody(c: import("hono").Context): Promise<any> {
   }
 }
 
+
+// Routes keyed by a phase/vendor id resolve the owning project here; the
+// /api/projects/:projectId/* middleware doesn't cover them.
+async function canUseProject(c: import("hono").Context<{ Variables: AuthVariables }>, projectId: string | undefined, write: boolean, allowWhenArchived = false) {
+  return Boolean(projectId) && canAccessProject(projectId!, c.get("user")!.claims.sub, write, { allowWhenArchived });
+}
+const phaseDenied = (c: import("hono").Context) => c.json({ message: "Phase access denied" }, 403);
+
 const phasesRoutes = new Hono<{ Variables: AuthVariables }>();
 
 phasesRoutes.post("/api/phases", requireAuth, async (c) => {
   try {
     const body = await readJsonBody(c);
     const data = insertPhaseSchema.parse(body);
+    if (!(await canUseProject(c, data.projectId, true))) return phaseDenied(c);
 
     const project = await storage.getProject(data.projectId);
     if (project?.isArchived) {
@@ -44,7 +54,11 @@ phasesRoutes.patch("/api/phases/:id", requireAuth, async (c) => {
   try {
     const id = c.req.param("id");
     const existing = await storage.getPhase(id);
-    if (existing?.isArchived) {
+    if (!existing) {
+      return c.json({ message: "Phase not found" }, 404);
+    }
+    if (!(await canUseProject(c, existing.projectId, true))) return phaseDenied(c);
+    if (existing.isArchived) {
       return c.json({ message: "This phase is archived and can't be edited. Unarchive it first." }, 409);
     }
     const updateData: any = await readJsonBody(c);
@@ -56,7 +70,7 @@ phasesRoutes.patch("/api/phases/:id", requireAuth, async (c) => {
       updateData.endDate = updateData.endDate ? new Date(updateData.endDate) : null;
     }
 
-    const data = insertPhaseSchema.partial().parse(updateData);
+    const data = insertPhaseSchema.partial().omit({ projectId: true }).parse(updateData);
     const phase = await storage.updatePhase(id, data);
     return c.json(phase);
   } catch (error) {
@@ -72,6 +86,7 @@ phasesRoutes.post("/api/phases/:id/archive", requireAuth, async (c) => {
     if (!phase) {
       return c.json({ message: "Phase not found" }, 404);
     }
+    if (!(await canUseProject(c, phase.projectId, true, true))) return phaseDenied(c);
     await archivePhase(id);
     return c.json(await storage.getPhase(id));
   } catch (error) {
@@ -83,6 +98,8 @@ phasesRoutes.post("/api/phases/:id/archive", requireAuth, async (c) => {
 phasesRoutes.post("/api/phases/:id/unarchive", requireAuth, async (c) => {
   try {
     const id = c.req.param("id");
+    const existing = await storage.getPhase(id);
+    if (existing && !(await canUseProject(c, existing.projectId, true, true))) return phaseDenied(c);
     await unarchivePhase(id);
     return c.json(await storage.getPhase(id));
   } catch (error) {
@@ -96,7 +113,12 @@ phasesRoutes.post("/api/phases/:id/unarchive", requireAuth, async (c) => {
 
 phasesRoutes.delete("/api/phases/:id", requireAuth, async (c) => {
   try {
-    await storage.deletePhase(c.req.param("id"));
+    const existing = await storage.getPhase(c.req.param("id"));
+    if (!existing) {
+      return c.json({ message: "Phase not found" }, 404);
+    }
+    if (!(await canUseProject(c, existing.projectId, true))) return phaseDenied(c);
+    await storage.deletePhase(existing.id);
     return c.json({ success: true });
   } catch (error) {
     console.error("Error deleting phase:", error);
@@ -108,6 +130,11 @@ phasesRoutes.patch("/api/phases/:id/visibility", requireAuth, async (c) => {
   try {
     const body = await readJsonBody(c);
     const { isPublic } = body ?? {};
+    const existing = await storage.getPhase(c.req.param("id"));
+    if (!existing) {
+      return c.json({ message: "Phase not found" }, 404);
+    }
+    if (!(await canUseProject(c, existing.projectId, true))) return phaseDenied(c);
     const phase = await storage.updatePhase(c.req.param("id"), { isPublic });
     return c.json(phase);
   } catch (error) {

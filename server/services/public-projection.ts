@@ -1,3 +1,5 @@
+import type { ShowcaseFeatures } from "../../contracts/entitlements";
+import { showcaseNoteSchema, showcaseStoriesSchema, showcaseThemeSchema, type ShowcaseNote } from "../../contracts/showcase";
 export type PublicItemKind = "phase" | "task" | "idea";
 export type PublicField = "price" | "progress" | "dates";
 
@@ -97,14 +99,19 @@ export function projectPublicItems(
     });
 }
 
-export function projectPublicProject(rawProject: unknown, settings?: unknown): JsonRecord | null {
+export function projectPublicProject(rawProject: unknown, settings?: unknown, snapshot?: unknown, features: ShowcaseFeatures = { showcaseNotes: true, showcasePersonalization: true }): JsonRecord | null {
   const project = snapshotRecord(rawProject);
   if (!project.id || !publicBoolean(project.isPublic)) return null;
   return {
     id: project.id,
     name: project.name,
     description: project.description ?? null,
-    showcaseCopy: Object.fromEntries(Object.entries(snapshotRecord(project.showcaseCopy)).filter(([key, value]) => ["overviewTitle", "overviewDescription", "timelineTitle", "timelineDescription", "currentProgressTitle", "currentProgressDescription", "ideasTitle", "ideasDescription"].includes(key) && typeof value === "string")),
+    showcaseCopy: {
+      ...Object.fromEntries(Object.entries(snapshotRecord(project.showcaseCopy)).filter(([key, value]) => ["overviewTitle", "overviewDescription", "timelineTitle", "timelineDescription", "currentProgressTitle", "currentProgressDescription", "ideasTitle", "ideasDescription"].includes(key) && typeof value === "string")),
+      ...(snapshot && snapshotRecord(project.showcaseCopy).stories ? { stories: projectPublicStories(snapshotRecord(project.showcaseCopy).stories, settings, snapshot) } : {}),
+      ...(snapshot && features.showcasePersonalization && showcaseThemeSchema.safeParse(snapshotRecord(project.showcaseCopy).theme).success ? { theme: showcaseThemeSchema.parse(snapshotRecord(project.showcaseCopy).theme) } : {}),
+      ...(snapshot && features.showcaseNotes && snapshotRecord(project.showcaseCopy).notes !== undefined ? { notes: projectPublicNotes(snapshotRecord(project.showcaseCopy).notes, settings, snapshot) } : {}),
+    },
     ...(settings && fieldIsPublic("price", snapshotRecord(settings)) ? { estimatedBudget: project.estimatedBudget ?? null, actualBudget: project.actualBudget ?? null } : {}),
     featuredImageUrl: typeof project.featuredImageUrl === "string" && project.featuredImageUrl.trim() ? project.featuredImageUrl : null,
     startingImageUrl: typeof project.startingImageUrl === "string" && project.startingImageUrl.trim() ? project.startingImageUrl : null,
@@ -160,4 +167,46 @@ export function projectPublicFloorplanRooms(rawRooms: unknown, rawSettings: unkn
   return snapshotArray(rawRooms)
     .filter(room => !room.phaseId || publicPhaseIds.has(room.phaseId))
     .map(room => ({ id: room.id, name: room.name, x: room.x, y: room.y, polygon: room.polygon ?? null, color: room.color ?? null, phaseId: room.phaseId ?? null }));
+}
+
+/** Notes follow the visibility of their published attachment, including API responses. */
+function publicShowcaseAnchors(rawSettings: unknown, rawSnapshot: unknown): Set<string> {
+  const settings = snapshotRecord(rawSettings);
+  const snapshot = snapshotRecord(rawSnapshot);
+  const anchors = new Set(["section:hero", "section:before-after", "photo:project-start"]);
+  const sections: Record<string, string> = {
+    footer: "showFooterPublic", vendors: "showVendorsPublic", costs: "showPricesPublic", progress: "showProgressPublic",
+    timeline: "showPhasesPublic", "current-progress": "showTasksPublic", ideas: "showIdeasPublic", "featured-items": "showIdeasPublic",
+  };
+  Object.entries(sections).forEach(([section, setting]) => {
+    if (setting === "showVendorsPublic" ? publicBoolean(settings[setting]) : settings[setting] === undefined || publicBoolean(settings[setting])) anchors.add(`section:${section}`);
+  });
+  const ideas = projectPublicItems("idea", snapshot.ideas, settings, []);
+  const tasks = projectPublicItems("task", snapshot.tasks, settings, []);
+  ideas.forEach(idea => anchors.add(`card:${idea.id}`));
+  tasks.forEach(task => { anchors.add(`card:${task.id}`); anchors.add(`photo:${task.id}`); });
+  if (publicBoolean(settings.showVendorsPublic)) {
+    snapshotArray(snapshot.vendors).forEach(vendor => anchors.add(`vendor:${vendor.id}`));
+  }
+  const ideaIds = new Set(ideas.map(idea => idea.id));
+  snapshotArray(snapshot.featuredItems).forEach(item => {
+    if (ideaIds.has(item.ideaId) && publicBoolean(item.isPublic)) anchors.add(`featured:${item.id}`);
+  });
+  return anchors;
+}
+
+export function projectPublicNotes(rawNotes: unknown, rawSettings: unknown, rawSnapshot: unknown): ShowcaseNote[] {
+  const anchors = publicShowcaseAnchors(rawSettings, rawSnapshot);
+  return snapshotArray(rawNotes).slice(0, 50).flatMap(raw => {
+    const result = showcaseNoteSchema.safeParse(raw);
+    return result.success && result.data.isPublic && anchors.has(result.data.anchor) ? [result.data] : [];
+  });
+}
+
+
+export function projectPublicStories(rawStories: unknown, settings: unknown, snapshot: unknown): Record<string, string> {
+  const result = showcaseStoriesSchema.safeParse(snapshotRecord(rawStories));
+  if (!result.success) return {};
+  const anchors = publicShowcaseAnchors(settings, snapshot);
+  return Object.fromEntries(Object.entries(result.data).filter(([anchor, text]) => anchors.has(anchor) && text.trim()));
 }

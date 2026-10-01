@@ -368,15 +368,20 @@ describe("Better Auth email flow", () => {
   it("persists private showcase copy and independent budget overrides through publication", async () => {
     const { storage } = await import("../../server/storage");
     const original = await storage.getProject(defaultProjectId);
+    const notes = [{ id: "welcome", anchor: "section:hero", text: "Made with love", isPublic: true, style: "rose", attachment: "pin", font: "serif", size: "medium", x: 30, y: 20 }];
+    const privateNote = { ...notes[0], id: "private-note", text: "Not ready to share", isPublic: false };
     const saved = await httpRequest<any>("PATCH", `/api/projects/${defaultProjectId}`, {
       isPublic: false, estimatedBudget: "0", actualBudget: "123.45",
-      description: "Updated project description", showcaseCopy: { ideasTitle: "Our ideas", ideasDescription: "" },
+      description: "Updated project description", showcaseCopy: { ideasTitle: "Our ideas", ideasDescription: "", notes: [...notes, privateNote] },
     });
     expect(saved.response.status).toBe(200);
+    expect((await httpRequest("PATCH", `/api/projects/${defaultProjectId}`, { showcaseCopy: { notes: [{ ...notes[0], x: 200 }] } })).response.status).toBe(400);
+    const unauthorized = await fetch(`${baseUrl}/api/projects/${defaultProjectId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ showcaseCopy: { notes: [] } }) });
+    expect(unauthorized.status).toBe(401);
     const privatePreview = await httpRequest<any>("GET", `/api/projects/${defaultProjectId}`);
     expect(Number(privatePreview.json.estimatedBudget)).toBe(0);
     expect(Number(privatePreview.json.actualBudget)).toBe(123.45);
-    expect(privatePreview.json.showcaseCopy).toEqual({ ideasTitle: "Our ideas", ideasDescription: "" });
+    expect(privatePreview.json.showcaseCopy).toEqual({ ideasTitle: "Our ideas", ideasDescription: "", notes: [...notes, privateNote] });
     expect((await fetch(`${baseUrl}/api/showcase/${defaultProjectId}`)).status).toBe(404);
     const cleared = await httpRequest<any>("PATCH", `/api/projects/${defaultProjectId}`, { estimatedBudget: null, actualBudget: null });
     expect(cleared.json.estimatedBudget).toBeNull();
@@ -386,9 +391,64 @@ describe("Better Auth email flow", () => {
     expect((await httpRequest<any>("GET", `/api/projects/${defaultProjectId}/changes-summary`)).json.totalChanges).toBeGreaterThan(0);
     expect((await httpRequest("POST", `/api/projects/${defaultProjectId}/publish`, {})).response.status).toBe(200);
     const published = await fetch(`${baseUrl}/api/showcase/${defaultProjectId}`).then(response => response.json());
-    expect(published.showcaseCopy).toEqual({ ideasTitle: "Our ideas", ideasDescription: "" });
+    expect(published.showcaseCopy).toEqual({ ideasTitle: "Our ideas", ideasDescription: "", notes });
     expect((await httpRequest<any>("GET", `/api/projects/${defaultProjectId}/changes-summary`)).json.totalChanges).toBe(0);
+    await httpRequest("PATCH", `/api/projects/${defaultProjectId}`, { showcaseCopy: { notes: [...notes, { ...privateNote, isPublic: true }] } });
+    const stillPrivate = await fetch(`${baseUrl}/api/showcase/${defaultProjectId}`).then(response => response.json());
+    expect(stillPrivate.showcaseCopy.notes).toEqual(notes);
+    expect((await httpRequest("POST", `/api/projects/${defaultProjectId}/publish`, {})).response.status).toBe(200);
+    const newlyPublic = await fetch(`${baseUrl}/api/showcase/${defaultProjectId}`).then(response => response.json());
+    expect(newlyPublic.showcaseCopy.notes.map((entry: { id: string }) => entry.id)).toEqual(["welcome", "private-note"]);
+    await httpRequest("PATCH", `/api/projects/${defaultProjectId}`, { showcaseCopy: { notes: [...notes, privateNote] } });
+    expect((await httpRequest("POST", `/api/projects/${defaultProjectId}/publish`, {})).response.status).toBe(200);
+    const hiddenAgain = await fetch(`${baseUrl}/api/showcase/${defaultProjectId}`).then(response => response.json());
+    expect(hiddenAgain.showcaseCopy.notes).toEqual(notes);
+    await httpRequest("PATCH", `/api/projects/${defaultProjectId}`, { showcaseCopy: { notes: [{ ...notes[0], text: "Unpublished edit" }] } });
+    const unchanged = await fetch(`${baseUrl}/api/showcase/${defaultProjectId}`).then(response => response.json());
+    expect(unchanged.showcaseCopy.notes[0].text).toBe("Made with love");
     await storage.updateProject(defaultProjectId, { description: original!.description, isPublic: original!.isPublic, showcaseCopy: null });
+  });
+
+  it("gates paid showcase writes and public rendering while keeping stories available", async () => {
+    const { runtimeConfig } = await import("../../server/config/runtime");
+    const { storage } = await import("../../server/storage");
+    const modes = { deploymentMode: runtimeConfig.deploymentMode, planTier: runtimeConfig.planTier };
+    const original = await storage.getProject(defaultProjectId);
+    const notes = [{ id: "paid-note", anchor: "section:hero", text: "A memory", isPublic: true, style: "butter", attachment: "pin", font: "serif", size: "medium", x: 20, y: 20 }];
+    const theme = { palette: "ocean", font: "modern" };
+    try {
+      Object.assign(runtimeConfig, { deploymentMode: "commercial", planTier: "free" });
+      expect((await httpRequest<any>("GET", "/api/entitlements/features")).json).toEqual({ showcaseNotes: false, showcasePersonalization: false });
+      expect((await httpRequest("PATCH", `/api/projects/${defaultProjectId}`, { showcaseCopy: { notes } })).response.status).toBe(403);
+      expect((await httpRequest("PATCH", `/api/projects/${defaultProjectId}`, { showcaseCopy: { theme } })).response.status).toBe(403);
+      expect((await httpRequest("POST", "/api/projects", { addressId: original!.addressId, name: "Bypass attempt", showcaseCopy: { theme } })).response.status).toBe(403);
+      expect((await httpRequest("PATCH", `/api/projects/${defaultProjectId}`, { showcaseCopy: { stories: { "section:hero": "Our reason.\n\nOur inspiration." } } })).response.status).toBe(200);
+      expect((await httpRequest("PATCH", `/api/projects/${defaultProjectId}`, { showcaseCopy: { stories: { "section:hero": "One\n\nTwo\n\nThree" } } })).response.status).toBe(400);
+      Object.assign(runtimeConfig, { planTier: "plus" });
+      expect((await httpRequest("PATCH", `/api/projects/${defaultProjectId}`, { showcaseCopy: { notes, theme } })).response.status).toBe(200);
+      const saves = await Promise.all([
+        httpRequest("PATCH", `/api/projects/${defaultProjectId}`, { showcaseCopy: { stories: { "section:ideas": "Ideas story" } } }),
+        httpRequest("PATCH", `/api/projects/${defaultProjectId}`, { showcaseCopy: { stories: { "section:costs": "Budget story" } } }),
+      ]);
+      expect(saves.every(result => result.response.status === 200)).toBe(true);
+      const saved = await storage.getProject(defaultProjectId);
+      expect(saved?.showcaseCopy).toMatchObject({ notes, theme, stories: { "section:ideas": "Ideas story", "section:costs": "Budget story", "section:hero": "Our reason.\n\nOur inspiration." } });
+      await storage.updateProject(defaultProjectId, { isPublic: true, autoPublish: true });
+      await httpRequest("PATCH", `/api/projects/${defaultProjectId}`, { showcaseCopy: { stories: { "section:hero": "Auto-published story" } } });
+      const published = await fetch(`${baseUrl}/api/showcase/${defaultProjectId}`).then(response => response.json());
+      expect(published.showcaseCopy).toMatchObject({ notes, theme, stories: { "section:hero": "Auto-published story" } });
+      Object.assign(runtimeConfig, { planTier: "free" });
+      const downgraded = await fetch(`${baseUrl}/api/showcase/${defaultProjectId}`).then(response => response.json());
+      expect(downgraded.showcaseCopy.theme).toBeUndefined();
+      expect(downgraded.showcaseCopy.notes).toBeUndefined();
+      expect(downgraded.showcaseCopy.stories["section:hero"]).toBe("Auto-published story");
+      expect((await storage.getProject(defaultProjectId))?.showcaseCopy?.notes).toEqual(notes);
+      Object.assign(runtimeConfig, { deploymentMode: "selfhost" });
+      expect((await httpRequest<any>("GET", "/api/entitlements/features")).json).toEqual({ showcaseNotes: true, showcasePersonalization: true });
+    } finally {
+      Object.assign(runtimeConfig, modes);
+      await storage.updateProject(defaultProjectId, { showcaseCopy: original!.showcaseCopy, autoPublish: original!.autoPublish, isPublic: original!.isPublic });
+    }
   });
 
   it("shares the address with a public project but only goes live on publish, unless autoPublish is on", async () => {

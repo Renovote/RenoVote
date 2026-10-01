@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { refreshPublishedShowcase } from "@/lib/showcaseCache";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -57,10 +58,11 @@ export function VersionHistory({ projectId, trigger }: VersionHistoryProps) {
         `/api/projects/${projectId}/rollback/${versionId}`
       );
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "published-versions"] });
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "phases"] });
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "ideas"] });
+      await refreshPublishedShowcase(projectId);
       toast({
         title: "Rolled back successfully",
         description: "Your public showcase has been restored to this version.",

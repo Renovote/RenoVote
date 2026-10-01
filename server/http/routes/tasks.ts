@@ -27,6 +27,15 @@ async function readJsonBody(c: import("hono").Context): Promise<any> {
   }
 }
 
+type TaskContext = import("hono").Context<{ Variables: AuthVariables }>;
+
+// The /api/projects/:projectId/* middleware only covers project-scoped paths;
+// every route keyed by a task/photo/cost id resolves its project here instead.
+async function canUseProject(c: TaskContext, projectId: string | undefined, write: boolean, allowWhenArchived = false) {
+  return Boolean(projectId) && canAccessProject(projectId!, c.get("user")!.claims.sub, write, { allowWhenArchived });
+}
+const taskDenied = (c: TaskContext) => c.json({ message: "Task access denied" }, 403);
+
 const tasksRoutes = new Hono<{ Variables: AuthVariables }>();
 
 tasksRoutes.get("/api/projects/:projectId/tasks", requireAuth, async (c) => {
@@ -41,6 +50,8 @@ tasksRoutes.get("/api/projects/:projectId/tasks", requireAuth, async (c) => {
 
 tasksRoutes.get("/api/phases/:phaseId/tasks", requireAuth, async (c) => {
   try {
+    const phase = await storage.getPhase(c.req.param("phaseId"));
+    if (!(await canUseProject(c, phase?.projectId, false))) return taskDenied(c);
     const tasksList = await storage.getTasksByPhaseId(c.req.param("phaseId"));
     return c.json(tasksList);
   } catch (error) {
@@ -55,6 +66,7 @@ tasksRoutes.get("/api/tasks/:id", requireAuth, async (c) => {
     if (!task) {
       return c.json({ message: "Task not found" }, 404);
     }
+    if (!(await canUseProject(c, task.projectId, false))) return taskDenied(c);
     return c.json(task);
   } catch (error) {
     console.error("Error fetching task:", error);
@@ -66,6 +78,7 @@ tasksRoutes.post("/api/tasks", requireAuth, async (c) => {
   try {
     const body = await readJsonBody(c);
     const data = insertTaskSchema.parse(body);
+    if (!(await canUseProject(c, data.projectId, true))) return taskDenied(c);
 
     const [project, phase] = await Promise.all([
       storage.getProject(data.projectId),
@@ -100,11 +113,15 @@ tasksRoutes.patch("/api/tasks/:id", requireAuth, async (c) => {
   try {
     const id = c.req.param("id");
     const existing = await storage.getTask(id);
-    if (existing?.isArchived) {
+    if (!existing) {
+      return c.json({ message: "Task not found" }, 404);
+    }
+    if (!(await canUseProject(c, existing.projectId, true))) return taskDenied(c);
+    if (existing.isArchived) {
       return c.json({ message: "This task is archived and can't be edited. Unarchive it first." }, 409);
     }
     const body = await readJsonBody(c);
-    const data = insertTaskSchema.partial().parse(body);
+    const data = insertTaskSchema.partial().omit({ projectId: true }).parse(body);
     const task = await storage.updateTask(id, data);
     return c.json(task);
   } catch (error) {
@@ -120,6 +137,7 @@ tasksRoutes.post("/api/tasks/:id/archive", requireAuth, async (c) => {
     if (!task) {
       return c.json({ message: "Task not found" }, 404);
     }
+    if (!(await canUseProject(c, task.projectId, true, true))) return taskDenied(c);
     await archiveTask(id);
     return c.json(await storage.getTask(id));
   } catch (error) {
@@ -131,6 +149,8 @@ tasksRoutes.post("/api/tasks/:id/archive", requireAuth, async (c) => {
 tasksRoutes.post("/api/tasks/:id/unarchive", requireAuth, async (c) => {
   try {
     const id = c.req.param("id");
+    const existing = await storage.getTask(id);
+    if (existing && !(await canUseProject(c, existing.projectId, true, true))) return taskDenied(c);
     await unarchiveTask(id);
     return c.json(await storage.getTask(id));
   } catch (error) {
@@ -148,6 +168,7 @@ tasksRoutes.delete("/api/tasks/:id", requireAuth, async (c) => {
     if (!task) {
       return c.json({ message: "Task not found" }, 404);
     }
+    if (!(await canUseProject(c, task.projectId, true))) return taskDenied(c);
     const [photos, ideas] = await Promise.all([storage.getTaskPhotos(task.id), storage.getIdeasByTaskId(task.id)]);
     const rollbackAssets = await removeManagedAssets([
       task.featuredPhotoUrl,
@@ -171,6 +192,11 @@ tasksRoutes.patch("/api/tasks/:id/visibility", requireAuth, async (c) => {
   try {
     const body = await readJsonBody(c);
     const { isPublic } = body ?? {};
+    const existing = await storage.getTask(c.req.param("id"));
+    if (!existing) {
+      return c.json({ message: "Task not found" }, 404);
+    }
+    if (!(await canUseProject(c, existing.projectId, true))) return taskDenied(c);
     const task = await storage.updateTask(c.req.param("id"), { isPublic });
     return c.json(task);
   } catch (error) {
@@ -182,6 +208,8 @@ tasksRoutes.patch("/api/tasks/:id/visibility", requireAuth, async (c) => {
 // Task room routes
 tasksRoutes.get("/api/tasks/:taskId/rooms", requireAuth, async (c) => {
   try {
+    const task = await storage.getTask(c.req.param("taskId"));
+    if (!(await canUseProject(c, task?.projectId, false))) return taskDenied(c);
     const taskRooms = await storage.getTaskRooms(c.req.param("taskId"));
     return c.json(taskRooms);
   } catch (error) {
@@ -193,6 +221,8 @@ tasksRoutes.get("/api/tasks/:taskId/rooms", requireAuth, async (c) => {
 tasksRoutes.post("/api/tasks/:taskId/rooms", requireAuth, async (c) => {
   try {
     const body = await readJsonBody(c);
+    const task = await storage.getTask(c.req.param("taskId"));
+    if (!(await canUseProject(c, task?.projectId, true))) return taskDenied(c);
     const data = insertTaskRoomSchema.parse({
       taskId: c.req.param("taskId"),
       roomId: body?.roomId,
@@ -218,6 +248,8 @@ tasksRoutes.delete("/api/task-rooms/:id", requireAuth, async (c) => {
 // Task photo routes
 tasksRoutes.get("/api/tasks/:taskId/photos", requireAuth, async (c) => {
   try {
+    const task = await storage.getTask(c.req.param("taskId"));
+    if (!(await canUseProject(c, task?.projectId, false))) return taskDenied(c);
     const photos = await storage.getTaskPhotos(c.req.param("taskId"));
     return c.json(photos);
   } catch (error) {
@@ -229,6 +261,8 @@ tasksRoutes.get("/api/tasks/:taskId/photos", requireAuth, async (c) => {
 tasksRoutes.post("/api/tasks/:taskId/photos", requireAuth, async (c) => {
   try {
     const taskId = c.req.param("taskId");
+    const parentTask = await storage.getTask(taskId);
+    if (!(await canUseProject(c, parentTask?.projectId, true))) return taskDenied(c);
     const form = await c.req.parseBody();
     const file = await toUploadedFile(form.photo);
     let photoUrl = typeof form.photoUrl === "string" ? form.photoUrl : undefined;
@@ -267,6 +301,7 @@ tasksRoutes.post("/api/tasks/:taskId/featured-photo", requireAuth, async (c) => 
   if (!file) return c.json({ message: "Photo is required" }, 400);
   const task = await storage.getTask(c.req.param("taskId"));
   if (!task) return c.json({ message: "Task not found" }, 404);
+  if (!(await canUseProject(c, task.projectId, true))) return taskDenied(c);
   const storageLimit = await checkStorageLimit(file.size);
   if (!storageLimit.allowed) {
     return c.json({ message: entitlementMessages.storageBytes(storageLimit.limit) }, 403);
@@ -287,8 +322,11 @@ tasksRoutes.post("/api/tasks/:taskId/featured-photo", requireAuth, async (c) => 
 
 tasksRoutes.patch("/api/task-photos/:id", requireAuth, async (c) => {
   try {
+    const existingPhoto = await storage.getTaskPhoto(c.req.param("id"));
+    const photoTask = existingPhoto ? await storage.getTask(existingPhoto.taskId) : undefined;
+    if (!(await canUseProject(c, photoTask?.projectId, true))) return taskDenied(c);
     const body = await readJsonBody(c);
-    const data = insertTaskPhotoSchema.partial().parse(body);
+    const data = insertTaskPhotoSchema.partial().omit({ taskId: true }).parse(body);
     const photo = await storage.updateTaskPhoto(c.req.param("id"), data);
     return c.json(photo);
   } catch (error) {
@@ -303,6 +341,8 @@ tasksRoutes.delete("/api/task-photos/:id", requireAuth, async (c) => {
     if (!photo) {
       return c.json({ message: "Task photo not found" }, 404);
     }
+    const photoTask = await storage.getTask(photo.taskId);
+    if (!(await canUseProject(c, photoTask?.projectId, true))) return taskDenied(c);
     const rollbackAssets = await removeManagedAssets([photo.photoUrl]);
     try {
       await storage.deleteTaskPhoto(photo.id);
@@ -320,6 +360,8 @@ tasksRoutes.delete("/api/task-photos/:id", requireAuth, async (c) => {
 // Task cost routes
 tasksRoutes.get("/api/tasks/:taskId/costs", requireAuth, async (c) => {
   try {
+    const task = await storage.getTask(c.req.param("taskId"));
+    if (!(await canUseProject(c, task?.projectId, false))) return taskDenied(c);
     const costs = await storage.getTaskCosts(c.req.param("taskId"));
     return c.json(costs);
   } catch (error) {
@@ -389,6 +431,8 @@ tasksRoutes.delete("/api/task-costs/:id", requireAuth, async (c) => {
     if (!cost) {
       return c.json({ message: "Task cost not found" }, 404);
     }
+    const costTask = await storage.getTask(cost.taskId);
+    if (!(await canUseProject(c, costTask?.projectId, true))) return taskDenied(c);
     await storage.deleteTaskCost(cost.id);
     return c.json({ success: true });
   } catch (error) {

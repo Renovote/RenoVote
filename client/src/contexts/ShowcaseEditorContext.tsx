@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 
-export type ShowcaseSection = "hero" | "vendors" | "costs" | "timeline" | "current-progress" | "ideas" | "footer";
+import type { showcaseSections } from "@contracts/showcase";
+export type ShowcaseSection = typeof showcaseSections[number];
 type ShowcaseEditorValue = { selectedSection: ShowcaseSection | null; selectSection: (section: ShowcaseSection) => void };
 const Context = createContext<ShowcaseEditorValue | null>(null);
 export const ShowcaseEditorProvider = Context.Provider;

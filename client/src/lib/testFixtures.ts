@@ -1014,6 +1014,10 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
     return jsonResponse([]);
   }
 
+  if (method === "GET" && pathname === "/api/entitlements/features") {
+    return jsonResponse({ showcaseNotes: true, showcasePersonalization: true });
+  }
+
   if (method === "GET" && pathname === "/api/entitlements/usage") {
     return jsonResponse({
       unlimited: false,
@@ -1185,6 +1189,10 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       const body = (payload ?? {}) as Record<string, any>;
       project.name = body.name ?? project.name;
       project.description = body.description ?? project.description;
+      if (Object.hasOwn(body, "showcaseCopy")) project.showcaseCopy = {
+        ...project.showcaseCopy, ...body.showcaseCopy,
+        ...(body.showcaseCopy?.stories ? { stories: { ...project.showcaseCopy?.stories, ...body.showcaseCopy.stories } } : {}),
+      };
       if (Object.hasOwn(body, "featuredImageUrl")) project.featuredImageUrl = body.featuredImageUrl;
       if (Object.hasOwn(body, "startingImageUrl")) project.startingImageUrl = body.startingImageUrl;
       const nextPublic = body.isPublic ?? project.isPublic;

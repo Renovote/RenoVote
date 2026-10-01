@@ -504,71 +504,16 @@ html { position: relative; scrollbar-gutter: stable; }
 .public-footer-socials small { color: hsl(var(--muted-foreground)); font-size: 10px; }
 .public-footer-legal { grid-column: 1 / -1; padding-top: 24px; border-top: 1px solid hsl(var(--border)); color: hsl(var(--muted-foreground)); font-size: 11px; }
 .showcase-editor-overlay { position: relative; isolation: isolate; min-height: calc(100dvh - 72px); }
-.showcase-editor-overlay [data-showcase-section] { position: relative; outline: 2px solid transparent; outline-offset: -2px; cursor: pointer; }
-.showcase-editor-overlay [data-showcase-section]::before {
-  content: "";
-  position: absolute;
-  z-index: 40;
-  inset: 0;
-  pointer-events: none;
-  border: 2px solid transparent;
-  background: hsl(var(--primary) / 0);
-  transition: background-color .15s ease, border-color .15s ease;
-}
-.showcase-editor-overlay [data-showcase-section]::after {
-  content: attr(data-showcase-section);
-  position: absolute;
-  z-index: 41;
-  top: 12px;
-  left: 12px;
-  pointer-events: none;
-  padding: 5px 9px;
-  border: 1px solid hsl(var(--primary) / .3);
-  border-radius: 999px;
-  background: hsl(var(--background) / .94);
-  color: hsl(var(--primary));
-  box-shadow: 0 4px 14px rgb(0 0 0 / .16);
-  font-family: var(--font-sans);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: .1em;
-  line-height: 1;
-  text-transform: uppercase;
-  opacity: 0;
-  transform: translateY(-4px);
-  transition: opacity .15s ease, transform .15s ease;
-}
-.showcase-editor-overlay [data-showcase-section]:hover::before,
-.showcase-editor-overlay [data-showcase-section][data-showcase-selected="true"]::before {
-  border-color: hsl(var(--primary));
-  background: hsl(var(--primary) / .1);
-}
-.showcase-editor-overlay [data-showcase-section]:hover::after,
-.showcase-editor-overlay [data-showcase-section][data-showcase-selected="true"]::after {
-  opacity: 1;
-  transform: translateY(0);
-}
-.showcase-editor-overlay [data-showcase-section]:hover { outline-color: hsl(var(--primary) / .55); }
-.showcase-editor-overlay [data-showcase-section][data-showcase-selected="true"] { outline: 3px solid hsl(var(--primary)); outline-offset: -3px; box-shadow: inset 0 0 0 3px hsl(var(--primary)), inset 0 0 0 999px hsl(var(--primary) / .035); }
-/* Section affordances sit above the embedded public header; the inspector remains highest. */
-.showcase-editor-overlay [data-showcase-section]::before { z-index: 60; }
-.showcase-editor-overlay [data-showcase-section]::after { z-index: 61; }
+/* Editing controls belong to the content, leaving the preview itself calm. */
+.showcase-editor-overlay .project-inline-value { cursor: text; }
+.showcase-editor-overlay .project-inline-value:hover,
+.showcase-editor-overlay .project-inline-value:focus-visible { outline: 1px dashed currentColor; outline-offset: 4px; }
+.showcase-editor-overlay .public-journal-hero .project-inline-value { text-align: center; }
+.showcase-editor-overlay.is-placing-note .showcase-notes-surface { cursor: crosshair; }
+.showcase-edit-bar { position: fixed; z-index: 70; right: 1rem; bottom: 1rem; display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; max-width: calc(100vw - 2rem); padding: .65rem; border: 1px solid hsl(var(--border)); border-radius: 14px; background: hsl(var(--card) / .97); box-shadow: 0 10px 35px rgb(0 0 0 / .22); }
+.showcase-edit-hint { padding-inline: .35rem; color: hsl(var(--muted-foreground)); font-size: 12px; }
+@media (max-width: 767px) { .showcase-edit-bar { bottom: calc(5rem + env(safe-area-inset-bottom)); } .showcase-edit-hint { flex-basis: 100%; } }
 .workspace-rail-collapsed .workspace-rail > button { font-size: 0; }
-.showcase-inspector { position: fixed; z-index: 100; right: 0; top: 72px; width: min(292px, calc(100vw - var(--workspace-rail-width) - 8px)); max-height: calc(100dvh - 72px); overflow: auto; padding: 20px; border: 1px solid hsl(var(--border)); border-right: 0; border-radius: 14px 0 0 14px; background: hsl(var(--card)); box-shadow: -12px 12px 32px rgb(0 0 0 / .2), 0 0 0 1px hsl(var(--background) / .35); }
-.showcase-inspector-drag-handle { display: flex; align-items: center; gap: 8px; margin: -8px -8px 16px; padding: 8px; border-radius: 6px; color: hsl(var(--muted-foreground)); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; cursor: grab; user-select: none; touch-action: none; }
-.showcase-inspector-drag-handle:active { cursor: grabbing; background: hsl(var(--muted)); }
-.showcase-inspector-drag-grip { font-size: 18px; letter-spacing: -4px; line-height: .6; }
-.showcase-inspector h2 { font-size: 16px; font-weight: 600; }
-.showcase-inspector > p:not(.eyebrow) { margin-top: 8px; color: hsl(var(--muted-foreground)); font-size: 13px; }
-.showcase-inspector-fields { display: grid; gap: 14px; margin-top: 20px; }
-.showcase-inspector-fields label { display: grid; gap: 6px; font-size: 12px; font-weight: 600; }
-/* Compact editor density keeps the inspector useful without dominating the preview. */
-.showcase-inspector { width: 292px; padding: 14px; }
-.showcase-inspector-drag-handle { margin: -4px -4px 10px; padding: 4px; }
-.showcase-inspector h2 { font-size: 15px; }
-.showcase-inspector > p:not(.eyebrow) { margin-top: 5px; font-size: 12px; line-height: 1.4; }
-.showcase-inspector-fields { gap: 10px; margin-top: 14px; }
-.showcase-inspector-fields label { gap: 4px; font-size: 11px; }
 .renovote-brand { display: inline-flex; align-items: center; gap: 8px; color: hsl(var(--foreground)); text-decoration: none; }
 .renovote-brand > svg { width: 22px; height: 22px; color: hsl(var(--primary)); flex-shrink: 0; }
 .renovote-brand-copy { display: flex; flex-direction: column; min-width: 0; width: auto !important; font-family: var(--font-sans) !important; font-size: inherit !important; letter-spacing: normal !important; color: inherit !important; }
@@ -576,7 +521,6 @@ html { position: relative; scrollbar-gutter: stable; }
 .renovote-brand-copy small { color: hsl(var(--muted-foreground)); font-size: 10px; line-height: 1.2; }
 .workspace-brand .renovote-brand-copy small { letter-spacing: .16em; font-size: 8px; }
 .workspace-rail-collapsed .workspace-brand .renovote-brand-copy { display: none; }
-@media (max-width: 767px) { .showcase-inspector { position: sticky; top: auto; bottom: 0; width: 100%; max-height: 220px; border: 0; border-top: 1px solid hsl(var(--border)); border-radius: 14px 14px 0 0; box-shadow: 0 -12px 32px rgb(0 0 0 / .18); } }
 @media (max-width: 639px) { .public-footer { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 20px; } .public-footer-brand { grid-column: 1 / -1; } }
 .public-journal-hero { min-height: 320px; height: 48svh; background: hsl(var(--primary)); }
 .journal-summary-link { border-top: 1px solid hsl(var(--border)); padding-top: 24px; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; font-size: 13px; color: hsl(var(--muted-foreground)); }
@@ -733,3 +677,112 @@ html { position: relative; scrollbar-gutter: stable; }
   .workspace-header { padding-block: 17px; }
   .journal-page { padding: 36px 28px; }
 }
+
+/* Embedded showcase layers stay below the workspace navigation at every viewport size. */
+.showcase-admin-preview { isolation: isolate; z-index: 0; }
+/* Paper colors are intentionally stable so scrapbook text stays readable in either theme. */
+.showcase-notes-surface {
+  --note-ink: 32 30% 18%;
+  --note-butter: 49 96% 81%;
+  --note-rose: 350 76% 88%;
+  --note-sage: 99 32% 82%;
+  --note-paper: 42 50% 94%;
+}
+[data-note-style="butter"] { --note-color: var(--note-butter); }
+[data-note-style="rose"] { --note-color: var(--note-rose); }
+[data-note-style="sage"] { --note-color: var(--note-sage); }
+[data-note-style="paper"] { --note-color: var(--note-paper); }
+.note-paper-swatch { display: inline-block; width: .8rem; height: .8rem; border-radius: 50%; background: hsl(var(--note-color)); border: 1px solid hsl(var(--border)); margin-right: .35rem; }
+.showcase-note {
+  position: absolute; z-index: 45; width: min(205px, 100%); max-height: min(280px, 100%);
+  display: flex; flex-direction: column; color: hsl(var(--note-ink));
+  background: hsl(var(--note-color)); border: 2px solid hsl(var(--note-ink) / .48);
+  border-radius: 4px 9px 5px 8px; box-shadow: 4px 6px 0 hsl(var(--note-ink) / .16), 8px 12px 20px rgb(0 0 0 / .18);
+  text-align: left; cursor: default; transform: rotate(-2deg);
+}
+.showcase-note[data-note-style="rose"] { border-radius: 8px 3px 9px 4px; }
+.showcase-note[data-note-style="sage"] { border-radius: 3px 9px 5px 11px; }
+.showcase-note[data-note-style="paper"] { border-style: dashed; border-radius: 3px; }
+.showcase-note::after { content: ""; position: absolute; right: 0; bottom: 0; width: 20px; height: 20px; background: linear-gradient(135deg, transparent 50%, hsl(var(--note-ink) / .18) 51%); pointer-events: none; }
+.showcase-note-grip { position: relative; z-index: 1; display: flex; flex: none; align-items: center; justify-content: center; width: 56px; height: 46px; margin: -25px auto -8px; cursor: grab; touch-action: none; user-select: none; }
+.showcase-note-grip:active { cursor: grabbing; }
+.showcase-note-grip:focus-visible { outline: 2px solid hsl(var(--note-ink)); outline-offset: 2px; }
+.note-attachment-art { position: relative; display: block; flex: none; pointer-events: none; }
+.note-attachment-art[data-note-attachment="pin"] { width: 21px; height: 21px; border: 2px solid hsl(354 65% 28%); border-radius: 50%; background: radial-gradient(circle at 30% 24%, hsl(5 100% 91%) 0 10%, hsl(359 82% 63%) 32%, hsl(354 75% 42%) 73%, hsl(354 65% 26%)); box-shadow: inset -2px -2px 2px hsl(354 65% 20% / .35), 2px 4px 3px rgb(0 0 0 / .3); transform: translateY(-4px); }
+.note-attachment-art[data-note-attachment="pin"]::after { content: ""; position: absolute; left: 8px; top: 17px; width: 3px; height: 12px; background: linear-gradient(90deg, hsl(0 0% 45%), hsl(0 0% 85%), hsl(0 0% 38%)); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.note-attachment-art[data-note-attachment="magnet"] { width: 30px; height: 30px; border: 2px solid hsl(204 39% 27%); border-radius: 50%; background: radial-gradient(circle at 32% 25%, hsl(195 67% 87%), hsl(199 59% 58%) 44%, hsl(203 60% 36%) 82%); box-shadow: inset -2px -3px 3px hsl(203 60% 25% / .5), 2px 4px 3px rgb(0 0 0 / .28); transform: rotate(-12deg) translateY(3px); }
+.note-attachment-art[data-note-attachment="magnet"]::after { content: ""; position: absolute; inset: 7px; border: 1px solid hsl(197 71% 91% / .7); border-radius: 50%; background: hsl(198 58% 72% / .35); }
+.showcase-note[data-note-attachment="tape"] .showcase-note-grip { width: 100px; }
+.note-attachment-art[data-note-attachment="tape"] { width: 84px; height: 28px; background: linear-gradient(180deg, hsl(48 62% 91% / .7), hsl(43 45% 77% / .72)); border: 1px solid hsl(36 25% 54% / .32); box-shadow: 1px 3px 4px rgb(0 0 0 / .15); transform: rotate(-7deg) translateY(7px); clip-path: polygon(0 3%, 5% 0, 11% 5%, 17% 0, 24% 5%, 31% 0, 38% 5%, 45% 0, 52% 5%, 59% 0, 66% 5%, 73% 0, 80% 5%, 87% 0, 94% 5%, 100% 0, 100% 97%, 94% 100%, 87% 95%, 80% 100%, 73% 95%, 66% 100%, 59% 95%, 52% 100%, 45% 95%, 38% 100%, 31% 95%, 24% 100%, 17% 95%, 11% 100%, 5% 95%, 0 100%); }
+.note-attachment-choice { display: flex; flex-direction: column; gap: 5px; height: 76px; padding: 5px; }
+.note-attachment-choice-paper { display: flex; align-items: flex-start; justify-content: center; width: 66px; height: 43px; padding-top: 7px; background: hsl(47 85% 86%); border: 1px solid hsl(34 24% 50% / .4); box-shadow: 2px 2px 0 hsl(34 24% 30% / .12); }
+.note-attachment-choice-paper .note-attachment-art[data-note-attachment="pin"] { transform: scale(.65) translateY(-14px); }
+.note-attachment-choice-paper .note-attachment-art[data-note-attachment="magnet"] { transform: scale(.65) rotate(-12deg) translateY(-4px); }
+.note-attachment-choice-paper .note-attachment-art[data-note-attachment="tape"] { transform: scale(.6) rotate(-7deg) translateY(-3px); }
+.showcase-note-text { display: block; width: 100%; min-height: 88px; max-height: 250px; padding: 15px 16px 20px; margin: 0; border: 0; background: transparent; color: inherit; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto; line-height: 1.45; }
+.showcase-note-private { align-self: flex-start; margin: 5px 0 0 14px; padding: 2px 7px; border: 1px solid hsl(var(--note-ink) / .35); border-radius: 999px; font: 600 10px/1.2 var(--font-sans); text-transform: uppercase; letter-spacing: .08em; }
+.showcase-note [role="button"].showcase-note-text:hover, .showcase-note [role="button"].showcase-note-text:focus-visible { outline: 2px dashed hsl(var(--note-ink) / .55); outline-offset: -5px; }
+.showcase-note-popover { z-index: 100; width: min(340px, calc(100vw - 24px)); max-height: min(70dvh, 600px); overflow: auto; }
+@media (max-width: 767px) { .showcase-note-popover { max-height: min(42dvh, 380px); } }
+.showcase-note[data-note-font="handwritten"] { font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; }
+.showcase-note[data-note-font="sans"] { font-family: var(--font-sans); }
+.showcase-note[data-note-font="serif"] { font-family: var(--font-serif); }
+.showcase-note[data-note-size="small"] { font-size: 14px; }
+.showcase-note[data-note-size="medium"] { font-size: 18px; }
+.showcase-note[data-note-size="large"] { font-size: 23px; }
+
+[data-note-anchor^="photo:"][aria-pressed="false"] > .showcase-note { visibility: hidden; }
+
+/* Optional stories add breathing room only when there is something to say. */
+.showcase-story { margin-block: 1rem; padding: 1rem 1.15rem; border-inline-start: 2px solid hsl(var(--primary) / .35); background: hsl(var(--secondary) / .35); border-radius: 0 8px 8px 0; text-align: left; }
+.showcase-story-label { margin: 0 0 .5rem; font-family: var(--font-sans); font-size: .7rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: hsl(var(--primary)); }
+.showcase-story-copy { display: flex; flex-direction: column; gap: .8rem; max-width: 68ch; font-size: .95rem; line-height: 1.8; color: hsl(var(--foreground)); overflow-wrap: anywhere; }
+.showcase-story-copy p { margin: 0; white-space: pre-wrap; }
+
+/* Curated palettes keep all text/surface pairs readable and avoid arbitrary CSS. */
+.showcase-personalized[data-showcase-palette="forest"] { --showcase-hue: 142; --showcase-primary: 142 22% 24%; }
+.showcase-personalized[data-showcase-palette="clay"] { --showcase-hue: 18; --showcase-primary: 18 42% 31%; }
+.showcase-personalized[data-showcase-palette="ocean"] { --showcase-hue: 205; --showcase-primary: 205 42% 29%; }
+.showcase-personalized[data-showcase-palette="plum"] { --showcase-hue: 303; --showcase-primary: 303 26% 30%; }
+.showcase-personalized[data-showcase-palette] {
+  --primary: var(--showcase-primary); --primary-foreground: 0 0% 99%;
+  --ring: var(--showcase-primary); --background: var(--showcase-hue) 20% 97%;
+  --foreground: var(--showcase-hue) 24% 16%; --card: 0 0% 100%; --card-foreground: var(--foreground);
+  --secondary: var(--showcase-hue) 22% 92%; --secondary-foreground: var(--foreground);
+  --muted: var(--secondary); --muted-foreground: var(--showcase-hue) 10% 40%;
+  --accent: var(--showcase-hue) 22% 88%; --accent-foreground: var(--foreground);
+  --border: var(--showcase-hue) 18% 83%; --input: var(--border); --card-border: var(--border);
+  --sidebar: var(--showcase-hue) 20% 94%; --sidebar-foreground: var(--foreground);
+  --chart-1: var(--primary); --chart-2: var(--showcase-hue) 24% 48%;
+}
+.dark .showcase-personalized[data-showcase-palette] {
+  --primary: var(--showcase-hue) 38% 72%; --primary-foreground: var(--showcase-hue) 35% 12%;
+  --ring: var(--primary); --background: var(--showcase-hue) 10% 9%; --foreground: var(--showcase-hue) 12% 92%;
+  --card: var(--showcase-hue) 9% 12%; --secondary: var(--showcase-hue) 12% 17%;
+  --muted-foreground: var(--showcase-hue) 10% 70%; --accent: var(--showcase-hue) 15% 19%;
+  --border: var(--showcase-hue) 10% 25%; --sidebar: var(--showcase-hue) 10% 11%;
+}
+.showcase-personalized[data-showcase-font="modern"] { --font-serif: "Geist", ui-sans-serif, system-ui, sans-serif; --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif; }
+.showcase-personalized[data-showcase-font="classic"] { --font-serif: Georgia, "Times New Roman", serif; --font-sans: system-ui, -apple-system, sans-serif; }
+.showcase-personalized { font-family: var(--font-sans); }
+.showcase-personalized :is(h1, h2, h3) { font-family: var(--font-serif); }
+.showcase-theme-sample { min-height: 190px; }
+/* Recompute Tailwind's color aliases in this scope instead of inheriting the
+   aliases already resolved on :root. This keeps utilities and custom CSS in sync. */
+.showcase-personalized[data-showcase-palette] {
+  --color-background: hsl(var(--background)); --color-foreground: hsl(var(--foreground));
+  --color-primary: hsl(var(--primary)); --color-primary-foreground: hsl(var(--primary-foreground));
+  --primary-border: hsl(var(--primary)); --color-primary-border: var(--primary-border);
+  --color-secondary: hsl(var(--secondary)); --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --secondary-border: hsl(var(--secondary)); --color-secondary-border: var(--secondary-border);
+  --color-muted: hsl(var(--muted)); --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent)); --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-border: hsl(var(--border)); --color-input: hsl(var(--input)); --color-ring: hsl(var(--ring));
+  --color-card: hsl(var(--card)); --color-card-foreground: hsl(var(--card-foreground)); --color-card-border: hsl(var(--card-border));
+  --color-sidebar: hsl(var(--sidebar)); --color-sidebar-foreground: hsl(var(--sidebar-foreground));
+  --color-chart-1: hsl(var(--chart-1)); --color-chart-2: hsl(var(--chart-2));
+}
+
+.showcase-editor-overlay .showcase-story.is-empty { margin-block: .25rem; padding: 0; border: 0; background: none; }
+.showcase-editor-overlay .showcase-story.is-empty button { opacity: 0; font-size: 11px; transition: opacity .15s ease; }
+.showcase-editor-overlay .showcase-story.is-empty:hover button, .showcase-editor-overlay .showcase-story.is-empty:focus-within button { opacity: 1; }

@@ -81,6 +81,15 @@ export async function apiRequest(
   return res;
 }
 
+/** Bypass the browser HTTP cache for showcase reads with explicit query functions. */
+export function fetchFresh(url: string): Promise<Response> {
+  const separator = url.includes("?") ? "&" : "?";
+  return fetch(`${url}${separator}ts=${Date.now()}`, {
+    credentials: "include",
+    cache: "no-store",
+  });
+}
+
 type UnauthorizedBehavior = "returnNull" | "throw";
 export function getQueryFn<T>(options: { on401: UnauthorizedBehavior }): QueryFunction<T> {
   const { on401: unauthorizedBehavior } = options;

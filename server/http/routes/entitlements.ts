@@ -1,10 +1,16 @@
 import { Hono } from "hono";
-import { getEntitlementUsage } from "../../entitlements";
+import { getEntitlements, getEntitlementUsage } from "../../entitlements";
 import { acknowledgeReconciliationEvent, listReconciliationEvents } from "../../services/entitlements-reconcile";
 import { verifyControlPlaneUsageToken } from "../../services/control-plane-token";
 import { requireAuth, type AuthVariables } from "../middleware/auth";
 
 const entitlementsRoutes = new Hono<{ Variables: AuthVariables }>();
+
+entitlementsRoutes.get("/api/entitlements/features", requireAuth, (c) => {
+  const { showcaseNotes, showcasePersonalization } = getEntitlements();
+  c.header("Cache-Control", "no-store");
+  return c.json({ showcaseNotes, showcasePersonalization });
+});
 
 // Instance-wide (not per-user) usage vs. plan limits — lets the UI show
 // customers what they're actually allowed, rather than only finding out on

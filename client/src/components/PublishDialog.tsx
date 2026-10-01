@@ -2,7 +2,8 @@ import LandingPage from "@/pages/LandingPage";
 import { PreviewModeContext } from "@/contexts/PreviewModeContext";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { apiRequest } from "@/lib/queryClient";
+import { refreshPublishedShowcase } from "@/lib/showcaseCache";
 import {
   Dialog,
   DialogContent,
@@ -42,8 +43,8 @@ export function PublishDialog({ projectId, open, onOpenChange }: PublishDialogPr
         { description: description.trim() || undefined }
       );
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId] });
+    onSuccess: async () => {
+      await refreshPublishedShowcase(projectId);
       toast({
         title: "Published successfully",
         description: "Your changes are now live on the public showcase.",
