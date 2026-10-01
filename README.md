@@ -214,6 +214,9 @@ See `template.env` for the full list. Key entries:
 - `DATABASE_PROVIDER` – `libsql` (default), `postgres` (`cockroach` is accepted as an alias), or `d1` (Cloudflare Workers only — see [Cloudflare-native commercial runtime](#cloudflare-native-commercial-runtime)).
 - `DATABASE_URL` – defaults to `file:/data/app.db`. Not used for `d1`, which is bound via `bindD1Database(env.DB)` instead.
 - `DATABASE_AUTH_TOKEN` – authentication token for external Turso/libSQL.
+- `DATABASE_SSL` – set `true` to use TLS for Postgres (also implied by `sslmode=` in `DATABASE_URL`). Server certificates are verified by default, which works with Neon and other publicly trusted hosts.
+- `DATABASE_SSL_CA` – optional PEM CA certificate for Postgres hosts using a private CA.
+- `DATABASE_SSL_REJECT_UNAUTHORIZED` – set `false` to skip certificate verification (self-signed certs only; vulnerable to MITM).
 - `ASSET_STORAGE_PROVIDER` – `local` (default), `s3` (AWS S3, R2, or MinIO over the S3-compatible API), or `r2` (Cloudflare Workers only, a dedicated R2 bucket binding — see [Cloudflare-native commercial runtime](#cloudflare-native-commercial-runtime)).
 - `AUTH_JWT_SECRET` – Secure secret for BetterAuth token signing.
 - `BASE_URL` – Canonical application origin used for BetterAuth callbacks, email links, and client API calls (defaults to the API origin).

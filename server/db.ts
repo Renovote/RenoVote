@@ -44,7 +44,12 @@ if (provider === "libsql") {
 } else if (provider === "postgres") {
   const pool = new Pool({
     connectionString: databaseUrl,
-    ssl: runtimeConfig.database.ssl ? { rejectUnauthorized: false } : undefined,
+    ssl: runtimeConfig.database.ssl
+      ? {
+          rejectUnauthorized: runtimeConfig.database.sslRejectUnauthorized,
+          ca: runtimeConfig.database.sslCa,
+        }
+      : undefined,
   });
   connections.pgPool = pool;
   dbInstance = drizzlePostgres(pool, { schema });

@@ -106,6 +106,10 @@ export const runtimeConfig = {
     url: databaseUrl,
     authToken: nonEmpty(process.env.DATABASE_AUTH_TOKEN),
     ssl: process.env.DATABASE_SSL === "true" || databaseUrl.includes("sslmode="),
+    // Certificates are verified by default; set DATABASE_SSL_REJECT_UNAUTHORIZED=false
+    // only for databases with self-signed certs, or supply DATABASE_SSL_CA instead.
+    sslRejectUnauthorized: process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== "false",
+    sslCa: nonEmpty(process.env.DATABASE_SSL_CA),
   },
   assets: {
     provider: (nonEmpty(process.env.ASSET_STORAGE_PROVIDER)?.toLowerCase() ?? "local") as AssetStorageProvider,
