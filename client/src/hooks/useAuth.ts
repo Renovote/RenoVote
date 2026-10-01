@@ -37,7 +37,7 @@ export function useAuth() {
 
   const logout = async () => {
     if (!testMode) {
-      await fetch("/api/auth/sign-out", { method: "POST" });
+      await fetch("/api/auth/sign-out", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     }
     queryClient.removeQueries({ queryKey: ["/api/session/status"] });
     queryClient.removeQueries({ queryKey: ["/api/auth/user"] });

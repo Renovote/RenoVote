@@ -13,6 +13,10 @@ const PURPOSE = "control-plane-usage-read";
 const SECRET = () => process.env.AUTH_JWT_SECRET ?? process.env.BETTER_AUTH_SECRET ?? "dev-secret-change-me";
 
 function sign(exp: number): string {
+  // Never accept tokens signed with the public dev fallback in production.
+  if (SECRET() === "dev-secret-change-me" && process.env.NODE_ENV === "production") {
+    throw new Error("Auth secret is not configured");
+  }
   return createHmac("sha256", SECRET()).update(`${PURPOSE}:${exp}`).digest("base64url");
 }
 
@@ -25,7 +29,12 @@ export function verifyControlPlaneUsageToken(header: string | null | undefined):
   const exp = Number(expPart);
   if (!Number.isFinite(exp) || exp < Date.now() / 1000) return false;
 
-  const expected = Buffer.from(sign(exp));
+  let expected: Buffer;
+  try {
+    expected = Buffer.from(sign(exp));
+  } catch {
+    return false;
+  }
   const actual = Buffer.from(signaturePart);
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }

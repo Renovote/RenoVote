@@ -25,6 +25,8 @@ async function respondFromR2(key: string): Promise<Response | null> {
   const headers = new Headers();
   headers.set("Content-Type", object.httpMetadata?.contentType ?? "application/octet-stream");
   headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  // User uploads are same-origin; keep an uploaded HTML/SVG file from running script.
+  headers.set("Content-Security-Policy", "default-src 'none'; sandbox");
   return new Response(object.body, { headers });
 }
 

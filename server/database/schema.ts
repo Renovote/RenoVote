@@ -26,8 +26,15 @@ function generateId(): string {
   }
 
   const pattern = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx";
+  const randomBytes = new Uint8Array(32);
+  if (globalCrypto && typeof globalCrypto.getRandomValues === "function") {
+    globalCrypto.getRandomValues(randomBytes);
+  } else {
+    for (let i = 0; i < randomBytes.length; i++) randomBytes[i] = Math.floor(Math.random() * 256);
+  }
+  let cursor = 0;
   return pattern.replace(/[xy]/g, (char) => {
-    const random = Math.floor(Math.random() * 16);
+    const random = randomBytes[cursor++] & 0xf;
     const value = char === "x" ? random : (random & 0x3) | 0x8;
     return value.toString(16);
   });

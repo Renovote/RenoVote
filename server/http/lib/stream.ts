@@ -16,6 +16,8 @@ export function assetToResponse(asset: StoredAsset): Response {
     headers.set("Content-Length", asset.contentLength.toString());
   }
   headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  // User uploads are same-origin; keep an uploaded HTML/SVG file from running script.
+  headers.set("Content-Security-Policy", "default-src 'none'; sandbox");
 
   const body = Readable.toWeb(asset.body) as ReadableStream;
   return new Response(body, { status: 200, headers });

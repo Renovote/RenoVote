@@ -243,6 +243,9 @@ projectsRoutes.patch("/api/projects/:id", requireAuth, async (c) => {
     delete updates.ownerId;
     delete updates.addressId;
     delete updates.id;
+    // Archiving goes through its own routes, which enforce the side effects.
+    delete updates.isArchived;
+    delete updates.archivedAt;
     for (const key of ["estimatedBudget", "actualBudget"]) {
       if (updates[key] !== undefined) {
         updates[key] = z.union([z.null(), z.string().regex(/^\d{1,10}(\.\d{1,2})?$/)]).parse(updates[key]);

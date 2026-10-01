@@ -410,6 +410,13 @@ describe("Better Auth email flow", () => {
     expect(Boolean((await storage.getLatestPublishedVersion(second.json.id))?.isLatestPublished)).toBe(true);
   });
 
+  it("sends baseline security headers", async () => {
+    const response = await fetch(`${baseUrl}/api/public-addresses`);
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("x-frame-options")).toBe("SAMEORIGIN");
+    expect(response.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+  });
+
   it("denies private project data and budget edits to nonmembers", async () => {
     const { storage } = await import("../../server/storage");
     const address = await storage.createAddress({ userId: "demo-collaborator", name: "Private address", street: "1 Private Street", city: "Test", country: "US" });
@@ -524,7 +531,7 @@ describe("Better Auth email flow", () => {
     expect(currentUser.response.status).toBe(200);
     expect(currentUser.json?.email).toBe(email);
 
-    const signOut = await httpRequest("POST", "/api/auth/sign-out");
+    const signOut = await httpRequest("POST", "/api/auth/sign-out", {});
     expect(signOut.response.status).toBe(200);
 
     const afterLogout = await httpRequest("GET", "/api/auth/user");
