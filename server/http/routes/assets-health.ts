@@ -71,11 +71,12 @@ assetsHealthRoutes.get("/assets/:key{.+}", async (c) => {
   }
 
   try {
-    const object = await readAsset(key);
+    const range = c.req.header("Range");
+    const object = await readAsset(key, range && /^bytes=\d*-\d*$/.test(range) ? range : undefined);
     if (!object) {
       return c.body(null, 404);
     }
-    return assetToResponse(object);
+    return assetToResponse(object, range);
   } catch (error) {
     console.error("Error fetching object from storage:", error, { key });
     return c.body(null, 500);

@@ -5,6 +5,9 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter }
 import { Button } from "@/components/ui/button";
 import { resolveAssetUrl } from "@/lib/assetUrls";
 import { InlineProjectField } from "./InlineProjectField";
+import { MediaDisplay } from "./MediaDisplay";
+import { ProjectMediaControl } from "./ProjectMediaControl";
+import { isVideoUrl } from "@contracts/media";
 
 interface ProjectCardProps {
   project: {
@@ -28,7 +31,7 @@ export function ProjectCard({ project, href, contextLabel, testId, onExplore, ch
   const [failedImage, setFailedImage] = useState<string | null>(null);
   const editable = showAdminControls && onUpdate;
   const visual = project.imageUrl && project.imageUrl !== failedImage
-    ? <img src={resolveAssetUrl(project.imageUrl)} alt={project.name} loading="lazy" onError={() => setFailedImage(project.imageUrl ?? null)} />
+    ? isVideoUrl(project.imageUrl) ? <MediaDisplay url={project.imageUrl} alt={project.name} className="size-full" /> : <img src={resolveAssetUrl(project.imageUrl)} alt={project.name} loading="lazy" onError={() => setFailedImage(project.imageUrl ?? null)} />
     : <div className="public-address-placeholder"><House aria-hidden="true" /><span>A renovation story</span></div>;
   return (
     <div className="project-card-slot">
@@ -36,8 +39,8 @@ export function ProjectCard({ project, href, contextLabel, testId, onExplore, ch
         {showAdminControls && cornerActions && <div className="absolute right-3 top-3 z-10">{cornerActions}</div>}
         {editable ? <div className="public-address-visual project-editable-visual">
           {visual}
-          <div className="project-image-edit"><InlineProjectField label="Featured image URL" value={project.imageUrl ?? ""} onSave={featuredImageUrl => onUpdate!({ featuredImageUrl: featuredImageUrl.trim() || null })} editExtras={<InlineProjectField label="Starting photo URL" value={project.startingImageUrl ?? ""} onSave={startingImageUrl => onUpdate!({ startingImageUrl: startingImageUrl.trim() || null })}>Starting photo{project.startingImageUrl ? " · Set" : " · Add"}</InlineProjectField>}>Change image</InlineProjectField></div>
-        </div> : <Link href={href} onClick={onExplore} className="public-address-visual" aria-label={`Explore ${project.name}`}>{visual}</Link>}
+          <div className="project-image-edit flex flex-col gap-2"><ProjectMediaControl projectId={project.id} onSave={featuredImageUrl => onUpdate!({ featuredImageUrl })} /><InlineProjectField label="Starting photo URL" value={project.startingImageUrl ?? ""} onSave={startingImageUrl => onUpdate!({ startingImageUrl: startingImageUrl.trim() || null })}>Starting media{project.startingImageUrl ? " · Set" : " · Add"}</InlineProjectField></div>
+        </div> : isVideoUrl(project.imageUrl) ? <div className="public-address-visual">{visual}</div> : <Link href={href} onClick={onExplore} className="public-address-visual" aria-label={`Explore ${project.name}`}>{visual}</Link>}
         <div className="public-address-story">
           <CardHeader>
             <div className="flex items-start justify-between gap-2">

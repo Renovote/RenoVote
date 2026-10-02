@@ -19,6 +19,16 @@ export function ShowcaseEditorOverlay({ projectId, onDone }: { projectId: string
   const rootRef = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<ShowcaseDraft | null>(null);
   const initialDraft = useRef<ShowcaseDraft | null>(null);
+  const uploadedVideos = useRef(new Set<string>());
+  const editorMounted = useRef(true);
+  const cleanupVideos = (urls: string[]) => {
+    if (urls.length) void fetch(`/api/projects/${projectId}/videos/cleanup`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ urls }), keepalive: true }).catch(() => undefined);
+  };
+  useEffect(() => { editorMounted.current = true; return () => {
+    editorMounted.current = false;
+    const urls = [...uploadedVideos.current, ...Object.values(initialDraft.current?.showcaseCopy.videos ?? {}).flatMap(video => video?.url.startsWith("/assets/") ? [video.url] : [])];
+    cleanupVideos(urls);
+  }; }, [projectId]);
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
   const [placingNote, setPlacingNote] = useState(false);
   const [reattachingNoteId, setReattachingNoteId] = useState<string | null>(null);
@@ -96,6 +106,8 @@ export function ShowcaseEditorOverlay({ projectId, onDone }: { projectId: string
         placeAt(event.target as HTMLElement, event.clientX, event.clientY);
       }}>
       <LandingPage projectId={projectId} onStoryChange={updateStory} onCopyChange={updateCopy}
+        onVideoUploaded={url => { uploadedVideos.current.add(url); if (!editorMounted.current) cleanupVideos([url]); }}
+        onVideoChange={(anchor, video) => setDraft(previous => previous ? { ...previous, showcaseCopy: { ...previous.showcaseCopy, videos: { ...previous.showcaseCopy.videos, [anchor]: video } } } : previous)}
         notes={notes} onNoteChange={updateNote} selectedNoteId={selectedNoteId}
         onNoteSelect={setSelectedNoteId}
         onNoteDelete={id => { updateNotes(notes.filter(note => note.id !== id)); setSelectedNoteId(null); }}

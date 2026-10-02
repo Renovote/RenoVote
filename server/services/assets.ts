@@ -57,8 +57,8 @@ export async function storeUploadedAsset(
   });
 }
 
-export async function readAsset(key: string) {
-  return assetStorage.read(key);
+export async function readAsset(key: string, range?: string) {
+  return assetStorage.read(key, range);
 }
 
 function keyFromUrl(url: string): string | null {

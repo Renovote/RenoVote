@@ -33,6 +33,9 @@ import { InlineProjectField } from "@/components/InlineProjectField";
 import { Switch } from "@/components/ui/switch";
 import { InlineStatus } from "@/components/InlineStatus";
 import { TaskMedia } from "@/components/TaskMedia";
+import { MediaDisplay } from "@/components/MediaDisplay";
+import { MediaLinkControl } from "@/components/MediaLinkControl";
+import { useShowcaseFeatures } from "@/hooks/useShowcaseFeatures";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
@@ -561,6 +564,8 @@ export default function TasksPage() {
 }
 
 function TaskPhotosDialog({ open, onOpenChange, task }: { open: boolean; onOpenChange: (open: boolean) => void; task: Task | null }) {
+  const { data: mediaFeatures } = useShowcaseFeatures();
+  const mediaAccept = mediaFeatures?.showcaseVideo ? "image/*,video/mp4,video/webm" : "image/*";
   const [files, setFiles] = useState<File[]>([]);
   const [photoType, setPhotoType] = useState<"before" | "after" | "none">("none");
   const [caption, setCaption] = useState("");
@@ -621,42 +626,52 @@ function TaskPhotosDialog({ open, onOpenChange, task }: { open: boolean; onOpenC
     queryClient.invalidateQueries({ queryKey: ["/api/projects", task?.projectId, "task-photos"] });
   };
 
+  const addLink = async (url: string, featured: boolean) => {
+    if (!task) return;
+    if (featured) await apiRequest("PATCH", `/api/tasks/${task.id}`, { featuredPhotoUrl: url });
+    else {
+      const body = new FormData(); body.append("photoUrl", url); body.append("caption", caption); body.append("photoType", photoType === "none" ? "" : photoType);
+      const response = await fetch(`/api/tasks/${task.id}/photos`, { method: "POST", credentials: "include", body });
+      if (!response.ok) throw new Error((await response.json()).message ?? "Could not add media");
+    }
+    await Promise.all([["/api/tasks", task.id, "photos"], ["/api/projects", task.projectId, "tasks"], ["/api/projects", task.projectId, "task-photos"], ["/api/projects", task.projectId, "changes-summary"]].map(queryKey => queryClient.invalidateQueries({ queryKey })));
+  };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Task photos</DialogTitle>
-          <DialogDescription>Choose one featured result photo and add any extra photos for {task?.name ?? "this task"}.</DialogDescription>
+          <DialogTitle>Task media</DialogTitle>
+          <DialogDescription>Choose featured media and add extra photos, videos, or links for {task?.name ?? "this task"}.</DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-6">
           <div className="flex flex-col gap-3 rounded-lg border p-4">
             <div>
-              <h3 className="font-medium">Featured display image</h3>
+              <h3 className="font-medium">Featured display media</h3><MediaLinkControl onAdd={url => addLink(url, true)} />
               <p className="text-sm text-muted-foreground">Shows this task’s result on the task card, timeline, and project progress gallery.</p>
             </div>
-            {task?.featuredPhotoUrl && <img src={resolveAssetUrl(task.featuredPhotoUrl)} alt="Current task display" className="h-36 w-full rounded-lg object-cover" />}
+            {task?.featuredPhotoUrl && <MediaDisplay url={task.featuredPhotoUrl} alt="Current task display" className="h-36 w-full rounded-lg object-cover" />}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-              <div className="flex-1"><Label htmlFor="task-featured-photo">Choose display image</Label><Input id="task-featured-photo" type="file" accept="image/*" onChange={(event) => setFeaturedFile(event.target.files?.[0] ?? null)} /></div>
+              <div className="flex-1"><Label htmlFor="task-featured-photo">Choose display media</Label><Input id="task-featured-photo" type="file" accept={mediaAccept} onChange={(event) => setFeaturedFile(event.target.files?.[0] ?? null)} /></div>
               <Button onClick={() => uploadFeatured.mutate()} disabled={!featuredFile || uploadFeatured.isPending}><Upload data-icon="inline-start" />Update display image</Button>
             </div>
           </div>
 
           <div className="flex flex-col gap-3 rounded-lg border p-4">
             <div>
-              <h3 className="font-medium">Additional task photos</h3>
-              <p className="text-sm text-muted-foreground">Upload multiple photos together and optionally classify the batch.</p>
+              <h3 className="font-medium">Additional task media</h3><MediaLinkControl onAdd={url => addLink(url, false)} />
+              <p className="text-sm text-muted-foreground">Upload multiple photos or videos together and optionally classify the batch.</p>
             </div>
-            <Input type="file" accept="image/*" multiple onChange={(event) => setFiles(Array.from(event.target.files ?? []))} data-testid="input-task-photos" />
+            <Input type="file" accept={mediaAccept} multiple onChange={(event) => setFiles(Array.from(event.target.files ?? []))} data-testid="input-task-photos" />
             <div className="grid gap-3 sm:grid-cols-2">
               <div><Label>Photo type</Label><Select value={photoType} onValueChange={(value) => setPhotoType(value as typeof photoType)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem value="none">Unclassified</SelectItem><SelectItem value="before">Before</SelectItem><SelectItem value="after">After</SelectItem></SelectGroup></SelectContent></Select></div>
               <div><Label htmlFor="task-photo-caption">Caption</Label><Input id="task-photo-caption" value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="Optional shared caption" /></div>
             </div>
-            <Button className="self-end" onClick={() => uploadPhotos.mutate()} disabled={!files.length || uploadPhotos.isPending}><Upload data-icon="inline-start" />Upload {files.length || ""} photo{files.length === 1 ? "" : "s"}</Button>
+            <Button className="self-end" onClick={() => uploadPhotos.mutate()} disabled={!files.length || uploadPhotos.isPending}><Upload data-icon="inline-start" />Upload {files.length || ""} media</Button>
           </div>
 
           {photos.length > 0 && <div className="grid gap-4 sm:grid-cols-2">
-            {photos.map((photo) => <Card key={photo.id} className="overflow-hidden"><img src={resolveAssetUrl(photo.photoUrl)} alt={photo.caption || "Task photo"} className="h-40 w-full object-cover" /><CardContent className="flex flex-col gap-3 p-4"><p className="line-clamp-2 text-sm text-muted-foreground">{photo.caption || "No caption"}</p><div className="flex items-center gap-2"><Select value={photo.photoType || "none"} onValueChange={(value) => updatePhotoType(photo, value)}><SelectTrigger className="flex-1"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem value="none">Unclassified</SelectItem><SelectItem value="before">Before</SelectItem><SelectItem value="after">After</SelectItem></SelectGroup></SelectContent></Select><Button variant="ghost" size="icon" onClick={() => deletePhoto(photo)} aria-label="Delete photo"><Trash2 /></Button></div></CardContent></Card>)}
+            {photos.map((photo) => <Card key={photo.id} className="overflow-hidden"><MediaDisplay url={photo.photoUrl} alt={photo.caption || "Task photo"} className="h-40 w-full object-cover" /><CardContent className="flex flex-col gap-3 p-4"><p className="line-clamp-2 text-sm text-muted-foreground">{photo.caption || "No caption"}</p><div className="flex items-center gap-2"><Select value={photo.photoType || "none"} onValueChange={(value) => updatePhotoType(photo, value)}><SelectTrigger className="flex-1"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem value="none">Unclassified</SelectItem><SelectItem value="before">Before</SelectItem><SelectItem value="after">After</SelectItem></SelectGroup></SelectContent></Select><Button variant="ghost" size="icon" onClick={() => deletePhoto(photo)} aria-label="Delete photo"><Trash2 /></Button></div></CardContent></Card>)}
           </div>}
         </div>
       </DialogContent>

@@ -409,6 +409,72 @@ describe("Better Auth email flow", () => {
     await storage.updateProject(defaultProjectId, { description: original!.description, isPublic: original!.isPublic, showcaseCopy: null });
   });
 
+  it("uploads videos with accounting, ownership validation, draft isolation and cleanup", async () => {
+    const { storage } = await import("../../server/storage");
+    const { getEntitlementUsage } = await import("../../server/entitlements");
+    const original = await storage.getProject(defaultProjectId);
+    const before = await getEntitlementUsage();
+    const bytes = Buffer.from([0, 0, 0, 20, 102, 116, 121, 112, 105, 115, 111, 109, 0, 0, 0, 0]);
+    const form = new FormData(); form.append("video", new Blob([bytes], { type: "video/mp4" }), "test.mp4");
+    const upload = await fetch(`${baseUrl}/api/projects/${defaultProjectId}/videos`, { method: "POST", headers: { Cookie: serializeCookies()! }, body: form });
+    expect(upload.status).toBe(200);
+    const { url } = await upload.json();
+    expect((await getEntitlementUsage()).storageBytes.current).toBe(before.storageBytes.current + bytes.length);
+    const ranged = await fetch(`${baseUrl}${url}`, { headers: { Range: "bytes=4-7" } });
+    expect(ranged.status).toBe(206); expect(await ranged.text()).toBe("ftyp");
+    const video = { url, autoplay: false, muted: true, loop: false, controls: true };
+    const forged = { ...video, url: "/assets/showcase-videos/nonexistent.mp4" };
+    expect((await httpRequest("PATCH", `/api/projects/${defaultProjectId}`, { showcaseCopy: { videos: { "section:hero": forged } } })).response.status).toBe(400);
+    const liveBefore = await fetch(`${baseUrl}/api/showcase/${defaultProjectId}`).then(r => r.json());
+    await httpRequest("PATCH", `/api/projects/${defaultProjectId}`, { autoPublish: false, showcaseCopy: { videos: { "section:hero": video } } });
+    const liveAfter = await fetch(`${baseUrl}/api/showcase/${defaultProjectId}`).then(r => r.json());
+    expect(liveAfter.showcaseCopy?.videos).toEqual(liveBefore.showcaseCopy?.videos);
+    await httpRequest("POST", `/api/projects/${defaultProjectId}/videos/cleanup`, { urls: [url] });
+    expect((await fetch(`${baseUrl}${url}`)).status).toBe(200);
+    await httpRequest("PATCH", `/api/projects/${defaultProjectId}`, { showcaseCopy: { videos: { "section:hero": null } } });
+    expect((await httpRequest("POST", `/api/projects/${defaultProjectId}/videos/cleanup`, { urls: [url] })).response.status).toBe(200);
+    expect((await fetch(`${baseUrl}${url}`)).status).toBe(404);
+    expect((await getEntitlementUsage()).storageBytes.current).toBe(before.storageBytes.current);
+    await storage.updateProject(defaultProjectId, { showcaseCopy: original!.showcaseCopy, autoPublish: original!.autoPublish });
+  });
+
+  it("accepts image links on Free and gates videos across existing media endpoints", async () => {
+    const { runtimeConfig } = await import("../../server/config/runtime");
+    const { storage } = await import("../../server/storage");
+    const mode = { deploymentMode: runtimeConfig.deploymentMode, planTier: runtimeConfig.planTier };
+    const task = (await storage.getTasksByProjectId(defaultProjectId))[0];
+    const idea = (await storage.getIdeasByProjectId(defaultProjectId))[0];
+    const url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+    const sendPhoto = async (video: boolean) => {
+      const body = new FormData();
+      if (video) body.append("photo", new Blob([Buffer.from([0, 0, 0, 20, 102, 116, 121, 112, 105, 115, 111, 109])], { type: "video/mp4" }), "clip.mp4");
+      else body.append("photoUrl", url);
+      return fetch(`${baseUrl}/api/tasks/${task.id}/photos`, { method: "POST", headers: { Cookie: serializeCookies()! }, body });
+    };
+    try {
+      Object.assign(runtimeConfig, { deploymentMode: "commercial", planTier: "free" });
+      expect((await httpRequest("PATCH", `/api/tasks/${task.id}`, { featuredPhotoUrl: "https://images.example.com/photo.jpg" })).response.status).toBe(200);
+      expect((await httpRequest("PATCH", `/api/tasks/${task.id}`, { featuredPhotoUrl: url })).response.status).toBe(403);
+      expect((await httpRequest("PATCH", `/api/ideas/${idea.id}`, { imageUrls: [url] })).response.status).toBe(403);
+      expect((await sendPhoto(false)).status).toBe(403);
+      expect((await sendPhoto(true)).status).toBe(403);
+      Object.assign(runtimeConfig, { planTier: "plus" });
+      expect((await httpRequest("PATCH", `/api/tasks/${task.id}`, { featuredPhotoUrl: url })).response.status).toBe(200);
+      expect((await httpRequest("PATCH", `/api/ideas/${idea.id}`, { imageUrls: [url, "https://images.example.com/photo.png"] })).response.status).toBe(200);
+      expect((await storage.getIdea(idea.id))?.imageUrls).toEqual([url, "https://images.example.com/photo.png"]);
+      const uploaded = await sendPhoto(true);
+      expect(uploaded.status).toBe(200);
+      const photo = await uploaded.json();
+      expect(photo.photoUrl).toMatch(/^\/assets\/showcase-videos\//);
+      expect((await httpRequest("DELETE", `/api/task-photos/${photo.id}`)).response.status).toBe(200);
+      expect((await fetch(`${baseUrl}${photo.photoUrl}`)).status).toBe(404);
+    } finally {
+      Object.assign(runtimeConfig, mode);
+      await storage.updateTask(task.id, { featuredPhotoUrl: task.featuredPhotoUrl });
+      await storage.updateIdea(idea.id, { imageUrls: idea.imageUrls });
+    }
+  });
+
   it("gates paid showcase writes and public rendering while keeping stories available", async () => {
     const { runtimeConfig } = await import("../../server/config/runtime");
     const { storage } = await import("../../server/storage");
@@ -418,13 +484,18 @@ describe("Better Auth email flow", () => {
     const theme = { palette: "ocean", font: "modern" };
     try {
       Object.assign(runtimeConfig, { deploymentMode: "commercial", planTier: "free" });
-      expect((await httpRequest<any>("GET", "/api/entitlements/features")).json).toEqual({ showcaseNotes: false, showcasePersonalization: false });
+      expect((await httpRequest<any>("GET", "/api/entitlements/features")).json).toEqual({ showcaseNotes: false, showcasePersonalization: false, showcaseVideo: false });
+      const video = { url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", autoplay: false, muted: true, loop: false, controls: true };
+      expect((await httpRequest("PATCH", `/api/projects/${defaultProjectId}`, { showcaseCopy: { videos: { "section:hero": video } } })).response.status).toBe(403);
+      expect((await httpRequest("POST", `/api/projects/${defaultProjectId}/videos`, {})).response.status).toBe(403);
+      expect((await httpRequest("POST", "/api/projects", { addressId: original!.addressId, name: "Video bypass", showcaseCopy: { videos: { "section:hero": video } } })).response.status).toBe(403);
       expect((await httpRequest("PATCH", `/api/projects/${defaultProjectId}`, { showcaseCopy: { notes } })).response.status).toBe(403);
       expect((await httpRequest("PATCH", `/api/projects/${defaultProjectId}`, { showcaseCopy: { theme } })).response.status).toBe(403);
       expect((await httpRequest("POST", "/api/projects", { addressId: original!.addressId, name: "Bypass attempt", showcaseCopy: { theme } })).response.status).toBe(403);
       expect((await httpRequest("PATCH", `/api/projects/${defaultProjectId}`, { showcaseCopy: { stories: { "section:hero": "Our reason.\n\nOur inspiration." } } })).response.status).toBe(200);
       expect((await httpRequest("PATCH", `/api/projects/${defaultProjectId}`, { showcaseCopy: { stories: { "section:hero": "One\n\nTwo\n\nThree" } } })).response.status).toBe(400);
       Object.assign(runtimeConfig, { planTier: "plus" });
+      expect((await httpRequest("PATCH", `/api/projects/${defaultProjectId}`, { showcaseCopy: { videos: { "section:hero": video } } })).response.status).toBe(200);
       expect((await httpRequest("PATCH", `/api/projects/${defaultProjectId}`, { showcaseCopy: { notes, theme } })).response.status).toBe(200);
       const saves = await Promise.all([
         httpRequest("PATCH", `/api/projects/${defaultProjectId}`, { showcaseCopy: { stories: { "section:ideas": "Ideas story" } } }),
@@ -441,10 +512,11 @@ describe("Better Auth email flow", () => {
       const downgraded = await fetch(`${baseUrl}/api/showcase/${defaultProjectId}`).then(response => response.json());
       expect(downgraded.showcaseCopy.theme).toBeUndefined();
       expect(downgraded.showcaseCopy.notes).toBeUndefined();
+      expect(downgraded.showcaseCopy.videos).toBeUndefined();
       expect(downgraded.showcaseCopy.stories["section:hero"]).toBe("Auto-published story");
       expect((await storage.getProject(defaultProjectId))?.showcaseCopy?.notes).toEqual(notes);
       Object.assign(runtimeConfig, { deploymentMode: "selfhost" });
-      expect((await httpRequest<any>("GET", "/api/entitlements/features")).json).toEqual({ showcaseNotes: true, showcasePersonalization: true });
+      expect((await httpRequest<any>("GET", "/api/entitlements/features")).json).toEqual({ showcaseNotes: true, showcasePersonalization: true, showcaseVideo: true });
     } finally {
       Object.assign(runtimeConfig, modes);
       await storage.updateProject(defaultProjectId, { showcaseCopy: original!.showcaseCopy, autoPublish: original!.autoPublish, isPublic: original!.isPublic });

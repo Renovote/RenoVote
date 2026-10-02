@@ -39,6 +39,8 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { resolveAssetUrl } from "@/lib/assetUrls";
+import { ShowcaseVideoSurface } from "@/components/ShowcaseVideo";
+import { MediaDisplay } from "@/components/MediaDisplay";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { formatCurrency } from "@/lib/currency";
@@ -250,9 +252,10 @@ export function IdeaCard({
         {isArchived && <Badge variant="outline" className="absolute top-3 left-3 z-10" data-testid={`badge-archived-idea-${id}`}>Archived</Badge>}
         <div className="idea-card-media">
         <div className="relative aspect-[4/3] overflow-hidden">
+          <ShowcaseVideoSurface anchor={`card:${id}`} sourceUrl={imageUrls?.[0]}>
           {imageUrls && imageUrls.length > 0 ? (
-            <img
-              src={resolveAssetUrl(imageUrls[0])}
+            <MediaDisplay
+              url={imageUrls[0]}
               alt={title}
               className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
             />
@@ -264,6 +267,7 @@ export function IdeaCard({
               </div>
             </div>
           )}
+          </ShowcaseVideoSurface>
           {imageUrls && imageUrls.length > 1 && (
             <Badge className="absolute bottom-3 right-3" variant="secondary">
               +{imageUrls.length - 1} more

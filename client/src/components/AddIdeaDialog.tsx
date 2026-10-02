@@ -12,6 +12,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Plus, Upload, X } from "lucide-react";
+import { MediaDisplay } from "./MediaDisplay";
+import { MediaLinkControl } from "./MediaLinkControl";
+import { useShowcaseFeatures } from "@/hooks/useShowcaseFeatures";
 import { useState, useRef, type ReactNode, type ComponentProps } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
@@ -47,6 +50,7 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
   });
   const [newRoomName, setNewRoomName] = useState("");
   const [images, setImages] = useState<File[]>([]);
+  const { data: mediaFeatures } = useShowcaseFeatures();
   const [scrapedImageUrls, setScrapedImageUrls] = useState<string[]>([]);
   const [urlToScrape, setUrlToScrape] = useState("");
   const [lastAttemptedUrl, setLastAttemptedUrl] = useState<string | null>(null);
@@ -282,7 +286,7 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
     
     // Append first scraped image URL if any
     if (scrapedImageUrls.length > 0) {
-      data.append("imageUrl", scrapedImageUrls[0]);
+      data.append("imageUrls", JSON.stringify(scrapedImageUrls));
     }
 
     createIdeaMutation.mutate(data);
@@ -391,11 +395,12 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
               </div>
 
               <div className="space-y-2">
-                <Label>Images (multiple)</Label>
+                <Label>Photos and videos</Label>
+                <MediaLinkControl onAdd={async url => { setScrapedImageUrls(previous => [...previous, url]); }} />
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/*"
+                  accept={mediaFeatures?.showcaseVideo ? "image/*,video/mp4,video/webm" : "image/*"}
                   multiple
                   className="hidden"
                   onChange={handleImageChange}
@@ -406,8 +411,8 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
                   <div className="grid grid-cols-2 gap-2 mb-2">
                     {scrapedImageUrls.map((url, index) => (
                       <div key={`scraped-${index}`} className="relative">
-                        <img 
-                          src={url} 
+                        <MediaDisplay
+                          url={url}
                           alt={`Scraped ${index + 1}`} 
                           className="w-full h-32 object-cover rounded-lg"
                         />
@@ -425,11 +430,11 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
                     ))}
                     {images.map((file, index) => (
                       <div key={`file-${index}`} className="relative">
-                        <img 
+                        {file.type.startsWith("video/") ? <div className="flex h-32 items-center justify-center bg-muted text-sm">Video: {file.name}</div> : <img
                           src={URL.createObjectURL(file)} 
                           alt={file.name} 
                           className="w-full h-32 object-cover rounded-lg"
-                        />
+                        />}
                         <Button
                           type="button"
                           variant="destructive"
@@ -452,7 +457,7 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
                 >
                   <Upload className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
                   <p className="text-sm text-muted-foreground">
-                    Click to upload images (multiple allowed)
+                    {mediaFeatures?.showcaseVideo ? "Click to upload photos or videos" : "Click to upload photos"} (multiple allowed)
                   </p>
                   {(images.length > 0 || scrapedImageUrls.length > 0) && (
                     <p className="text-xs text-muted-foreground mt-1">

@@ -15,13 +15,16 @@ import {
   fieldIsPublic,
   projectPublicCosts,
   projectPublicFloorplanRooms,
-  projectPublicItems,
+  projectPublicItems as projectItems,
+  projectMediaAccess,
   projectPublicProject,
   publicBoolean,
   snapshotArray,
   snapshotRecord,
 } from "../../services/public-projection";
 import { requireAuth, type AuthVariables } from "../middleware/auth";
+
+const projectPublicItems = (...args: Parameters<typeof projectItems>) => projectItems(...args).map(item => projectMediaAccess(item, getEntitlements().showcaseVideo));
 
 async function readJsonBody(c: import("hono").Context): Promise<any> {
   try {
@@ -69,7 +72,7 @@ showcasePublicRoutes.get("/api/public-projects", async (c) => {
 
     return c.json(
       publishedProjects.flatMap((row: any) => {
-        const project = projectPublicProject(row.project) ?? projectPublicProject(row.fallbackProject);
+        const project = projectPublicProject(row.project, undefined, undefined, getEntitlements()) ?? projectPublicProject(row.fallbackProject, undefined, undefined, getEntitlements());
         return project ? [{ ...project, publishedAt: row.publishedAt }] : [];
       }),
     );
@@ -352,7 +355,7 @@ showcasePublicRoutes.get("/api/showcase/:projectId/task-photos", async (c) => {
     const publicTaskIds = new Set(projectPublicItems("task", published.tasks, published.settings, published.overrides).map((task) => task.id));
     return c.json(
       snapshotArray(published.photos)
-        .filter((photo) => publicTaskIds.has(photo.taskId))
+        .filter((photo) => publicTaskIds.has(photo.taskId) && projectMediaAccess(photo, getEntitlements().showcaseVideo).photoUrl)
         .map(({ id, taskId, photoUrl, caption, photoType, order }) => ({ id, taskId, photoUrl, caption, photoType, order })),
     );
   } catch (error) {

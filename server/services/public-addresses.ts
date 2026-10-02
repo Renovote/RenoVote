@@ -31,7 +31,7 @@ export interface PublicAddressRow {
   projectSnapshot?: unknown;
 }
 
-export function groupPublicAddresses(rows: PublicAddressRow[]): PublicAddress[] {
+export function groupPublicAddresses(rows: PublicAddressRow[], showcaseVideo = false): PublicAddress[] {
   const groups = new Map<string, PublicAddress>();
   for (const row of rows) {
     if (!row.isPublic || !row.isLatestPublished || !row.addressId || !row.addressIsPublic) continue;
@@ -46,7 +46,7 @@ export function groupPublicAddresses(rows: PublicAddressRow[]): PublicAddress[] 
       projects: [],
     };
     if (group.projects.some(project => project.id === row.id)) continue;
-    const publishedProject = projectPublicProject(row.projectSnapshot) ?? { id: row.id, name: row.name, description: row.description };
+    const publishedProject = projectPublicProject(row.projectSnapshot, undefined, undefined, { showcaseNotes: false, showcasePersonalization: false, showcaseVideo }) ?? { id: row.id, name: row.name, description: row.description };
     const phases = projectPublicItems("phase", row.phases, row.visibilitySettings, row.phaseOverrides);
     const tasks = projectPublicItems("task", row.tasks, row.visibilitySettings, row.taskOverrides);
     const ideas = projectPublicItems("idea", row.ideas, row.visibilitySettings, row.ideaOverrides);

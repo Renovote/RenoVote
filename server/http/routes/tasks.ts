@@ -8,6 +8,11 @@ import {
 } from "@database/schema";
 import { canAccessProject } from "../../services/project-access";
 import { removeManagedAssets, storeUploadedAsset } from "../../services/assets";
+import { storeMediaAsset, validateMediaUrl } from "../../services/media";
+import { bodyLimit } from "hono/body-limit";
+import { MAX_VIDEO_UPLOAD_BYTES } from "../../config/runtime";
+import { cleanupShowcaseVideos } from "../../services/showcase-video";
+import { isVideoUrl } from "../../../contracts/media";
 import {
   checkItemsPerProjectLimit,
   checkStorageLimit,
@@ -79,6 +84,7 @@ tasksRoutes.post("/api/tasks", requireAuth, async (c) => {
     const body = await readJsonBody(c);
     const data = insertTaskSchema.parse(body);
     if (!(await canUseProject(c, data.projectId, true))) return taskDenied(c);
+    if (data.featuredPhotoUrl) data.featuredPhotoUrl = await validateMediaUrl(data.featuredPhotoUrl, data.projectId);
 
     const [project, phase] = await Promise.all([
       storage.getProject(data.projectId),
@@ -122,10 +128,13 @@ tasksRoutes.patch("/api/tasks/:id", requireAuth, async (c) => {
     }
     const body = await readJsonBody(c);
     const data = insertTaskSchema.partial().omit({ projectId: true }).parse(body);
+    if (data.featuredPhotoUrl) data.featuredPhotoUrl = await validateMediaUrl(data.featuredPhotoUrl, existing.projectId, existing.featuredPhotoUrl ? [existing.featuredPhotoUrl] : []);
     const task = await storage.updateTask(id, data);
+    if (data.featuredPhotoUrl !== undefined && existing.featuredPhotoUrl) await cleanupShowcaseVideos(existing.projectId, [existing.featuredPhotoUrl]).catch(error => console.error("Unused media cleanup failed", error));
     return c.json(task);
   } catch (error) {
     console.error("Error updating task:", error);
+    if (error instanceof EntitlementLimitError) return c.json({ message: error.message }, error.status);
     return c.json({ message: "Failed to update task" }, 400);
   }
 });
@@ -170,17 +179,19 @@ tasksRoutes.delete("/api/tasks/:id", requireAuth, async (c) => {
     }
     if (!(await canUseProject(c, task.projectId, true))) return taskDenied(c);
     const [photos, ideas] = await Promise.all([storage.getTaskPhotos(task.id), storage.getIdeasByTaskId(task.id)]);
-    const rollbackAssets = await removeManagedAssets([
+    const mediaUrls = [
       task.featuredPhotoUrl,
       ...photos.map((photo) => photo.photoUrl),
       ...ideas.flatMap((idea) => idea.imageUrls ?? []),
-    ]);
+    ];
+    const rollbackAssets = await removeManagedAssets(mediaUrls.filter(url => !isVideoUrl(url)));
     try {
       await storage.deleteTask(task.id);
     } catch (error) {
       await rollbackAssets();
       throw error;
     }
+    await cleanupShowcaseVideos(task.projectId, mediaUrls.filter((url): url is string => !!url)).catch(error => console.error("Unused media cleanup failed", error));
     return c.json({ success: true });
   } catch (error) {
     console.error("Error deleting task:", error);
@@ -258,7 +269,8 @@ tasksRoutes.get("/api/tasks/:taskId/photos", requireAuth, async (c) => {
   }
 });
 
-tasksRoutes.post("/api/tasks/:taskId/photos", requireAuth, async (c) => {
+tasksRoutes.post("/api/tasks/:taskId/photos", requireAuth, bodyLimit({ maxSize: MAX_VIDEO_UPLOAD_BYTES + 1024 * 1024 }), async (c) => {
+  let newUpload: string | undefined;
   try {
     const taskId = c.req.param("taskId");
     const parentTask = await storage.getTask(taskId);
@@ -266,6 +278,7 @@ tasksRoutes.post("/api/tasks/:taskId/photos", requireAuth, async (c) => {
     const form = await c.req.parseBody();
     const file = await toUploadedFile(form.photo);
     let photoUrl = typeof form.photoUrl === "string" ? form.photoUrl : undefined;
+    if (photoUrl) photoUrl = await validateMediaUrl(photoUrl, parentTask!.projectId);
 
     if (file) {
       const storageLimit = await checkStorageLimit(file.size);
@@ -273,11 +286,12 @@ tasksRoutes.post("/api/tasks/:taskId/photos", requireAuth, async (c) => {
         return c.json({ message: entitlementMessages.storageBytes(storageLimit.limit) }, 403);
       }
       const task = await storage.getTask(taskId);
-      const { url } = await storeUploadedAsset("tasks/photos", file, {
+      const { url } = await storeMediaAsset("tasks/photos", file, {
         projectId: task?.projectId,
         uploadedBy: c.get("user")?.claims.sub,
       });
       photoUrl = url;
+      newUpload = url;
     }
 
     const data = insertTaskPhotoSchema.parse({
@@ -291,11 +305,14 @@ tasksRoutes.post("/api/tasks/:taskId/photos", requireAuth, async (c) => {
     return c.json(photo);
   } catch (error) {
     console.error("Error adding task photo:", error);
+    if (newUpload) await removeManagedAssets([newUpload]);
+    if (error instanceof EntitlementLimitError) return c.json({ message: error.message }, error.status);
     return c.json({ message: "Failed to add task photo" }, 400);
   }
 });
 
-tasksRoutes.post("/api/tasks/:taskId/featured-photo", requireAuth, async (c) => {
+tasksRoutes.post("/api/tasks/:taskId/featured-photo", requireAuth, bodyLimit({ maxSize: MAX_VIDEO_UPLOAD_BYTES + 1024 * 1024 }), async (c) => {
+  try {
   const form = await c.req.parseBody();
   const file = await toUploadedFile(form.photo);
   if (!file) return c.json({ message: "Photo is required" }, 400);
@@ -306,17 +323,22 @@ tasksRoutes.post("/api/tasks/:taskId/featured-photo", requireAuth, async (c) => 
   if (!storageLimit.allowed) {
     return c.json({ message: entitlementMessages.storageBytes(storageLimit.limit) }, 403);
   }
-  const uploaded = await storeUploadedAsset("tasks/featured", file, {
+  const uploaded = await storeMediaAsset("tasks/featured", file, {
     projectId: task.projectId,
     uploadedBy: c.get("user")?.claims.sub,
   });
-  const restoreOld = await removeManagedAssets([task.featuredPhotoUrl], { replacing: true });
+  const restoreOld = await removeManagedAssets(isVideoUrl(task.featuredPhotoUrl) ? [] : [task.featuredPhotoUrl], { replacing: true });
   try {
-    return c.json(await storage.updateTask(task.id, { featuredPhotoUrl: uploaded.url }));
+    const updated = await storage.updateTask(task.id, { featuredPhotoUrl: uploaded.url });
+    if (task.featuredPhotoUrl) await cleanupShowcaseVideos(task.projectId, [task.featuredPhotoUrl]).catch(error => console.error("Unused media cleanup failed", error));
+    return c.json(updated);
   } catch (error) {
     await restoreOld();
     await removeManagedAssets([uploaded.url]);
     throw error;
+  }
+  } catch (error) {
+    return c.json({ message: error instanceof Error ? error.message : "Could not save media" }, error instanceof EntitlementLimitError ? 403 : 400);
   }
 });
 
@@ -327,10 +349,13 @@ tasksRoutes.patch("/api/task-photos/:id", requireAuth, async (c) => {
     if (!(await canUseProject(c, photoTask?.projectId, true))) return taskDenied(c);
     const body = await readJsonBody(c);
     const data = insertTaskPhotoSchema.partial().omit({ taskId: true }).parse(body);
+    if (data.photoUrl) data.photoUrl = await validateMediaUrl(data.photoUrl, photoTask!.projectId, existingPhoto ? [existingPhoto.photoUrl] : []);
     const photo = await storage.updateTaskPhoto(c.req.param("id"), data);
+    if (data.photoUrl) await cleanupShowcaseVideos(photoTask!.projectId, [existingPhoto!.photoUrl]).catch(error => console.error("Unused media cleanup failed", error));
     return c.json(photo);
   } catch (error) {
     console.error("Error updating task photo:", error);
+    if (error instanceof EntitlementLimitError) return c.json({ message: error.message }, error.status);
     return c.json({ message: "Failed to update task photo" }, 400);
   }
 });
@@ -343,13 +368,14 @@ tasksRoutes.delete("/api/task-photos/:id", requireAuth, async (c) => {
     }
     const photoTask = await storage.getTask(photo.taskId);
     if (!(await canUseProject(c, photoTask?.projectId, true))) return taskDenied(c);
-    const rollbackAssets = await removeManagedAssets([photo.photoUrl]);
+    const rollbackAssets = await removeManagedAssets(isVideoUrl(photo.photoUrl) ? [] : [photo.photoUrl]);
     try {
       await storage.deleteTaskPhoto(photo.id);
     } catch (error) {
       await rollbackAssets();
       throw error;
     }
+    await cleanupShowcaseVideos(photoTask!.projectId, [photo.photoUrl]).catch(error => console.error("Unused media cleanup failed", error));
     return c.json({ success: true });
   } catch (error) {
     console.error("Error deleting task photo:", error);

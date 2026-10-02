@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { showcaseVideosSchema } from "./showcase-video";
 
 export const showcaseNoteSchema = z.object({
   id: z.string().min(1).max(100),
@@ -44,6 +45,7 @@ export const showcaseCopySchema = z.object({
   ideasTitle: z.string().max(10000).optional(),
   ideasDescription: z.string().max(10000).optional(),
   notes: showcaseNotesSchema.optional(),
+  videos: showcaseVideosSchema.optional(),
   stories: showcaseStoriesSchema.optional(),
   theme: showcaseThemeSchema.nullable().optional(),
 }).strict();

@@ -63,8 +63,8 @@ describe("App route smoke tests", () => {
     fireEvent.change(within(card).getByLabelText("Project name"), { target: { value: "Unsaved change" } });
     fireEvent.click(within(card).getByRole("button", { name: "Cancel" }));
     expect(within(card).getByRole("button", { name: "Change project name" })).toHaveTextContent("Historic Loft Kitchen");
-    fireEvent.click(within(card).getByRole("button", { name: "Change featured image url" }));
-    expect(within(card).getByLabelText("Featured image URL")).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("button", { name: "Add link" }));
+    expect(screen.getByLabelText("Image or video link")).toBeInTheDocument();
   });
 
   test("redirects the retired phases route to projects", async () => {

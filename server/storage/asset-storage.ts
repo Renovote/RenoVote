@@ -4,6 +4,7 @@ export interface StoredAsset {
   body: Readable;
   contentLength?: number;
   contentType?: string;
+  contentRange?: string;
 }
 
 export interface PutAssetInput {
@@ -14,7 +15,7 @@ export interface PutAssetInput {
 
 export interface AssetStorageAdapter {
   put(input: PutAssetInput): Promise<void>;
-  read(key: string): Promise<StoredAsset | null>;
+  read(key: string, range?: string): Promise<StoredAsset | null>;
   delete(key: string): Promise<void>;
   exists(key: string): Promise<boolean>;
 }

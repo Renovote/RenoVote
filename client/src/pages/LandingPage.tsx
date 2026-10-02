@@ -44,6 +44,9 @@ import { FeaturedItemsCarousel } from "@/components/FeaturedItemsCarousel";
 import { groupFeaturedItems } from "@/lib/featuredItemGrouping";
 import { taskSavings } from "@/lib/taskSavings";
 import { BeforeAfterGallery, type GalleryPhoto } from "@/components/BeforeAfterGallery";
+import { ShowcaseVideoContext, ShowcaseVideoSurface } from "@/components/ShowcaseVideo";
+import type { ShowcaseVideo } from "@contracts/showcase-video";
+import { isVideoUrl } from "@contracts/media";
 import {
   Dialog,
   DialogContent,
@@ -63,10 +66,12 @@ interface LandingPageProps {
   onNoteReattach?: () => void;
   onCopyChange?: (field: string, value: string) => void;
   onStoryChange?: (anchor: string, text: string) => void;
+  onVideoChange?: (anchor: string, video: ShowcaseVideo | null) => void;
+  onVideoUploaded?: (url: string) => void;
   editorOverrides?: ShowcaseCopy & { heroTitle?: string; heroDescription?: string; overviewTitle?: string; overviewDescription?: string; timelineTitle?: string; timelineDescription?: string; currentProgressTitle?: string; currentProgressDescription?: string; ideasTitle?: string; ideasDescription?: string; visibility?: Partial<ProjectVisibilitySettings> };
 }
 
-export default function LandingPage({ projectId, editorOverrides, notes, onNoteChange, onNoteSelect, selectedNoteId, onNoteDelete, onNoteReattach, onStoryChange, onCopyChange }: LandingPageProps = {}) {
+export default function LandingPage({ projectId, editorOverrides, notes, onNoteChange, onNoteSelect, selectedNoteId, onNoteDelete, onNoteReattach, onStoryChange, onCopyChange, onVideoChange, onVideoUploaded }: LandingPageProps = {}) {
 
   const [selectedRooms, setSelectedRooms] = useState<string[]>([]);
   const { inPreviewMode, embeddedPreview, showPrivateContent, onEditPhase, onEditIdea } = usePreviewMode();
@@ -476,6 +481,9 @@ export default function LandingPage({ projectId, editorOverrides, notes, onNoteC
   const showGalleryHero = effectiveGlobalSettings?.heroDisplayMode === "gallery" && progressPhotos.length > 0;
   const checklist = PAGE_CHECKLISTS.LandingPage;
   const stories = editorOverrides?.stories ?? publicProject?.showcaseCopy?.stories ?? {};
+  const videos = !inPreviewMode || features?.showcaseVideo ? editorOverrides?.videos ?? publicProject?.showcaseCopy?.videos ?? {} : {};
+  const baseHeroVideo = publicProject?.featuredImageUrl && isVideoUrl(publicProject.featuredImageUrl) && (!inPreviewMode || features?.showcaseVideo) ? { url: publicProject.featuredImageUrl, autoplay: false, muted: true, loop: false, controls: true } : null;
+  const effectiveVideos = { ...videos, "section:hero": videos["section:hero"] ?? baseHeroVideo };
   const theme = !inPreviewMode || features?.showcasePersonalization ? publicProject?.showcaseCopy?.theme : null;
   const editableCopy = (field: string, label: string, value: string, multiline = false) => onCopyChange
     ? <InlineProjectField label={label} value={value} multiline={multiline} required={!multiline} onSave={async next => onCopyChange(field, next)}>{value}</InlineProjectField>
@@ -483,6 +491,7 @@ export default function LandingPage({ projectId, editorOverrides, notes, onNoteC
   const sectionStory = (section: string) => <ShowcaseStory anchor={`section:${section}`} projectId={projectId} editable={Boolean(onStoryChange)} label="The story behind it" />;
 
   return (
+    <ShowcaseVideoContext.Provider value={{ projectId, videos: effectiveVideos, onChange: features?.showcaseVideo ? onVideoChange : undefined, onUploaded: onVideoUploaded }}>
     <ShowcaseStoryContext.Provider value={{ stories, onChange: onStoryChange }}>
     <ShowcaseNotes key={projectId} notes={!inPreviewMode || features?.showcaseNotes ? notes ?? publicProject?.showcaseCopy?.notes ?? [] : []} onChange={onNoteChange} onSelect={onNoteSelect} selectedId={selectedNoteId} onDelete={onNoteDelete} onReattach={onNoteReattach} showPrivateBadge={inPreviewMode}>
     <div className="public-journal showcase-personalized relative min-h-screen bg-background" data-showcase-palette={theme?.palette} data-showcase-font={theme?.font}>
@@ -498,6 +507,7 @@ export default function LandingPage({ projectId, editorOverrides, notes, onNoteC
       )}
 
       {/* Hero Section */}
+      <ShowcaseVideoSurface anchor="section:hero">
       {showGalleryHero ? (
         <div data-showcase-section="hero" className="mt-16">
           <BeforeAfterGallery progressPhotos={progressPhotos} />
@@ -518,6 +528,11 @@ export default function LandingPage({ projectId, editorOverrides, notes, onNoteC
           </p>
         </div>
       </section>}
+      </ShowcaseVideoSurface>
+      {effectiveVideos["section:hero"] && <div className="mx-auto max-w-5xl px-4 py-8 text-center">
+        <h1 className="text-3xl font-bold">{editableCopy("heroTitle", "Showcase title", editorOverrides?.heroTitle ?? publicProject?.name ?? "A home in the making")}</h1>
+        <p className="mt-3 text-muted-foreground">{editableCopy("heroDescription", "Showcase description", editorOverrides?.heroDescription ?? publicProject?.description ?? "The inspiration, the details, and the transformation.", true)}</p>
+      </div>}
 
       {(showPrivateContent || effectiveGlobalSettings?.showProgressPublic) && sortedPhases.length > 0 && (
         <section
@@ -819,5 +834,6 @@ export default function LandingPage({ projectId, editorOverrides, notes, onNoteC
     </div>
     </ShowcaseNotes>
     </ShowcaseStoryContext.Provider>
+    </ShowcaseVideoContext.Provider>
   );
 }

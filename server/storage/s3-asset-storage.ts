@@ -26,9 +26,9 @@ export class S3AssetStorage implements AssetStorageAdapter {
     await this.client.send(new PutObjectCommand({ Bucket: this.options.bucket, Key: key, Body: body, ContentType: contentType }));
   }
 
-  async read(key: string): Promise<StoredAsset | null> {
+  async read(key: string, range?: string): Promise<StoredAsset | null> {
     try {
-      const object = await this.client.send(new GetObjectCommand({ Bucket: this.options.bucket, Key: key }));
+      const object = await this.client.send(new GetObjectCommand({ Bucket: this.options.bucket, Key: key, ...(range ? { Range: range } : {}) }));
       if (!object.Body) return null;
       const body = object.Body instanceof Readable
         ? object.Body
@@ -37,8 +37,10 @@ export class S3AssetStorage implements AssetStorageAdapter {
         body,
         contentLength: object.ContentLength,
         contentType: object.ContentType,
+        contentRange: object.ContentRange,
       };
     } catch (error: any) {
+      if (range && (error?.$metadata?.httpStatusCode === 416 || error?.name === "InvalidRange")) return this.read(key);
       if (error?.$metadata?.httpStatusCode === 404 || error?.name === "NoSuchKey") return null;
       throw error;
     }

@@ -1,4 +1,5 @@
 import { groupPublicAddresses } from "./services/public-addresses";
+import { getEntitlements } from "./entitlements";
 import type { PublicAddress } from "../contracts/public-addresses";
 import {
   users,
@@ -1415,7 +1416,7 @@ export class DatabaseStorage implements IStorage {
         eq(publishedVersions.isLatestPublished, true),
       ))
       .orderBy(desc(publishedVersions.createdAt));
-    return groupPublicAddresses(rows);
+    return groupPublicAddresses(rows, getEntitlements().showcaseVideo);
   }
 
   async getPublishedVersions(projectId: string): Promise<PublishedVersion[]> {

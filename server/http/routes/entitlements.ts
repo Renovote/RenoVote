@@ -7,9 +7,9 @@ import { requireAuth, type AuthVariables } from "../middleware/auth";
 const entitlementsRoutes = new Hono<{ Variables: AuthVariables }>();
 
 entitlementsRoutes.get("/api/entitlements/features", requireAuth, (c) => {
-  const { showcaseNotes, showcasePersonalization } = getEntitlements();
+  const { showcaseNotes, showcasePersonalization, showcaseVideo } = getEntitlements();
   c.header("Cache-Control", "no-store");
-  return c.json({ showcaseNotes, showcasePersonalization });
+  return c.json({ showcaseNotes, showcasePersonalization, showcaseVideo });
 });
 
 // Instance-wide (not per-user) usage vs. plan limits — lets the UI show

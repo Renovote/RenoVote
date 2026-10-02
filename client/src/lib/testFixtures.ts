@@ -1015,7 +1015,7 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
   }
 
   if (method === "GET" && pathname === "/api/entitlements/features") {
-    return jsonResponse({ showcaseNotes: true, showcasePersonalization: true });
+    return jsonResponse({ showcaseNotes: true, showcasePersonalization: true, showcaseVideo: true });
   }
 
   if (method === "GET" && pathname === "/api/entitlements/usage") {

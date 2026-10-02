@@ -4,6 +4,8 @@ import { PLAN_TIERS, isPlanTier, type PlanTier } from "../../contracts/entitleme
 export type DatabaseProvider = "libsql" | "postgres" | "d1";
 export type AssetStorageProvider = "local" | "s3" | "r2";
 export type DeploymentMode = "commercial" | "selfhost";
+// Small occasional uploads; links remain the primary video source.
+export const MAX_VIDEO_UPLOAD_BYTES = 100 * 1024 * 1024;
 
 // Exported for reuse anywhere else that reads process.env directly (e.g.
 // server/auth.ts) — on Cloudflare Workers, an env var that's merely unset in

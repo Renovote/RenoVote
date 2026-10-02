@@ -122,6 +122,10 @@ describe("showcase feature entitlements", () => {
   });
   it("preserves unrelated content, permits stories on free, and protects paid writes", async () => {
     const { mergeShowcaseCopy } = await import("../../server/services/showcase-copy");
+    const video = { url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", muted: true, autoplay: false, loop: false, controls: true };
+    expect(() => mergeShowcaseCopy(null, { videos: { "section:hero": video } }, ENTITLEMENT_LIMITS.free)).toThrow(EntitlementLimitError);
+    expect(mergeShowcaseCopy(null, { videos: { "section:hero": video } }, ENTITLEMENT_LIMITS.plus).videos?.["section:hero"]).toEqual(video);
+    expect(mergeShowcaseCopy({ videos: { "section:hero": video } }, { videos: { "section:hero": null } }, ENTITLEMENT_LIMITS.free).videos?.["section:hero"]).toBeNull();
     const note = { id: "note", anchor: "section:hero", text: "Hello", isPublic: true, style: "butter" as const, attachment: "pin" as const, font: "serif" as const, size: "small" as const, x: 10, y: 20 };
     const current = { ideasTitle: "Our ideas", notes: [note], theme: { palette: "ocean" as const, font: "modern" as const }, stories: { "card:first": "First story" } };
     expect(mergeShowcaseCopy(current, { stories: { "card:second": "Second story" } }, ENTITLEMENT_LIMITS.free)).toEqual({ ...current, stories: { "card:first": "First story", "card:second": "Second story" } });

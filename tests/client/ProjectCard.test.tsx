@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { ProjectCard } from "@/components/ProjectCard";
+vi.mock("@/hooks/useShowcaseFeatures", () => ({ useShowcaseFeatures: () => ({ data: { showcaseVideo: true } }) }));
 
 test("hides settings by default and explicitly enables them for admin", () => {
   const props = { project: { id: "p", name: "Kitchen", description: "Oak cabinets" }, href: "/public-preview", adminControls: <button>Edit project</button> };

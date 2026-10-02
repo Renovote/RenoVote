@@ -47,6 +47,7 @@ export interface EntitlementLimits {
   customSubdomain: boolean;
   /** Scrapbook notes on the public showcase. */
   showcaseNotes: boolean;
+  showcaseVideo: boolean;
   /** Curated fonts and color palettes for the public showcase. */
   showcasePersonalization: boolean;
   /** Whether the workspace can answer on a domain the owner brings
@@ -70,6 +71,7 @@ export const ENTITLEMENT_LIMITS: Record<PlanTier, EntitlementLimits> = {
     addOnsIncluded: "separate",
     customSubdomain: false,
     showcaseNotes: false,
+    showcaseVideo: false,
     showcasePersonalization: false,
     customDomain: false,
   },
@@ -85,6 +87,7 @@ export const ENTITLEMENT_LIMITS: Record<PlanTier, EntitlementLimits> = {
     addOnsIncluded: "separate",
     customSubdomain: true,
     showcaseNotes: true,
+    showcaseVideo: true,
     showcasePersonalization: true,
     customDomain: false,
   },
@@ -100,6 +103,7 @@ export const ENTITLEMENT_LIMITS: Record<PlanTier, EntitlementLimits> = {
     addOnsIncluded: "some",
     customSubdomain: true,
     showcaseNotes: true,
+    showcaseVideo: true,
     showcasePersonalization: true,
     customDomain: false,
   },
@@ -115,6 +119,7 @@ export const ENTITLEMENT_LIMITS: Record<PlanTier, EntitlementLimits> = {
     addOnsIncluded: "most",
     customSubdomain: true,
     showcaseNotes: true,
+    showcaseVideo: true,
     showcasePersonalization: true,
     customDomain: true,
   },
@@ -133,8 +138,9 @@ export const UNLIMITED_ENTITLEMENTS: EntitlementLimits = {
   addOnsIncluded: "most",
   customSubdomain: true,
   showcaseNotes: true,
+  showcaseVideo: true,
   showcasePersonalization: true,
   customDomain: true,
 };
 
-export type ShowcaseFeatures = Pick<EntitlementLimits, "showcaseNotes" | "showcasePersonalization">;
+export type ShowcaseFeatures = Pick<EntitlementLimits, "showcaseNotes" | "showcasePersonalization"> & { showcaseVideo?: boolean };

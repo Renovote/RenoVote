@@ -1,4 +1,9 @@
 import { mergeShowcaseCopy } from "../../services/showcase-copy";
+import { cleanupShowcaseVideos, removeProjectVideos, uploadShowcaseVideo, validateVideoAssets } from "../../services/showcase-video";
+import { readFormFile } from "../lib/multipart";
+import { bodyLimit } from "hono/body-limit";
+import { MAX_VIDEO_UPLOAD_BYTES } from "../../config/runtime";
+import { storeMediaAsset, validateMediaUrl } from "../../services/media";
 import { Hono } from "hono";
 import { z } from "zod";
 import { eq, and } from "drizzle-orm";
@@ -142,6 +147,39 @@ const autoPublishIfEnabled = async (projectId: string, userId: string) => {
 
 const projectsRoutes = new Hono<{ Variables: AuthVariables }>();
 
+projectsRoutes.post("/api/projects/:projectId/media", requireAuth, bodyLimit({ maxSize: MAX_VIDEO_UPLOAD_BYTES + 1024 * 1024 }), async c => {
+  try {
+    const project = await storage.getProject(c.req.param("projectId"));
+    if (!project) return c.json({ message: "Project not found" }, 404);
+    const file = await readFormFile(c, "media");
+    if (!file) return c.json({ message: "Choose an image or video" }, 400);
+    return c.json(await storeMediaAsset("project-media", file, { projectId: project.id, addressId: project.addressId, uploadedBy: c.get("user")!.claims.sub }));
+  } catch (error) { return c.json({ message: error instanceof Error ? error.message : "Upload failed" }, error instanceof EntitlementLimitError ? 403 : 400); }
+});
+
+projectsRoutes.post("/api/projects/:projectId/videos/cleanup", requireAuth, async c => {
+  try {
+    const { urls } = z.object({ urls: z.array(z.string().regex(/^\/assets\/showcase-videos\/[a-zA-Z0-9.-]+$/)).max(100) }).parse(await c.req.json());
+    await cleanupShowcaseVideos(c.req.param("projectId"), urls);
+    return c.json({ success: true });
+  } catch { return c.json({ message: "Could not clean up unused videos" }, 400); }
+});
+
+projectsRoutes.post("/api/projects/:projectId/videos", requireAuth, async (c, next) => {
+  if (!getEntitlements().showcaseVideo) return c.json({ message: "Showcase videos are included with Plus and higher plans." }, 403);
+  await next();
+}, bodyLimit({ maxSize: MAX_VIDEO_UPLOAD_BYTES + 1024 * 1024 }), async c => {
+  try {
+    const project = await storage.getProject(c.req.param("projectId"));
+    if (!project) return c.json({ message: "Project not found" }, 404);
+    const file = await readFormFile(c, "video");
+    if (!file) return c.json({ message: "Choose a video." }, 400);
+    return c.json(await uploadShowcaseVideo(file, { projectId: project.id, addressId: project.addressId, uploadedBy: c.get("user")!.claims.sub }));
+  } catch (error) {
+    return c.json({ message: error instanceof Error ? error.message : "Upload failed" }, error instanceof EntitlementLimitError ? 403 : 400);
+  }
+});
+
 // With autoPublish on, successful edits made through project-scoped routes go live.
 projectsRoutes.use("/api/projects/:projectId/*", async (c, next) => {
   await next();
@@ -189,7 +227,9 @@ projectsRoutes.post("/api/projects", requireAuth, async (c) => {
     const userId = c.get("user")!.claims.sub;
     const body = await readJsonBody(c);
     const data = insertProjectSchema.parse({ ...body, ownerId: userId });
+    for (const field of ["featuredImageUrl", "startingImageUrl"] as const) if (data[field]) data[field] = await validateMediaUrl(data[field]!, "");
     if (body.showcaseCopy !== undefined && body.showcaseCopy !== null) data.showcaseCopy = mergeShowcaseCopy(null, body.showcaseCopy, getEntitlements());
+    if (Object.values(data.showcaseCopy?.videos ?? {}).some(video => video?.url.startsWith("/assets/"))) throw new Error("Upload videos after creating the project.");
 
     const address = await storage.getAddress(data.addressId);
     if (address?.isArchived) {
@@ -249,6 +289,7 @@ projectsRoutes.patch("/api/projects/:id", requireAuth, async (c) => {
     // Archiving goes through its own routes, which enforce the side effects.
     delete updates.isArchived;
     delete updates.archivedAt;
+    for (const field of ["featuredImageUrl", "startingImageUrl"] as const) if (updates[field]) updates[field] = await validateMediaUrl(z.string().parse(updates[field]), id, project[field] ? [project[field]!] : []);
     for (const key of ["estimatedBudget", "actualBudget"]) {
       if (updates[key] !== undefined) {
         updates[key] = z.union([z.null(), z.string().regex(/^\d{1,10}(\.\d{1,2})?$/)]).parse(updates[key]);
@@ -256,6 +297,7 @@ projectsRoutes.patch("/api/projects/:id", requireAuth, async (c) => {
     }
     if (updates.showcaseCopy !== undefined) {
       updates.showcaseCopy = mergeShowcaseCopy(project.showcaseCopy, updates.showcaseCopy, getEntitlements());
+      await validateVideoAssets(updates.showcaseCopy as NonNullable<Project["showcaseCopy"]>, id);
     }
 
     if (updates.autoPublish !== undefined) updates.autoPublish = z.boolean().parse(updates.autoPublish);
@@ -296,6 +338,7 @@ projectsRoutes.patch("/api/projects/:id", requireAuth, async (c) => {
       if (projectUpdates.showcaseCopy !== undefined) {
         const latest = await storage.getProject(id);
         updates.showcaseCopy = mergeShowcaseCopy(latest?.showcaseCopy, projectUpdates.showcaseCopy, getEntitlements());
+        await validateVideoAssets(updates.showcaseCopy as NonNullable<Project["showcaseCopy"]>, id);
       }
       return storage.updateProject(id, updates);
     });
@@ -308,6 +351,10 @@ projectsRoutes.patch("/api/projects/:id", requireAuth, async (c) => {
     // Turning autoPublish on (or sharing with it on) publishes right away.
     if (publishingShowcase || updates.autoPublish === true || updates.showcaseCopy !== undefined) {
       await autoPublishIfEnabled(id, c.get("user")!.claims.sub);
+    }
+    if (updates.showcaseCopy !== undefined) {
+      const oldVideos = Object.values(project.showcaseCopy?.videos ?? {}).flatMap(video => video?.url.startsWith("/assets/") ? [video.url] : []);
+      await cleanupShowcaseVideos(id, oldVideos).catch(error => console.error("Unused video cleanup failed", error));
     }
 
     return c.json(await storage.getProject(id) ?? updatedProject);
@@ -343,7 +390,9 @@ projectsRoutes.post("/api/projects/:id/set-default", requireAuth, async (c) => {
 
 projectsRoutes.delete("/api/projects/:id", requireAuth, async (c) => {
   try {
-    await storage.deleteProject(c.req.param("id"));
+    const restore = await removeProjectVideos(c.req.param("id"));
+    try { await storage.deleteProject(c.req.param("id")); }
+    catch (error) { await restore(); throw error; }
     return c.json({ success: true });
   } catch (error) {
     console.error("Error deleting project:", error);

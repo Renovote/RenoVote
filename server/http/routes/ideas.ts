@@ -13,6 +13,11 @@ import { requireAuth, type AuthVariables } from "../middleware/auth";
 import { toUploadedFile, type UploadedFile } from "../lib/multipart";
 import { archiveIdea, NotFoundError, unarchiveIdea } from "../../services/archive";
 import { canAccessProject } from "../../services/project-access";
+import { storeMediaAsset, validateMediaUrl } from "../../services/media";
+import { bodyLimit } from "hono/body-limit";
+import { MAX_VIDEO_UPLOAD_BYTES } from "../../config/runtime";
+import { cleanupShowcaseVideos } from "../../services/showcase-video";
+import { isVideoUrl } from "../../../contracts/media";
 
 async function readJsonBody(c: import("hono").Context): Promise<any> {
   try {
@@ -64,6 +69,8 @@ async function canUseProject(c: import("hono").Context<{ Variables: AuthVariable
 const ideaDenied = (c: import("hono").Context) => c.json({ message: "Idea access denied" }, 403);
 
 const ideasRoutes = new Hono<{ Variables: AuthVariables }>();
+ideasRoutes.use("/api/ideas/*", bodyLimit({ maxSize: MAX_VIDEO_UPLOAD_BYTES + 1024 * 1024 }));
+ideasRoutes.use("/api/ideas", bodyLimit({ maxSize: MAX_VIDEO_UPLOAD_BYTES + 1024 * 1024 }));
 
 ideasRoutes.get("/api/tasks/:taskId/ideas", requireAuth, async (c) => {
   try {
@@ -98,6 +105,7 @@ ideasRoutes.get("/api/projects/:projectId/verified-ideas", requireAuth, async (c
 });
 
 ideasRoutes.post("/api/ideas", requireAuth, async (c) => {
+  const newUploads: string[] = [];
   try {
     const userId = c.get("user")!.claims.sub;
     const form = await c.req.parseBody({ all: true });
@@ -113,12 +121,18 @@ ideasRoutes.post("/api/ideas", requireAuth, async (c) => {
     }
 
     const imageUrls: string[] = [];
+    if (typeof form.imageUrls === "string") {
+      const links: unknown = JSON.parse(form.imageUrls);
+      if (!Array.isArray(links) || links.length > 5 || links.some(url => typeof url !== "string")) throw new Error("Choose up to five media links");
+      imageUrls.push(...await Promise.all(links.map(url => validateMediaUrl(url, form.projectId as string))));
+    }
 
     if (typeof form.imageUrl === "string" && form.imageUrl) {
-      imageUrls.push(form.imageUrl);
+      imageUrls.push(await validateMediaUrl(form.imageUrl, form.projectId));
     }
 
     const uploadedFiles = await readUploadedImages(form);
+    if (imageUrls.length + uploadedFiles.length > 5) throw new Error("Choose up to five photos or videos.");
     if (uploadedFiles.length > 0) {
       const totalBytes = uploadedFiles.reduce((sum, file) => sum + file.size, 0);
       const storageLimit = await checkStorageLimit(totalBytes);
@@ -126,11 +140,12 @@ ideasRoutes.post("/api/ideas", requireAuth, async (c) => {
         return c.json({ message: entitlementMessages.storageBytes(storageLimit.limit) }, 403);
       }
       for (const file of uploadedFiles) {
-        const { url } = await storeUploadedAsset("ideas", file, {
+        const { url } = await storeMediaAsset("ideas", file, {
           projectId: form.projectId as string | undefined,
           uploadedBy: userId,
         });
         imageUrls.push(url);
+        newUploads.push(url);
       }
     }
 
@@ -158,6 +173,7 @@ ideasRoutes.post("/api/ideas", requireAuth, async (c) => {
 
     return c.json(idea);
   } catch (error) {
+    if (newUploads.length) await removeManagedAssets(newUploads);
     if (error instanceof EntitlementLimitError) {
       return c.json({ message: error.message }, error.status);
     }
@@ -167,6 +183,7 @@ ideasRoutes.post("/api/ideas", requireAuth, async (c) => {
 });
 
 ideasRoutes.patch("/api/ideas/:id", requireAuth, async (c) => {
+  const newUploads: string[] = [];
   try {
     const id = c.req.param("id");
     const existingIdea = await storage.getIdea(id);
@@ -194,6 +211,9 @@ ideasRoutes.patch("/api/ideas/:id", requireAuth, async (c) => {
     }
 
     const uploadedFiles = await readUploadedImages(form);
+    if (Object.hasOwn(updateData, "imageUrls")) imageUrls = updateData.imageUrls ?? [];
+    if (!Array.isArray(imageUrls) || imageUrls.some(url => typeof url !== "string") || imageUrls.length + uploadedFiles.length > 5) throw new Error("Choose up to five photos or videos.");
+    imageUrls = await Promise.all(imageUrls.map(url => validateMediaUrl(url, existingIdea.projectId, existingIdea.imageUrls ?? [])));
     if (uploadedFiles.length > 0) {
       const totalBytes = uploadedFiles.reduce((sum, file) => sum + file.size, 0);
       const storageLimit = await checkStorageLimit(totalBytes);
@@ -201,11 +221,12 @@ ideasRoutes.patch("/api/ideas/:id", requireAuth, async (c) => {
         return c.json({ message: entitlementMessages.storageBytes(storageLimit.limit) }, 403);
       }
       for (const file of uploadedFiles) {
-        const { url } = await storeUploadedAsset("ideas", file, {
+        const { url } = await storeMediaAsset("ideas", file, {
           projectId: existingIdea?.projectId,
           uploadedBy: c.get("user")?.claims.sub,
         });
         imageUrls.push(url);
+        newUploads.push(url);
       }
     }
 
@@ -242,9 +263,13 @@ ideasRoutes.patch("/api/ideas/:id", requireAuth, async (c) => {
     }
 
     const data = insertIdeaSchema.partial().omit({ projectId: true, createdById: true }).parse(updateData);
+    if (data.imageUrls) data.imageUrls = await Promise.all(data.imageUrls.map(url => validateMediaUrl(url, existingIdea.projectId, existingIdea.imageUrls ?? [])));
     const idea = await storage.updateIdea(id, data);
+    if (data.imageUrls) await cleanupShowcaseVideos(existingIdea.projectId, existingIdea.imageUrls ?? []).catch(error => console.error("Unused media cleanup failed", error));
     return c.json(idea);
   } catch (error) {
+    if (newUploads.length) await removeManagedAssets(newUploads);
+    if (error instanceof EntitlementLimitError) return c.json({ message: error.message }, error.status);
     console.error("Error updating idea:", error);
     return c.json({ message: "Failed to update idea" }, 400);
   }
@@ -257,13 +282,14 @@ ideasRoutes.delete("/api/ideas/:id", requireAuth, async (c) => {
       return c.json({ message: "Idea not found" }, 404);
     }
     if (!(await canUseProject(c, idea.projectId, true))) return ideaDenied(c);
-    const rollbackAssets = await removeManagedAssets(idea.imageUrls ?? []);
+    const rollbackAssets = await removeManagedAssets((idea.imageUrls ?? []).filter(url => !isVideoUrl(url)));
     try {
       await storage.deleteIdea(idea.id);
     } catch (error) {
       await rollbackAssets();
       throw error;
     }
+    await cleanupShowcaseVideos(idea.projectId, idea.imageUrls ?? []).catch(error => console.error("Unused media cleanup failed", error));
     return c.json({ success: true });
   } catch (error) {
     console.error("Error deleting idea:", error);

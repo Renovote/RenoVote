@@ -3,6 +3,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Badge } from "@/components/ui/badge";
 import { resolveAssetUrl } from "@/lib/assetUrls";
 import { cn } from "@/lib/utils";
+import { MediaDisplay } from "./MediaDisplay";
+import { isVideoUrl } from "@contracts/media";
 
 export interface BeforeAfterPair {
   id: string;
@@ -92,7 +94,7 @@ export function BeforeAfterGallery({ pairs = [], progressPhotos }: { pairs?: Bef
 
   useEffect(() => {
     const mousePaused = hoveredIndex === activeIndex;
-    if (mousePaused || focusPaused || photos.length < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (mousePaused || focusPaused || isVideoUrl(photos[((activeIndex % photos.length) + photos.length) % photos.length]?.url) || photos.length < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = window.setInterval(() => selectPhoto(activeIndex + 1), AUTOPLAY_INTERVAL);
     return () => window.clearInterval(timer);
   }, [activeIndex, focusPaused, hoveredIndex, photos.length, selectPhoto]);
@@ -115,7 +117,7 @@ export function BeforeAfterGallery({ pairs = [], progressPhotos }: { pairs?: Bef
           {visiblePhotos.map(({ photo, virtualIndex, position }) => {
             const active = position === leftBuffer;
             return (
-              <motion.button
+              <motion.div
                 key={virtualIndex}
                 custom={direction}
                 variants={{
@@ -139,7 +141,9 @@ export function BeforeAfterGallery({ pairs = [], progressPhotos }: { pairs?: Bef
                 animate="visible"
                 exit="exit"
                 transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-                type="button"
+                role="button"
+                tabIndex={0}
+                onKeyDown={event => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); selectPhoto(virtualIndex); } }}
                 className="group absolute inset-y-0 overflow-hidden rounded-2xl border text-left shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 onClick={() => selectPhoto(virtualIndex)}
                 onMouseEnter={() => setHoveredIndex(virtualIndex)}
@@ -148,16 +152,17 @@ export function BeforeAfterGallery({ pairs = [], progressPhotos }: { pairs?: Bef
                 data-note-anchor={`photo:${photo.id}`} data-testid={`before-after-${photo.id}`}
               >
                 <div className="absolute inset-0">
-                    <img
-                      src={resolveAssetUrl(photo.url)}
+                    <MediaDisplay
+                      url={photo.url}
+                      thumbnail={!active}
                       alt={`${photo.title} ${photo.type.toLowerCase()} renovation`}
                       className="absolute inset-0 size-full object-cover transition-transform duration-700 group-hover:scale-[1.02]"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-black/20" />
+                    <div className={cn("pointer-events-none absolute inset-0", !isVideoUrl(photo.url) && "bg-gradient-to-t from-black/80 via-black/10 to-black/20")} />
                     <div className={cn(
-                      "absolute flex text-white transition-all duration-500",
+                      "pointer-events-none absolute flex text-white transition-all duration-500",
                       active
-                        ? "inset-x-4 bottom-4 flex-col items-start gap-2 sm:inset-x-6 sm:bottom-6"
+                        ? isVideoUrl(photo.url) ? "inset-x-4 top-4 flex-col items-start gap-2" : "inset-x-4 bottom-4 flex-col items-start gap-2 sm:inset-x-6 sm:bottom-6"
                         : "inset-y-4 left-1/2 -translate-x-1/2 flex-col items-center justify-end gap-3",
                     )}>
                       <Badge
@@ -175,7 +180,7 @@ export function BeforeAfterGallery({ pairs = [], progressPhotos }: { pairs?: Bef
                       {active && photo.phaseName && <span className="text-sm text-white/80">{photo.phaseName}</span>}
                     </div>
                 </div>
-              </motion.button>
+              </motion.div>
             );
           })}
           </AnimatePresence>

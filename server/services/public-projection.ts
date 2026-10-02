@@ -1,4 +1,6 @@
 import type { ShowcaseFeatures } from "../../contracts/entitlements";
+import { isVideoUrl } from "../../contracts/media";
+import { showcaseVideosSchema } from "../../contracts/showcase-video";
 import { showcaseNoteSchema, showcaseStoriesSchema, showcaseThemeSchema, type ShowcaseNote } from "../../contracts/showcase";
 export type PublicItemKind = "phase" | "task" | "idea";
 export type PublicField = "price" | "progress" | "dates";
@@ -76,6 +78,14 @@ function pick(record: JsonRecord, fields: string[]): JsonRecord {
   return Object.fromEntries(fields.filter(field => Object.hasOwn(record, field)).map(field => [field, record[field]]));
 }
 
+export function projectMediaAccess(record: JsonRecord, allowed: boolean): JsonRecord {
+  if (allowed) return record;
+  const result = { ...record };
+  for (const key of ["featuredPhotoUrl", "featuredImageUrl", "startingImageUrl", "photoUrl"]) if (isVideoUrl(result[key])) result[key] = null;
+  if (Array.isArray(result.imageUrls)) result.imageUrls = result.imageUrls.filter((url: string) => !isVideoUrl(url));
+  return result;
+}
+
 export function projectPublicItems(
   kind: PublicItemKind,
   rawItems: unknown,
@@ -107,14 +117,15 @@ export function projectPublicProject(rawProject: unknown, settings?: unknown, sn
     name: project.name,
     description: project.description ?? null,
     showcaseCopy: {
+      ...(snapshot && features.showcaseVideo && snapshotRecord(project.showcaseCopy).videos ? { videos: Object.fromEntries(Object.entries(showcaseVideosSchema.safeParse(snapshotRecord(project.showcaseCopy).videos).data ?? {}).filter(([anchor, video]) => video && publicShowcaseAnchors(settings, snapshot).has(anchor))) } : {}),
       ...Object.fromEntries(Object.entries(snapshotRecord(project.showcaseCopy)).filter(([key, value]) => ["overviewTitle", "overviewDescription", "timelineTitle", "timelineDescription", "currentProgressTitle", "currentProgressDescription", "ideasTitle", "ideasDescription"].includes(key) && typeof value === "string")),
       ...(snapshot && snapshotRecord(project.showcaseCopy).stories ? { stories: projectPublicStories(snapshotRecord(project.showcaseCopy).stories, settings, snapshot) } : {}),
       ...(snapshot && features.showcasePersonalization && showcaseThemeSchema.safeParse(snapshotRecord(project.showcaseCopy).theme).success ? { theme: showcaseThemeSchema.parse(snapshotRecord(project.showcaseCopy).theme) } : {}),
       ...(snapshot && features.showcaseNotes && snapshotRecord(project.showcaseCopy).notes !== undefined ? { notes: projectPublicNotes(snapshotRecord(project.showcaseCopy).notes, settings, snapshot) } : {}),
     },
     ...(settings && fieldIsPublic("price", snapshotRecord(settings)) ? { estimatedBudget: project.estimatedBudget ?? null, actualBudget: project.actualBudget ?? null } : {}),
-    featuredImageUrl: typeof project.featuredImageUrl === "string" && project.featuredImageUrl.trim() ? project.featuredImageUrl : null,
-    startingImageUrl: typeof project.startingImageUrl === "string" && project.startingImageUrl.trim() ? project.startingImageUrl : null,
+    featuredImageUrl: typeof project.featuredImageUrl === "string" && project.featuredImageUrl.trim() && (features.showcaseVideo || !isVideoUrl(project.featuredImageUrl)) ? project.featuredImageUrl : null,
+    startingImageUrl: typeof project.startingImageUrl === "string" && project.startingImageUrl.trim() && (features.showcaseVideo || !isVideoUrl(project.startingImageUrl)) ? project.startingImageUrl : null,
   };
 }
 
