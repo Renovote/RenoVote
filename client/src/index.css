@@ -682,6 +682,7 @@ html { position: relative; scrollbar-gutter: stable; }
 .showcase-admin-preview { isolation: isolate; z-index: 0; }
 /* Paper colors are intentionally stable so scrapbook text stays readable in either theme. */
 .showcase-notes-surface {
+  position: relative;
   --note-ink: 32 30% 18%;
   --note-butter: 49 96% 81%;
   --note-rose: 350 76% 88%;
@@ -699,10 +700,22 @@ html { position: relative; scrollbar-gutter: stable; }
   background: hsl(var(--note-color)); border: 2px solid hsl(var(--note-ink) / .48);
   border-radius: 4px 9px 5px 8px; box-shadow: 4px 6px 0 hsl(var(--note-ink) / .16), 8px 12px 20px rgb(0 0 0 / .18);
   text-align: left; cursor: default; transform: rotate(-2deg);
+  transition: scale 280ms ease-out, opacity 280ms ease-out, filter 280ms ease-out, border-radius 280ms ease-out;
 }
 .showcase-note[data-note-style="rose"] { border-radius: 8px 3px 9px 4px; }
 .showcase-note[data-note-style="sage"] { border-radius: 3px 9px 5px 11px; }
 .showcase-note[data-note-style="paper"] { border-style: dashed; border-radius: 3px; }
+.showcase-note[data-note-discarding="true"] { transition-duration: 120ms; }
+.showcase-note::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: var(--discard-progress, 0); background: linear-gradient(25deg, transparent 22%, hsl(var(--note-ink) / .28) 24%, hsl(0 0% 100% / .5) 26%, transparent 31%), linear-gradient(143deg, transparent 40%, hsl(var(--note-ink) / .22) 42%, hsl(0 0% 100% / .42) 45%, transparent 50%), linear-gradient(72deg, transparent 62%, hsl(var(--note-ink) / .2) 64%, transparent 69%); border-radius: inherit; }
+.showcase-note[data-note-crumpling="true"] { z-index: 70; pointer-events: none; animation: note-toss 1280ms ease-in-out forwards; transform-origin: center; will-change: translate, scale, opacity; }
+@keyframes note-toss {
+  0% { translate: 0 0; scale: .68 .6; opacity: .75; rotate: 12deg; }
+  32% { translate: var(--toss-mid-x) -70px; scale: .62 .53; opacity: .8; rotate: 50deg; border-radius: 35%; }
+  64% { translate: var(--toss-crest-x) -105px; scale: .44 .35; opacity: .72; rotate: 145deg; border-radius: 43%; }
+  82% { translate: var(--toss-end-x) -30px; scale: .24; opacity: .42; rotate: 220deg; }
+  100% { translate: var(--toss-end-x) 160px; scale: .035; opacity: 0; filter: blur(3px) brightness(.55); border-radius: 50%; rotate: 280deg; }
+}
+@media (prefers-reduced-motion: reduce) { .showcase-note[data-note-crumpling="true"] { animation-duration: 1ms; } }
 .showcase-note::after { content: ""; position: absolute; right: 0; bottom: 0; width: 20px; height: 20px; background: linear-gradient(135deg, transparent 50%, hsl(var(--note-ink) / .18) 51%); pointer-events: none; }
 .showcase-note-grip { position: relative; z-index: 1; display: flex; flex: none; align-items: center; justify-content: center; width: 56px; height: 46px; margin: -25px auto -8px; cursor: grab; touch-action: none; user-select: none; }
 .showcase-note-grip:active { cursor: grabbing; }

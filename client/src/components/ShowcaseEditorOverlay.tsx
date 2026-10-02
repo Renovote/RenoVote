@@ -2,7 +2,7 @@ import { useShowcaseFeatures } from "@/hooks/useShowcaseFeatures";
 import { showcaseCopySchema } from "@contracts/showcase";
 import { StickyNote } from "lucide-react";
 import type { ShowcaseNote } from "@contracts/showcase";
-import { noteAnchorId, noteAnchorSelector } from "@/components/ShowcaseNotes";
+import { noteAnchorId } from "@/components/ShowcaseNotes";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -76,10 +76,12 @@ export function ShowcaseEditorOverlay({ projectId, onDone }: { projectId: string
     : field === "heroDescription" ? { ...previous, description: value }
     : { ...previous, showcaseCopy: { ...previous.showcaseCopy, [field]: value } } : previous);
   const placeAt = (target: HTMLElement, clientX: number, clientY: number) => {
-    const anchor = target.closest<HTMLElement>(noteAnchorSelector) ?? rootRef.current?.querySelector<HTMLElement>('[data-showcase-section="hero"]');
+    const surface = rootRef.current?.querySelector<HTMLElement>(".showcase-notes-surface");
+    if (!surface || !surface.contains(target)) return;
+    const anchor = target.closest<HTMLElement>("[data-note-anchor]") ?? surface;
     if (!anchor) return;
     const rect = anchor.getBoundingClientRect();
-    attachNote(noteAnchorId(anchor), Math.max(0, Math.min(100, (clientX - rect.left) / Math.max(1, rect.width) * 100)), Math.max(0, Math.min(100, (clientY - rect.top) / Math.max(1, rect.height) * 100)));
+    attachNote(anchor === surface ? "canvas:showcase" : noteAnchorId(anchor), Math.max(0, Math.min(100, (clientX - rect.left) / Math.max(1, rect.width) * 100)), Math.max(0, Math.min(100, (clientY - rect.top) / Math.max(1, rect.height) * 100)));
   };
   return <PreviewModeContext.Provider value={{ inPreviewMode: true, embeddedPreview: true, showPrivateContent: true }}>
     <div ref={rootRef} className={`showcase-editor-overlay ${placingNote ? "is-placing-note" : ""}`}

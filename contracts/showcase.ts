@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const showcaseNoteSchema = z.object({
   id: z.string().min(1).max(100),
-  anchor: z.string().regex(/^(section|card|vendor|featured|photo):[a-zA-Z0-9_-]+$/).max(180),
+  anchor: z.string().regex(/^(canvas:showcase|(section|card|vendor|featured|photo):[a-zA-Z0-9_-]+)$/).max(180),
   text: z.string().max(1000),
   // Older published notes predate this field; keep their existing visibility.
   isPublic: z.boolean().default(true),

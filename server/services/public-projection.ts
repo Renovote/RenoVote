@@ -173,7 +173,7 @@ export function projectPublicFloorplanRooms(rawRooms: unknown, rawSettings: unkn
 function publicShowcaseAnchors(rawSettings: unknown, rawSnapshot: unknown): Set<string> {
   const settings = snapshotRecord(rawSettings);
   const snapshot = snapshotRecord(rawSnapshot);
-  const anchors = new Set(["section:hero", "section:before-after", "photo:project-start"]);
+  const anchors = new Set(["canvas:showcase", "section:hero", "section:before-after", "photo:project-start"]);
   const sections: Record<string, string> = {
     footer: "showFooterPublic", vendors: "showVendorsPublic", costs: "showPricesPublic", progress: "showProgressPublic",
     timeline: "showPhasesPublic", "current-progress": "showTasksPublic", ideas: "showIdeasPublic", "featured-items": "showIdeasPublic",

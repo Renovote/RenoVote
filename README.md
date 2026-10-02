@@ -274,6 +274,7 @@ for the visual rules and remaining mobile work.
 - libSQL – Apache-2.0
 - CockroachDB – Business Source License 1.1 (Apache-2.0 after change date)
 - React, Vite, Tailwind, Radix, TanStack Query – MIT
+- Showcase paper-crumple recording by [Nicole Marie T](https://opengameart.org/content/paper-crumple-sfx-sound-effect) – [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Playback uses short excerpts and adjusted volume; the source recording is unchanged.
 
 Refer to the respective `LICENSE` files when upgrading dependencies.
 

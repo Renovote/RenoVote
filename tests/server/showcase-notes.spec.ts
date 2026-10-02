@@ -15,6 +15,7 @@ describe("showcase note validation and publication", () => {
     expect(showcaseNotesSchema.parse([note])[0].attachment).toBe("pin");
     expect(showcaseNotesSchema.parse([{ ...note, attachment: "magnet" }])[0].attachment).toBe("magnet");
     expect(showcaseNotesSchema.parse([{ ...note, attachment: "tape" }])[0].attachment).toBe("tape");
+    expect(showcaseNotesSchema.safeParse([{ ...note, anchor: "canvas:showcase" }]).success).toBe(true);
   });
   it("only discloses notes attached to published, visible items", () => {
     const notes = [note, { ...note, id: "n2", anchor: "card:private" }, { ...note, id: "n3", anchor: "card:public" }, { ...note, id: "n4", anchor: "featured:item" }, { ...note, id: "n5", anchor: "photo:task" }, { ...note, id: "n6", isPublic: false }];
@@ -24,6 +25,7 @@ describe("showcase note validation and publication", () => {
     expect(projectPublicNotes([{ ...note, anchor: "section:vendors" }], { showVendorsPublic: false }, snapshot)).toEqual([]);
     expect(projectPublicNotes([{ ...note, anchor: "vendor:v1" }], { showVendorsPublic: true }, { vendors: [{ id: "v1" }] })).toHaveLength(1);
     expect(projectPublicNotes([{ ...note, anchor: "vendor:v1" }], { showVendorsPublic: false }, { vendors: [{ id: "v1" }] })).toEqual([]);
+    expect(projectPublicNotes([{ ...note, anchor: "canvas:showcase" }], {}, snapshot)).toHaveLength(1);
     const project = { id: "p", isPublic: true, showcaseCopy: { notes } };
     expect(projectPublicProject(project, {}, snapshot)?.showcaseCopy.notes).toHaveLength(4);
     expect(projectPublicProject({ ...project, isPublic: false }, {}, snapshot)).toBeNull();

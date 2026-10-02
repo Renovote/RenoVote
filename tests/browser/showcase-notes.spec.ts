@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
           }
           if (/^\/api\/showcase\/[^/]+$/.test(url.pathname)) {
             const data = await response.json();
-            data.showcaseCopy = { notes: [{ id: "published-note", anchor: "section:hero", text: "A published memory", style: "sage", font: "serif", size: "medium", x: 50, y: 20 }, { id: "photo-note", anchor: "photo:project-start", text: "Before we began", style: "paper", attachment: "magnet", font: "handwritten", size: "small", x: 30, y: 50 }] };
+            data.showcaseCopy = { notes: [{ id: "published-note", anchor: "canvas:showcase", text: "A published memory", style: "sage", font: "serif", size: "medium", x: 50, y: 20 }, { id: "photo-note", anchor: "photo:project-start", text: "Before we began", style: "paper", attachment: "magnet", font: "handwritten", size: "small", x: 30, y: 50 }] };
             return Response.json(data);
           }
           return response;
@@ -40,6 +40,7 @@ for (const width of [390, 1440]) {
     await hero.click({ button: "right", position: { x: 100, y: 100 } });
     const note = page.locator("[data-showcase-note]").first();
     await expect(note).toBeVisible();
+    await expect(note.locator("..")).toHaveClass(/showcase-notes-surface/);
     await expect(note).toHaveAttribute("data-note-style", "butter");
     await expect(note).toHaveAttribute("data-note-attachment", "pin");
     await expect(note).toHaveAttribute("data-note-public", "false");
@@ -84,7 +85,7 @@ for (const width of [390, 1440]) {
     await note.getByRole("button", { name: /Edit note:/ }).click();
     await page.getByRole("button", { name: "Attach elsewhere" }).click();
     await page.locator('[data-showcase-section="costs"]').click({ position: { x: 80, y: 80 } });
-    await expect(page.locator('[data-showcase-section="costs"] > [data-showcase-note]')).toHaveCount(1);
+    await expect(page.locator('.showcase-notes-surface > [data-showcase-note]')).toHaveCount(1);
     await expect(page.locator('[data-showcase-note]')).toHaveCount(1);
     await note.getByRole("button", { name: /Edit note:/ }).click();
     await page.getByRole("button", { name: "Delete note", exact: true }).click();
@@ -94,6 +95,7 @@ for (const width of [390, 1440]) {
 
 test("public readers move published notes locally and reload restores author placement", async ({ page }) => {
   await page.goto("/showcase/proj-heritage-kitchen?testMode=1");
+  expect((await page.request.get("/audio/paper-crumple.wav")).ok()).toBe(true);
   const note = page.locator('[data-showcase-note="published-note"]');
   await expect(note).toContainText("A published memory");
   await expect(note).toHaveAttribute("data-note-attachment", "pin");
@@ -109,6 +111,27 @@ test("public readers move published notes locally and reload restores author pla
   await page.mouse.move(rect.x + rect.width / 2 + 35, rect.y + rect.height / 2 + 20, { steps: 5 });
   await page.mouse.up();
   expect(await note.evaluate(element => parseFloat(element.style.left))).toBeGreaterThan(52);
+  expect(requests).toEqual([]);
+  const moved = (await grip.boundingBox())!;
+  await page.mouse.move(moved.x + moved.width / 2, moved.y + moved.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(moved.x + moved.width / 2 + 200, moved.y + moved.height / 2, { steps: 8 });
+  await expect(note).toHaveAttribute("data-note-discarding", "true");
+  await expect.poll(() => note.evaluate(element => Number(getComputedStyle(element).opacity))).toBeLessThan(.95);
+  await page.mouse.up();
+  await expect(note).toHaveAttribute("data-note-discarding", "true");
+  await expect.poll(() => note.evaluate(element => Number(getComputedStyle(element).opacity))).toBeLessThan(.95);
+  await page.screenshot({ path: "test-results/showcase-note-crumple-progress.png" });
+  const throwGrip = (await grip.boundingBox())!;
+  await page.mouse.move(throwGrip.x + throwGrip.width / 2, throwGrip.y + throwGrip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(throwGrip.x + throwGrip.width / 2 + 170, throwGrip.y + throwGrip.height / 2, { steps: 8 });
+  await expect.poll(() => note.evaluate(element => Number(getComputedStyle(element).opacity))).toBeLessThan(.8);
+  await page.mouse.up();
+  await expect(note).toHaveAttribute("data-note-crumpling", "true");
+  await expect.poll(() => note.evaluate(element => parseFloat(getComputedStyle(element).translate))).toBeGreaterThan(25);
+  await page.screenshot({ path: "test-results/showcase-note-toss.png" });
+  await expect(note).toHaveCount(0);
   expect(requests).toEqual([]);
   await page.reload();
   await expect(note).toBeVisible();
