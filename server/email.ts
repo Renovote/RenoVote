@@ -1,15 +1,12 @@
 import { log } from "./log";
 import { projectInvitationTemplate } from "./email/templates";
 import { storage } from "./storage";
-import { nonEmpty } from "./config/runtime";
+import { appBaseUrl, nonEmpty } from "./config/runtime";
 
 const CLOUDFLARE_API_TOKEN = nonEmpty(process.env.CLOUDFLARE_EMAIL_API_TOKEN);
 const CLOUDFLARE_ACCOUNT_ID = nonEmpty(process.env.CLOUDFLARE_ACCOUNT_ID);
 const CLOUDFLARE_FROM_EMAIL = nonEmpty(process.env.CLOUDFLARE_EMAIL_FROM);
-const BASE_URL =
-  nonEmpty(process.env.BASE_URL) ??
-  nonEmpty(process.env.APP_BASE_URL) ??
-  `http://localhost:${nonEmpty(process.env.PORT) ?? "5000"}`;
+const BASE_URL = appBaseUrl;
 
 const INVITE_BASE_URL =
   nonEmpty(process.env.INVITATION_ACCEPT_BASE_URL) ?? `${BASE_URL}/accept-invitation`;

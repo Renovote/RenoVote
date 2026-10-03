@@ -6,11 +6,13 @@ import {
   Head,
   Heading,
   Html,
+  Img,
   Preview,
   Section,
   Text,
 } from "@react-email/components";
 import { render } from "@react-email/render";
+import { appBaseUrl } from "../../config/runtime";
 
 export interface RenderedEmailTemplate {
   subject: string;
@@ -90,8 +92,9 @@ export function EmailLayout(props: {
         <Container style={{ maxWidth: 560, margin: "40px auto", padding: "0 20px" }}>
           <table role="presentation" cellPadding={0} cellSpacing={0} style={{ marginBottom: 24 }}>
             <tr>
-              <td style={{ width: 28, height: 28, backgroundColor: BRAND.primary, borderRadius: 7, textAlign: "center", verticalAlign: "middle", fontSize: 14, lineHeight: "28px" }}>
-                🏠
+              <td style={{ width: 36, verticalAlign: "middle" }}>
+                {/* PNG, not the SVG the app shows: Gmail and Outlook drop SVG images. */}
+                <Img src={`${appBaseUrl}/brand/email-logo.png`} width={36} height={36} alt="" style={{ display: "block", border: 0 }} />
               </td>
               <td style={{ paddingLeft: 9, color: BRAND.text, fontSize: 15, fontWeight: 600, letterSpacing: "-0.01em" }}>
                 RenoVote

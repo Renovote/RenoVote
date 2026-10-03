@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="147 176 960 960" role="img" aria-label="RenoVote">
+  <path d="M195 640H1060V1035a80 80 0 0 1-80 80H275a80 80 0 0 1-80-80Z" fill="#304b3a"/>
+  <rect x="175" y="575" width="905" height="105" rx="24" fill="#6a8259"/>
+  <path d="M345 440H905Q935 440 954 460L1066 568Q1082 584 1078 594Q1074 604 1054 604H202Q182 604 178 594Q174 584 190 568L296 460Q315 440 345 440Z" fill="#e9eddf"/>
+  <rect x="358" y="494" width="539" height="58" rx="29" fill="#25382d"/>
+  <path d="M442 527C452 440 482 320 545 222Q560 202 584 203C640 207 700 240 760 255C820 268 880 270 904 284Q920 294 914 318L836 527Z" fill="#fffef7" stroke="#304b3a" stroke-width="22" stroke-linejoin="round"/>
+  <path d="M589 398L642 455L783 339" fill="none" stroke="#304b3a" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="-36" y="12" width="72" height="259" rx="16" fill="#6a8259" transform="translate(646 866) rotate(45)"/>
+  <path d="M523 763C526 752 545 738 564 732C590 722 615 718 640 719C668 721 695 742 712 760C725 773 742 790 751 802C756 810 754 822 758 830Q762 840 772 838Q780 834 786 838L820 872Q828 880 820 888L762 950Q754 958 746 951L712 916Q704 906 708 898C710 888 700 878 690 878Q680 878 672 884Q664 890 658 882L630 852C618 840 612 830 613 822C614 805 606 788 590 781C572 773 550 771 538 774Q526 776 523 763Z" fill="#fffef7" transform="translate(680 835) scale(0.95) translate(-680 -835)"/>
+</svg>

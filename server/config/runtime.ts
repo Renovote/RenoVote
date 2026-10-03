@@ -89,6 +89,12 @@ if (
   throw new Error("DATABASE_PROVIDER must be libsql, postgres, cockroach, or d1.");
 }
 
+/** Public address of this deployment, for absolute links in email. */
+export const appBaseUrl =
+  nonEmpty(process.env.BASE_URL) ??
+  nonEmpty(process.env.APP_BASE_URL) ??
+  `http://localhost:${nonEmpty(process.env.PORT) ?? "5000"}`;
+
 export const runtimeConfig = {
   deploymentMode,
   planTier,
