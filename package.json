@@ -10,6 +10,7 @@
     "start": "NODE_ENV=production node dist/node-entry.js",
     "check": "tsc",
     "test:browser": "playwright test",
+    "screenshots": "bun scripts/screenshots.ts",
     "test": "vitest run --config vite.config.ts && vitest run --config vitest.server.config.ts",
     "db:push": "drizzle-kit push",
     "db:migrate": "bun run sql/migrate.ts",
