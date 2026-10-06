@@ -540,6 +540,10 @@ async function applySchema() {
       id TEXT PRIMARY KEY, archived_project_ids TEXT NOT NULL, unpublished_project_ids TEXT NOT NULL,
       archived_items TEXT NOT NULL, acknowledged_at TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP
     )`,
+    `CREATE TABLE IF NOT EXISTS affiliate_lookups (
+      clean_url TEXT PRIMARY KEY, status TEXT NOT NULL DEFAULT 'pending', affiliate_url TEXT,
+      attempts INTEGER NOT NULL DEFAULT 0, next_attempt_at TEXT NOT NULL, checked_at TEXT
+    )`,
   ];
 
   const postgresAlterStatements = [
@@ -628,6 +632,10 @@ async function applySchema() {
     `CREATE TABLE IF NOT EXISTS entitlement_reconciliations (
       id TEXT PRIMARY KEY, archived_project_ids JSONB NOT NULL, unpublished_project_ids JSONB NOT NULL,
       archived_items JSONB NOT NULL, acknowledged_at TIMESTAMP, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`,
+    `CREATE TABLE IF NOT EXISTS affiliate_lookups (
+      clean_url TEXT PRIMARY KEY, status TEXT NOT NULL DEFAULT 'pending', affiliate_url TEXT,
+      attempts INTEGER NOT NULL DEFAULT 0, next_attempt_at TEXT NOT NULL, checked_at TEXT
     )`,
   ];
 

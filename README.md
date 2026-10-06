@@ -227,6 +227,7 @@ See `template.env` for the full list. Key entries:
 - `TRUST_USER_HEADER` – Set to `true` only when a trusted proxy sets/strips the user header (`X-User-ID` by default) on every request; otherwise the header is ignored. Implied by `AUTH_DEV_AUTOLOGIN=true`.
 - `RENOVOTE_AFFILIATE_LOOKUP_URL` – Commercial free-plan showcases show visitors the plain product link instead of the owner's affiliate link, unless RenoVote's main site has its own affiliate link for that product. This is where that question is asked (default `https://renovote.com/api/affiliate/lookup`; `off` never asks). See [Affiliate links on the free plan](#affiliate-links-on-the-free-plan).
 - `RENOVOTE_AFFILIATE_LOOKUP_TOKEN` – Optional bearer token sent with those lookups.
+- `RENOVOTE_AFFILIATE_LOOKUP_TIMEOUT_MS` – How long one background lookup request may take (default `25000`; Cloudflare Workers allow about 30 seconds of background work, so keep it at or under that there).
 - `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` – set both to seed an admin BetterAuth account; the account is skipped when no password is supplied.
 - `DB_FORCE_RESEED` – Set to `true` to wipe demo data and reseed on next startup; otherwise the seed step is idempotent.
 - `ASSET_STORAGE_PROVIDER` – `local` (default) or `s3`.
@@ -292,23 +293,15 @@ Questions or contributions? Open an issue or start a discussion in this reposito
 
 ## Affiliate links on the free plan
 
-On plans where RenoVote controls affiliate revenue (the commercial free plan), a public showcase never serves the owner's affiliate credit. Paid plans and self-hosted installs serve links as saved. For each product link, at the moment a visitor loads the showcase:
+On plans where RenoVote controls affiliate revenue (the commercial free plan), a public showcase never serves the owner's affiliate credit. Paid plans and self-hosted installs serve links as saved. For each product link:
 
 1. The owner's saved link is **never modified**, so upgrading brings their own links back.
 2. Short links from a fixed list of shorteners (`amzn.to`, `a.co`, `amzn.eu`, `amzn.asia`, `geni.us`, `bit.ly`, `tinyurl.com`) are expanded by reading the redirect's `Location` header. The destination is never requested.
 3. Affiliate credit is removed: network redirect wrappers become the product page they point to, and commission parameters (`tag` on Amazon, `aff`, `irclickid`, `cjevent`, ...) are dropped.
-4. The cleaned product URL is sent to RenoVote's main site. If it has an affiliate link for that product, that link is shown and the card tells visitors RenoVote may earn commissions. Otherwise the plain link is shown, with no disclosure.
+4. The cleaned product URL is sent to RenoVote's main site, for **every** product link on the free plan, asking whether it has its own affiliate link for that product. If it does, that link is shown and the card tells visitors RenoVote may earn commissions. Otherwise the plain link is shown, with no disclosure.
 
-Every step is best effort and cached (answers for an hour, "no partner link" for ten minutes, failures for one), so a slow or missing lookup never delays or breaks a showcase; visitors just get the plain link.
+**Visitors never wait for step 4**, which can take a while on the main site's side. The first visitor gets the plain link at once; the question is asked in the background, the answer is stored in the `affiliate_lookups` table, and later visitors get the partner link if there is one. Each request to the main site may take up to 25 seconds (`RENOVOTE_AFFILIATE_LOOKUP_TIMEOUT_MS`); if it needs longer it answers `pending` and is asked again. Unanswered or failed products are retried after 1 minute, 5 minutes, 15 minutes, 1 hour and 3 hours, then rest for 6 hours. "No partner link" is re-checked every 6 hours and a partner link every 24 hours (a link already found keeps being served if re-checking fails). Retries happen when a showcase with a due product is next viewed, and from a periodic sweep: every minute on Node, and on Cloudflare via a cron trigger.
 
-**What the main site needs to serve** (one batched request per showcase load, authenticated with `Authorization: Bearer <RENOVOTE_AFFILIATE_LOOKUP_TOKEN>` when that is set):
+**Cloudflare Workers.** Background work (`ctx.waitUntil`) lasts about 30 seconds after the response, which is why each request is capped at 25 seconds and why answers are stored in the database, not in memory. For retries that don't depend on traffic, add a cron trigger to the Worker's `wrangler.toml`, for example `[triggers]` with `crons = ["*/5 * * * *"]`; the Worker's `scheduled` handler (in `server/worker-entry.ts`) does the rest. Without one, retries happen only when someone views the showcase.
 
-```http
-POST /api/affiliate/lookup
-{ "urls": ["https://www.amazon.com/dp/B000AFF?th=1", "https://shop.example/p/9"] }
-
-200 OK
-{ "matches": { "https://www.amazon.com/dp/B000AFF?th=1": { "url": "https://www.amazon.com/dp/B000AFF?tag=renovote-20&th=1" } } }
-```
-
-`matches` is keyed by the URL that was sent; a product with no RenoVote affiliate link is simply left out. Only cleaned product URLs are sent (no user, project or showcase identifiers, and never the owner's affiliate credit), at most 100 per request. Matched URLs must be `http(s)`. Until the endpoint exists, every lookup counts as "no match" and visitors get the plain link.
+The full contract for the main site, including what to answer and when, is in [docs/affiliate-lookup-contract.md](docs/affiliate-lookup-contract.md). In short: `POST /api/affiliate/lookup` with `{ "urls": [...] }` (at most 100) returns `{ "matches": { "<url>": { "url": "<partner link>" } }, "pending": ["<url>", ...] }`. A URL in neither `matches` nor `pending` has no partner link. Only cleaned product URLs from public showcase items are sent: no user, project or showcase identifiers, and never the owner's affiliate credit.

@@ -119,6 +119,11 @@ export const runtimeConfig = {
   affiliate: {
     lookupUrl: affiliateLookupUrl(),
     lookupToken: nonEmpty(process.env.RENOVOTE_AFFILIATE_LOOKUP_TOKEN),
+    // How long one background request to the main site may take: the main site must
+    // answer, even if only with "pending", within this. Cloudflare Workers keep
+    // background work alive for about 30 seconds after the response, so 25 seconds
+    // leaves room to store the answer. Node deployments that can wait longer may raise it.
+    lookupTimeoutMs: Number.parseInt(process.env.RENOVOTE_AFFILIATE_LOOKUP_TIMEOUT_MS ?? "", 10) || 25_000,
   },
   database: {
     provider: configuredDatabaseProvider === "cockroach"

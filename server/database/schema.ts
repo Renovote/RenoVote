@@ -731,6 +731,24 @@ export const entitlementReconciliations = pgTable("entitlement_reconciliations",
 
 export type EntitlementReconciliation = typeof entitlementReconciliations.$inferSelect;
 
+// One row per cleaned product URL a free-plan showcase has asked RenoVote's main
+// site about (see server/services/affiliate-links.ts): what it answered, and when
+// to ask again. Persisted rather than cached in memory because the answer can take
+// minutes to arrive and a Cloudflare Worker keeps no memory between requests.
+// Timestamps are ISO-8601 text, compared in code, so they behave the same on
+// SQLite, D1 and Postgres.
+export const affiliateLookups = pgTable("affiliate_lookups", {
+  cleanUrl: text("clean_url").primaryKey(),
+  // pending: not answered yet | match: affiliateUrl is RenoVote's link | none: no partner link | failed: gave up for now
+  status: varchar("status", { length: 16 }).notNull().default("pending"),
+  affiliateUrl: text("affiliate_url"),
+  attempts: integer("attempts").notNull().default(0),
+  nextAttemptAt: text("next_attempt_at").notNull(),
+  checkedAt: text("checked_at"),
+});
+
+export type AffiliateLookup = typeof affiliateLookups.$inferSelect;
+
 export type InsertDraftSnapshot = z.infer<typeof insertDraftSnapshotSchema>;
 export type DraftSnapshot = typeof draftSnapshots.$inferSelect;
 

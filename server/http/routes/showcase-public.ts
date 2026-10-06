@@ -5,6 +5,7 @@ import { storage } from "../../storage";
 import { projects, publishedVersions, addresses, insertFeaturedItemSchema } from "@database/schema";
 import { canAccessProject } from "../../services/project-access";
 import { resolvePublicLinks } from "../../services/affiliate-links";
+import { runInBackground } from "../lib/background";
 import {
   getEntitlements,
   checkItemsPerProjectLimit,
@@ -327,12 +328,14 @@ showcasePublicRoutes.get("/api/showcase/:projectId/featured-items", async (c) =>
     const overrides = snapshotArray(published.overrides);
     const visible = snapshotArray(published.items).filter((item) => publicIdeaIds.has(item.ideaId) && publicBoolean(item.isPublic));
     // On plans where RenoVote controls affiliate revenue, the owner's affiliate credit
-    // is removed here, at serve time, and RenoVote's own link is used where it has one.
-    // The saved link is never modified, and a slow or failing lookup just means the
-    // plain link is shown (see services/affiliate-links.ts).
+    // is removed here, at serve time, and RenoVote's own link is used once the main
+    // site has said it has one. The saved link is never modified. The visitor is
+    // answered at once, with the plain link until then: the question to the main site
+    // runs in the background and is retried (see services/affiliate-links.ts).
     const links = await resolvePublicLinks(
       visible.map((item) => ({ sourceUrl: item.sourceUrl as string | null, renovoteAffiliate: publicBoolean(item.renovoteAffiliate) })),
       getEntitlements().affiliateControl,
+      { background: (work) => runInBackground(c, work) },
     );
     const items = visible.map(({ id, ideaId, taskId, name, description, imageUrl, retailerName, observedPrice, purchasedPrice, currency, scrapedAt }, index) => {
       const result: Record<string, unknown> = { id, ideaId, taskId, sourceUrl: links[index].sourceUrl, name, description, imageUrl, retailerName, currency, scrapedAt, renovoteAffiliate: links[index].renovoteAffiliate };

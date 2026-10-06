@@ -446,6 +446,15 @@ CREATE TABLE IF NOT EXISTS draft_snapshots (
   FOREIGN KEY (saved_by) REFERENCES users(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS affiliate_lookups (
+  clean_url TEXT PRIMARY KEY,
+  status TEXT NOT NULL DEFAULT 'pending',
+  affiliate_url TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  next_attempt_at TEXT NOT NULL,
+  checked_at TEXT
+);
+
 CREATE TABLE IF NOT EXISTS entitlement_reconciliations (
   id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
   archived_project_ids TEXT NOT NULL,

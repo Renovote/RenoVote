@@ -4,6 +4,8 @@ import { bindD1Database } from "./db";
 import { bindR2Bucket } from "./storage/index";
 import { bootstrapDatabase } from "./sql-bootstrap";
 import { serveIndexHtmlFromR2, serveStaticFromR2 } from "./http/lib/r2-static";
+import { getEntitlements } from "./entitlements";
+import { sweepAffiliateLookups } from "./services/affiliate-links";
 
 // Cloudflare Workers entrypoint — the `main` a generated wrangler.toml should
 // point at for the commercial Cloudflare-native runtime (see the
@@ -39,5 +41,20 @@ export default {
     }
 
     return app.fetch(request, env, ctx);
+  },
+
+  // Runs on a Cloudflare cron trigger (e.g. `crons = ["*/5 * * * *"]` in
+  // wrangler.toml; without one this never fires and retries only happen when a
+  // visitor loads a showcase). Asks RenoVote's main site about free-plan product
+  // links that are due, whether or not anyone is viewing them.
+  async scheduled(_event: unknown, env: WorkerEnv, ctx: ExecutionContext): Promise<void> {
+    bindD1Database(env.DB);
+    if (!bootstrapped) {
+      bootstrapped = true;
+      await bootstrapDatabase();
+    }
+    if (getEntitlements().affiliateControl === "renovote") {
+      ctx.waitUntil(sweepAffiliateLookups());
+    }
   },
 };

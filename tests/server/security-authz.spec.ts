@@ -461,9 +461,11 @@ describe("Authentication and task authorization", () => {
     const publicItems = async () => (await httpRequest<Array<{ id: string; sourceUrl: string | null; renovoteAffiliate: boolean }>>("GET", `/api/showcase/${defaultProjectId}/featured-items`)).json ?? [];
 
     /** Runs `body` on the free plan, with the main-site lookup answered by `answer` and every other request left alone. */
-    async function onFreePlan(answer: (urls: string[]) => Response, body: () => Promise<void>) {
+    async function onFreePlan(answer: (urls: string[]) => Response | Promise<Response>, body: () => Promise<void>) {
       const { runtimeConfig } = await import("../../server/config/runtime");
       const { clearAffiliateCaches } = await import("../../server/services/affiliate-links");
+      const { db } = await import("../../server/db");
+      const { affiliateLookups } = await import("../../server/database/schema");
       const realFetch = globalThis.fetch;
       const asked: string[][] = [];
       const original = { deploymentMode: runtimeConfig.deploymentMode, planTier: runtimeConfig.planTier, lookupUrl: runtimeConfig.affiliate.lookupUrl };
@@ -475,11 +477,13 @@ describe("Authentication and task authorization", () => {
       });
       try {
         clearAffiliateCaches();
+        await db.delete(affiliateLookups);
         Object.assign(runtimeConfig, { deploymentMode: "commercial", planTier: "free" });
         Object.assign(runtimeConfig.affiliate, { lookupUrl: LOOKUP });
         await body();
         return asked;
       } finally {
+        await (await import("../../server/services/affiliate-links")).idleAffiliateLookups();
         vi.unstubAllGlobals();
         Object.assign(runtimeConfig, { deploymentMode: original.deploymentMode, planTier: original.planTier });
         Object.assign(runtimeConfig.affiliate, { lookupUrl: original.lookupUrl });
@@ -487,42 +491,75 @@ describe("Authentication and task authorization", () => {
       }
     }
 
+    /** Lets the background question to the main site finish, as it would between two visitors. */
+    const settle = async () => (await import("../../server/services/affiliate-links")).idleAffiliateLookups();
+    const PLAIN = "https://www.amazon.com/dp/B000AFF?th=1";
+    const OURS = "https://www.amazon.com/dp/B000AFF?tag=renovote-20&th=1";
+
     it("shows the plain product link on the free plan when RenoVote has no partner link, and keeps the saved link", async () => {
       await signInAsDemo();
       const { storage, item } = await publishItemWithAffiliateLink();
       const asked = await onFreePlan(() => Response.json({ matches: {} }), async () => {
-        const served = (await publicItems()).find((entry) => entry.id === item.id);
-        expect(served).toMatchObject({ sourceUrl: "https://www.amazon.com/dp/B000AFF?th=1", renovoteAffiliate: false });
+        expect((await publicItems()).find((entry) => entry.id === item.id)).toMatchObject({ sourceUrl: PLAIN, renovoteAffiliate: false });
+        await settle();
+        expect((await publicItems()).find((entry) => entry.id === item.id)).toMatchObject({ sourceUrl: PLAIN, renovoteAffiliate: false });
 
         // RenoVote's own seeded links (flagged renovoteAffiliate) are left exactly as they are.
         expect((await publicItems()).filter((entry) => entry.renovoteAffiliate).length).toBeGreaterThan(0);
       });
-      expect(asked.flat()).toContain("https://www.amazon.com/dp/B000AFF?th=1");
+      expect(asked.flat()).toContain(PLAIN);
       expect(asked.flat().join(" ")).not.toContain("owner-20"); // the owner's credit never leaves the server
       expect((await storage.getFeaturedItem(item.id))?.sourceUrl).toBe(AMAZON);
     });
 
-    it("shows RenoVote's own link, flagged as such, when the main site has one for that product", async () => {
+    it("answers the first visitor with the plain link, and shows RenoVote's own once the main site has said it has one", async () => {
       await signInAsDemo();
       const { item } = await publishItemWithAffiliateLink();
       await onFreePlan(
-        (urls) => Response.json({ matches: Object.fromEntries(urls.filter((url) => url.includes("B000AFF")).map((url) => [url, { url: "https://www.amazon.com/dp/B000AFF?tag=renovote-20&th=1" }])) }),
+        (urls) => Response.json({ matches: Object.fromEntries(urls.filter((url) => url.includes("B000AFF")).map((url) => [url, { url: OURS }])) }),
         async () => {
-          expect((await publicItems()).find((entry) => entry.id === item.id)).toMatchObject({
-            sourceUrl: "https://www.amazon.com/dp/B000AFF?tag=renovote-20&th=1",
-            renovoteAffiliate: true,
-          });
+          // Nothing waits for the main site: the first visitor can't have its answer yet.
+          expect((await publicItems()).find((entry) => entry.id === item.id)).toMatchObject({ sourceUrl: PLAIN, renovoteAffiliate: false });
+          await settle();
+          expect((await publicItems()).find((entry) => entry.id === item.id)).toMatchObject({ sourceUrl: OURS, renovoteAffiliate: true });
         },
       );
     });
 
-    it("still shows the showcase, with plain links, when the lookup is down", async () => {
+    it("keeps showing plain links, and the whole showcase, while the main site is down", async () => {
       await signInAsDemo();
       const { item } = await publishItemWithAffiliateLink();
       await onFreePlan(() => new Response("down", { status: 503 }), async () => {
-        const served = (await publicItems()).find((entry) => entry.id === item.id);
-        expect(served).toMatchObject({ sourceUrl: "https://www.amazon.com/dp/B000AFF?th=1", renovoteAffiliate: false });
+        expect((await publicItems()).find((entry) => entry.id === item.id)).toMatchObject({ sourceUrl: PLAIN, renovoteAffiliate: false });
+        await settle();
+        expect((await publicItems()).find((entry) => entry.id === item.id)).toMatchObject({ sourceUrl: PLAIN, renovoteAffiliate: false });
       });
+    });
+
+    it("doesn't make a visitor wait for a main site that takes minutes to answer", async () => {
+      await signInAsDemo();
+      const { item } = await publishItemWithAffiliateLink();
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      let answered = false;
+      try {
+        await onFreePlan(
+          // A reply that arrives only when released: the "few minutes" case.
+          (urls) => gate.then(() => ((answered = true), Response.json({ matches: Object.fromEntries(urls.map((url) => [url, { url: OURS }])) }))),
+          async () => {
+            const startedAt = Date.now();
+            const served = (await publicItems()).find((entry) => entry.id === item.id);
+            expect(Date.now() - startedAt).toBeLessThan(3000);
+            expect(answered).toBe(false);
+            expect(served).toMatchObject({ sourceUrl: PLAIN, renovoteAffiliate: false });
+            release();
+            await settle();
+            expect((await publicItems()).find((entry) => entry.id === item.id)).toMatchObject({ sourceUrl: OURS, renovoteAffiliate: true });
+          },
+        );
+      } finally {
+        release();
+      }
     });
 
     it("serves the link as saved on self-hosted installs, and never calls the lookup", async () => {

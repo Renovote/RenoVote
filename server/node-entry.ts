@@ -5,6 +5,8 @@ import path from "node:path";
 import { createApp } from "./http/app";
 import { bootstrapDatabase } from "./sql-bootstrap";
 import { log } from "./log";
+import { getEntitlements } from "./entitlements";
+import { sweepAffiliateLookups } from "./services/affiliate-links";
 
 // Node/Bun entrypoint for the Hono-based server (the eventual replacement
 // for server/index.ts once every route group in server/routes.ts has been
@@ -72,6 +74,15 @@ async function main() {
   serve({ fetch: app.fetch, port, hostname: "0.0.0.0" }, () => {
     log(`serving on http://localhost:${port}`);
   });
+
+  // Free-plan product links: keep asking RenoVote's main site about anything that
+  // is due, whether or not anyone is viewing the showcase (see
+  // services/affiliate-links.ts). Cheap when nothing is due.
+  if (getEntitlements().affiliateControl === "renovote") {
+    setInterval(() => {
+      sweepAffiliateLookups().catch((error) => logProcessError("affiliate_sweep_failed", error));
+    }, 60_000).unref();
+  }
 }
 
 main();
