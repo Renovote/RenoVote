@@ -72,10 +72,11 @@ const MISS_TTL_MS = 10 * 60 * 1000;
 const FAILURE_TTL_MS = 60 * 1000;
 
 // What the main site answers. `matches` is keyed by the product URL we sent;
-// a product it has no affiliate link for is simply absent.
-const lookupResponse = z.object({
-  matches: z.record(z.object({ url: z.string().max(2048).url() })),
-});
+// a product it has no affiliate link for is simply absent. Only the envelope is
+// checked here; each match is judged on its own below, so one bad entry costs
+// that product its partner link, not the whole showcase's.
+const lookupResponse = z.object({ matches: z.record(z.unknown()) });
+const lookupMatch = z.object({ url: z.string().max(2048) });
 
 interface CacheEntry<T> {
   value: T;
@@ -122,8 +123,9 @@ async function lookupMatches(urls: string[], deps: Required<Pick<AffiliateDeps, 
         const parsed = response.ok ? lookupResponse.safeParse(await response.json()) : null;
         if (!parsed?.success) throw new Error("lookup unavailable");
         for (const url of batch) {
-          const match = parsed.data.matches[url]?.url;
-          lookupCache.set(url, { value: match && isWebUrl(match) ? match : null, expires: now + (match ? HIT_TTL_MS : MISS_TTL_MS) });
+          const entry = lookupMatch.safeParse(parsed.data.matches[url]);
+          const match = entry.success && isWebUrl(entry.data.url) ? entry.data.url : null;
+          lookupCache.set(url, { value: match, expires: now + (match ? HIT_TTL_MS : MISS_TTL_MS) });
         }
       } catch {
         // Down, slow, or answering nonsense: show the plain link, and don't ask again for a minute.

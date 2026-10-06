@@ -126,6 +126,32 @@ describe("asking the main RenoVote site for its own link", () => {
     }
   });
 
+  it("judges each match on its own: one bad entry costs that product its partner link, not the whole showcase's", async () => {
+    const good = "https://www.amazon.com/dp/B0GOOD?th=1";
+    const net = network(() =>
+      json({ matches: { [good]: { url: "https://www.amazon.com/dp/B0GOOD?tag=renovote-20&th=1" }, "https://shop.example/a": null, "https://shop.example/b": { url: 42 }, "https://shop.example/c": { url: "javascript:alert(1)" }, "https://shop.example/d": "https://shop.example/d?ref=x" } }),
+    );
+    const out = await resolvePublicLinks(
+      [owner(good), owner("https://shop.example/a"), owner("https://shop.example/b"), owner("https://shop.example/c"), owner("https://shop.example/d")],
+      "renovote",
+      { fetch: net.fetch, lookupUrl: LOOKUP },
+    );
+    expect(out[0]).toEqual({ sourceUrl: "https://www.amazon.com/dp/B0GOOD?tag=renovote-20&th=1", renovoteAffiliate: true });
+    for (const [index, url] of ["a", "b", "c", "d"].entries()) {
+      expect(out[index + 1], url).toEqual({ sourceUrl: `https://shop.example/${url}`, renovoteAffiliate: false });
+    }
+  });
+
+  it("ignores extra fields and a match for a URL it wasn't asked about", async () => {
+    const asked = "https://www.amazon.com/dp/B0ASKED";
+    const net = network(() => json({ version: 2, matches: { [asked]: { url: "https://www.amazon.com/dp/B0ASKED?tag=renovote-20", retailer: "Amazon", extra: true }, "https://elsewhere.example/x": { url: "https://evil.example/" } } }));
+    const [link] = await resolvePublicLinks([owner(asked)], "renovote", { fetch: net.fetch, lookupUrl: LOOKUP });
+    expect(link).toEqual({ sourceUrl: "https://www.amazon.com/dp/B0ASKED?tag=renovote-20", renovoteAffiliate: true });
+    // The unsolicited entry can't be used by any other product.
+    const other = await resolvePublicLinks([owner("https://elsewhere.example/y")], "renovote", { fetch: net.fetch, lookupUrl: LOOKUP });
+    expect(other[0].sourceUrl).toBe("https://elsewhere.example/y");
+  });
+
   it("remembers answers: hits for an hour, misses for ten minutes, failures for a minute", async () => {
     let clock = 1_000_000;
     const now = () => clock;
