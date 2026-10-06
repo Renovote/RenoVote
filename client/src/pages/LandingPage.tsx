@@ -3,7 +3,8 @@ import { ShowcaseStory, ShowcaseStoryContext } from "@/components/ShowcaseStory"
 import { useShowcaseFeatures } from "@/hooks/useShowcaseFeatures";
 import type { ShowcaseCopy } from "@contracts/showcase";
 import { ShowcaseNotes } from "@/components/ShowcaseNotes";
-import { fetchFresh } from "@/lib/queryClient";
+import { ApiError, fetchFresh } from "@/lib/queryClient";
+import { ShowcaseLoadFailedScreen, ShowcaseUnavailableScreen } from "@/components/ErrorScreen";
 import type { ShowcaseNote } from "@contracts/showcase";
 import { PublicHeader } from "@/components/PublicHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -148,7 +149,7 @@ export default function LandingPage({ projectId, editorOverrides, notes, onNoteC
     },
   });
 
-  const { data: publicProject } = useQuery<Project>({
+  const { data: publicProject, error: projectError, refetch: refetchProject } = useQuery<Project>({
     queryKey: projectId
       ? (inPreviewMode ? ["/api/projects", projectId] : ["/api/showcase", projectId])
       : [],
@@ -158,7 +159,7 @@ export default function LandingPage({ projectId, editorOverrides, notes, onNoteC
           ? `/api/projects/${projectId}`
           : `/api/showcase/${projectId}`;
         const res = await fetchFresh(endpoint);
-        if (!res.ok) throw new Error("Failed to fetch project");
+        if (!res.ok) throw new ApiError(res.status, "Failed to fetch project");
         return res.json();
       }
     } : {}),
@@ -489,6 +490,13 @@ export default function LandingPage({ projectId, editorOverrides, notes, onNoteC
     ? <InlineProjectField label={label} value={value} multiline={multiline} required={!multiline} onSave={async next => onCopyChange(field, next)}>{value}</InlineProjectField>
     : value;
   const sectionStory = (section: string) => <ShowcaseStory anchor={`section:${section}`} projectId={projectId} editable={Boolean(onStoryChange)} label="The story behind it" />;
+
+  // A shared link that doesn't lead to a public showcase gets an honest page, not
+  // the placeholder copy below ("A home in the making") dressed up as a real one.
+  if (!inPreviewMode && projectError) {
+    const gone = projectError instanceof ApiError && (projectError.status === 404 || projectError.status === 403);
+    return gone ? <ShowcaseUnavailableScreen /> : <ShowcaseLoadFailedScreen onRetry={() => void refetchProject()} />;
+  }
 
   return (
     <ShowcaseVideoContext.Provider value={{ projectId, videos: effectiveVideos, onChange: features?.showcaseVideo ? onVideoChange : undefined, onUploaded: onVideoUploaded }}>

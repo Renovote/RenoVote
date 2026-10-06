@@ -28,6 +28,45 @@ describe("App route smoke tests", () => {
     expect(window.location.search).toContain("redirect=%2Fbudget");
   });
 
+  describe("logged-out visitors get real error pages", () => {
+    test.each(["/this-page-does-not-exist", "/showcase", "/tasks/extra/segments", "/favicon.ico"])("shows a 404 for %s instead of sending them to sign in", async route => {
+      await renderApp({ route, authenticated: false });
+
+      expect(await screen.findByRole("heading", { name: "We couldn't find that page" })).toBeInTheDocument();
+      expect(window.location.pathname).toBe(route);
+      expect(screen.getByRole("button", { name: "Go to the home page" })).toBeInTheDocument();
+      expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
+    });
+
+    test("still sends a known protected page to sign in, and tolerates a trailing slash", async () => {
+      await renderApp({ route: "/budget/", authenticated: false });
+
+      await waitFor(() => expect(window.location.pathname).toBe("/login"));
+      expect(window.location.search).toContain("redirect=");
+    });
+
+    test("keeps the private editing view of a showcase behind sign-in", async () => {
+      await renderApp({ route: "/showcase/proj-heritage-kitchen?preview=1", authenticated: false });
+
+      await waitFor(() => expect(window.location.pathname).toBe("/login"));
+    });
+
+    test("tells someone with a dead showcase link so, instead of showing placeholder content", async () => {
+      await renderApp({ route: "/showcase/no-such-project", authenticated: false });
+
+      expect(await screen.findByRole("heading", { name: "This showcase isn't available" })).toBeInTheDocument();
+      expect(screen.queryByText("A home in the making")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Go to the home page" })).toBeInTheDocument();
+    });
+
+    test("still renders a real public showcase", async () => {
+      await renderApp({ route: "/showcase/proj-heritage-kitchen", authenticated: false });
+
+      expect((await screen.findAllByText("Historic Loft Kitchen")).length).toBeGreaterThan(0);
+      expect(screen.queryByRole("heading", { name: "This showcase isn't available" })).not.toBeInTheDocument();
+    });
+  });
+
   test("renders invitation acceptance details", async () => {
     await renderApp({ route: "/accept-invitation?token=invite-token-001", authenticated: false });
 

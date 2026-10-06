@@ -87,6 +87,44 @@ export function ServerErrorScreen({ reference, fullPage = false }: { reference?:
   );
 }
 
+/**
+ * A shared showcase link that doesn't lead anywhere public. The wording is the
+ * same for "never existed", "not published" and "private", so the page can't be
+ * used to find out which of those it is.
+ */
+export function ShowcaseUnavailableScreen() {
+  const [, setLocation] = useLocation();
+  return (
+    <ErrorScreen
+      fullPage
+      code="404"
+      title="This showcase isn't available"
+      description="It may be private, not published yet, or the link may be out of date."
+      actions={<Button onClick={() => setLocation("/")}>Go to the home page</Button>}
+    />
+  );
+}
+
+/** The showcase exists as far as we know, but loading it failed (network or server trouble). */
+export function ShowcaseLoadFailedScreen({ onRetry }: { onRetry: () => void }) {
+  const [, setLocation] = useLocation();
+  return (
+    <ErrorScreen
+      fullPage
+      title="We couldn't load this showcase"
+      description="Something went wrong on our side. Please try again in a moment."
+      actions={
+        <>
+          <Button onClick={onRetry}>Try again</Button>
+          <Button variant="outline" onClick={() => setLocation("/")}>
+            Go to the home page
+          </Button>
+        </>
+      }
+    />
+  );
+}
+
 /** The signed-in person can't open this project: removed from it, or their role doesn't include the page. */
 export function ForbiddenScreen({ onRetry, onSwitchProject }: { onRetry?: () => void; onSwitchProject?: () => void }) {
   const [, setLocation] = useLocation();

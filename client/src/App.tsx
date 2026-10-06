@@ -1,8 +1,8 @@
 import { RequireProject } from "@/components/RequireProject";
-import { Switch, Route, Redirect, useLocation } from "wouter";
+import { Switch, Route, Redirect, useLocation, useSearch } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { UnavailableScreen } from "@/components/ErrorScreen";
+import { NotFoundScreen, UnavailableScreen } from "@/components/ErrorScreen";
 import { OfflineBanner } from "@/hooks/useOnlineStatus";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -190,9 +190,32 @@ function PreviewHeaderControls() {
   );
 }
 
+// Pages anyone can open, signed in or not. Everything below PROTECTED_PATHS needs
+// an account (logged-out visitors are sent to sign in). A path in neither list is
+// a genuine 404, and logged-out visitors, who are most visitors, see it too
+// instead of being redirected to a login page for a URL that doesn't exist.
+const PUBLIC_PATHS = new Set(["/", "/login", "/accept-invitation", "/public"]);
+const PROTECTED_PATHS = new Set([
+  "/dashboard", "/overview", "/public-preview", "/floorplan", "/projects", "/phases", "/tasks",
+  "/ideas", "/vendors", "/budget", "/user-management", "/email-templates", "/profile",
+]);
+
+// wouter's useLocation() is the path only; the query string comes from useSearch().
+function classifyPath(location: string, search: string): "public" | "protected" | "unknown" {
+  const path = location.length > 1 ? location.replace(/\/+$/, "") : location;
+  if (path.startsWith("/showcase/") && path.length > "/showcase/".length) {
+    // ?preview shows the private editing view of a showcase, which needs an account.
+    return new URLSearchParams(search).has("preview") ? "protected" : "public";
+  }
+  if (PUBLIC_PATHS.has(path)) return "public";
+  if (PROTECTED_PATHS.has(path)) return "protected";
+  return "unknown";
+}
+
 function Router() {
   const { isAuthenticated, isLoading, serviceUnavailable, retryConnection } = useAuth();
   const [location] = useLocation();
+  const search = useSearch();
   const pathWithoutQuery = location.split("?")[0];
 
   if (serviceUnavailable) {
@@ -200,16 +223,13 @@ function Router() {
   }
 
   if (isLoading || !isAuthenticated) {
-    if (!isLoading && !isAuthenticated) {
-      const isPublicRoute =
-        pathWithoutQuery === "/" ||
-        pathWithoutQuery === "/login" ||
-        pathWithoutQuery === "/accept-invitation" ||
-        pathWithoutQuery === "/public" ||
-        (pathWithoutQuery.startsWith("/showcase/") && !new URLSearchParams(location.split("?")[1] ?? "").has("preview"));
-      if (!isPublicRoute) {
-        return <UnauthenticatedRedirect path={location} />;
-      }
+    const kind = classifyPath(location, search);
+    if (kind !== "public") {
+      // Not a public page: wait for the session check to finish before deciding,
+      // rather than flashing the home page for a moment.
+      if (isLoading) return <div className="min-h-screen bg-background" />;
+      if (kind === "protected") return <UnauthenticatedRedirect path={location} />;
+      return <NotFoundScreen fullPage />;
     }
     return (
       <Switch>
@@ -220,7 +240,6 @@ function Router() {
           {(params) => <ShowcaseRoute projectId={params.projectId} />}
         </Route>
         <Route path="/public" component={PublicDefaultRoute} />
-        <Route component={HomePage} />
       </Switch>
     );
   }
