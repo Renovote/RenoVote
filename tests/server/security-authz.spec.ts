@@ -1,8 +1,8 @@
-import { beforeAll, afterAll, describe, expect, it } from "vitest";
+import { beforeAll, afterAll, describe, expect, it, vi } from "vitest";
 import { serve } from "@hono/node-server";
 import type { ServerType } from "@hono/node-server";
 import type { AddressInfo } from "net";
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
@@ -273,6 +273,178 @@ describe("Authentication and task authorization", () => {
     const moved = await httpRequest("PATCH", `/api/tasks/${task.id}`, { projectId: foreign.id });
     expect(moved.response.status).toBe(200);
     expect((await storage.getTask(task.id))?.projectId).toBe(defaultProjectId);
+  });
+
+  it("answers unknown API paths with a generic JSON 404, never the app's HTML", async () => {
+    for (const method of ["GET", "POST", "DELETE"]) {
+      const { response, json } = await httpRequest<{ message: string }>(method, "/api/does-not-exist", method === "POST" ? {} : undefined);
+      expect(response.status).toBe(404);
+      expect(response.headers.get("content-type")).toContain("application/json");
+      expect(json).toMatchObject({ code: "not_found", message: "We couldn't find that." });
+    }
+  });
+
+  it("reports health as up or down and nothing else", async () => {
+    const { response, json } = await httpRequest("GET", "/api/status/health");
+    expect(response.status).toBe(200);
+    expect(json).toEqual({ status: "ok" });
+  });
+
+  describe("error responses", () => {
+    async function throwingApp() {
+      const { createApp } = await import("../../server/http/app");
+      const { EntitlementLimitError } = await import("../../server/entitlements");
+      const app = createApp();
+      app.get("/__boom/db", () => {
+        throw new Error('Failed query: select "id", "email" from "users" where "users"."id" = ? params: abc-123 at /srv/app/server/storage.ts:42');
+      });
+      app.get("/__boom/bad-json", () => {
+        throw Object.assign(new Error("Malformed JSON at position 3 of /srv/app/body"), { status: 400 });
+      });
+      app.get("/__boom/weird-status", () => {
+        throw Object.assign(new Error("connect failed"), { status: "ECONNREFUSED" });
+      });
+      app.get("/__boom/limit", () => {
+        throw new EntitlementLimitError("This plan allows up to 1 active project. Upgrade to add more.");
+      });
+      return app;
+    }
+
+    it("shows people a generic message and a reference, and logs the real error once with it", async () => {
+      const app = await throwingApp();
+      const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      try {
+        const response = await app.request("/__boom/db?token=secret-token", { headers: { "X-Request-Id": "req-7f3a9c21-b" } });
+        const body = await response.json();
+        expect(response.status).toBe(500);
+        expect(body).toEqual({ code: "server_error", message: "Something went wrong on our side. Please try again.", reference: "req-7f3a9c21-b" });
+        expect(JSON.stringify(body)).not.toMatch(/select|users|storage\.ts|abc-123|\/srv|secret-token/);
+        expect(response.headers.get("x-request-id")).toBe("req-7f3a9c21-b");
+        expect(response.headers.get("cache-control")).toBe("no-store");
+
+        const lines = logged.mock.calls.map(([line]) => JSON.parse(String(line)));
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toMatchObject({ level: "error", event: "request_error", requestId: "req-7f3a9c21-b", method: "GET", path: "/__boom/db", status: 500 });
+        expect(lines[0].error.message).toContain("Failed query");
+        expect(JSON.stringify(lines[0])).not.toContain("secret-token"); // query strings stay out of logs
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("keeps client-error statuses but not the original wording, and ignores non-HTTP statuses", async () => {
+      const app = await throwingApp();
+      const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      try {
+        const bad = await app.request("/__boom/bad-json");
+        expect(bad.status).toBe(400);
+        expect(await bad.json()).toMatchObject({ code: "bad_request", message: "That request couldn't be understood." });
+        expect(logged).not.toHaveBeenCalled(); // routine client mistakes aren't error-level noise
+
+        const weird = await app.request("/__boom/weird-status");
+        expect(weird.status).toBe(500);
+        expect(await weird.json()).toMatchObject({ code: "server_error" });
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it("passes plan-limit wording through with its own code", async () => {
+      const app = await throwingApp();
+      const response = await app.request("/__boom/limit");
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({ code: "plan_limit", message: "This plan allows up to 1 active project. Upgrade to add more." });
+    });
+
+    it("gives every response a request id, replacing unsafe caller-supplied ones", async () => {
+      const app = await throwingApp();
+      const generated = await app.request("/api/does-not-exist");
+      expect(generated.headers.get("x-request-id")).toMatch(/^[0-9a-f]{16}$/);
+      expect((await generated.json()).reference).toBe(generated.headers.get("x-request-id"));
+
+      const hostile = await app.request("/api/does-not-exist", { headers: { "X-Request-Id": "not safe; <script>alert(1)</script>" } });
+      expect(hostile.headers.get("x-request-id")).toMatch(/^[0-9a-f]{16}$/);
+
+      const kept = await app.request("/api/does-not-exist", { headers: { "X-Request-Id": "gateway-7f3a9c21" } });
+      expect(kept.headers.get("x-request-id")).toBe("gateway-7f3a9c21");
+    });
+
+    it("keeps the security headers on error responses too", async () => {
+      const app = await throwingApp();
+      const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      try {
+        for (const path of ["/api/does-not-exist", "/__boom/db"]) {
+          const response = await app.request(path);
+          expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+          expect(response.headers.get("x-frame-options")).toBe("SAMEORIGIN");
+          expect(response.headers.get("referrer-policy")).toBeTruthy();
+        }
+      } finally {
+        logged.mockRestore();
+      }
+    });
+  });
+
+  it("answers a project you can't open with a coded 403 the client can recognise", async () => {
+    const { project } = await createForeignTask();
+    await signInAsDemo();
+    const { response, json } = await httpRequest<{ code: string; message: string; reference: string }>("GET", `/api/projects/${project.id}/tasks`);
+    expect(response.status).toBe(403);
+    expect(json).toEqual({ code: "forbidden", message: "You don't have access to that.", reference: response.headers.get("x-request-id") });
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(JSON.stringify(json)).not.toContain(project.id); // doesn't echo or confirm what was asked for
+
+    // A project that doesn't exist looks identical, so this can't be used to probe for ids.
+    const missing = await httpRequest<{ code: string; message: string }>("GET", "/api/projects/00000000-0000-0000-0000-000000000000/tasks");
+    expect(missing.response.status).toBe(403);
+    expect(missing.json).toMatchObject({ code: "forbidden", message: "You don't have access to that." });
+  });
+
+  describe("static files outside /assets", () => {
+    async function staticApp() {
+      const { serveStatic } = await import("@hono/node-server/serve-static");
+      const { createApp } = await import("../../server/http/app");
+      const root = path.join(tmpDir, "static-site");
+      await mkdir(path.join(root, "brand"), { recursive: true });
+      await mkdir(path.join(root, "audio"), { recursive: true });
+      await writeFile(path.join(root, "index.html"), "<!doctype html><title>app</title>");
+      await writeFile(path.join(root, "brand", "mark.svg"), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="M0 0h1v1z"/></svg>');
+      await writeFile(path.join(root, "brand", "email-logo.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+      await writeFile(path.join(root, "audio", "paper.wav"), Buffer.from("RIFF"));
+      const app = createApp({ staticAssets: serveStatic({ root: path.relative(process.cwd(), root) }) });
+      // Same position server/node-entry.ts registers its page fallback in.
+      app.get("*", (c) => c.html("<!doctype html><title>app</title>"));
+      return app;
+    }
+
+    it("serves public/ files with the right type instead of the HTML app", async () => {
+      const app = await staticApp();
+      const svg = await app.request("/brand/mark.svg");
+      expect(svg.status).toBe(200);
+      expect(svg.headers.get("content-type")).toContain("image/svg+xml");
+      expect(await svg.text()).toMatch(/^<svg /);
+
+      expect((await app.request("/brand/email-logo.png")).headers.get("content-type")).toBe("image/png");
+      expect((await app.request("/audio/paper.wav")).status).toBe(200);
+    });
+
+    it("answers a missing file with a 404, not a 200 page of HTML", async () => {
+      const app = await staticApp();
+      for (const missing of ["/brand/nope.svg", "/audio/nope.wav", "/favicon.ico", "/robots.txt"]) {
+        const response = await app.request(missing);
+        expect(response.status, missing).toBe(404);
+        expect(response.headers.get("content-type"), missing).not.toContain("text/html");
+      }
+    });
+
+    it("still serves the app for page routes", async () => {
+      const app = await staticApp();
+      for (const route of ["/", "/projects", "/showcase/3f2a9c1e-0b7d-4e55-9a41-2c6d8e7f1a90"]) {
+        const response = await app.request(route);
+        expect(response.status, route).toBe(200);
+        expect(response.headers.get("content-type"), route).toContain("text/html");
+      }
+    });
   });
 
   it("still lets project members use their own task routes", async () => {

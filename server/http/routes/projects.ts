@@ -154,7 +154,7 @@ projectsRoutes.post("/api/projects/:projectId/media", requireAuth, bodyLimit({ m
     const file = await readFormFile(c, "media");
     if (!file) return c.json({ message: "Choose an image or video" }, 400);
     return c.json(await storeMediaAsset("project-media", file, { projectId: project.id, addressId: project.addressId, uploadedBy: c.get("user")!.claims.sub }));
-  } catch (error) { return c.json({ message: error instanceof Error ? error.message : "Upload failed" }, error instanceof EntitlementLimitError ? 403 : 400); }
+  } catch (error) { console.error("Upload failed:", error); return c.json({ message: error instanceof EntitlementLimitError ? error.message : "Upload failed" }, error instanceof EntitlementLimitError ? 403 : 400); }
 });
 
 projectsRoutes.post("/api/projects/:projectId/videos/cleanup", requireAuth, async c => {
@@ -176,7 +176,8 @@ projectsRoutes.post("/api/projects/:projectId/videos", requireAuth, async (c, ne
     if (!file) return c.json({ message: "Choose a video." }, 400);
     return c.json(await uploadShowcaseVideo(file, { projectId: project.id, addressId: project.addressId, uploadedBy: c.get("user")!.claims.sub }));
   } catch (error) {
-    return c.json({ message: error instanceof Error ? error.message : "Upload failed" }, error instanceof EntitlementLimitError ? 403 : 400);
+    console.error("Upload failed:", error);
+    return c.json({ message: error instanceof EntitlementLimitError ? error.message : "Upload failed" }, error instanceof EntitlementLimitError ? 403 : 400);
   }
 });
 

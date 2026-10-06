@@ -201,6 +201,7 @@ describe("App route smoke tests", () => {
   test("renders not found page for unknown route", async () => {
     await renderAuthenticatedRoute("/unknown-route" );
 
-    expect(await screen.findByText("We couldn't find that view")).toBeInTheDocument();
+    expect(await screen.findByText("We couldn't find that page")).toBeInTheDocument();
+    expect(screen.queryByText(/unknown-route/)).not.toBeInTheDocument();
   });
 });

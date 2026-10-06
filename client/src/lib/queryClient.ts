@@ -1,4 +1,6 @@
-import { QueryClient, QueryFunction } from "@tanstack/react-query";
+import { MutationCache, QueryCache, QueryClient, QueryFunction } from "@tanstack/react-query";
+import { toast } from "@/hooks/use-toast";
+import { markProjectForbidden } from "@/lib/accessDenied";
 import { isTestModeEnabled } from "./testMode";
 import { handleTestRequest } from "./testFixtures";
 
@@ -50,10 +52,53 @@ function maybeHandleTestModeRequest(
   }
 }
 
+/** A failed API call. `message` is always safe to show to a person. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    /** Stable machine-readable code from the API (e.g. "plan_limit"), when it sent one. */
+    readonly code?: string,
+    /** The id the server logged this failure under; quote it to support. */
+    readonly reference?: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+function friendlyStatusMessage(status: number): string {
+  if (status === 401) return "Please sign in to continue.";
+  if (status === 403) return "You don't have access to that.";
+  if (status === 404) return "We couldn't find that.";
+  if (status === 429) return "Too many requests. Please try again shortly.";
+  if (status >= 500) return "Something went wrong on our side. Please try again.";
+  return "That didn't work. Please try again.";
+}
+
+const SAFE_TOKEN = /^[A-Za-z0-9._-]{1,64}$/;
+
+// Only the API's own `code`, `message` and `reference` fields are ever read.
+// Raw response bodies (an HTML error page from a proxy, a stray stack trace)
+// never reach the UI. On server faults the reference is added to the message so
+// it shows up in toasts, ready to quote to support.
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
-    const text = (await res.text()) || res.statusText;
-    throw new Error(`${res.status}: ${text}`);
+    let message: string | undefined;
+    let code: string | undefined;
+    let reference: string | undefined;
+    try {
+      const body = await res.json();
+      if (typeof body?.message === "string" && body.message.length <= 300) message = body.message;
+      if (typeof body?.code === "string" && SAFE_TOKEN.test(body.code)) code = body.code;
+      if (typeof body?.reference === "string" && SAFE_TOKEN.test(body.reference)) reference = body.reference;
+    } catch {
+      // not JSON: use the generic wording below
+    }
+    reference ??= res.headers.get("x-request-id")?.match(SAFE_TOKEN)?.[0];
+    const base = message ?? friendlyStatusMessage(res.status);
+    const shown = res.status >= 500 && reference ? `${base} (Reference: ${reference})` : base;
+    throw new ApiError(res.status, shown, code, reference);
   }
 }
 
@@ -126,7 +171,42 @@ export function getQueryFn<T>(options: { on401: UnauthorizedBehavior }): QueryFu
   }) as QueryFunction<T>;
 }
 
-export const queryClient = new QueryClient({
+// A 401 on a signed-in session means it ended (expired, signed out elsewhere).
+// Mark the session as ended once, so the router sends people to sign in, instead
+// of leaving every open query to fail with its own error toast.
+let lastExpiryNotice = 0;
+function handleSessionExpiry(error: unknown) {
+  if (!(error instanceof ApiError) || error.status !== 401) return;
+  const status = queryClient.getQueryData<{ authenticated?: boolean }>(["/api/session/status"]);
+  if (!status?.authenticated) return; // never signed in: a public page, nothing expired
+  queryClient.setQueryData(["/api/session/status"], { ...status, authenticated: false });
+  queryClient.removeQueries({ queryKey: ["/api/auth/user"] });
+  if (Date.now() - lastExpiryNotice > 10_000) {
+    lastExpiryNotice = Date.now();
+    toast({ title: "Your session has expired", description: "Please sign in again to continue." });
+  }
+}
+
+// The API's project-access check answers every request for a project the person
+// can't open with the same coded 403, so one failing read means the whole
+// project is off limits. Role-limited 403s (no code) and plan limits (code
+// "plan_limit") stay inline messages: they concern one action, not the page.
+const PROJECT_URL = /^\/api\/projects\/([^/?#]+)/;
+function handleProjectAccess(error: unknown, queryKey: readonly unknown[]) {
+  if (!(error instanceof ApiError) || error.status !== 403 || error.code !== "forbidden") return;
+  const url = queryKey.filter((part) => typeof part === "string" || typeof part === "number").join("/");
+  const projectId = url.match(PROJECT_URL)?.[1];
+  if (projectId) markProjectForbidden(projectId);
+}
+
+export const queryClient: QueryClient = new QueryClient({
+  queryCache: new QueryCache({
+    onError: (error, query) => {
+      handleSessionExpiry(error);
+      handleProjectAccess(error, query.queryKey);
+    },
+  }),
+  mutationCache: new MutationCache({ onError: handleSessionExpiry }),
   defaultOptions: {
     queries: {
       queryFn: getQueryFn({ on401: "throw" }),

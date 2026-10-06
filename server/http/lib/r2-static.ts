@@ -17,14 +17,33 @@ import { getBoundR2Bucket } from "../../storage/r2-asset-storage";
 // user-upload API route at the same prefix; falls through via next() on a
 // miss so real upload keys still resolve there.
 
+// Objects uploaded without a content type come back as application/octet-stream,
+// and with X-Content-Type-Options: nosniff browsers then refuse to render an SVG
+// in an <img> or run a script. Fall back to the type the extension implies.
+const CONTENT_TYPES: Record<string, string> = {
+  svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif",
+  webp: "image/webp", avif: "image/avif", ico: "image/x-icon",
+  js: "text/javascript; charset=utf-8", mjs: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8",
+  json: "application/json", map: "application/json", html: "text/html; charset=utf-8", txt: "text/plain; charset=utf-8",
+  wav: "audio/wav", mp3: "audio/mpeg", ogg: "audio/ogg", mp4: "video/mp4", webm: "video/webm",
+  woff: "font/woff", woff2: "font/woff2",
+};
+
+export function contentTypeFor(key: string, stored?: string): string {
+  if (stored && stored !== "application/octet-stream") return stored;
+  const extension = key.split(".").pop()?.toLowerCase() ?? "";
+  return CONTENT_TYPES[extension] ?? stored ?? "application/octet-stream";
+}
+
 async function respondFromR2(key: string): Promise<Response | null> {
   const bucket = getBoundR2Bucket();
   if (!bucket) return null;
   const object = await bucket.get(key);
   if (!object) return null;
   const headers = new Headers();
-  headers.set("Content-Type", object.httpMetadata?.contentType ?? "application/octet-stream");
-  headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  headers.set("Content-Type", contentTypeFor(key, object.httpMetadata?.contentType));
+  // Hashed bundle files never change; the unhashed ones (logo, sounds) can.
+  headers.set("Cache-Control", key.startsWith("assets/") ? "public, max-age=31536000, immutable" : "public, max-age=3600");
   // User uploads are same-origin; keep an uploaded HTML/SVG file from running script.
   headers.set("Content-Security-Policy", "default-src 'none'; sandbox");
   return new Response(object.body, { headers });

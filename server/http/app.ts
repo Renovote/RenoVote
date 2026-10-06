@@ -2,6 +2,9 @@ import { Hono, type MiddlewareHandler } from "hono";
 import { auth } from "../auth";
 import { log } from "../log";
 import { canAccessProject } from "../services/project-access";
+import { EntitlementLimitError } from "../entitlements";
+import { requestId } from "./lib/request-id";
+import { NotFoundError } from "../services/archive";
 import { isSelfHost } from "../config/runtime";
 import {
   AUTH_BASE_PATH,
@@ -37,6 +40,72 @@ function hasUrlTestFlag(url: URL): boolean {
   return TRUTHY_VALUES.has(value.toLowerCase());
 }
 
+// What the public sees when a request fails. Anything thrown past a route's own
+// handling can carry internals (SQL text and parameters, file paths, provider
+// errors), so it is only ever logged, tagged with the request id, which the
+// response also carries as `reference` so a person can quote it to support.
+// The two error types below carry deliberately user-facing wording (plan
+// limits, "not found"), so those messages pass through.
+//
+// Every error response has the same shape: { code, message, reference }. `code`
+// is stable and machine-readable; `message` is for people and may change.
+const PUBLIC_ERRORS: Record<number, { code: string; message: string }> = {
+  400: { code: "bad_request", message: "That request couldn't be understood." },
+  401: { code: "unauthorized", message: "Please sign in to continue." },
+  403: { code: "forbidden", message: "You don't have access to that." },
+  404: { code: "not_found", message: "We couldn't find that." },
+  405: { code: "method_not_allowed", message: "That isn't supported." },
+  413: { code: "payload_too_large", message: "That upload is too large." },
+  429: { code: "rate_limited", message: "Too many requests. Please try again shortly." },
+};
+const SERVER_ERROR = { code: "server_error", message: "Something went wrong on our side. Please try again." };
+
+export interface PublicErrorBody {
+  code: string;
+  message: string;
+  reference: string;
+}
+
+export function publicErrorResponse(err: unknown, reference: string): { status: number; body: PublicErrorBody } {
+  if (err instanceof EntitlementLimitError) {
+    return { status: err.status, body: { code: "plan_limit", message: err.message, reference } };
+  }
+  if (err instanceof NotFoundError) {
+    return { status: err.status, body: { code: "not_found", message: err.message, reference } };
+  }
+  const raw = (err as { status?: unknown; statusCode?: unknown } | null)?.status ?? (err as { statusCode?: unknown } | null)?.statusCode;
+  const status = typeof raw === "number" && Number.isInteger(raw) && raw >= 400 && raw < 600 ? raw : 500;
+  const known = status >= 500 ? SERVER_ERROR : PUBLIC_ERRORS[status] ?? { code: "request_failed", message: "That request couldn't be completed." };
+  return { status, body: { ...known, reference } };
+}
+
+/** One structured line per failure, for the log pipeline; never sent to the client. */
+export function logRequestError(entry: { requestId: string; method: string; path: string; status: number; error: unknown }): void {
+  const { error } = entry;
+  console.error(
+    JSON.stringify({
+      level: "error",
+      event: "request_error",
+      requestId: entry.requestId,
+      method: entry.method,
+      path: entry.path, // pathname only: query strings can carry tokens
+      status: entry.status,
+      error: error instanceof Error ? { name: error.name, message: error.message, stack: error.stack } : { message: String(error) },
+    }),
+  );
+}
+
+type AppContext = import("hono").Context<{ Variables: AuthVariables }>;
+
+/** Error responses are never cached, and always carry the request id as their reference. */
+function errorJson(c: AppContext, status: 400 | 403 | 404 | 500, known: { code: string; message: string }) {
+  c.header("Cache-Control", "no-store");
+  return c.json({ ...known, reference: c.get("requestId") ?? "" } satisfies PublicErrorBody, status);
+}
+
+const STATIC_PREFIXES = ["/assets/*", "/brand/*", "/audio/*"];
+const FILE_PATH = /\.[A-Za-z0-9]{1,8}$/;
+
 export interface CreateAppOptions {
   // Runtime-specific static-file middleware (built client bundle: index.html,
   // /assets/<hash>.js, /assets/<hash>.css), tried at /assets/* BEFORE the
@@ -52,6 +121,8 @@ export interface CreateAppOptions {
 
 export function createApp(options: CreateAppOptions = {}): Hono<{ Variables: AuthVariables }> {
   const app = new Hono<{ Variables: AuthVariables }>();
+
+  app.use("*", requestId);
 
   app.use("*", async (c, next) => {
     const url = new URL(c.req.url);
@@ -122,13 +193,16 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Variables: Aut
       // .../unarchive is itself a write against an already-archived project
       // — without this exception it could never be called at all.
       const allowWhenArchived = pathname.endsWith("/unarchive");
+      // code "forbidden" is what lets the client replace the whole page with its
+      // "no access" screen; role-specific 403s elsewhere deliberately omit it.
       if (!(await canAccessProject(projectId, user.claims.sub, mutating, { allowWhenArchived }))) {
-        return c.json({ message: "Project access denied" }, 403);
+        return errorJson(c, 403, PUBLIC_ERRORS[403]);
       }
       await next();
     } catch (error) {
-      console.error(error);
-      return c.json({ message: "Project access denied" }, 403);
+      // Fail closed, but as a server fault: an outage shouldn't read as "no access".
+      logRequestError({ requestId: c.get("requestId") ?? "", method: c.req.method, path: new URL(c.req.url).pathname, status: 500, error });
+      return errorJson(c, 500, SERVER_ERROR);
     }
   };
   app.use("/api/projects/:projectId", projectAccessMiddleware);
@@ -136,7 +210,11 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Variables: Aut
 
   app.route("/", authSessionRoutes);
   if (options.staticAssets) {
-    app.use("/assets/*", options.staticAssets);
+    // /assets/* is the hashed client bundle; the rest are the unhashed files in
+    // client/public that need a stable URL (email logo, sounds). Without the
+    // extra prefixes those fell through to the HTML app: a 200 with text/html,
+    // which an <img> or <audio> can't use.
+    for (const prefix of STATIC_PREFIXES) app.use(prefix, options.staticAssets);
   }
   app.route("/", assetsHealthRoutes);
   app.route("/", addressesRoutes);
@@ -153,11 +231,26 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Variables: Aut
     app.route("/", emailTemplatesRoutes);
   }
 
+  // Unknown API paths answer with JSON instead of falling through to the
+  // client app's index.html (which would be a 200 HTML page for a GET).
+  app.all("/api/*", (c) => errorJson(c, 404, PUBLIC_ERRORS[404]));
+
+  // A path that names a file (has an extension) but wasn't found is a 404, not
+  // the client app's index.html: the HTML fallback is for page routes only.
+  // Otherwise a missing image or script "loads" as a 200 full of HTML.
+  app.get("*", (c, next) => (FILE_PATH.test(c.req.path) ? errorJson(c, 404, PUBLIC_ERRORS[404]) : next()));
+
+  app.notFound((c) => errorJson(c, 404, PUBLIC_ERRORS[404]));
+
   app.onError((err, c) => {
-    const status = (err as any).status || (err as any).statusCode || 500;
-    const message = err instanceof Error ? err.message : "Internal Server Error";
-    console.error(err);
-    return c.json({ message }, status);
+    const reference = c.get("requestId") ?? "";
+    const { status, body } = publicErrorResponse(err, reference);
+    // Client mistakes (4xx) are routine; only server faults are worth an error line.
+    if (status >= 500) {
+      logRequestError({ requestId: reference, method: c.req.method, path: new URL(c.req.url).pathname, status, error: err });
+    }
+    c.header("Cache-Control", "no-store");
+    return c.json(body, status as 400);
   });
 
   return app;

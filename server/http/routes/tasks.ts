@@ -338,7 +338,8 @@ tasksRoutes.post("/api/tasks/:taskId/featured-photo", requireAuth, bodyLimit({ m
     throw error;
   }
   } catch (error) {
-    return c.json({ message: error instanceof Error ? error.message : "Could not save media" }, error instanceof EntitlementLimitError ? 403 : 400);
+    console.error("Could not save media:", error);
+    return c.json({ message: error instanceof EntitlementLimitError ? error.message : "Could not save media" }, error instanceof EntitlementLimitError ? 403 : 400);
   }
 });
 

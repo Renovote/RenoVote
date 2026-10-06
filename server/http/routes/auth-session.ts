@@ -87,7 +87,7 @@ authSessionRoutes.post("/api/auth/sign-out", async (c) => {
     }
 
     console.error("BetterAuth sign-out failed:", error);
-    return c.json({ message: message ?? "Failed to sign out" }, error?.status ?? 400);
+    return c.json({ message: "Failed to sign out" }, 400);
   }
 });
 
@@ -120,7 +120,7 @@ authSessionRoutes.post("/api/auth/backup-login", async (c) => {
     const ownerId = nonEmpty(process.env.DEFAULT_USER_ID) ?? "demo-user";
     const owner = await storage.getUser(ownerId);
     if (!owner) {
-      return c.json({ message: "Tenant owner account is not configured" }, 500);
+      return c.json({ message: "Backup login failed" }, 500);
     }
 
     console.warn(`[backup-login] System backup token used to sign in as ${owner.email} (${owner.id}).`);

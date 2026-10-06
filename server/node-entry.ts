@@ -21,6 +21,26 @@ import { log } from "./log";
 const TRUTHY_VALUES = new Set(["1", "true", "yes", "on"]);
 const envTestMode = TRUTHY_VALUES.has((process.env.TEST_MODE ?? "").toLowerCase());
 
+// Last-resort catches. A rejected promise nobody awaited is logged (one JSON line,
+// like request errors) and the process carries on; an uncaught exception leaves
+// the process in an unknown state, so in production it logs and exits non-zero
+// for the orchestrator to restart a clean instance. (Development keeps running
+// so a typo doesn't take the whole dev server down.)
+function logProcessError(event: string, error: unknown): void {
+  console.error(
+    JSON.stringify({
+      level: "error",
+      event,
+      error: error instanceof Error ? { name: error.name, message: error.message, stack: error.stack } : { message: String(error) },
+    }),
+  );
+}
+process.on("unhandledRejection", (reason) => logProcessError("unhandled_rejection", reason));
+process.on("uncaughtException", (error) => {
+  logProcessError("uncaught_exception", error);
+  if (process.env.NODE_ENV === "production") process.exit(1);
+});
+
 async function main() {
   if (envTestMode) {
     log("TEST_MODE enabled: skipping database bootstrap");

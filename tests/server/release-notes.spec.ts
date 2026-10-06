@@ -50,7 +50,8 @@ describe("release notes", () => {
   });
 
   it("collects commit subjects from the repository history", () => {
-    const subjects = collectCommits("9999-12-31");
+    // A tag older than every release has no previous release, so this reads recent history.
+    const subjects = collectCommits("0001-01-01");
     expect(subjects.length).toBeGreaterThan(0);
     expect(subjects.every((subject) => subject.length > 0)).toBe(true);
   });

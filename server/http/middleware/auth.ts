@@ -26,6 +26,7 @@ export interface AuthVariables {
   user?: AuthenticatedUser;
   tenantId?: string;
   session?: { token: string; expiresAt: Date; userId: string };
+  requestId?: string;
 }
 
 export type AuthContext = Context<{ Variables: AuthVariables }>;

@@ -5,33 +5,17 @@ import { readAsset } from "../../services/assets";
 import { requireAuth, type AuthVariables } from "../middleware/auth";
 import { assetToResponse } from "../lib/stream";
 
-const serverStartedAt = new Date();
-
 const assetsHealthRoutes = new Hono<{ Variables: AuthVariables }>();
 
 assetsHealthRoutes.get("/api/status/health", async (c) => {
   try {
     await databaseAdapter.healthCheck();
 
-    return c.json({
-      status: "ok",
-      timestamp: new Date().toISOString(),
-      uptimeSeconds: Math.floor((Date.now() - serverStartedAt.getTime()) / 1000),
-      checks: {
-        database: { status: "ok" },
-      },
-    });
+    // Public endpoint: say up or down, nothing about what is behind it.
+    return c.json({ status: "ok" });
   } catch (error) {
     console.error("Health check failed:", error);
-    const message = error instanceof Error ? error.message : "Unable to reach backing services";
-    return c.json(
-      {
-        status: "error",
-        message,
-        timestamp: new Date().toISOString(),
-      },
-      503,
-    );
+    return c.json({ status: "error" }, 503);
   }
 });
 

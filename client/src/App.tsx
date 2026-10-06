@@ -1,6 +1,9 @@
 import { RequireProject } from "@/components/RequireProject";
 import { Switch, Route, Redirect, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { UnavailableScreen } from "@/components/ErrorScreen";
+import { OfflineBanner } from "@/hooks/useOnlineStatus";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
@@ -83,7 +86,8 @@ function UnauthenticatedRedirect({ path }: { path: string }) {
   useEffect(() => {
     if (!reported.current) {
       reported.current = true;
-      console.error(`[RenoVote] Unauthenticated access to protected route: ${path}`);
+      // Development only: in production the console shouldn't list protected routes.
+      if (import.meta.env.DEV) console.warn(`[RenoVote] Unauthenticated access to protected route: ${path}`);
     }
     const redirect = encodeURIComponent(path || "/dashboard");
     setLocation(`/login?redirect=${redirect}`);
@@ -187,9 +191,13 @@ function PreviewHeaderControls() {
 }
 
 function Router() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, serviceUnavailable, retryConnection } = useAuth();
   const [location] = useLocation();
   const pathWithoutQuery = location.split("?")[0];
+
+  if (serviceUnavailable) {
+    return <UnavailableScreen onRetry={retryConnection} />;
+  }
 
   if (isLoading || !isAuthenticated) {
     if (!isLoading && !isAuthenticated) {
@@ -235,6 +243,8 @@ function Router() {
     <AddressProvider>
       <ProjectProvider>
         <WorkspaceShell actions={isPreviewPage ? <PreviewHeaderControls /> : undefined}>
+          {/* A crash on one page keeps the navigation working, and clears on navigating. */}
+          <ErrorBoundary fullPage={false} resetKey={location}>
           <Switch>
 
             <Route path="/dashboard"><Redirect to="/public-preview" /></Route>
@@ -253,6 +263,7 @@ function Router() {
             <Route path="/public" component={PublicDefaultRoute} />
             <Route component={NotFound} />
           </Switch>
+          </ErrorBoundary>
         </WorkspaceShell>
       </ProjectProvider>
     </AddressProvider>
@@ -267,6 +278,7 @@ function App() {
         <ThemeInitializer />
         <GlobalLoader />
         <Toaster />
+        <OfflineBanner />
         <Router />
       </TooltipProvider>
     </QueryClientProvider>

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { apiRequest, getQueryFn, queryClient } from "@/lib/queryClient";
+import { ApiError, apiRequest, getQueryFn, queryClient } from "@/lib/queryClient";
 import { isTestModeEnabled } from "@/lib/testMode";
 import type { User } from "@contracts/models";
 
@@ -17,7 +17,7 @@ interface AuthStatusResponse {
 
 export function useAuth() {
   const testMode = isTestModeEnabled();
-  const { data: status, isLoading: statusLoading } = useQuery<AuthStatusResponse>({
+  const { data: status, isLoading: statusLoading, error: statusError, refetch: refetchStatus } = useQuery<AuthStatusResponse>({
     queryKey: ["/api/session/status"],
     retry: false,
     queryFn: async () => {
@@ -46,6 +46,12 @@ export function useAuth() {
     window.location.href = "/";
   };
 
+  // The status call failing because the service can't be reached (network error
+  // or a 5xx) is an outage, not "signed out": the app shows a retry screen
+  // instead of bouncing people to the login page.
+  const serviceUnavailable =
+    !statusLoading && Boolean(statusError) && !(statusError instanceof ApiError && statusError.status < 500);
+
   const user = shouldFetchUser ? fetchedUser ?? null : null;
   const isAuthenticated = Boolean(user);
   const isLoading = statusLoading || (shouldFetchUser && userLoading);
@@ -64,6 +70,8 @@ export function useAuth() {
     user,
     isLoading,
     isAuthenticated,
+    serviceUnavailable,
+    retryConnection: () => void refetchStatus(),
     logout,
     isTestMode: testMode,
     features,
