@@ -9,6 +9,10 @@ name: Release Worker Artifact
 # when a release is actually wanted — this does not run on every push.
 # Release version is just today's UTC date (e.g. 2026-09-22); re-running on
 # the same day updates that release in place rather than failing.
+#
+# The release body is what customers read on their Changelog page, so it comes
+# from release-notes/<date>.md (see release-notes/README.md), written for the
+# people using RenoVote. Build details go to the run summary instead.
 
 on:
   workflow_dispatch: {}
@@ -22,6 +26,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # Full history and tags: the AI release-notes draft summarises the
+          # commits since the previous release tag.
+          fetch-depth: 0
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
@@ -60,17 +68,51 @@ jobs:
           cp dist-worker/worker.js.map "release/renovote-worker-${{ steps.version.outputs.tag }}.js.map"
           tar -C dist/public -czf "release/renovote-client-${{ steps.version.outputs.tag }}.tar.gz" .
 
+      # Order of preference: a hand-written release-notes/<date>.md, then an
+      # AI rewrite of the commits since the last release into user-facing notes
+      # (scripts/release-notes.ts), then the standard fallback. Drafting needs
+      # the RELEASE_NOTES_API_KEY repository secret (a free Google AI Studio key
+      # works; set the RELEASE_NOTES_BASE_URL / RELEASE_NOTES_MODEL repository
+      # variables to use another OpenAI-compatible provider). The commit
+      # subjects are sent to that provider. A failed draft falls back and never
+      # blocks the release.
+      - name: Prepare release notes
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          RELEASE_NOTES_API_KEY: ${{ secrets.RELEASE_NOTES_API_KEY }}
+          RELEASE_NOTES_BASE_URL: ${{ vars.RELEASE_NOTES_BASE_URL }}
+          RELEASE_NOTES_MODEL: ${{ vars.RELEASE_NOTES_MODEL }}
+        run: |
+          set -euo pipefail
+          if [ -f "release-notes/${TAG}.md" ]; then
+            cp "release-notes/${TAG}.md" release-body.md
+          elif [ -n "${RELEASE_NOTES_API_KEY:-}" ]; then
+            bun scripts/release-notes.ts --tag "${TAG}" --out release-body.md
+          else
+            echo "Improvements and fixes to keep your workspace running smoothly." > release-body.md
+            echo "::warning::No release-notes/${TAG}.md found: publishing the default notes."
+          fi
+
+      - name: Build details (run summary only)
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          {
+            echo "### Release ${TAG}"
+            echo
+            echo "Built from \`${GITHUB_SHA}\`."
+            echo
+            echo "- \`renovote-worker-${TAG}.js\`: the Worker script (\`server/worker-entry.ts\`, bundled)."
+            echo "- \`renovote-worker-${TAG}.js.map\`: source map."
+            echo "- \`renovote-client-${TAG}.tar.gz\`: the built client (\`dist/public\`)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Publish release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
-          name: "RenoVote Worker ${{ steps.version.outputs.tag }}"
-          body: |
-            Cloudflare Workers bundle built from ${{ github.sha }}.
-
-            - `renovote-worker-${{ steps.version.outputs.tag }}.js` — the Worker script (`server/worker-entry.ts`, bundled). Point `wrangler.toml`'s `main` at this file, or upload it directly as the Worker's script content.
-            - `renovote-worker-${{ steps.version.outputs.tag }}.js.map` — source map for the above.
-            - `renovote-client-${{ steps.version.outputs.tag }}.tar.gz` — the built client (`dist/public`, i.e. Vite's output), for Workers Assets / static hosting. Not yet wired to the Worker script itself — see README's Cloudflare section.
+          name: "RenoVote ${{ steps.version.outputs.tag }}"
+          body_path: release-body.md
           files: |
             release/renovote-worker-${{ steps.version.outputs.tag }}.js
             release/renovote-worker-${{ steps.version.outputs.tag }}.js.map
