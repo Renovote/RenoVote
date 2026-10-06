@@ -4,6 +4,7 @@ import { db } from "../../db";
 import { storage } from "../../storage";
 import { projects, publishedVersions, addresses, insertFeaturedItemSchema } from "@database/schema";
 import { canAccessProject } from "../../services/project-access";
+import { resolvePublicLinks } from "../../services/affiliate-links";
 import {
   getEntitlements,
   checkItemsPerProjectLimit,
@@ -324,17 +325,24 @@ showcasePublicRoutes.get("/api/showcase/:projectId/featured-items", async (c) =>
     const publicIdeaIds = new Set(projectPublicItems("idea", published.ideas, published.settings, []).map((idea) => idea.id));
     const settings = snapshotRecord(published.settings);
     const overrides = snapshotArray(published.overrides);
-    const items = snapshotArray(published.items)
-      .filter((item) => publicIdeaIds.has(item.ideaId) && publicBoolean(item.isPublic))
-      .map(({ id, ideaId, taskId, sourceUrl, name, description, imageUrl, retailerName, observedPrice, purchasedPrice, currency, scrapedAt, renovoteAffiliate }) => {
-        const result: Record<string, unknown> = { id, ideaId, taskId, sourceUrl, name, description, imageUrl, retailerName, currency, scrapedAt, renovoteAffiliate: publicBoolean(renovoteAffiliate) };
-        const override = overrides.find((candidate) => candidate.ideaId === ideaId);
-        if (fieldIsPublic("price", settings, override)) {
-          result.observedPrice = observedPrice;
-          result.purchasedPrice = purchasedPrice;
-        }
-        return result;
-      });
+    const visible = snapshotArray(published.items).filter((item) => publicIdeaIds.has(item.ideaId) && publicBoolean(item.isPublic));
+    // On plans where RenoVote controls affiliate revenue, the owner's affiliate credit
+    // is removed here, at serve time, and RenoVote's own link is used where it has one.
+    // The saved link is never modified, and a slow or failing lookup just means the
+    // plain link is shown (see services/affiliate-links.ts).
+    const links = await resolvePublicLinks(
+      visible.map((item) => ({ sourceUrl: item.sourceUrl as string | null, renovoteAffiliate: publicBoolean(item.renovoteAffiliate) })),
+      getEntitlements().affiliateControl,
+    );
+    const items = visible.map(({ id, ideaId, taskId, name, description, imageUrl, retailerName, observedPrice, purchasedPrice, currency, scrapedAt }, index) => {
+      const result: Record<string, unknown> = { id, ideaId, taskId, sourceUrl: links[index].sourceUrl, name, description, imageUrl, retailerName, currency, scrapedAt, renovoteAffiliate: links[index].renovoteAffiliate };
+      const override = overrides.find((candidate) => candidate.ideaId === ideaId);
+      if (fieldIsPublic("price", settings, override)) {
+        result.observedPrice = observedPrice;
+        result.purchasedPrice = purchasedPrice;
+      }
+      return result;
+    });
     return c.json(items);
   } catch (error) {
     console.error("Error fetching showcase featured items:", error);

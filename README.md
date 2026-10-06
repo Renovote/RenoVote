@@ -225,6 +225,8 @@ See `template.env` for the full list. Key entries:
 - `DEFAULT_USER_ID`, `DEFAULT_TENANT_ID`, `DEFAULT_USER_EMAIL` – Development fallbacks if headers are omitted.
 - `AUTH_DEV_AUTOLOGIN` – Set to `true` if you want the legacy header-based demo login; defaults to `false` so BetterAuth handles authentication end-to-end.
 - `TRUST_USER_HEADER` – Set to `true` only when a trusted proxy sets/strips the user header (`X-User-ID` by default) on every request; otherwise the header is ignored. Implied by `AUTH_DEV_AUTOLOGIN=true`.
+- `RENOVOTE_AFFILIATE_LOOKUP_URL` – Commercial free-plan showcases show visitors the plain product link instead of the owner's affiliate link, unless RenoVote's main site has its own affiliate link for that product. This is where that question is asked (default `https://renovote.com/api/affiliate/lookup`; `off` never asks). See [Affiliate links on the free plan](#affiliate-links-on-the-free-plan).
+- `RENOVOTE_AFFILIATE_LOOKUP_TOKEN` – Optional bearer token sent with those lookups.
 - `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` – set both to seed an admin BetterAuth account; the account is skipped when no password is supplied.
 - `DB_FORCE_RESEED` – Set to `true` to wipe demo data and reseed on next startup; otherwise the seed step is idempotent.
 - `ASSET_STORAGE_PROVIDER` – `local` (default) or `s3`.
@@ -287,3 +289,26 @@ Refer to the respective `LICENSE` files when upgrading dependencies.
 ---
 
 Questions or contributions? Open an issue or start a discussion in this repository. Happy renovating!
+
+## Affiliate links on the free plan
+
+On plans where RenoVote controls affiliate revenue (the commercial free plan), a public showcase never serves the owner's affiliate credit. Paid plans and self-hosted installs serve links as saved. For each product link, at the moment a visitor loads the showcase:
+
+1. The owner's saved link is **never modified**, so upgrading brings their own links back.
+2. Short links from a fixed list of shorteners (`amzn.to`, `a.co`, `amzn.eu`, `amzn.asia`, `geni.us`, `bit.ly`, `tinyurl.com`) are expanded by reading the redirect's `Location` header. The destination is never requested.
+3. Affiliate credit is removed: network redirect wrappers become the product page they point to, and commission parameters (`tag` on Amazon, `aff`, `irclickid`, `cjevent`, ...) are dropped.
+4. The cleaned product URL is sent to RenoVote's main site. If it has an affiliate link for that product, that link is shown and the card tells visitors RenoVote may earn commissions. Otherwise the plain link is shown, with no disclosure.
+
+Every step is best effort and cached (answers for an hour, "no partner link" for ten minutes, failures for one), so a slow or missing lookup never delays or breaks a showcase; visitors just get the plain link.
+
+**What the main site needs to serve** (one batched request per showcase load, authenticated with `Authorization: Bearer <RENOVOTE_AFFILIATE_LOOKUP_TOKEN>` when that is set):
+
+```http
+POST /api/affiliate/lookup
+{ "urls": ["https://www.amazon.com/dp/B000AFF?th=1", "https://shop.example/p/9"] }
+
+200 OK
+{ "matches": { "https://www.amazon.com/dp/B000AFF?th=1": { "url": "https://www.amazon.com/dp/B000AFF?tag=renovote-20&th=1" } } }
+```
+
+`matches` is keyed by the URL that was sent; a product with no RenoVote affiliate link is simply left out. Only cleaned product URLs are sent (no user, project or showcase identifiers, and never the owner's affiliate credit), at most 100 per request. Matched URLs must be `http(s)`. Until the endpoint exists, every lookup counts as "no match" and visitors get the plain link.

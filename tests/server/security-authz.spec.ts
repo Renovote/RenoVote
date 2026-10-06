@@ -447,6 +447,104 @@ describe("Authentication and task authorization", () => {
     });
   });
 
+  describe("affiliate links on the public showcase", () => {
+    const AMAZON = "https://www.amazon.com/dp/B000AFF?tag=owner-20&th=1";
+    const LOOKUP = "https://lookup.test/api/affiliate/lookup";
+
+    async function publishItemWithAffiliateLink() {
+      const { storage } = await import("../../server/storage");
+      const idea = await storage.createIdea({ projectId: defaultProjectId, title: "Affiliate test idea", createdById: defaultProjectOwnerId, isPublic: true });
+      const item = await storage.createFeaturedItem({ ideaId: idea.id, name: "Affiliate test item", sourceUrl: AMAZON, isPublic: true });
+      expect((await httpRequest("POST", `/api/projects/${defaultProjectId}/publish`, {})).response.status).toBe(200);
+      return { storage, item };
+    }
+    const publicItems = async () => (await httpRequest<Array<{ id: string; sourceUrl: string | null; renovoteAffiliate: boolean }>>("GET", `/api/showcase/${defaultProjectId}/featured-items`)).json ?? [];
+
+    /** Runs `body` on the free plan, with the main-site lookup answered by `answer` and every other request left alone. */
+    async function onFreePlan(answer: (urls: string[]) => Response, body: () => Promise<void>) {
+      const { runtimeConfig } = await import("../../server/config/runtime");
+      const { clearAffiliateCaches } = await import("../../server/services/affiliate-links");
+      const realFetch = globalThis.fetch;
+      const asked: string[][] = [];
+      const original = { deploymentMode: runtimeConfig.deploymentMode, planTier: runtimeConfig.planTier, lookupUrl: runtimeConfig.affiliate.lookupUrl };
+      vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input) !== LOOKUP) return realFetch(input, init);
+        const urls = JSON.parse(String(init?.body)).urls as string[];
+        asked.push(urls);
+        return Promise.resolve(answer(urls));
+      });
+      try {
+        clearAffiliateCaches();
+        Object.assign(runtimeConfig, { deploymentMode: "commercial", planTier: "free" });
+        Object.assign(runtimeConfig.affiliate, { lookupUrl: LOOKUP });
+        await body();
+        return asked;
+      } finally {
+        vi.unstubAllGlobals();
+        Object.assign(runtimeConfig, { deploymentMode: original.deploymentMode, planTier: original.planTier });
+        Object.assign(runtimeConfig.affiliate, { lookupUrl: original.lookupUrl });
+        clearAffiliateCaches();
+      }
+    }
+
+    it("shows the plain product link on the free plan when RenoVote has no partner link, and keeps the saved link", async () => {
+      await signInAsDemo();
+      const { storage, item } = await publishItemWithAffiliateLink();
+      const asked = await onFreePlan(() => Response.json({ matches: {} }), async () => {
+        const served = (await publicItems()).find((entry) => entry.id === item.id);
+        expect(served).toMatchObject({ sourceUrl: "https://www.amazon.com/dp/B000AFF?th=1", renovoteAffiliate: false });
+
+        // RenoVote's own seeded links (flagged renovoteAffiliate) are left exactly as they are.
+        expect((await publicItems()).filter((entry) => entry.renovoteAffiliate).length).toBeGreaterThan(0);
+      });
+      expect(asked.flat()).toContain("https://www.amazon.com/dp/B000AFF?th=1");
+      expect(asked.flat().join(" ")).not.toContain("owner-20"); // the owner's credit never leaves the server
+      expect((await storage.getFeaturedItem(item.id))?.sourceUrl).toBe(AMAZON);
+    });
+
+    it("shows RenoVote's own link, flagged as such, when the main site has one for that product", async () => {
+      await signInAsDemo();
+      const { item } = await publishItemWithAffiliateLink();
+      await onFreePlan(
+        (urls) => Response.json({ matches: Object.fromEntries(urls.filter((url) => url.includes("B000AFF")).map((url) => [url, { url: "https://www.amazon.com/dp/B000AFF?tag=renovote-20&th=1" }])) }),
+        async () => {
+          expect((await publicItems()).find((entry) => entry.id === item.id)).toMatchObject({
+            sourceUrl: "https://www.amazon.com/dp/B000AFF?tag=renovote-20&th=1",
+            renovoteAffiliate: true,
+          });
+        },
+      );
+    });
+
+    it("still shows the showcase, with plain links, when the lookup is down", async () => {
+      await signInAsDemo();
+      const { item } = await publishItemWithAffiliateLink();
+      await onFreePlan(() => new Response("down", { status: 503 }), async () => {
+        const served = (await publicItems()).find((entry) => entry.id === item.id);
+        expect(served).toMatchObject({ sourceUrl: "https://www.amazon.com/dp/B000AFF?th=1", renovoteAffiliate: false });
+      });
+    });
+
+    it("serves the link as saved on self-hosted installs, and never calls the lookup", async () => {
+      await signInAsDemo();
+      const { item } = await publishItemWithAffiliateLink();
+      const { clearAffiliateCaches } = await import("../../server/services/affiliate-links");
+      clearAffiliateCaches();
+      const realFetch = globalThis.fetch;
+      const lookups = vi.fn();
+      vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).includes("lookup")) lookups();
+        return realFetch(input, init);
+      });
+      try {
+        expect((await publicItems()).find((entry) => entry.id === item.id)?.sourceUrl).toBe(AMAZON);
+        expect(lookups).not.toHaveBeenCalled();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+  });
+
   it("still lets project members use their own task routes", async () => {
     const { storage } = await import("../../server/storage");
     await signInAsDemo();

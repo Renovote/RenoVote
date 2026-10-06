@@ -143,4 +143,4 @@ export const UNLIMITED_ENTITLEMENTS: EntitlementLimits = {
   customDomain: true,
 };
 
-export type ShowcaseFeatures = Pick<EntitlementLimits, "showcaseNotes" | "showcasePersonalization"> & { showcaseVideo?: boolean };
+export type ShowcaseFeatures = Pick<EntitlementLimits, "showcaseNotes" | "showcasePersonalization"> & { showcaseVideo?: boolean; affiliateControl?: AffiliateControl };

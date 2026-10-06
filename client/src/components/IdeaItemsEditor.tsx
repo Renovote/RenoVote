@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { FeaturedItemCard } from "./FeaturedItemCard";
+import { AffiliateLinkNotice } from "./AffiliateLinkNotice";
+import { useShowcaseFeatures } from "@/hooks/useShowcaseFeatures";
 
 const emptyItem = {
   name: "", description: "", sourceUrl: "", imageUrl: "", retailerName: "",
@@ -18,6 +20,7 @@ export function IdeaItemsEditor({ ideaId, projectId }: { ideaId: string; project
   const { data: items = [] } = useQuery<FeaturedItem[]>({
     queryKey: ["/api/projects", projectId, "featured-items"],
   });
+  const { data: features } = useShowcaseFeatures();
   const [editingId, setEditingId] = useState<string | null | undefined>();
   const [draft, setDraft] = useState(emptyItem);
   const [error, setError] = useState("");
@@ -90,6 +93,7 @@ export function IdeaItemsEditor({ ideaId, projectId }: { ideaId: string; project
             </div>
           ))}
         </div>
+        <AffiliateLinkNotice url={draft.sourceUrl} control={features?.affiliateControl} />
         <div className="flex flex-col gap-1">
           <Label htmlFor={`${ideaId}-item-description`} className="text-xs">Item description</Label>
           <Textarea id={`${ideaId}-item-description`} rows={2} className="min-h-0 px-2 py-1.5 text-sm" value={draft.description} onChange={event => setDraft({ ...draft, description: event.target.value })} />

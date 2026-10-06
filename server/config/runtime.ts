@@ -24,6 +24,12 @@ function inferDatabaseProvider(url: string): DatabaseProvider {
     : "libsql";
 }
 
+function affiliateLookupUrl(): string | null {
+  const configured = nonEmpty(process.env.RENOVOTE_AFFILIATE_LOOKUP_URL);
+  if (configured?.toLowerCase() === "off") return null;
+  return configured ?? "https://renovote.com/api/affiliate/lookup";
+}
+
 const configuredDeploymentMode = nonEmpty(process.env.DEPLOYMENT_MODE)?.toLowerCase();
 if (configuredDeploymentMode && configuredDeploymentMode !== "commercial" && configuredDeploymentMode !== "selfhost") {
   throw new Error("DEPLOYMENT_MODE must be commercial or selfhost.");
@@ -107,6 +113,13 @@ export const runtimeConfig = {
     password: nonEmpty(process.env.SEED_ADMIN_PASSWORD),
   },
   dataDir,
+  // Free-plan showcases ask RenoVote's main site whether it has its own affiliate
+  // link for a product (see server/services/affiliate-links.ts). Set
+  // RENOVOTE_AFFILIATE_LOOKUP_URL=off to never ask.
+  affiliate: {
+    lookupUrl: affiliateLookupUrl(),
+    lookupToken: nonEmpty(process.env.RENOVOTE_AFFILIATE_LOOKUP_TOKEN),
+  },
   database: {
     provider: configuredDatabaseProvider === "cockroach"
       ? "postgres"
