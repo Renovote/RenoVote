@@ -1,7 +1,7 @@
 name: Release Docs Bundle
 
 # Publishes the product docs (docs-site/) as a rolling GitHub release tagged
-# `docs`, holding a single asset: renovote-docs.tar.gz. The RenoVote website
+# `current-docs`, holding a single asset: renovote-docs.tar.gz. The RenoVote website
 # reads that release to render /docs, so a docs change goes live without an app
 # release. Every app release also carries its own renovote-docs-<tag>.tar.gz
 # (see release-worker.yml).
@@ -10,7 +10,7 @@ name: Release Docs Bundle
 # -> Release Docs Bundle -> Run workflow). A validation failure fails the run
 # and leaves the previous bundle in place.
 #
-# The `docs` release is NOT an app release and must never look like one:
+# The `current-docs` release is NOT an app release and must never look like one:
 #   - it is a pre-release and explicitly not marked latest, so GitHub's
 #     releases/latest (used by the deployer and auto-update) never returns it,
 #     and the customers' Changelog page skips pre-releases;
@@ -64,30 +64,30 @@ jobs:
           NOTES="Rolling product-docs bundle for the RenoVote website, built from ${GITHUB_SHA}. This is not an app release."
 
           # Keep the tag on the commit the bundle was built from.
-          git tag -f docs "${GITHUB_SHA}"
-          git push --force origin refs/tags/docs
+          git tag -f current-docs "${GITHUB_SHA}"
+          git push --force origin refs/tags/current-docs
 
-          if gh release view docs >/dev/null 2>&1; then
-            gh release edit docs --title "Docs" --notes "${NOTES}" --prerelease --latest=false
+          if gh release view current-docs >/dev/null 2>&1; then
+            gh release edit current-docs --title "Current docs" --notes "${NOTES}" --prerelease --latest=false
           else
-            gh release create docs --title "Docs" --notes "${NOTES}" --prerelease --latest=false --verify-tag
+            gh release create current-docs --title "Current docs" --notes "${NOTES}" --prerelease --latest=false --verify-tag
           fi
           # --clobber replaces the previous asset of the same name.
-          gh release upload docs dist-docs/renovote-docs.tar.gz --clobber
+          gh release upload current-docs dist-docs/renovote-docs.tar.gz --clobber
 
       # Guard against the rolling release ever being taken for an app release.
-      - name: Check the docs release is not an app release
+      - name: Check the current-docs release is not an app release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(gh release view docs --json isPrerelease --jq .isPrerelease)" = "true"
-          assets="$(gh release view docs --json assets --jq '[.assets[].name] | join(",")')"
+          test "$(gh release view current-docs --json isPrerelease --jq .isPrerelease)" = "true"
+          assets="$(gh release view current-docs --json assets --jq '[.assets[].name] | join(",")')"
           test "${assets}" = "renovote-docs.tar.gz"
           # releases/latest is a 404 when only pre-releases exist, which is fine.
           latest="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name 2>/dev/null || true)"
-          if [ "${latest}" = "docs" ]; then
-            echo "::error::The docs release is being returned as the latest release."
+          if [ "${latest}" = "current-docs" ]; then
+            echo "::error::The current-docs release is being returned as the latest release."
             exit 1
           fi
 
@@ -98,5 +98,5 @@ jobs:
             echo
             echo "Built from \`${GITHUB_SHA}\`."
             echo
-            echo "- \`renovote-docs.tar.gz\` on the \`docs\` pre-release (not an app release)."
+            echo "- \`renovote-docs.tar.gz\` on the \`current-docs\` pre-release (not an app release)."
           } >> "$GITHUB_STEP_SUMMARY"
