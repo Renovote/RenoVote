@@ -1,0 +1,294 @@
+name: Security Scan
+
+# Manual security scans: Semgrep (code), Trivy (dependencies, secrets, config)
+# and OWASP ZAP (the running app). Trigger it from the Actions tab -> Security
+# Scan -> Run workflow. It never runs on its own and does not block releases.
+#
+# Each tool is its own job, so you can run any subset. Reports are uploaded as
+# run artifacts and a short summary is written to each job's summary page.
+# By default findings do not fail the run; tick "Fail the run on findings" to
+# make them.
+#
+# ZAP scans a production build of this app, started inside the job on seeded
+# demo data and a throwaway database, so nothing real is touched. To scan a
+# deployed copy instead, give its URL and confirm you are allowed to test it.
+# The "full" ZAP scan is an active attack: only use it on a copy of the app you
+# own and can afford to have written to, never on production.
+#
+# The ZAP scan is not signed in, so it covers the public surface (the sign-in
+# page, the public showcase and the public API), not the pages behind login.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_semgrep:
+        description: "Run Semgrep (static analysis of the code)"
+        type: boolean
+        default: true
+      run_trivy:
+        description: "Run Trivy (vulnerable dependencies, secrets, misconfiguration)"
+        type: boolean
+        default: true
+      run_zap:
+        description: "Run OWASP ZAP (scan the running app)"
+        type: boolean
+        default: true
+      zap_scan:
+        description: "ZAP scan type. Full is an active attack."
+        type: choice
+        options:
+          - baseline
+          - full
+        default: baseline
+      zap_target_url:
+        description: "ZAP target URL. Leave empty to scan a copy of this app started in the job."
+        type: string
+        default: ""
+      confirm_authorized_target:
+        description: "I am allowed to scan the ZAP target URL above (required when a URL is given)"
+        type: boolean
+        default: false
+      fail_on_findings:
+        description: "Fail the run on findings"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  semgrep:
+    if: inputs.run_semgrep
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+
+      - name: Install Semgrep
+        run: pip install --no-cache-dir semgrep==1.179.0
+
+      # Rules come from the public Semgrep registry; no account or token needed,
+      # and usage metrics are off. The findings are written to both SARIF and JSON.
+      - name: Scan
+        env:
+          FAIL_FLAG: ${{ inputs.fail_on_findings && '--error' || '' }}
+        run: |
+          set -uo pipefail
+          semgrep scan \
+            --metrics=off \
+            --config p/default \
+            --config p/typescript \
+            --config p/react \
+            --config p/secrets \
+            --config p/github-actions \
+            --exclude node_modules --exclude dist --exclude dist-worker --exclude dist-docs \
+            --sarif-output=semgrep.sarif \
+            --json-output=semgrep.json \
+            ${FAIL_FLAG} .
+          status=$?
+          echo "scan_status=${status}" >> "$GITHUB_ENV"
+          exit 0
+
+      - name: Summarise
+        if: always()
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json, collections, os
+          print("### Semgrep")
+          try:
+              results = json.load(open("semgrep.json"))["results"]
+          except Exception as error:
+              print(f"No results file ({error}).")
+              raise SystemExit
+          counts = collections.Counter(r["extra"]["severity"] for r in results)
+          print(f"{len(results)} finding(s): " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())) if results else "No findings.")
+          for r in results[:30]:
+              print(f"- **{r['extra']['severity']}** `{r['path']}:{r['start']['line']}` {r['check_id'].split('.')[-1]}")
+          if len(results) > 30:
+              print(f"- ...and {len(results) - 30} more in the artifact.")
+          EOF
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: semgrep-report
+          path: |
+            semgrep.sarif
+            semgrep.json
+          if-no-files-found: warn
+
+      - name: Apply fail setting
+        if: always() && inputs.fail_on_findings
+        run: |
+          if [ "${scan_status:-0}" != "0" ]; then
+            echo "::error::Semgrep exited with status ${scan_status}."
+            exit 1
+          fi
+
+  trivy:
+    if: inputs.run_trivy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Scan the repository
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          skip-dirs: node_modules,dist,dist-worker,dist-docs
+          format: table
+          output: trivy.txt
+          exit-code: ${{ inputs.fail_on_findings && '1' || '0' }}
+
+      - name: Summarise
+        if: always()
+        run: |
+          {
+            echo "### Trivy (HIGH and CRITICAL)"
+            echo
+            echo '```'
+            head -c 20000 trivy.txt 2>/dev/null || echo "No report was produced."
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trivy-report
+          path: trivy.txt
+          if-no-files-found: warn
+
+  zap:
+    if: inputs.run_zap
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the target
+        env:
+          TARGET: ${{ inputs.zap_target_url }}
+          CONFIRMED: ${{ inputs.confirm_authorized_target }}
+          SCAN: ${{ inputs.zap_scan }}
+        run: |
+          set -euo pipefail
+          if [ -n "${TARGET}" ]; then
+            case "${TARGET}" in
+              http://*|https://*) ;;
+              *) echo "::error::The target URL must start with http:// or https://"; exit 1 ;;
+            esac
+            if [ "${CONFIRMED}" != "true" ]; then
+              echo "::error::Tick \"I am allowed to scan the ZAP target URL\" to scan ${TARGET}."
+              exit 1
+            fi
+            if [ "${SCAN}" = "full" ]; then
+              echo "::warning::A full ZAP scan actively attacks ${TARGET}. Make sure that is a copy you can afford to have written to."
+            fi
+          fi
+
+      - name: Checkout
+        if: inputs.zap_target_url == ''
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        if: inputs.zap_target_url == ''
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        if: inputs.zap_target_url == ''
+        run: bun install --frozen-lockfile
+
+      - name: Build the app
+        if: inputs.zap_target_url == ''
+        run: bun run build
+
+      # A production build on seeded demo data and a throwaway database. The
+      # secrets below only exist for this run and protect nothing.
+      - name: Start the app
+        if: inputs.zap_target_url == ''
+        run: |
+          set -euo pipefail
+          data="$(mktemp -d)"
+          NODE_ENV=production \
+          DEPLOYMENT_MODE=selfhost \
+          DATA_DIR="${data}" \
+          DATABASE_PROVIDER=libsql \
+          DATABASE_URL="file:${data}/app.db" \
+          ASSET_STORAGE_PROVIDER=local \
+          ASSET_DIR="${data}/assets" \
+          PORT=5391 \
+          BASE_URL=http://localhost:5391 \
+          BETTER_AUTH_URL=http://localhost:5391 \
+          AUTH_JWT_SECRET="scan-only-$(openssl rand -hex 16)" \
+          DB_FORCE_RESEED=true \
+          SEED_DEMO_PASSWORD="scan-only-$(openssl rand -hex 8)" \
+          nohup node dist/node-entry.js > app.log 2>&1 &
+          for _ in $(seq 1 60); do
+            curl -sf http://localhost:5391/api/status/health >/dev/null && exit 0
+            sleep 1
+          done
+          echo "::error::The app did not start."
+          tail -30 app.log
+          exit 1
+
+      - name: Run ZAP
+        env:
+          TARGET: ${{ inputs.zap_target_url != '' && inputs.zap_target_url || 'http://localhost:5391' }}
+          SCRIPT: ${{ inputs.zap_scan == 'full' && 'zap-full-scan.py' || 'zap-baseline.py' }}
+          # -I keeps warnings from failing the run unless asked to.
+          IGNORE_WARNINGS: ${{ inputs.fail_on_findings && '' || '-I' }}
+        run: |
+          set -uo pipefail
+          mkdir -p zap-out
+          chmod 777 zap-out
+          docker run --rm --network host -v "${PWD}/zap-out:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            "${SCRIPT}" -t "${TARGET}" -j ${IGNORE_WARNINGS} \
+            -r zap-report.html -J zap-report.json -w zap-report.md
+          status=$?
+          echo "ZAP exited with status ${status}"
+          echo "scan_status=${status}" >> "$GITHUB_ENV"
+          exit 0
+
+      - name: Summarise
+        if: always()
+        env:
+          SCAN: ${{ inputs.zap_scan }}
+        run: |
+          {
+            echo "### OWASP ZAP (${SCAN})"
+            echo
+            if [ -f zap-out/zap-report.md ]; then head -c 20000 zap-out/zap-report.md; else echo "No report was produced."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zap-report
+          path: zap-out/
+          if-no-files-found: warn
+
+      - name: Apply fail setting
+        if: always() && inputs.fail_on_findings
+        run: |
+          if [ "${scan_status:-0}" != "0" ]; then
+            echo "::error::ZAP exited with status ${scan_status} (1 = failures, 2 = warnings)."
+            exit 1
+          fi
