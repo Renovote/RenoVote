@@ -2,15 +2,13 @@
 title: "Condivisione e vetrina"
 description: "Pubblica una pagina pubblica per la tua ristrutturazione e scegli esattamente cosa vedono i visitatori."
 translated_from: sharing-and-showcase.md
-source_checksum: 92d5a72d70ef
+source_checksum: 474c4295fb0d
 ---
 
 # Condivisione e vetrina
 
 La vetrina è una pagina pubblica che racconta la storia della tua ristrutturazione. Niente è pubblico finché non lo pubblichi.
 
-> **Di fretta?**
->
 > 1. Porta il progetto su **Public**
 > 2. Controlla le impostazioni di condivisione (icona a ingranaggio)
 > 3. Scegli **Publish**

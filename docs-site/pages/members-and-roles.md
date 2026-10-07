@@ -9,8 +9,6 @@ section: team
 
 Invite the people you are renovating with, and decide what each can do.
 
-> **In a hurry?**
->
 > - **Members** > **Invite User**
 > - Pick a role
 > - They get an email and have seven days to accept

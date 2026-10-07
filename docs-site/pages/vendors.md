@@ -9,8 +9,6 @@ section: plan
 
 Keep every contractor and supplier in one list, with their contact details and what you have paid them.
 
-> **In a hurry?**
->
 > - **Vendors** > **Add Vendor**
 > - Link a cost to them with **Add cost**
 > - Keep **Show price** off if you do not want it public

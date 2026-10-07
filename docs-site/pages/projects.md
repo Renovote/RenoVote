@@ -9,8 +9,6 @@ section: plan
 
 A project is one renovation. Phases are its stages.
 
-> **In a hurry?**
->
 > - **Projects & Phases** > **Add Project**
 > - Then **Add phase** on the project card
 > - Archive when you are done, delete only if you are sure

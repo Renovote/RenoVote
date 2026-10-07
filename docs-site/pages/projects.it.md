@@ -2,15 +2,13 @@
 title: "Progetti e fasi"
 description: "Crea i progetti, dividili in fasi, e archiviali o eliminali."
 translated_from: projects.md
-source_checksum: 8eab77719882
+source_checksum: 9f50ef920c3d
 ---
 
 # Progetti e fasi
 
 Un progetto è una ristrutturazione. Le fasi sono le sue tappe.
 
-> **Di fretta?**
->
 > - **Projects & Phases** > **Add Project**
 > - Poi **Add phase** sulla scheda del progetto
 > - Archivia quando hai finito, elimina solo se sei sicuro

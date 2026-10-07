@@ -9,8 +9,6 @@ section: plan
 
 Upload a drawing of your property and mark the rooms on it. Then you can find ideas by room.
 
-> **In a hurry?**
->
 > - **Floorplan** > **Upload**
 > - **Add Room** and draw around it
 > - Click a room marker to filter ideas

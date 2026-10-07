@@ -9,8 +9,6 @@ section: account
 
 Your details, your properties, and what stays private.
 
-> **In a hurry?**
->
 > - **Profile** has your name, currency and addresses
 > - Nothing is public until you publish
 > - You choose which parts of an address show

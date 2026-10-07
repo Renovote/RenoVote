@@ -2,15 +2,13 @@
 title: "Planimetria e stanze"
 description: "Carica la pianta della tua proprietà, segna le stanze, e filtra le idee per stanza."
 translated_from: floorplan.md
-source_checksum: f86f400e850b
+source_checksum: 284a5c7d9235
 ---
 
 # Planimetria e stanze
 
 Carica un disegno della tua proprietà e segna le stanze. Poi puoi trovare le idee per stanza.
 
-> **Di fretta?**
->
 > - **Floorplan** > **Upload**
 > - **Add Room** e disegna intorno alla stanza
 > - Clicca il segnaposto di una stanza per filtrare le idee

@@ -9,8 +9,6 @@ section: share
 
 The showcase is a public page that tells the story of your renovation. Nothing is public until you publish it.
 
-> **In a hurry?**
->
 > 1. Switch the project to **Public**
 > 2. Check your sharing settings (gear icon)
 > 3. Choose **Publish**

@@ -9,8 +9,6 @@ section: plan
 
 A task is a single job inside a phase, like "Remove cabinets" or "Install backsplash".
 
-> **In a hurry?**
->
 > - **Tasks** > **Add Task**
 > - Pick the phase and set the status
 > - Add photos and costs as you go

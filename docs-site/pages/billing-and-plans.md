@@ -9,8 +9,6 @@ section: account
 
 Your plan decides how much you can do in your workspace.
 
-> **In a hurry?**
->
 > - **Profile** > **Plan & usage** shows what you have used
 > - **Billing** in the menu manages your plan
 > - Compare plans on the [pricing page](/pricing)

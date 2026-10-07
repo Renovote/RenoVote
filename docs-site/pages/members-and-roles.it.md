@@ -2,15 +2,13 @@
 title: "Membri e ruoli"
 description: "Invita le persone, scegli cosa può fare ciascuno, e gestisci gli inviti."
 translated_from: members-and-roles.md
-source_checksum: ddc6850df0e6
+source_checksum: 65fb4f2f4df5
 ---
 
 # Membri e ruoli
 
 Invita le persone con cui stai ristrutturando, e decidi cosa può fare ciascuna.
 
-> **Di fretta?**
->
 > - **Members** > **Invite User**
 > - Scegli un ruolo
 > - Ricevono una email e hanno sette giorni per accettare

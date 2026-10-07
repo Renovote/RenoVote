@@ -2,15 +2,13 @@
 title: "Fatturazione e piani"
 description: "Guarda il tuo piano, quanto ne hai usato, e cosa succede ai limiti."
 translated_from: billing-and-plans.md
-source_checksum: 3d2d0887a4f1
+source_checksum: 9cb7e3c52ba4
 ---
 
 # Fatturazione e piani
 
 Il tuo piano decide quanto puoi fare nel tuo workspace.
 
-> **Di fretta?**
->
 > - **Profile** > **Plan & usage** mostra quanto hai usato
 > - **Billing** nel menu gestisce il tuo piano
 > - Confronta i piani nella [pagina dei prezzi](/pricing)

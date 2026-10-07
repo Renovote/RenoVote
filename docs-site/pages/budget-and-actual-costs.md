@@ -9,8 +9,6 @@ section: decide
 
 See what you planned to spend, what you have spent, and where you stand.
 
-> **In a hurry?**
->
 > - Set a budget on each phase
 > - **Budget** > **Add cost** every time you spend
 > - Check the three numbers at the top

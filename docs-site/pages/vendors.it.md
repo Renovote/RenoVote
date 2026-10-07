@@ -2,15 +2,13 @@
 title: "Fornitori"
 description: "Tieni artigiani e fornitori in un posto solo, con i loro costi."
 translated_from: vendors.md
-source_checksum: eef35f99d668
+source_checksum: 42432338bebc
 ---
 
 # Fornitori
 
 Tieni tutti gli artigiani e i fornitori in un elenco solo, con i loro contatti e quanto hai pagato.
 
-> **Di fretta?**
->
 > - **Vendors** > **Add Vendor**
 > - Collega un costo con **Add cost**
 > - Lascia spento **Show price** se non vuoi renderlo pubblico

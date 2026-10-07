@@ -9,8 +9,6 @@ section: start
 
 Get from first sign-in to a working project in a few minutes.
 
-> **In a hurry?**
->
 > 1. Sign in
 > 2. Add your property under **Profile**
 > 3. **Add Project**

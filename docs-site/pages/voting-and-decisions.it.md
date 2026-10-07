@@ -2,15 +2,13 @@
 title: "Idee e voti"
 description: "Raccogli le idee, fai votare tutti, e chiudi la decisione quando sei pronto."
 translated_from: voting-and-decisions.md
-source_checksum: 368e7405567f
+source_checksum: 0e654fa3e5fd
 ---
 
 # Idee e voti
 
 La pagina **Ideas** è la tua bacheca. Aggiungi opzioni, votate insieme e scegliete le vincitrici.
 
-> **Di fretta?**
->
 > - **Ideas** > **Add Idea**
 > - Vota con i pollici
 > - Imposta lo stato su **Approved** o **Rejected** per chiudere il voto

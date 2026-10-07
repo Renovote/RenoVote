@@ -2,15 +2,13 @@
 title: "Budget e costi effettivi"
 description: "Confronta quello che avevi previsto di spendere con quello che hai speso, fase per fase."
 translated_from: budget-and-actual-costs.md
-source_checksum: 0dd17494518a
+source_checksum: cdf99584134f
 ---
 
 # Budget e costi effettivi
 
 Guarda quanto pensavi di spendere, quanto hai speso, e a che punto sei.
 
-> **Di fretta?**
->
 > - Imposta un budget su ogni fase
 > - **Budget** > **Add cost** ogni volta che spendi
 > - Controlla i tre numeri in alto

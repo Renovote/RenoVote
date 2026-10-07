@@ -2,15 +2,13 @@
 title: "Primi passi"
 description: "Accedi, aggiungi la tua proprietà, crea un progetto e invita le persone, passo dopo passo."
 translated_from: getting-started.md
-source_checksum: 546240b1e632
+source_checksum: d4565016d5ea
 ---
 
 # Primi passi
 
 Dal primo accesso a un progetto che funziona in pochi minuti.
 
-> **Di fretta?**
->
 > 1. Accedi
 > 2. Aggiungi la tua proprietà in **Profile**
 > 3. **Add Project**

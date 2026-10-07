@@ -2,15 +2,13 @@
 title: "Account e privacy"
 description: "Gestisci il tuo profilo e i tuoi indirizzi, e controlla cosa è pubblico."
 translated_from: account-and-privacy.md
-source_checksum: a0fa51fa14cc
+source_checksum: 642df39d5441
 ---
 
 # Account e privacy
 
 I tuoi dati, le tue proprietà, e cosa resta privato.
 
-> **Di fretta?**
->
 > - **Profile** ha il tuo nome, la valuta e gli indirizzi
 > - Niente è pubblico finché non pubblichi
 > - Scegli tu quali parti di un indirizzo si vedono

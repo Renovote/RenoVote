@@ -9,8 +9,6 @@ section: decide
 
 The **Ideas** page is your moodboard. Add options, vote together and pick the winners.
 
-> **In a hurry?**
->
 > - **Ideas** > **Add Idea**
 > - Vote with the thumbs
 > - Set the status to **Approved** or **Rejected** to close voting

@@ -2,15 +2,13 @@
 title: "Lavori"
 description: "Tieni traccia dei lavori di ogni fase con stato, date, foto, stanze e costi."
 translated_from: tasks.md
-source_checksum: 3a5dd0333d88
+source_checksum: c5d8374e6d65
 ---
 
 # Lavori
 
 Un lavoro è una singola cosa da fare dentro una fase, come "Togliere i mobili" o "Montare il paraschizzi".
 
-> **Di fretta?**
->
 > - **Tasks** > **Add Task**
 > - Scegli la fase e imposta lo stato
 > - Aggiungi foto e costi man mano

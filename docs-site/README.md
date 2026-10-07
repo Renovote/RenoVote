@@ -64,7 +64,7 @@ bun -e 'const t=(await Bun.file("docs-site/pages/projects.md").text()).replace(/
 These pages are a help desk, not a manual. Write so someone can scan them in ten seconds.
 
 - Start with one sentence saying what the page is for.
-- Follow with an **In a hurry?** box: a blockquote with three to five bullets or numbered steps.
+- Follow with a quick-start box that works as an implied summary: a blockquote with three to five bullets or numbered steps, and no heading of its own.
 - Short sections, short bullets. One idea per bullet.
 - Name buttons and menu items exactly as they appear, in bold: **Add Project**.
 - Use blockquotes for **Tip:**, **Heads up:** and **Good to know:**, sparingly.
