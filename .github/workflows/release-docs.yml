@@ -1,0 +1,102 @@
+name: Release Docs Bundle
+
+# Publishes the product docs (docs-site/) as a rolling GitHub release tagged
+# `docs`, holding a single asset: renovote-docs.tar.gz. The RenoVote website
+# reads that release to render /docs, so a docs change goes live without an app
+# release. Every app release also carries its own renovote-docs-<tag>.tar.gz
+# (see release-worker.yml).
+#
+# Runs when docs-site/** changes on the default branch, or by hand (Actions tab
+# -> Release Docs Bundle -> Run workflow). A validation failure fails the run
+# and leaves the previous bundle in place.
+#
+# The `docs` release is NOT an app release and must never look like one:
+#   - it is a pre-release and explicitly not marked latest, so GitHub's
+#     releases/latest (used by the deployer and auto-update) never returns it,
+#     and the customers' Changelog page skips pre-releases;
+#   - its tag is not a YYYY-MM-DD date, so scripts/release-notes.ts never counts
+#     it as the previous release;
+#   - it has no renovote-worker-*.js asset, so even a mistaken lookup fails
+#     loudly instead of deploying anything.
+# The last step checks the first two and fails the run if they ever stop holding.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "docs-site/**"
+      - "scripts/build-docs.ts"
+      - ".github/workflows/release-docs.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+# One publish at a time, so two quick pushes cannot interleave their uploads.
+concurrency:
+  group: release-docs
+  cancel-in-progress: false
+
+jobs:
+  publish-docs:
+    runs-on: ubuntu-latest
+    # A manual run from another branch must not replace the live docs.
+    if: github.ref_name == github.event.repository.default_branch
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: latest
+
+      # The build script only uses Node built-ins, so no dependency install.
+      - name: Build product docs bundle
+        run: bun run build:docs
+
+      - name: Publish rolling docs release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          NOTES="Rolling product-docs bundle for the RenoVote website, built from ${GITHUB_SHA}. This is not an app release."
+
+          # Keep the tag on the commit the bundle was built from.
+          git tag -f docs "${GITHUB_SHA}"
+          git push --force origin refs/tags/docs
+
+          if gh release view docs >/dev/null 2>&1; then
+            gh release edit docs --title "Docs" --notes "${NOTES}" --prerelease --latest=false
+          else
+            gh release create docs --title "Docs" --notes "${NOTES}" --prerelease --latest=false --verify-tag
+          fi
+          # --clobber replaces the previous asset of the same name.
+          gh release upload docs dist-docs/renovote-docs.tar.gz --clobber
+
+      # Guard against the rolling release ever being taken for an app release.
+      - name: Check the docs release is not an app release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh release view docs --json isPrerelease --jq .isPrerelease)" = "true"
+          assets="$(gh release view docs --json assets --jq '[.assets[].name] | join(",")')"
+          test "${assets}" = "renovote-docs.tar.gz"
+          # releases/latest is a 404 when only pre-releases exist, which is fine.
+          latest="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name 2>/dev/null || true)"
+          if [ "${latest}" = "docs" ]; then
+            echo "::error::The docs release is being returned as the latest release."
+            exit 1
+          fi
+
+      - name: Build details (run summary only)
+        run: |
+          {
+            echo "### Docs bundle"
+            echo
+            echo "Built from \`${GITHUB_SHA}\`."
+            echo
+            echo "- \`renovote-docs.tar.gz\` on the \`docs\` pre-release (not an app release)."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -60,6 +60,11 @@ jobs:
         id: version
         run: echo "tag=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
 
+      # The product docs (docs-site/) ship with every release as
+      # renovote-docs-<tag>.tar.gz. Validation problems fail the release.
+      - name: Build product docs bundle
+        run: bun run build:docs --tag "${{ steps.version.outputs.tag }}"
+
       - name: Package release assets
         run: |
           set -euo pipefail
@@ -67,6 +72,7 @@ jobs:
           cp dist-worker/worker.js "release/renovote-worker-${{ steps.version.outputs.tag }}.js"
           cp dist-worker/worker.js.map "release/renovote-worker-${{ steps.version.outputs.tag }}.js.map"
           tar -C dist/public -czf "release/renovote-client-${{ steps.version.outputs.tag }}.tar.gz" .
+          cp dist-docs/renovote-docs.tar.gz "release/renovote-docs-${{ steps.version.outputs.tag }}.tar.gz"
 
       # Order of preference: a hand-written release-notes/<date>.md, then an
       # AI rewrite of the commits since the last release into user-facing notes
@@ -105,6 +111,7 @@ jobs:
             echo "- \`renovote-worker-${TAG}.js\`: the Worker script (\`server/worker-entry.ts\`, bundled)."
             echo "- \`renovote-worker-${TAG}.js.map\`: source map."
             echo "- \`renovote-client-${TAG}.tar.gz\`: the built client (\`dist/public\`)."
+            echo "- \`renovote-docs-${TAG}.tar.gz\`: the product docs bundle (\`docs-site/\`)."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish release
@@ -117,3 +124,4 @@ jobs:
             release/renovote-worker-${{ steps.version.outputs.tag }}.js
             release/renovote-worker-${{ steps.version.outputs.tag }}.js.map
             release/renovote-client-${{ steps.version.outputs.tag }}.tar.gz
+            release/renovote-docs-${{ steps.version.outputs.tag }}.tar.gz
