@@ -220,8 +220,15 @@ function HelpPanel({ origin }: { origin: string }) {
         ref={launcherRef}
         type="button"
         size="icon"
-        className={cn("fixed right-4 z-[45] h-12 w-12 rounded-full shadow-lg", open && "invisible")}
-        style={{ bottom: `calc(${helpBottomOffset(viewport.width)}px + env(safe-area-inset-bottom))` }}
+        className={cn("h-12 w-12 rounded-full shadow-lg", open && "invisible")}
+        // Inline, because Button's hover-elevate rule sets position: relative and z-index: 0 with
+        // more specificity than the utility classes, which would leave the launcher in the page flow.
+        style={{
+          position: "fixed",
+          zIndex: 45,
+          right: 16,
+          bottom: `calc(${helpBottomOffset(viewport.width)}px + env(safe-area-inset-bottom))`,
+        }}
         aria-label="Help"
         aria-expanded={open}
         aria-controls={frameSrc ? PANEL_ID : undefined}

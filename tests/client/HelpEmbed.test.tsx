@@ -59,6 +59,14 @@ describe("HelpEmbed", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it("pins the launcher to the bottom-right with inline styles that the stylesheet cannot override", () => {
+    render(<HelpEmbed />);
+    const launcher = screen.getByRole("button", { name: "Help" });
+    expect(launcher.style.position).toBe("fixed");
+    expect(launcher.style.right).toBe("16px");
+    expect(launcher.style.zIndex).toBe("45");
+  });
+
   it("shows only the launcher on load and creates the frame on first open", () => {
     render(<HelpEmbed />);
     const launcher = screen.getByRole("button", { name: "Help" });
