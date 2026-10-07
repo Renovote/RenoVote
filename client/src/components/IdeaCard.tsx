@@ -249,7 +249,7 @@ export function IdeaCard({
             <Button variant="outline" size="icon" aria-label={`Delete ${title}`} onClick={() => setShowDeleteAlert(true)} data-testid={`button-delete-idea-${id}`}><Trash2 className="size-4" /></Button>
           </div>
         )}
-        {isArchived && <Badge variant="outline" className="absolute top-3 left-3 z-10" data-testid={`badge-archived-idea-${id}`}>Archived</Badge>}
+        {!!isArchived && <Badge variant="outline" className="absolute top-3 left-3 z-10" data-testid={`badge-archived-idea-${id}`}>Archived</Badge>}
         <div className="idea-card-media">
         <div className="relative aspect-[4/3] overflow-hidden">
           <ShowcaseVideoSurface anchor={`card:${id}`} sourceUrl={imageUrls?.[0]}>

@@ -334,8 +334,8 @@ export default function ProjectsPage() {
               onUpdate={project.isArchived ? undefined : changes => updateMutation.mutateAsync({ id: project.id, ...changes })}
               adminControls={<>
                 <div className="flex flex-wrap items-center gap-2">
-                  {project.isArchived && <Badge variant="outline" data-testid={`badge-archived-${project.id}`}>Archived</Badge>}
-                  {project.isDefault && <Badge variant="secondary">Default</Badge>}
+                  {!!project.isArchived && <Badge variant="outline" data-testid={`badge-archived-${project.id}`}>Archived</Badge>}
+                  {!!project.isDefault && <Badge variant="secondary">Default</Badge>}
                   <Button size="icon" variant="ghost" aria-label={`Set ${project.name} as default`} onClick={() => handleSetDefault(project.id)} disabled={project.isDefault || project.isArchived} data-testid={`button-set-default-${project.id}`}>
                     <Star className="size-4" fill={project.isDefault ? "currentColor" : "transparent"} />
                   </Button>

@@ -362,13 +362,13 @@ export function AddressesCard({ user }: AddressesCardProps) {
                             <h4 className="font-semibold" data-testid={`text-address-name-${address.id}`}>
                               {address.name}
                             </h4>
-                            {address.isDefault && (
+                            {!!address.isDefault && (
                               <Badge variant="default" className="gap-1" data-testid={`badge-default-${address.id}`}>
                                 <Star className="h-3 w-3" />
                                 Default
                               </Badge>
                             )}
-                            {address.isArchived && (
+                            {!!address.isArchived && (
                               <Badge variant="outline" data-testid={`badge-archived-${address.id}`}>
                                 Archived
                               </Badge>

@@ -953,7 +953,7 @@ function TaskCard({ task, onViewIdeas }: { task: Task; onViewIdeas: (task: Task)
       <CardHeader className="py-3 sm:py-4">
         <div className="flex items-start justify-between gap-2">
           <CardTitle className="text-xl" data-testid={`text-task-name-${task.id}`}><InlineProjectField label="Task name" value={task.name} required onSave={name => update.mutateAsync({ name: name.trim() })}>{task.name}</InlineProjectField></CardTitle>
-          {task.isArchived && <Badge variant="outline" data-testid={`badge-archived-task-${task.id}`}>Archived</Badge>}
+          {!!task.isArchived && <Badge variant="outline" data-testid={`badge-archived-task-${task.id}`}>Archived</Badge>}
         </div>
         <CardDescription data-testid={`text-task-description-${task.id}`}><InlineProjectField label="Task description" value={task.description ?? ""} multiline onSave={description => update.mutateAsync({ description })}>{task.description || "Add a description"}</InlineProjectField></CardDescription>
         <ShowcaseStory anchor={`card:${task.id}`} projectId={task.projectId} editable={!task.isArchived} />
