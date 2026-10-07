@@ -1002,7 +1002,7 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       // oauth: false - a test run has no real openstarterkit.dev tenant to
       // redirect to, unlike the other two flags this fixture turns on to
       // exercise their UI.
-      features: { emailTemplates: true, billing: true, billingUrl: "https://openstarterkit.dev/billing", oauth: false },
+      features: { emailTemplates: true, billing: true, billingUrl: "https://openstarterkit.dev/billing", oauth: false, help: false },
     });
   }
 

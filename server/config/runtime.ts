@@ -1,5 +1,6 @@
 import path from "node:path";
 import { PLAN_TIERS, isPlanTier, type PlanTier } from "../../contracts/entitlements";
+import { resolveHelpConfig } from "./help";
 
 export type DatabaseProvider = "libsql" | "postgres" | "d1";
 export type AssetStorageProvider = "local" | "s3" | "r2";
@@ -80,6 +81,18 @@ const oauthConfigured = oauthFieldsPresent === 3;
 // Commercial only; unset disables the escape hatch entirely.
 const systemBackupToken = nonEmpty(process.env.SYSTEM_BACKUP_TOKEN);
 
+// The in-app Help panel is served by the control plane in an iframe. Both settings are
+// provisioned for commercial tenants; with either missing, or on selfhost, help is off.
+// HELP_TENANT_KEY signs the token route and is never sent to a browser or logged.
+const help = resolveHelpConfig({
+  deploymentMode,
+  helpUrl: nonEmpty(process.env.HELP_URL),
+  tenantKey: nonEmpty(process.env.HELP_TENANT_KEY),
+});
+if (deploymentMode === "commercial" && nonEmpty(process.env.HELP_URL) && !help.url) {
+  console.warn("HELP_URL must be an https origin (http is allowed only for localhost); the Help panel is off.");
+}
+
 const dataDir = nonEmpty(process.env.DATA_DIR) ?? "/data";
 const configuredDatabaseUrl = nonEmpty(process.env.DATABASE_URL);
 const databaseUrl = configuredDatabaseUrl ?? `file:${path.join(dataDir, "app.db")}`;
@@ -108,6 +121,7 @@ export const runtimeConfig = {
   oauth,
   oauthConfigured,
   systemBackupToken,
+  help,
   seedAdmin: {
     email: nonEmpty(process.env.SEED_ADMIN_EMAIL) ?? "admin@example.com",
     password: nonEmpty(process.env.SEED_ADMIN_PASSWORD),

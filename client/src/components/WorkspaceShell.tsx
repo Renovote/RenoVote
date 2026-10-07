@@ -34,6 +34,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { RenoVoteBrand } from "@/components/RenoVoteBrand";
 import { ReconciliationBanner } from "@/components/ReconciliationBanner";
+import { HelpEmbed } from "@/components/HelpEmbed";
 
 interface NavItem {
   path: string;
@@ -219,6 +220,7 @@ export function WorkspaceShell({
           </SheetContent>
         </Sheet>
       </nav>
+      <HelpEmbed />
     </div>
   );
 }

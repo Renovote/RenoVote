@@ -25,6 +25,7 @@ import vendorsRoutes from "./routes/vendors";
 import floorplanRoutes from "./routes/floorplan";
 import emailTemplatesRoutes from "./routes/email-templates";
 import entitlementsRoutes from "./routes/entitlements";
+import helpRoutes from "./routes/help";
 
 const TRUTHY_VALUES = new Set(["1", "true", "yes", "on"]);
 const envTestMode = TRUTHY_VALUES.has((process.env.TEST_MODE ?? "").toLowerCase());
@@ -227,6 +228,7 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Variables: Aut
   app.route("/", vendorsRoutes);
   app.route("/", floorplanRoutes);
   app.route("/", entitlementsRoutes);
+  app.route("/", helpRoutes);
   if (isSelfHost) {
     app.route("/", emailTemplatesRoutes);
   }

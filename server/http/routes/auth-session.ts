@@ -156,6 +156,10 @@ authSessionRoutes.get("/api/session/status", (c) => {
     // openstarterkit.dev tenant to authenticate against at all, and offering
     // the button there would be a dead end on click.
     oauth: runtimeConfig.oauthConfigured,
+    // The in-app Help panel (served by the control plane in an iframe). helpUrl is the
+    // public origin only; the signing key behind /api/help/token never leaves the server.
+    help: runtimeConfig.help.enabled,
+    ...(runtimeConfig.help.enabled ? { helpUrl: runtimeConfig.help.url } : {}),
   };
   if (!user) {
     return c.json({ authenticated: false, features });
