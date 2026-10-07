@@ -81,8 +81,12 @@ export default function LoginPage({ embedded = false }: { embedded?: boolean }):
   // oauthConfigured) hides the button entirely on a selfhost instance or one
   // not fully wired up - clicking it there would have nowhere to go.
   //
+  // Better Auth registers the provider as a social provider, so this is its
+  // standard social sign-in (POST /api/auth/sign-in/social), not a plugin route.
+  //
   // `silent` adds `prompt=none` (RFC-standard OIDC, confirmed supported by
-  // @better-auth/oauth-provider's authorize endpoint) and an
+  // @better-auth/oauth-provider's authorize endpoint), passed per request as
+  // `additionalParams`, and an
   // `errorCallbackURL` back to this same page: with a live
   // openstarterkit.dev session already open, the whole round trip completes
   // with no visible interruption and the owner lands signed in without
@@ -94,8 +98,8 @@ export default function LoginPage({ embedded = false }: { embedded?: boolean }):
   // this path at all. The visible button below runs the exact same call
   // without `prompt=none`, for anyone the silent attempt didn't sign in.
   const runOAuthSignIn = async (silent: boolean) => {
-    const res = await apiRequest("POST", "/api/auth/sign-in/oauth2", {
-      providerId: "openstarterkit",
+    const res = await apiRequest("POST", "/api/auth/sign-in/social", {
+      provider: "openstarterkit",
       callbackURL: redirectTo,
       ...(silent
         ? { errorCallbackURL: "/login?sso=skip", additionalParams: { prompt: "none" } }

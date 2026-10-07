@@ -67,7 +67,13 @@ const oauth = {
   clientId: nonEmpty(process.env.OAUTH_CLIENT_ID),
   clientSecret: nonEmpty(process.env.OAUTH_CLIENT_SECRET),
   issuerUrl: oauthIssuerUrl,
-  discoveryUrl: nonEmpty(process.env.OAUTH_DISCOVERY_URL) ?? `${oauthIssuerUrl}/api/auth/.well-known/openid-configuration`,
+  // The endpoints are spelled out rather than discovered. Better Auth fetches a discovery
+  // document once, when the process starts, and if that one request fails it drops the
+  // provider for as long as the process lives, which on Workers means every request until
+  // the next deploy. Explicit URLs cannot fail that way.
+  authorizationUrl: nonEmpty(process.env.OAUTH_AUTHORIZATION_URL) ?? `${oauthIssuerUrl}/api/auth/oauth2/authorize`,
+  tokenUrl: nonEmpty(process.env.OAUTH_TOKEN_URL) ?? `${oauthIssuerUrl}/api/auth/oauth2/token`,
+  userInfoUrl: nonEmpty(process.env.OAUTH_USERINFO_URL) ?? `${oauthIssuerUrl}/api/auth/oauth2/userinfo`,
   verifyUrl: nonEmpty(process.env.OAUTH_VERIFY_URL) ?? `${oauthIssuerUrl}/api/tenant/verify`,
 };
 const oauthFieldsPresent = [oauth.tenantId, oauth.clientId, oauth.clientSecret].filter(Boolean).length;

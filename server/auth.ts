@@ -154,7 +154,9 @@ export const auth = betterAuth({
               providerId: "openstarterkit",
               clientId: runtimeConfig.oauth.clientId!,
               clientSecret: runtimeConfig.oauth.clientSecret!,
-              discoveryUrl: runtimeConfig.oauth.discoveryUrl,
+              authorizationUrl: runtimeConfig.oauth.authorizationUrl,
+              tokenUrl: runtimeConfig.oauth.tokenUrl,
+              userInfoUrl: runtimeConfig.oauth.userInfoUrl,
               scopes: ["openid", "profile", "email"],
               pkce: true,
               // JIT provisioning is the only way a commercial tenant gets a
