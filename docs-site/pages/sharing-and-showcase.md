@@ -1,42 +1,121 @@
 ---
 title: "Sharing and showcase"
-description: "Publish a public page for your renovation, choose exactly what visitors see, and roll back if needed."
-order: 5
+description: "Publish a public page for your renovation and choose exactly what visitors see."
+order: 10
+section: share
 ---
 
 # Sharing and showcase
 
-The showcase is a public page that tells the story of your project: phases, ideas, timeline, budget and photos. Nothing is public until you decide it is.
+The showcase is a public page that tells the story of your renovation. Nothing is public until you publish it.
 
-## Turn sharing on
+> **In a hurry?**
+>
+> 1. Switch the project to **Public**
+> 2. Check your sharing settings (gear icon)
+> 3. Choose **Publish**
 
-On the **Projects & Phases** page, switch a project from Private to Public. Make sure the property's address is public too, under **Profile**. Then open **Showcase** to see how it looks and choose **Edit showcase** to write your own text and add notes.
+## What visitors see
 
-## Choose what visitors see
+![A published showcase](/docs-assets/showcase-public.jpg)
 
-Open the settings (the gear icon) on the Showcase page. You can show or hide:
+- A hero picture
+- Overall progress by phase
+- Phases, tasks and ideas
+- Budget, vendors and floorplan, if you allow them
 
-- phases, tasks, ideas, vendors, the floorplan and cost items
+Visitors can read and look. They cannot vote or edit.
+
+## The toolbar
+
+![The Showcase toolbar](/docs-assets/showcase-toolbar.jpg)
+
+From left to right:
+
+- **Edit showcase**: write stories and add notes
+- **Clipboard**: choose which projects are public
+- **Clock**: version history
+- **Gear**: sharing settings
+- **Publish**: send changes live
+- **Eye**: preview the public site
+
+## Step 1: make it public
+
+- Open the project on **Projects & Phases** and switch it to **Public**.
+- Make sure the address is public too, under **Profile**.
+
+> **Heads up:** If either one is private, nothing shows publicly, even after you publish.
+
+## Step 2: choose what to share
+
+![The sharing settings](/docs-assets/showcase-settings.jpg)
+
+Open the gear. You can switch these on or off:
+
+- phases, tasks and ideas
+- vendors, the floorplan and cost items
 - prices, progress and dates
 
-You can also choose whether new items start out public, add a footer with a contact email and Instagram and Pinterest links, and pick a hero style: a static image or a before-and-after gallery.
+You can also:
 
-For a single phase, task or idea, use its **Sharing** control to follow the global setting or to show or hide it just there.
+- choose whether new items start as public
+- add a footer with a contact email, Instagram and Pinterest
+- pick a hero style: **Static image** or **Gallery**
 
-## Publish
+Starting values:
 
-Changes stay private until you choose **Publish**. A preview lets you check the page first, and you can add a short description of what changed. The button is disabled when there is nothing new to publish.
+- **On**: phases, tasks, ideas, floorplan, prices, progress, dates
+- **Off**: vendors and cost items
 
-If you would rather skip that step, switch on **Auto publish** in the settings. It is off by default.
+## Override one item
 
-## Go back to an earlier version
+Phases, tasks, ideas and vendors each have their own switches. Use them to show or hide just that item, or to follow the global setting.
 
-Open the history (the clock icon) to see earlier published versions. You can save a snapshot of the current state, or restore an older version so your public showcase goes back to how it was.
+## Step 3: publish
+
+- Choose **Publish**.
+- Check the preview.
+- Add a short note about what changed, if you like.
+- Choose **Publish Now**.
+
+The button is greyed out when there is nothing new to publish.
+
+> **Tip:** Want changes to go live on their own? Turn on **Auto publish** in the settings. It is off by default.
+
+## Tell the story
+
+Choose **Edit showcase** to:
+
+- write a short story under an idea or task ("Tell the story")
+- add **post-it notes** and drag them where you want
+- add a video (a YouTube or Vimeo link, or an upload) on plans that include it
+
+Each note has its own **Show on public showcase** switch, so you can keep private notes in your preview.
+
+Choose **Save showcase** when you are done, then publish.
+
+## Go back in time
+
+![Version history](/docs-assets/version-history.jpg)
+
+- Open the clock icon.
+- Pick an earlier version and choose **Restore Version**.
+- Or choose **Snapshot** to save how things are now.
 
 ## Make it yours
 
-Plus and higher plans let you choose a color palette (Forest, Clay, Ocean or Plum) and a font pairing (Editorial, Modern or Classic), and add post-it notes. See [Billing and plans](/docs/billing-and-plans).
+Plus and higher plans can pick a colour palette (Forest, Clay, Ocean, Plum), a font pairing (Editorial, Modern, Classic), and add notes and video. See [Billing and plans](/docs/billing-and-plans).
 
-## Who sees it
+## Common questions
 
-Anyone with the link can open a published showcase. Public projects can also appear on the RenoVote home page. Visitors can read, but they cannot vote or edit.
+**Why is Publish greyed out?**
+You have no unpublished changes.
+
+**I changed something and the showcase didn't update.**
+Choose **Publish**, or turn on **Auto publish**.
+
+**I see a note about commissions near a product.**
+Product links on a showcase carry a small notice that RenoVote may earn a commission.
+
+**Who can open my showcase?**
+Anyone with the link. Public projects can also appear on the RenoVote home page.

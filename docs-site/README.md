@@ -59,6 +59,32 @@ bun -e 'const t=(await Bun.file("docs-site/pages/projects.md").text()).replace(/
   with a name made of letters, digits, `.`, `_` and `-`.
 - No raw HTML and no MDX. Plain Markdown only.
 
+## Style
+
+These pages are a help desk, not a manual. Write so someone can scan them in ten seconds.
+
+- Start with one sentence saying what the page is for.
+- Follow with an **In a hurry?** box: a blockquote with three to five bullets or numbered steps.
+- Short sections, short bullets. One idea per bullet.
+- Name buttons and menu items exactly as they appear, in bold: **Add Project**.
+- Use blockquotes for **Tip:**, **Heads up:** and **Good to know:**, sparingly.
+- Add a screenshot where it saves words. Describe it in the alt text.
+- End with **Common questions** or a short list of links to related pages.
+- Only describe what the app really does. If you are not sure, check the app or leave it out.
+
+## Screenshots
+
+Screenshots live in `assets/` as JPEG. Regenerate them from the demo project with:
+
+```bash
+bun run docs:screenshots            # all of them
+bun run docs:screenshots budget     # just one
+```
+
+The list of shots is in `scripts/docs-screenshots.ts`. It needs macOS and the
+Playwright browser (`bunx playwright install chromium`). Re-run it when the app's
+look changes, then check the images before committing.
+
 ## Checking your work
 
 ```bash

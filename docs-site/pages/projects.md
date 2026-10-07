@@ -1,46 +1,93 @@
 ---
-title: "Projects"
-description: "How projects, phases and tasks fit together, who can do what, and what archiving does."
-order: 2
+title: "Projects and phases"
+description: "Create projects, split them into phases, and archive or delete them."
+order: 3
+section: plan
 ---
 
-# Projects
+# Projects and phases
 
-A project is one renovation, such as a kitchen or a bathroom. This page covers how projects are organised and how to look after them.
+A project is one renovation. Phases are its stages.
 
-## Projects, phases and tasks
+> **In a hurry?**
+>
+> - **Projects & Phases** > **Add Project**
+> - Then **Add phase** on the project card
+> - Archive when you are done, delete only if you are sure
 
-Each project belongs to an address. Inside a project you work in three layers:
+## Create a project
 
-- **Phases** are the stages of the work. A phase can have a description, start and end dates and an estimated budget.
-- **Tasks** are the jobs inside a phase. A task has a status of Pending, In Progress or Completed, optional dates, and can be linked to rooms, ideas, photos and costs.
-- **Ideas** are possibilities you are still deciding on. See [Voting and decisions](/docs/voting-and-decisions).
+![The Projects page](/docs-assets/projects.jpg)
 
-A phase's progress follows the statuses of its tasks, so you do not update it by hand.
+Choose **Add Project** and fill in:
 
-## Photos
+- **Project Name**: required
+- **Description**: optional
+- **Featured image URL**: shown on the project card
+- **Starting photo URL**: the room before work began
+- **Make this project publicly visible**: leave off until you are ready
+- **Set as default for this address**: opens first
 
-On a task you can add photos or videos and mark them as before or after. Choose one as the task's display image. You can also give the project a featured image and a starting photo of the room before work began, by pasting a link to each.
+> **Tip:** Names like "Kitchen Remodel 2025" are easier to find later than "Project 1".
 
-## Members and roles
+## Add phases
 
-Open **Members** to see who is in a project. The project owner can invite people with **Invite User**, remove members, and resend or cancel pending invitations. Each person gets one role:
+![Phases on a project card](/docs-assets/phases.jpg)
 
-- **Viewer** can view the project.
-- **Collaborator** can edit it.
-- **Manager** can manage tasks and costs.
-- **Owner** has full control.
+A phase is a stage of the work, such as Demo, Rough or Finish.
+
+- Choose **Add phase**.
+- Enter a name, an estimated budget, and start and end dates.
+- Open the phase later for a description and sharing options.
+
+Each phase shows:
+
+- a status badge, like **In Progress** or **Completed**
+- its dates and budget
+- a progress bar
+
+> **Good to know:** You never set phase progress by hand. It follows the status of the tasks inside.
+
+## Sharing options on a phase
+
+Each phase has a **Sharing** switch with three more underneath:
+
+- **Show price**
+- **Show progress**
+- **Show dates**
+
+These only matter once you publish a showcase. See [Sharing and showcase](/docs/sharing-and-showcase).
+
+## Photos for the project
+
+- Add a featured image and a starting photo by pasting a link to each.
+- Photos for individual tasks go on the task. See [Tasks](/docs/tasks).
 
 ## Default project
 
-If you have several projects at one address, mark one as **Default** and it comes first in your list.
+If you have several projects at one address, mark one as **Default** with the star. It comes first in your list.
 
-## Archiving and deleting
+## Archive or delete
 
-**Archive** takes a project out of day-to-day use. You can still open and read it, but nobody can change it until you restore it with the same button.
+**Archive** (box icon)
 
-**Delete** is permanent. RenoVote asks you to confirm, and the project's phases, tasks and ideas are deleted with it. If you are not sure, archive instead.
+- Takes the project out of daily use
+- You can still open and read it
+- Nobody can change it until you restore it
+- Press the same button to restore
 
-## Plan limits
+**Delete** (bin icon)
 
-How many projects you can keep active depends on your plan. See [Billing and plans](/docs/billing-and-plans).
+- Permanent
+- RenoVote asks you to confirm
+- Phases, tasks and ideas go with it
+
+> **Heads up:** Not sure? Archive. You can always delete later.
+
+## Common questions
+
+**How many projects can I have?**
+It depends on your plan. See [Billing and plans](/docs/billing-and-plans).
+
+**Archived projects: do they count?**
+Archived projects do not count toward your active projects.

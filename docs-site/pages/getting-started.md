@@ -1,38 +1,70 @@
 ---
 title: "Getting started"
-description: "Sign in, set up your property and first project, and bring in the people you are renovating with."
-order: 1
+description: "Sign in, add your property, create a project and invite people, step by step."
+order: 2
+section: start
 ---
 
 # Getting started
 
-RenoVote helps you plan a renovation together: collect ideas, vote on them, track tasks and costs, and share the story if you want to. This page takes you from your first sign-in to a working project.
+Get from first sign-in to a working project in a few minutes.
 
-## Sign in
+> **In a hurry?**
+>
+> 1. Sign in
+> 2. Add your property under **Profile**
+> 3. **Add Project**
+> 4. Add phases and tasks
+> 5. **Invite User** from **Members**
 
-Sign in with your email address and password. If your workspace shows **Continue with your account**, you can use that instead.
+## 1. Sign in
 
-If someone invited you to a project, open the link in your invitation email. You confirm which project you are joining, choose your name and password, and land inside it. Invitations are valid for seven days; if yours has expired, the page lets you ask for a fresh link.
+![The sign-in page](/docs-assets/login.jpg)
 
-## Add your property
+- Use your email address and password.
+- If you see **Continue with your account**, you can use that instead.
+- There is no sign-up form. You join when someone invites you.
 
-Projects live under an address, which is the property you are renovating. If RenoVote asks you to select an address, open **Profile** and add one under **Addresses**. A name like "Home" is enough to start.
+### Joining by invitation
 
-## Create your first project
+- Open the link in your invitation email.
+- Check the project you are joining.
+- Choose your name and password.
+- Done. You land inside the project.
 
-Open **Projects & Phases** and choose **Add Project**. Give it a name such as "Kitchen Remodel 2025" and, if you like, a description. Nothing is shared with the public until you publish it, so you can leave the public switch off for now.
+> **Heads up:** Invitations last seven days. If yours has expired, the page lets you ask for a fresh link.
 
-## Break the work down
+## 2. Add your property
 
-- Add **phases**, the stages of the work, on your project's card.
-- Add **tasks** on the **Tasks** page and place each one in a phase.
-- Collect **ideas** on the **Ideas** page. See [Voting and decisions](/docs/voting-and-decisions).
-- Track money on the **Budget** page. See [Budget and actual costs](/docs/budget-and-actual-costs).
+Projects live under an address.
 
-## Bring people in
+- Open **Profile**.
+- Find **Addresses** and choose **Add Address**.
+- Give it a name like "Home". That is enough to start.
 
-Open **Members** and choose **Invite User**. Enter their email address and pick a role. The roles are explained in [Projects](/docs/projects).
+## 3. Create your first project
 
-## Finding your way around
+![The Projects page](/docs-assets/projects.jpg)
 
-The menu has Ideas, Showcase, Projects & Phases, Tasks, Floorplan, Budget, Vendors, Members and Profile. Hosted workspaces also have a **Billing** link, and some have **Emails**.
+- Open **Projects & Phases**.
+- Choose **Add Project**.
+- Give it a name, for example "Kitchen Remodel 2025".
+- Leave the public switch off for now. Nothing is shared until you publish.
+
+## 4. Break the work down
+
+- Add **phases** on the project card.
+- Add **tasks** on the **Tasks** page.
+- Add **ideas** on the **Ideas** page.
+
+## 5. Bring people in
+
+- Open **Members**.
+- Choose **Invite User**.
+- Enter their email and pick a role.
+
+## Next
+
+- [What is RenoVote?](/docs/what-is-renovote) for the big picture
+- [Projects](/docs/projects) for phases and archiving
+- [Ideas and voting](/docs/voting-and-decisions) to start deciding

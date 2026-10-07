@@ -1,39 +1,66 @@
 ---
 title: "Fatturazione e piani"
-description: "Guarda il tuo piano e quanto ne hai usato, e cosa succede ai limiti."
+description: "Guarda il tuo piano, quanto ne hai usato, e cosa succede ai limiti."
 translated_from: billing-and-plans.md
-source_checksum: 0c85f1988773
+source_checksum: 3d2d0887a4f1
 ---
 
 # Fatturazione e piani
 
-Il tuo piano stabilisce quanto puoi fare nel tuo workspace. Puoi confrontare i piani nella [pagina dei prezzi](/pricing).
+Il tuo piano decide quanto puoi fare nel tuo workspace.
 
-## Guarda il piano e l'utilizzo
+> **Di fretta?**
+>
+> - **Profile** > **Plan & usage** mostra quanto hai usato
+> - **Billing** nel menu gestisce il tuo piano
+> - Confronta i piani nella [pagina dei prezzi](/pricing)
 
-Apri **Profile** e cerca la scheda **Plan & usage**. Mostra il tuo piano attuale e quanto hai usato di ogni limite:
+## Guarda piano e utilizzo
+
+- Apri **Profile**.
+- Trova la scheda **Plan & usage**.
+
+Mostra il tuo piano e quattro contatori:
 
 - **Active projects**
 - **Public showcases**
 - **Collaborators**
 - **Storage**
 
-Quando un limite non vale per il tuo workspace, la scheda mostra **Unlimited**.
+Se un limite non vale per te, il contatore dice **Unlimited**.
 
-## Cambiare piano o gestire la fatturazione
+## Cambia o gestisci il piano
 
-Nei workspace a pagamento, in fondo al menu c'è un link **Billing**. Apre la pagina dove gestisci il tuo piano.
+- I workspace ospitati hanno un link **Billing** in fondo al menu.
+- Apre la pagina dove gestisci il tuo piano.
+- Non c'è il link? Il tuo workspace non ha una pagina di fatturazione.
 
-## Cosa può comprendere un piano
+## Cosa possono cambiare i piani
 
-I piani si distinguono per quanto permettono e per le funzioni che comprendono. Alcune funzioni della vetrina sono incluse nei piani Plus e superiori: tavolozze di colori, abbinamenti di caratteri, note adesive e video. Il piano Free mostra inoltre un piccolo marchio "Powered by RenoVote" nella vetrina.
+- quanti progetti, vetrine e collaboratori puoi avere
+- quanto puoi archiviare
+- gli extra della vetrina: tavolozze di colori, abbinamenti di caratteri, note adesive e video
+- il marchio "Powered by RenoVote", che il piano Free mostra nella vetrina
 
 ## Quando arrivi a un limite
 
-Quando arrivi a un limite puoi continuare a lavorare con tutto quello che hai già. Per aggiungere altro, come un nuovo progetto o un nuovo collaboratore, fai spazio archiviando o rimuovendo qualcosa, oppure passa a un piano più grande.
+- Tutto quello che hai già continua a funzionare.
+- Per aggiungere altro, fai spazio o passa a un piano superiore.
+- Archivia un progetto o rimuovi un collaboratore per liberare un posto.
+
+> **Consiglio:** I progetti e le voci archiviati non contano per i tuoi limiti.
 
 ## Se il tuo piano cambia
 
-Se il tuo piano cambia e il workspace supera i nuovi limiti, RenoVote riordina per te. Può archiviare progetti o voci, oppure spegnere una vetrina pubblica. Un messaggio ti dice esattamente cosa è cambiato.
+Se passi a un piano più piccolo di quello che hai impostato, RenoVote riordina per te.
 
-Non viene cancellato niente. I contenuti archiviati restano dove sono, e puoi ripristinarli quando hai di nuovo spazio. Seleziona il pulsante di chiusura per far sparire il messaggio.
+- Un messaggio in alto ti dice esattamente cosa è cambiato.
+- Può archiviare progetti o voci, oppure spegnere una vetrina pubblica.
+- **Non viene cancellato niente.**
+- Ripristina le cose quando hai di nuovo spazio.
+- Usa il pulsante di chiusura per far sparire il messaggio.
+
+## Domande frequenti
+
+**Non riesco a creare un altro progetto.**
+Hai raggiunto il limite di **Active projects**. Vedi sopra.

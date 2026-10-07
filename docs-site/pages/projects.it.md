@@ -1,47 +1,93 @@
 ---
-title: "Progetti"
-description: "Come si incastrano progetti, fasi e lavori, chi può fare cosa, e cosa fa l'archiviazione."
+title: "Progetti e fasi"
+description: "Crea i progetti, dividili in fasi, e archiviali o eliminali."
 translated_from: projects.md
-source_checksum: dc3efb04025a
+source_checksum: 8eab77719882
 ---
 
-# Progetti
+# Progetti e fasi
 
-Un progetto è una ristrutturazione, per esempio una cucina o un bagno. Questa pagina spiega come sono organizzati i progetti e come prendertene cura.
+Un progetto è una ristrutturazione. Le fasi sono le sue tappe.
 
-## Progetti, fasi e lavori
+> **Di fretta?**
+>
+> - **Projects & Phases** > **Add Project**
+> - Poi **Add phase** sulla scheda del progetto
+> - Archivia quando hai finito, elimina solo se sei sicuro
 
-Ogni progetto appartiene a un indirizzo. Dentro un progetto lavori su tre livelli:
+## Crea un progetto
 
-- Le **fasi** sono le tappe del lavoro. Una fase può avere una descrizione, date di inizio e fine e un budget stimato.
-- I **lavori** sono le cose da fare dentro una fase. Un lavoro ha uno stato tra Pending, In Progress e Completed, date facoltative, e può essere collegato a stanze, idee, foto e costi.
-- Le **idee** sono le possibilità su cui stai ancora decidendo. Vedi [Voti e decisioni](/docs/voting-and-decisions).
+![La pagina Projects](/docs-assets/projects.jpg)
 
-L'avanzamento di una fase segue lo stato dei suoi lavori, quindi non devi aggiornarlo a mano.
+Scegli **Add Project** e compila:
 
-## Foto
+- **Project Name**: obbligatorio
+- **Description**: facoltativa
+- **Featured image URL**: compare sulla scheda del progetto
+- **Starting photo URL**: la stanza prima dei lavori
+- **Make this project publicly visible**: lascialo spento finché non sei pronto
+- **Set as default for this address**: si apre per primo
 
-Su un lavoro puoi aggiungere foto o video e indicare se sono "prima" o "dopo". Scegline una come immagine del lavoro. Al progetto puoi dare anche un'immagine in evidenza e una foto iniziale della stanza prima dei lavori, incollando un link per ciascuna.
+> **Consiglio:** Nomi come "Ristrutturazione cucina 2025" si ritrovano più facilmente di "Progetto 1".
 
-## Membri e ruoli
+## Aggiungi le fasi
 
-Apri **Members** per vedere chi fa parte di un progetto. Il proprietario del progetto può invitare persone con **Invite User**, rimuovere membri, e rimandare o annullare gli inviti in sospeso. Ogni persona ha un ruolo:
+![Le fasi sulla scheda di un progetto](/docs-assets/phases.jpg)
 
-- **Viewer** può vedere il progetto.
-- **Collaborator** può modificarlo.
-- **Manager** può gestire lavori e costi.
-- **Owner** ha il controllo completo.
+Una fase è una tappa del lavoro, come Demo, Rough o Finish.
+
+- Scegli **Add phase**.
+- Inserisci un nome, un budget stimato, e le date di inizio e fine.
+- Apri la fase più tardi per aggiungere una descrizione e le opzioni di condivisione.
+
+Ogni fase mostra:
+
+- un'etichetta di stato, come **In Progress** o **Completed**
+- le sue date e il suo budget
+- una barra di avanzamento
+
+> **Da sapere:** L'avanzamento di una fase non lo imposti a mano. Segue lo stato dei lavori al suo interno.
+
+## Opzioni di condivisione di una fase
+
+Ogni fase ha un interruttore **Sharing** con altri tre sotto:
+
+- **Show price**
+- **Show progress**
+- **Show dates**
+
+Contano solo dopo che pubblichi una vetrina. Vedi [Condivisione e vetrina](/docs/sharing-and-showcase).
+
+## Foto del progetto
+
+- Aggiungi un'immagine in evidenza e una foto iniziale incollando un link per ciascuna.
+- Le foto dei singoli lavori vanno sul lavoro. Vedi [Lavori](/docs/tasks).
 
 ## Progetto predefinito
 
-Se hai più progetti nello stesso indirizzo, segnane uno come **Default** e compare per primo nella tua lista.
+Se hai più progetti nello stesso indirizzo, segnane uno come **Default** con la stella. Compare per primo nella tua lista.
 
-## Archiviare ed eliminare
+## Archivia o elimina
 
-**Archive** toglie un progetto dall'uso di tutti i giorni. Puoi ancora aprirlo e leggerlo, ma nessuno può modificarlo finché non lo ripristini con lo stesso pulsante.
+**Archive** (icona della scatola)
 
-**Delete** è definitivo. RenoVote ti chiede una conferma, e con il progetto vengono eliminati anche fasi, lavori e idee. Se hai dei dubbi, archivia.
+- Toglie il progetto dall'uso quotidiano
+- Puoi ancora aprirlo e leggerlo
+- Nessuno può modificarlo finché non lo ripristini
+- Premi lo stesso pulsante per ripristinarlo
 
-## Limiti del piano
+**Delete** (icona del cestino)
 
-Quanti progetti puoi tenere attivi dipende dal tuo piano. Vedi [Fatturazione e piani](/docs/billing-and-plans).
+- Definitivo
+- RenoVote ti chiede una conferma
+- Fasi, lavori e idee se ne vanno con lui
+
+> **Attenzione:** Hai dei dubbi? Archivia. Potrai sempre eliminare più tardi.
+
+## Domande frequenti
+
+**Quanti progetti posso avere?**
+Dipende dal tuo piano. Vedi [Fatturazione e piani](/docs/billing-and-plans).
+
+**I progetti archiviati contano?**
+I progetti archiviati non contano tra i tuoi progetti attivi.

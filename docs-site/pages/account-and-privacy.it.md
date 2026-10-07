@@ -1,25 +1,44 @@
 ---
 title: "Account e privacy"
-description: "Gestisci il tuo profilo e i tuoi indirizzi, e capisci cosa è condiviso pubblicamente e cosa resta privato."
+description: "Gestisci il tuo profilo e i tuoi indirizzi, e controlla cosa è pubblico."
 translated_from: account-and-privacy.md
-source_checksum: 26e054759d5c
+source_checksum: a0fa51fa14cc
 ---
 
 # Account e privacy
 
-Questa pagina riguarda il tuo account e il modo in cui RenoVote tratta quello che condividi.
+I tuoi dati, le tue proprietà, e cosa resta privato.
+
+> **Di fretta?**
+>
+> - **Profile** ha il tuo nome, la valuta e gli indirizzi
+> - Niente è pubblico finché non pubblichi
+> - Scegli tu quali parti di un indirizzo si vedono
 
 ## Il tuo profilo
 
-Apri **Profile** per vedere il tuo nome e il tuo indirizzo email. Scegli **Edit Profile** per cambiare nome e cognome. Qui c'è anche la tua valuta preferita, che vale per i prezzi che vedi in tutti i tuoi progetti.
+![La pagina Profile](/docs-assets/profile.jpg)
 
-Per uscire, scegli **Sign out** nel menu.
+- **Edit Profile** cambia nome e cognome.
+- Il tuo indirizzo email è mostrato ma da qui non si può cambiare.
+- **Currency** decide come compaiono i prezzi. Scegli USD, CAD, EUR, GBP o AUD.
+- **Sign out** è nel menu.
 
 ## I tuoi indirizzi
 
-In **Addresses** puoi aggiungere una proprietà, rinominarla, rimuoverla, e scegliere quale è quella predefinita. Ogni indirizzo ha un interruttore **Public Address**. Quando è spento, la proprietà non può comparire nei tuoi progetti pubblici.
+In **Addresses** puoi:
 
-Quando un indirizzo è pubblico, scegli comunque quali parti mostrare. Attiva o disattiva ciascuna separatamente:
+- **Add Address** per una nuova proprietà
+- modificarlo con la matita
+- segnarne uno come **predefinito** con la stella
+- renderne uno **Current** per lavorarci
+- archiviarlo con l'icona della scatola, o eliminarlo con il cestino
+
+Ogni indirizzo ha un interruttore **Public Address**. Spento significa che non può comparire nei tuoi progetti pubblici.
+
+## Scegli cosa vede il pubblico di un indirizzo
+
+Anche un indirizzo pubblico ti lascia scegliere quali parti mostrare:
 
 - nome della proprietà
 - via e numero
@@ -28,21 +47,29 @@ Quando un indirizzo è pubblico, scegli comunque quali parti mostrare. Attiva o 
 - CAP
 - paese
 
-Puoi tenere pubblica una proprietà nascondendole tutte.
+> **Consiglio:** Puoi tenere pubblica una proprietà e nasconderle tutte.
 
 ## Cosa resta privato
 
-- Niente arriva al pubblico finché non lo pubblichi, e scegli tu cosa includere.
-- Una voce nascosta resta fuori dai totali pubblici, quindi un costo nascosto non cambia mai il budget che vedono i visitatori.
+- Niente è pubblico finché non pubblichi.
+- Scegli tu cosa va nella vetrina.
+- Le voci nascoste restano fuori dai totali pubblici, quindi un costo nascosto non cambia mai il budget che vedono i visitatori.
 - I fornitori e il dettaglio dei costi restano nascosti finché non li attivi.
 - I visitatori non possono vedere chi fa parte del tuo progetto.
 
-Per i comandi, vedi [Condivisione e vetrina](/docs/sharing-and-showcase).
+Per gli interruttori, vedi [Condivisione e vetrina](/docs/sharing-and-showcase).
 
 ## Inviti
 
-Un invito viene spedito all'indirizzo email che inserisce il proprietario, ed è valido sette giorni. Il proprietario può rimandarlo o annullarlo da **Members**. Se ricevi un invito che non ti aspettavi, semplicemente non accettarlo.
+- Vanno all'email che inserisce il proprietario.
+- Durano sette giorni.
+- Il proprietario può rimandarli o annullarli.
+- Non te lo aspettavi? Ignoralo.
 
-## Il tuo piano
+## Domande frequenti
 
-I limiti del tuo piano sono mostrati in Profile. Vedi [Fatturazione e piani](/docs/billing-and-plans).
+**Posso cambiare il mio indirizzo email?**
+Non dall'app.
+
+**Come passo alla modalità scura?**
+Usa l'icona del sole in alto a destra.

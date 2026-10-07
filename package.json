@@ -8,6 +8,7 @@
     "build": "vite build && esbuild server/node-entry.ts --platform=node --packages=external --bundle --format=esm --loader:.sql=text --outdir=dist",
     "build:worker": "bun run scripts/worker-build/build.ts",
     "build:docs": "bun scripts/build-docs.ts",
+    "docs:screenshots": "bun scripts/docs-screenshots.ts",
     "start": "NODE_ENV=production node dist/node-entry.js",
     "check": "tsc",
     "test:browser": "playwright test",

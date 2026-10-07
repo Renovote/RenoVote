@@ -1,38 +1,66 @@
 ---
 title: "Billing and plans"
-description: "See your plan and how much of it you have used, and what happens at the limits."
-order: 6
+description: "See your plan, how much you have used, and what happens at the limits."
+order: 11
+section: account
 ---
 
 # Billing and plans
 
-Your plan sets how much you can do in your workspace. You can compare plans on the [pricing page](/pricing).
+Your plan decides how much you can do in your workspace.
+
+> **In a hurry?**
+>
+> - **Profile** > **Plan & usage** shows what you have used
+> - **Billing** in the menu manages your plan
+> - Compare plans on the [pricing page](/pricing)
 
 ## See your plan and usage
 
-Open **Profile** and look for the **Plan & usage** card. It shows your current plan and how much you have used of each limit:
+- Open **Profile**.
+- Find the **Plan & usage** card.
+
+It shows your plan and four meters:
 
 - **Active projects**
 - **Public showcases**
 - **Collaborators**
 - **Storage**
 
-When a limit does not apply to your workspace, the card shows **Unlimited**.
+If a limit does not apply to you, the meter says **Unlimited**.
 
-## Change plan or manage billing
+## Change or manage your plan
 
-On paid workspaces, the menu has a **Billing** link at the bottom. It opens the page where you manage your plan.
+- Hosted workspaces have a **Billing** link at the bottom of the menu.
+- It opens the page where you manage your plan.
+- No link? Your workspace has no billing page.
 
-## What a plan can include
+## What plans can change
 
-Plans differ in how much they allow and in which features they include. Some features of the showcase are included with Plus and higher plans: color palettes, font pairings, post-it notes and video. The Free plan also shows a small "Powered by RenoVote" mark on the showcase.
+- how many projects, showcases and collaborators you can have
+- how much you can store
+- showcase extras: colour palettes, font pairings, post-it notes and video
+- the "Powered by RenoVote" mark, which the Free plan shows on the showcase
 
-## When you reach a limit
+## When you hit a limit
 
-When you reach a limit, you can keep working with everything you already have. To add more, such as another project or another collaborator, make room by archiving or removing something, or move to a larger plan.
+- Everything you already have keeps working.
+- To add more, make room or move up a plan.
+- Archive a project or remove a collaborator to free a slot.
+
+> **Tip:** Archived projects and items do not count toward your limits.
 
 ## If your plan changes
 
-If your plan changes and your workspace is over the new limits, RenoVote tidies up for you. It may archive projects or items, or turn off a public showcase. A message tells you exactly what changed.
+If you drop to a plan that is smaller than your current setup, RenoVote tidies up for you.
 
-Nothing is deleted. Archived content stays where it is, and you can restore it once you have room again. Select the dismiss button to clear the message.
+- A message at the top tells you exactly what changed.
+- It may archive projects or items, or turn off a public showcase.
+- **Nothing is deleted.**
+- Restore things once you have room again.
+- Use the dismiss button to clear the message.
+
+## Common questions
+
+**I can't create another project.**
+You have reached your **Active projects** limit. See above.

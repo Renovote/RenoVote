@@ -1,39 +1,87 @@
 ---
 title: "Budget and actual costs"
-description: "Compare what you planned to spend with what you have actually spent, phase by phase."
-order: 4
+description: "Compare what you planned to spend with what you spent, phase by phase."
+order: 8
+section: decide
 ---
 
 # Budget and actual costs
 
-The **Budget** page shows where the money is going. It is the same view your supporters see on a published showcase, with the editing controls added for you.
+See what you planned to spend, what you have spent, and where you stand.
 
-## The totals
+> **In a hurry?**
+>
+> - Set a budget on each phase
+> - **Budget** > **Add cost** every time you spend
+> - Check the three numbers at the top
 
-At the top you see three numbers:
+## The page at a glance
 
-- **Total estimated**, what you expected to spend.
-- **Total actual**, what has actually been spent.
-- A third figure that tells you where you stand: **Remaining** while work is in progress, then **Under budget** or **Over budget** once it is done.
+![The Budget page](/docs-assets/budget.jpg)
 
-Below the totals, each phase has its own estimate, actual spend and the same comparison. A phase counts as finished once it is completed.
+Three numbers sit at the top:
+
+- **Total estimated**: what you expected to spend
+- **Total actual**: what you have spent
+- **Remaining**, **Under budget** or **Over budget**: where you stand
+
+A phase that is still in progress shows **Remaining**. Once it is done it shows **Under budget** (green) or **Over budget** (red).
 
 ## Set estimates
 
-Give each phase an estimated budget. You can set it when you create the phase on the **Projects & Phases** page, or change it later on the Budget page. Ideas can carry an estimated cost too, and tasks can record how much you expect to save by doing the work yourself.
+- Give each phase an estimated budget when you create it.
+- Or change it later on the Budget page.
+- Ideas can carry an **Estimated Cost** too.
+- On a task, note your **DIY savings** if you do the work yourself.
 
-## Record costs
+## Record a cost
 
-Choose **Add cost** to record money spent. Pick the task it belongs to, add a description and an amount, and optionally choose a vendor. You can also add a cost from a task. Costs can be edited or deleted later from the Budget page.
+- Choose **Add cost**.
+- Pick the **task**.
+- Add a description and an **amount**.
+- Pick a **vendor** if it applies.
+- Save.
 
-## Filter the view
+> **Tip:** You can also add a cost from the task itself or from a vendor's card.
 
-Use the chips for **Phase**, **Vendor** and **Category** to narrow the page, for example to see everything you have spent with one contractor.
+## Look inside a phase
 
-## Choose your currency
+![A phase opened on the Budget page](/docs-assets/budget-phase.jpg)
 
-Pick your currency under **Profile**. You can choose US dollar, Canadian dollar, euro, British pound or Australian dollar.
+- Click a phase to open it.
+- You see each cost, the task it belongs to and the vendor.
+- Edit an amount or delete a cost right there.
+- Products you added to ideas appear as **Priced items**.
 
-## Sharing your budget
+## Filter
 
-Once you publish a showcase, estimated and actual costs are shown by default. Turn off **Show Prices** to hide them. The detailed breakdown by phase and task stays hidden until you turn on **Show public cost items**. Totals on the showcase only add up what you chose to show. See [Sharing and showcase](/docs/sharing-and-showcase).
+Use the chips at the top to narrow the page:
+
+- **Phase**
+- **Vendor**
+- **Category**
+
+For example, pick a vendor to see everything you spent with them.
+
+## Pick your currency
+
+- Open **Profile**.
+- Choose from USD, CAD, EUR, GBP or AUD.
+- It applies to the prices you see.
+
+## What the public sees
+
+- Once you publish, estimated and actual costs show **by default**.
+- Turn off **Show Prices** to hide them.
+- The detailed breakdown by phase and task stays hidden until you turn on **Show public cost items**.
+- Hidden items are left out of the public totals.
+
+See [Sharing and showcase](/docs/sharing-and-showcase).
+
+## Common questions
+
+**The page says "Budget data unavailable".**
+Choose **Retry**. If it keeps happening, reload the page.
+
+**My totals look too low.**
+Check the Phase, Vendor and Category chips. Each one narrows the page.

@@ -1,39 +1,70 @@
 ---
 title: "Primi passi"
-description: "Accedi, imposta la tua proprietà e il primo progetto, e porta dentro le persone con cui stai ristrutturando."
+description: "Accedi, aggiungi la tua proprietà, crea un progetto e invita le persone, passo dopo passo."
 translated_from: getting-started.md
-source_checksum: f617572ab560
+source_checksum: 546240b1e632
 ---
 
 # Primi passi
 
-RenoVote ti aiuta a pianificare una ristrutturazione insieme agli altri: raccogli idee, votale, tieni traccia di lavori e costi, e se vuoi racconti la storia a chi ti segue. Questa pagina ti porta dal primo accesso a un progetto che funziona.
+Dal primo accesso a un progetto che funziona in pochi minuti.
 
-## Accedi
+> **Di fretta?**
+>
+> 1. Accedi
+> 2. Aggiungi la tua proprietà in **Profile**
+> 3. **Add Project**
+> 4. Aggiungi fasi e lavori
+> 5. **Invite User** da **Members**
 
-Accedi con il tuo indirizzo email e la tua password. Se nel tuo workspace compare **Continue with your account**, puoi usare quello.
+## 1. Accedi
 
-Se qualcuno ti ha invitato a un progetto, apri il link nell'email di invito. Confermi a quale progetto ti stai unendo, scegli nome e password, e ti ritrovi dentro. Gli inviti sono validi sette giorni: se il tuo è scaduto, la pagina ti permette di chiederne uno nuovo.
+![La pagina di accesso](/docs-assets/login.jpg)
 
-## Aggiungi la tua proprietà
+- Usa il tuo indirizzo email e la tua password.
+- Se vedi **Continue with your account**, puoi usare quello.
+- Non c'è un modulo di registrazione. Entri quando qualcuno ti invita.
 
-I progetti vivono sotto un indirizzo, cioè la proprietà che stai ristrutturando. Se RenoVote ti chiede di selezionare un indirizzo, apri **Profile** e aggiungine uno in **Addresses**. Basta un nome come "Casa" per cominciare.
+### Entrare con un invito
 
-## Crea il primo progetto
+- Apri il link nell'email di invito.
+- Controlla a quale progetto ti stai unendo.
+- Scegli nome e password.
+- Fatto. Ti ritrovi dentro il progetto.
 
-Apri **Projects & Phases** e scegli **Add Project**. Dagli un nome, per esempio "Ristrutturazione cucina 2025", e se vuoi una descrizione. Niente è pubblico finché non lo pubblichi, quindi per ora puoi lasciare spento l'interruttore pubblico.
+> **Attenzione:** Gli inviti durano sette giorni. Se il tuo è scaduto, la pagina ti permette di chiederne uno nuovo.
 
-## Scomponi il lavoro
+## 2. Aggiungi la tua proprietà
 
-- Aggiungi le **fasi**, cioè le tappe del lavoro, sulla scheda del progetto.
-- Aggiungi i **lavori** nella pagina **Tasks** e collocali ciascuno in una fase.
-- Raccogli le **idee** nella pagina **Ideas**. Vedi [Voti e decisioni](/docs/voting-and-decisions).
-- Tieni d'occhio i soldi nella pagina **Budget**. Vedi [Budget e costi effettivi](/docs/budget-and-actual-costs).
+I progetti vivono sotto un indirizzo.
 
-## Porta dentro le persone
+- Apri **Profile**.
+- Trova **Addresses** e scegli **Add Address**.
+- Dagli un nome come "Casa". Basta questo per cominciare.
 
-Apri **Members** e scegli **Invite User**. Inserisci l'indirizzo email e scegli un ruolo. I ruoli sono spiegati in [Progetti](/docs/projects).
+## 3. Crea il primo progetto
 
-## Orientarsi
+![La pagina Projects](/docs-assets/projects.jpg)
 
-Il menu comprende Ideas, Showcase, Projects & Phases, Tasks, Floorplan, Budget, Vendors, Members e Profile. I workspace ospitati hanno anche un link **Billing**, e alcuni hanno **Emails**.
+- Apri **Projects & Phases**.
+- Scegli **Add Project**.
+- Dagli un nome, per esempio "Ristrutturazione cucina 2025".
+- Per ora lascia spento l'interruttore pubblico. Niente è condiviso finché non pubblichi.
+
+## 4. Scomponi il lavoro
+
+- Aggiungi le **fasi** sulla scheda del progetto.
+- Aggiungi i **lavori** nella pagina **Tasks**.
+- Aggiungi le **idee** nella pagina **Ideas**.
+
+## 5. Porta dentro le persone
+
+- Apri **Members**.
+- Scegli **Invite User**.
+- Inserisci la loro email e scegli un ruolo.
+
+## Avanti
+
+- [Cos'è RenoVote?](/docs/what-is-renovote) per il quadro generale
+- [Progetti e fasi](/docs/projects) per fasi e archiviazione
+- [Idee e voti](/docs/voting-and-decisions) per iniziare a decidere

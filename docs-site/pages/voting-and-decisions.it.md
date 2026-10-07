@@ -1,47 +1,94 @@
 ---
-title: "Voti e decisioni"
+title: "Idee e voti"
 description: "Raccogli le idee, fai votare tutti, e chiudi la decisione quando sei pronto."
 translated_from: voting-and-decisions.md
-source_checksum: 42ddac3548f0
+source_checksum: 368e7405567f
 ---
 
-# Voti e decisioni
+# Idee e voti
 
-La pagina **Ideas** è il punto in cui parte una decisione di ristrutturazione. Tutti i membri del progetto vedono le idee, le votano, e guardano salire le preferite.
+La pagina **Ideas** è la tua bacheca. Aggiungi opzioni, votate insieme e scegliete le vincitrici.
+
+> **Di fretta?**
+>
+> - **Ideas** > **Add Idea**
+> - Vota con i pollici
+> - Imposta lo stato su **Approved** o **Rejected** per chiudere il voto
 
 ## Aggiungi un'idea
 
-Scegli di aggiungere una nuova idea e dalle un titolo. Tutto il resto è facoltativo:
+![La pagina Ideas](/docs-assets/ideas.jpg)
 
-- una descrizione, e foto o video
-- un costo stimato
-- le stanze a cui si riferisce
-- un lavoro a cui appartiene
+Scegli **Add Idea**. Serve solo il titolo.
 
-Se hai il link a una pagina prodotto, incollalo in **Import from URL** e RenoVote prova a compilare titolo, descrizione e immagine al posto tuo. Alcune pagine non si riescono a leggere in automatico. In quel caso puoi comunque salvare il link e scrivere i dettagli a mano.
+![La finestra Add New Idea](/docs-assets/add-idea.jpg)
+
+Puoi aggiungere:
+
+- una descrizione
+- foto o video
+- un **Estimated Cost**
+- le **stanze** a cui si riferisce
+- un **lavoro** a cui collegarla
+- **Make Public**, se vuoi che compaia nella vetrina
+
+### Importa da un link
+
+- Incolla il link di un prodotto in **Import from URL**.
+- Scegli **Import**.
+- RenoVote prova a compilare titolo, descrizione e immagine.
+
+> **Attenzione:** Alcune pagine non si riescono a leggere. Puoi comunque salvare il link e scrivere i dettagli a mano.
 
 ## Vota
 
-Ogni idea ha un pollice in su e uno in giù. Il numero in mezzo è il totale: ogni pollice in su vale +1 e ogni pollice in giù vale -1. Hai un voto per idea. Seleziona di nuovo il tuo voto per ritirarlo, oppure scegli l'altro pollice per cambiare idea.
+![I pulsanti di voto su un'idea](/docs-assets/idea-voting-open.jpg)
 
-Possono votare tutti quelli che fanno parte del progetto, anche chi ha il ruolo Viewer. Chi non ha effettuato l'accesso non può votare.
+- Il pollice in su vale **+1**.
+- Il pollice in giù vale **-1**.
+- Il numero è il totale.
+- Hai **un voto** per idea.
+- Clicca di nuovo il tuo voto per ritirarlo, oppure clicca l'altro pollice per cambiarlo.
 
-## Trova quello che cerchi
+Possono votare tutti nel progetto, anche i Viewer. Devi aver effettuato l'accesso.
 
-Filtra la pagina per fase o per stanza per concentrarti su una parte del progetto.
+## Imposta lo stato
 
-## Decidi
+Chi può modificare il progetto può impostare un'idea su:
 
-Chi può modificare il progetto può impostare lo stato di un'idea: **Pending**, **Approved**, **Rejected**, **In Progress** o **Completed**.
+- **Pending**
+- **Approved**
+- **Rejected**
+- **In Progress**
+- **Completed**
 
-Il voto si chiude non appena un'idea è **Approved** o **Rejected**. Il conteggio dei voti resta visibile e l'idea mostra **Voting closed**. Riportala a Pending per riaprire il voto.
+![Un'idea con il voto chiuso](/docs-assets/idea-voting.jpg)
 
-Collega un'idea approvata a un lavoro per trasformare la decisione in qualcosa da fare, e segui l'avanzamento da lì. Vedi [Progetti](/docs/projects).
+> **Da sapere:** Il voto si chiude quando un'idea è **Approved** o **Rejected**. I voti restano visibili. Riportala su Pending per riaprire il voto.
 
-## Archivia invece di eliminare
+## Aggiungi prodotti a un'idea
 
-Archivia un'idea che non vuoi ancora buttare. Le idee archiviate restano da parte, nessuno può votarle, e puoi ripristinarle quando vuoi.
+Sotto un'idea puoi aggiungere degli item, cioè i prodotti veri che stai valutando.
 
-## Mostrare le idee al pubblico
+- Scegli **Add item**.
+- Ogni item ha un link, un'immagine, un prezzo di listino (MSRP) e il prezzo che hai **pagato**.
+- Attiva **Public** per mostrare l'item nella tua vetrina.
 
-Le idee che condividi nella tua vetrina compaiono con il numero dei voti. I visitatori non possono votare. Vedi [Condivisione e vetrina](/docs/sharing-and-showcase).
+## Collega un'idea a un lavoro
+
+- Scegli un lavoro sull'idea, oppure usa **View Ideas** sul lavoro.
+- Così una decisione diventa lavoro.
+
+## Filtra e riordina
+
+- Filtra per **fase** o per **stanza**.
+- **Archivia** un'idea che non vuoi ancora buttare. Nessuno può votarla, e puoi ripristinarla.
+- Eliminala definitivamente con l'icona del cestino.
+
+## Domande frequenti
+
+**La pagina mostra chi ha votato cosa?**
+No. Mostra solo il totale.
+
+**I visitatori della mia vetrina possono votare?**
+No. Possono vedere il numero di voti delle idee che condividi, ma solo i membri del progetto possono votare.

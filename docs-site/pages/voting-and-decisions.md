@@ -1,46 +1,94 @@
 ---
-title: "Voting and decisions"
+title: "Ideas and voting"
 description: "Collect ideas, let everyone vote, and close the decision when you are ready."
-order: 3
+order: 7
+section: decide
 ---
 
-# Voting and decisions
+# Ideas and voting
 
-The **Ideas** page is where a renovation decision starts. Everyone in the project can see the ideas, vote on them, and watch the favourites rise.
+The **Ideas** page is your moodboard. Add options, vote together and pick the winners.
+
+> **In a hurry?**
+>
+> - **Ideas** > **Add Idea**
+> - Vote with the thumbs
+> - Set the status to **Approved** or **Rejected** to close voting
 
 ## Add an idea
 
-Choose to add a new idea and give it a title. Everything else is optional:
+![The Ideas page](/docs-assets/ideas.jpg)
 
-- a description, and photos or videos
-- an estimated cost
-- the rooms it applies to
-- a task it belongs to
+Choose **Add Idea**. Only the title is required.
 
-If you have a link to a product page, paste it under **Import from URL** and RenoVote tries to fill in the title, description and image for you. Some pages cannot be read automatically. When that happens you can still save the link and type the details yourself.
+![The Add New Idea dialog](/docs-assets/add-idea.jpg)
+
+You can add:
+
+- a description
+- photos or videos
+- an **Estimated Cost**
+- the **rooms** it covers
+- a **task** to link it to
+- **Make Public**, if you want it on your showcase
+
+### Import from a link
+
+- Paste a product link into **Import from URL**.
+- Choose **Import**.
+- RenoVote tries to fill in the title, description and image.
+
+> **Heads up:** Some pages cannot be read. You can still save the link and type the details yourself.
 
 ## Vote
 
-Each idea has a thumbs-up and a thumbs-down. The number between them is the total: every thumbs-up counts +1 and every thumbs-down counts -1. You get one vote per idea. Select your vote again to take it back, or choose the other thumb to change your mind.
+![The vote buttons on an idea](/docs-assets/idea-voting-open.jpg)
 
-Everyone who is part of the project can vote, including viewers. People who are not signed in cannot.
+- Thumbs up counts **+1**.
+- Thumbs down counts **-1**.
+- The number is the total.
+- You get **one vote** per idea.
+- Click your vote again to take it back, or click the other thumb to change it.
 
-## Find what you need
+Everyone in the project can vote, including Viewers. You need to be signed in.
 
-Filter the page by phase or by room to focus on one part of the project.
+## Set the status
 
-## Decide
+Anyone who can edit the project can set an idea to:
 
-Anyone who can edit the project can set an idea's status: **Pending**, **Approved**, **Rejected**, **In Progress** or **Completed**.
+- **Pending**
+- **Approved**
+- **Rejected**
+- **In Progress**
+- **Completed**
 
-Voting closes as soon as an idea is **Approved** or **Rejected**. The vote count stays visible and the idea shows **Voting closed**. Move it back to Pending to reopen voting.
+![An idea with voting closed](/docs-assets/idea-voting.jpg)
 
-Link an approved idea to a task to turn the decision into work, and keep track of progress from there. See [Projects](/docs/projects).
+> **Good to know:** Voting closes when an idea is **Approved** or **Rejected**. The votes stay visible. Set it back to Pending to reopen voting.
 
-## Archive instead of deleting
+## Add products to an idea
 
-Archive an idea you are not ready to throw away. Archived ideas are set aside, nobody can vote on them, and you can restore one whenever you like.
+Under an idea you can add items, which are the actual products you are considering.
 
-## Showing ideas publicly
+- Choose **Add item**.
+- Each item has a link, an image, a list price (MSRP) and the price you **paid**.
+- Switch **Public** on to show the item on your showcase.
 
-Ideas you share on your showcase appear with their vote counts. Visitors cannot vote. See [Sharing and showcase](/docs/sharing-and-showcase).
+## Link an idea to a task
+
+- Pick a task on the idea, or use **View Ideas** on the task.
+- That turns a decision into work.
+
+## Filter and tidy
+
+- Filter by **phase** or **room**.
+- **Archive** an idea you are not ready to throw away. Nobody can vote on it, and you can restore it.
+- Delete it for good with the bin icon.
+
+## Common questions
+
+**Does the page show who voted what?**
+No. It only shows the total.
+
+**Can visitors to my showcase vote?**
+No. They can see the vote counts on ideas you share, but only project members can vote.
