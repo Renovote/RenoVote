@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { drizzle as drizzleLibsql } from "drizzle-orm/libsql";
 import { drizzle as drizzleD1 } from "drizzle-orm/d1";
 import { drizzle as drizzlePostgres } from "drizzle-orm/node-postgres";
+import { PgTimestamp } from "drizzle-orm/pg-core";
 import { Pool } from "pg";
 import * as schema from "@database/schema";
 import { runtimeConfig } from "./config/runtime";
@@ -23,6 +24,15 @@ export const connections: {
 } = {};
 
 type Database = NodePgDatabase<typeof schema>;
+
+// The shared schema uses pg-core timestamps. They write `Date#toISOString()` ("...Z") but,
+// for non-timezone columns, read strings back by appending "+0000" — which turns an ISO
+// value into an Invalid Date (serialized as null) on libsql/D1. Accept strings that already
+// carry a zone and keep the existing behavior for zone-less values such as CURRENT_TIMESTAMP.
+PgTimestamp.prototype.mapFromDriverValue = function (value: unknown) {
+  if (typeof value !== "string") return value as Date;
+  return new Date(/(?:Z|[+-]\d{2}(?::?\d{2})?)$/i.test(value) ? value : `${value}+0000`);
+};
 
 // Node runtimes (libsql/postgres) have their connection details in process.env
 // at module load, so they initialize eagerly below. Cloudflare Workers hands

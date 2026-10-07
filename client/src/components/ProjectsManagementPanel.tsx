@@ -95,7 +95,7 @@ export function ProjectsManagementPanel({ addressId }: ProjectsManagementPanelPr
             href="/public-preview" onExplore={() => setCurrentProjectId(project.id)}
             testId={`project-item-${project.id}`} showAdminControls
             adminControls={<div className="flex flex-wrap items-center gap-2">
-              {project.isDefault && <Badge variant="secondary">Default</Badge>}
+              {!!project.isDefault && <Badge variant="secondary">Default</Badge>}
               <Button size="icon" variant="ghost" aria-label={`Set ${project.name} as default`} onClick={() => handleSetDefault(project.id)} disabled={project.isDefault || settingDefaultId === project.id} data-testid={`button-set-default-project-${project.id}`}>
                 <Star className="size-4" fill={project.isDefault ? "currentColor" : "transparent"} />
               </Button>

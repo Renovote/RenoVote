@@ -642,6 +642,9 @@ html { position: relative; scrollbar-gutter: stable; }
   .workspace-rail-header .workspace-brand { padding-inline: 0; gap: 6px; }
   .workspace-rail-header { gap: 4px; }
   .workspace-rail-header .renovote-brand-copy strong { font-size: 17px; }
+  /* `.workspace-brand > span` is a full-width caption rule; keep it off the logo mark. */
+  .workspace-brand > .renovote-brand-mark { width: 36px; }
+  .workspace-rail-collapsed .workspace-brand > .renovote-brand-mark { display: inline-flex; }
 }
 @media (max-width: 767px) {
   .workspace-header { flex-wrap: wrap; }

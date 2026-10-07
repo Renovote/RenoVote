@@ -134,7 +134,7 @@ export function PhaseCard({ phase }: PhaseCardProps) {
               </h3>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
-              {isArchived && <Badge variant="outline" data-testid="badge-archived-phase">Archived</Badge>}
+              {!!isArchived && <Badge variant="outline" data-testid="badge-archived-phase">Archived</Badge>}
               <StatusBadge status={status} />
               <Button variant="ghost" size="icon" className="size-7 text-muted-foreground" aria-label={isArchived ? `Unarchive ${title}` : `Archive ${title}`} disabled={archiveMutation.isPending} onClick={() => archiveMutation.mutate()} data-testid="button-archive-phase">
                 {isArchived ? <ArchiveRestore className="size-3.5" /> : <Archive className="size-3.5" />}
