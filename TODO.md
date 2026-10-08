@@ -68,6 +68,40 @@ the remaining device QA, accessibility, and product-polish work.
 - [ ] Run a real-device or touch-enabled browser pass and record screenshots for
   each route at phone and tablet widths.
 
+## P0 — decision workflow (articles parity)
+
+The launch articles describe a full decision process, but the product only has a
+thumbs total. This is planned as larger features around a new Decision entity:
+ideas are bucketed into categories, scored 1-10 ad hoc, and reach a task only
+through a decision. A decision can be composite (slots such as trim, cabinet and
+countertop colour; winner is the best combination) and runs rounds (rating,
+per-slot cull, shortlist ballot, discuss, manual pick). The decision-to-task link is
+optional and never owning. See
+[`docs/decision-workflow-plan.md`](docs/decision-workflow-plan.md).
+
+- [ ] F1 Categories, 1-10 idea scoring, decisions with slots; remove direct
+  idea -> task link and the `ideas.task_id` cascade (deleting a task currently
+  deletes its ideas); make ideas independent, with categories, rooms, slots
+  and promotions as link records
+- [ ] F2 Voting engine: pools/eligibility, rating round, per-slot cull,
+  combination score, clear-winner/tie/split, discuss/dead-end, manual pick,
+  own-vote fix
+- [ ] F3 Decision card, audit record, promotion with snapshots, reopen-as-edit
+- [ ] F4 Shortlist ballot UI (side-by-side; love / fine / rather not / can't
+  live with; strong-stance caps set per decision, unlimited by default;
+  ideas or combinations ballot target; accessible)
+- [ ] F5 Purchase tracking: lifecycle, lead time, specs, receipts, warranty
+- [ ] F6 Budget intelligence: contingency, variance, committed vs uncommitted
+- [ ] F7 Planning templates and records
+- [ ] F8 Guest, RenoVote-account and anonymous voting (voter identities, upstream
+  participant token, captcha, late ballots, reminders, post-decision polling)
+- [ ] Later: linked ideas, per-slot weights, voter exclusion by room/category
+- [x] Open questions in the plan resolved (see plan, "Decided")
+- [ ] F1/F2 build, in slices per
+  [`docs/decision-workflow-design-f1-f2.md`](docs/decision-workflow-design-f1-f2.md):
+  0 contracts + engine, 1 independent ideas, 2 decisions and slots, 3 rating
+  round, 4 stance rounds and endgame, 5 deadlines and reminders, 6 cleanup
+
 ## Definition of done
 
 - The shell and public showcase work one-handed at the target phone widths.
