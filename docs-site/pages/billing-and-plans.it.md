@@ -2,7 +2,7 @@
 title: "Fatturazione e piani"
 description: "Guarda il tuo piano, quanto ne hai usato, e cosa succede ai limiti."
 translated_from: billing-and-plans.md
-source_checksum: 9cb7e3c52ba4
+source_checksum: cd7b55f4a7e8
 ---
 
 # Fatturazione e piani
