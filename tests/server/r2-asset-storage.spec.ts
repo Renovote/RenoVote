@@ -52,3 +52,25 @@ describe("R2AssetStorage reads", () => {
     expect([...Buffer.concat(chunks)]).toEqual([7, 8, 9]);
   });
 });
+
+describe("conditional requests", () => {
+  afterEach(() => bindR2Bucket(undefined as never));
+
+  it("answers 304 with no body when the browser already has the current ETag", async () => {
+    fakeBucket(new Uint8Array([1, 2, 3]));
+    const asset = await new R2AssetStorage().read("a/b.mp4");
+    const response = assetToResponse(asset!, undefined, '"abc"');
+    expect(response.status).toBe(304);
+    expect(response.headers.get("etag")).toBe('"abc"');
+    expect(response.headers.get("cache-control")).toContain("immutable");
+    expect(await response.text()).toBe("");
+  });
+
+  it("sends the full body when the ETag differs, and ignores it on range requests", async () => {
+    fakeBucket(new Uint8Array([1, 2, 3]));
+    const stale = assetToResponse((await new R2AssetStorage().read("a/b.mp4"))!, undefined, '"old"');
+    expect(stale.status).toBe(200);
+    const ranged = assetToResponse((await new R2AssetStorage().read("a/b.mp4", "bytes=0-1"))!, "bytes=0-1", '"abc"');
+    expect(ranged.status).toBe(206);
+  });
+});

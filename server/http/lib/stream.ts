@@ -8,7 +8,14 @@ import { parseByteRange } from "../../storage/byte-range";
  * manual object.body.pipe(res). Readable.toWeb works the same way on Node
  * and on Workers.
  */
-export function assetToResponse(asset: StoredAsset, rangeHeader?: string): Response {
+// True when the browser already holds this exact version (If-None-Match, weak or strong).
+function etagMatches(header: string | undefined, etag: string): boolean {
+  if (!header) return false;
+  if (header.trim() === "*") return true;
+  return header.split(",").some((candidate) => candidate.trim().replace(/^W\//, "") === `"${etag}"`);
+}
+
+export function assetToResponse(asset: StoredAsset, rangeHeader?: string, ifNoneMatch?: string): Response {
   const headers = new Headers();
   if (asset.contentType) {
     headers.set("Content-Type", asset.contentType);
@@ -22,6 +29,13 @@ export function assetToResponse(asset: StoredAsset, rangeHeader?: string): Respo
   }
   // User uploads are same-origin; keep an uploaded HTML/SVG file from running script.
   headers.set("Content-Security-Policy", "default-src 'none'; sandbox");
+
+  if (asset.etag && !rangeHeader && etagMatches(ifNoneMatch, asset.etag)) {
+    void asset.webBody?.cancel();
+    headers.delete("Content-Length");
+    headers.delete("Content-Type");
+    return new Response(null, { status: 304, headers });
+  }
 
   if (asset.contentRange) {
     headers.set("Accept-Ranges", "bytes");

@@ -60,7 +60,7 @@ assetsHealthRoutes.get("/assets/:key{.+}", async (c) => {
     if (!object) {
       return c.body(null, 404);
     }
-    return assetToResponse(object, range);
+    return assetToResponse(object, range, c.req.header("If-None-Match"));
   } catch (error) {
     console.error("Error fetching object from storage:", error, { key });
     return c.body(null, 500);

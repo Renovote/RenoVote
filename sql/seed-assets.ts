@@ -45,15 +45,21 @@ async function fetchSharedAsset(objectKey: string): Promise<Buffer | null> {
   return Buffer.from(await response.arrayBuffer());
 }
 
-/** Seed bundled demo assets through the configured adapter. */
-export async function seedSampleAssets(options: { force?: boolean } = {}): Promise<void> {
+/**
+ * Seed bundled demo assets through the configured adapter. Resolves to how many
+ * were unavailable at the source (0 means every demo image is now in storage).
+ * The existence checks run concurrently: this runs during a cold start, where
+ * 25 round trips one after another cost seconds. Downloads and uploads stay
+ * sequential since each image is a couple of MB held in memory.
+ */
+export async function seedSampleAssets(options: { force?: boolean } = {}): Promise<number> {
   const { force = false } = options;
   const readSource = runtimeConfig.assets.provider === "local" ? readLocalAsset : fetchSharedAsset;
+  const assets = Object.values(SAMPLE_ASSETS);
+  const present = await Promise.all(assets.map((asset) => !force && assetStorage.exists(asset.objectKey)));
   let missingImages = 0;
-  for (const asset of Object.values(SAMPLE_ASSETS)) {
-    if (!force && await assetStorage.exists(asset.objectKey)) {
-      continue;
-    }
+  for (const [index, asset] of assets.entries()) {
+    if (present[index]) continue;
     const body = await readSource(asset.objectKey);
     if (!body) {
       missingImages++;
@@ -64,4 +70,5 @@ export async function seedSampleAssets(options: { force?: boolean } = {}): Promi
   if (missingImages > 0) {
     console.warn(`Skipped ${missingImages} missing demo image(s); available images were seeded.`);
   }
+  return missingImages;
 }

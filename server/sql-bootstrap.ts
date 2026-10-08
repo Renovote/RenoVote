@@ -2,6 +2,8 @@ import schemaSql from "../sql/schema.sql?raw";
 import { db, connections } from "./db";
 import { seedDatabase, seedDemoCredentials, seedConfiguredAdmin, seedConfiguredAdminDemo, wipeSeedData } from "../sql/seed";
 import { seedSampleAssets } from "../sql/seed-assets";
+import { SAMPLE_ASSETS } from "../sql/demo-assets";
+import { getEntitlements } from "./entitlements";
 import { users, projects } from "@database/schema";
 import { eq } from "drizzle-orm";
 import { nonEmpty, runtimeConfig } from "./config/runtime";
@@ -457,24 +459,32 @@ async function schemaFingerprint(parts: string[]): Promise<string> {
 }
 
 // Cloudflare Workers start a fresh isolate often, and each start used to replay
-// every CREATE/ALTER/backfill as sequential D1 round trips before the first
-// request could be answered. The applied fingerprint is stored so an isolate on
-// an unchanged schema pays for a single SELECT instead. (Long-lived Node
-// processes bootstrap once per process, so they keep running it unconditionally.)
-async function d1SchemaIsCurrent(fingerprint: string): Promise<boolean> {
+// every CREATE/ALTER/backfill, the entitlement reconcile and the sample-image
+// check as sequential D1/R2 round trips before the first request could be
+// answered. What has already been done is stored as fingerprints, read back in
+// a single SELECT, so an isolate on an unchanged deployment skips all of it.
+// (Long-lived Node processes bootstrap once per process, so they always run it.)
+type BootstrapState = Map<string, string>;
+
+async function loadD1State(): Promise<BootstrapState | undefined> {
   const d1 = connections.d1;
-  if (!d1) return false;
-  await d1.prepare("CREATE TABLE IF NOT EXISTS schema_state (id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL)").run();
-  const result = await d1.prepare("SELECT fingerprint FROM schema_state WHERE id = 'applied'").all<{ fingerprint: string }>();
-  return result.results?.[0]?.fingerprint === fingerprint;
+  if (!d1) return undefined;
+  try {
+    const result = await d1.prepare("SELECT id, fingerprint FROM schema_state").all<{ id: string; fingerprint: string }>();
+    return new Map((result.results ?? []).map((row) => [row.id, row.fingerprint]));
+  } catch (error) {
+    if (!/no such table/i.test((error as Error).message ?? "")) throw error;
+    await d1.prepare("CREATE TABLE IF NOT EXISTS schema_state (id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL)").run();
+    return new Map();
+  }
 }
 
-async function markD1SchemaCurrent(fingerprint: string): Promise<void> {
-  await connections.d1?.prepare("INSERT INTO schema_state (id, fingerprint) VALUES ('applied', ?) ON CONFLICT(id) DO UPDATE SET fingerprint = excluded.fingerprint")
-    .bind(fingerprint).run();
+async function saveD1State(id: string, fingerprint: string): Promise<void> {
+  await connections.d1?.prepare("INSERT INTO schema_state (id, fingerprint) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET fingerprint = excluded.fingerprint")
+    .bind(id, fingerprint).run();
 }
 
-async function applySchema() {
+async function applySchema(state?: BootstrapState) {
   const statements = schemaSql
     .split(/;\s*\n/)
     .map((stmt) => stmt.trim())
@@ -667,7 +677,7 @@ async function applySchema() {
   ];
 
   const fingerprint = connections.d1 ? await schemaFingerprint([...statements, ...sqliteAlterStatements]) : "";
-  if (connections.d1 && await d1SchemaIsCurrent(fingerprint)) {
+  if (state?.get("schema") === fingerprint) {
     return;
   }
 
@@ -845,7 +855,7 @@ async function applySchema() {
     }
   }
   if (connections.d1) {
-    await markD1SchemaCurrent(fingerprint);
+    await saveD1State("schema", fingerprint);
   }
 }
 
@@ -870,7 +880,8 @@ export interface BootstrapDatabaseOptions {
 export async function bootstrapDatabase(
   options: BootstrapDatabaseOptions = {},
 ) {
-  await applySchema();
+  const state = await loadD1State();
+  await applySchema(state);
 
   // Runs on every boot, not just after a detected downgrade — there's no
   // live billing webhook (PLAN_TIER is a static env var flipped by whoever
@@ -878,7 +889,14 @@ export async function bootstrapDatabase(
   // event to hook other than "the process started up again." The pass is
   // idempotent, so a boot where nothing changed just confirms usage is
   // already within limits and does nothing.
-  await reconcileEntitlements();
+  // On D1 it is skipped while the plan (tier and its limits) is the same as the
+  // last completed pass, which is the only thing that can make usage newly
+  // exceed a limit; the fingerprint covers exactly that.
+  const reconcileFingerprint = state ? await schemaFingerprint([JSON.stringify(getEntitlements())]) : "";
+  if (state?.get("reconcile") !== reconcileFingerprint) {
+    await reconcileEntitlements();
+    if (state) await saveD1State("reconcile", reconcileFingerprint);
+  }
 
   if (options.skipSeed) {
     return;
@@ -906,12 +924,20 @@ export async function bootstrapDatabase(
     if (process.env.NODE_ENV === "development") {
       await seedConfiguredAdmin();
     }
-    await seedSampleAssets({ force: false }).catch((error) => {
-      console.warn(
-        "Sample asset seeding failed; the owner's first-login starter project may be missing images.",
-        error,
-      );
-    });
+    const sampleFingerprint = state
+      ? await schemaFingerprint([runtimeConfig.assets.provider, runtimeConfig.sampleAssetsBaseUrl, ...Object.values(SAMPLE_ASSETS).map((asset) => asset.objectKey)])
+      : "";
+    if (force || state?.get("sample-assets") !== sampleFingerprint) {
+      const missing = await seedSampleAssets({ force: false }).catch((error) => {
+        console.warn(
+          "Sample asset seeding failed; the owner's first-login starter project may be missing images.",
+          error,
+        );
+        return -1;
+      });
+      // Only remember a fully complete pass, so a missing or failed image is retried next start.
+      if (state && missing === 0) await saveD1State("sample-assets", sampleFingerprint);
+    }
     return;
   }
 
