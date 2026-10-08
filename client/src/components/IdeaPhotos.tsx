@@ -1,3 +1,4 @@
+import { prepareImagesForUpload } from "@/lib/imageCompression";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { resolveAssetUrl } from "@/lib/assetUrls";
@@ -14,7 +15,7 @@ export function IdeaPhotos({ ideaId, projectId, urls }: { ideaId: string; projec
       if (keep.length + files.length > 5) throw new Error("Choose up to five photos or videos.");
       const body = new FormData();
       body.append("existingImageUrls", JSON.stringify(keep));
-      files.forEach(file => body.append("images", file));
+      (await prepareImagesForUpload(files)).forEach(file => body.append("images", file));
       const response = await fetch(`/api/ideas/${ideaId}`, { method: "PATCH", credentials: "include", body });
       if (!response.ok) throw new Error((await response.json()).message ?? "Could not save media. Try again.");
     },

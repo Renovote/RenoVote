@@ -1,3 +1,4 @@
+import { prepareImageForUpload } from "@/lib/imageCompression";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { InsertVendor, Vendor } from "@contracts/models";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -92,7 +93,7 @@ export function VendorCard({ vendor, onDelete, costSummary }: VendorCardProps) {
   const uploadLogo = useMutation({
     mutationFn: async (file: File) => {
       const body = new FormData();
-      body.append("logo", file);
+      body.append("logo", await prepareImageForUpload(file));
       const response = await fetch(`/api/vendors/${vendor.id}/logo`, { method: "POST", credentials: "include", body });
       if (!response.ok) throw new Error("Could not upload logo");
     },

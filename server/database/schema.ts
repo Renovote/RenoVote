@@ -54,6 +54,9 @@ export const users = pgTable("users", {
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
   preferredCurrency: varchar("preferred_currency", { length: 3 }).notNull().default("USD"),
+  // Null means "use the plan's default" (see imageCompressionDefault in
+  // contracts/entitlements.ts); true/false is the person's own choice.
+  imageCompression: boolean("image_compression"),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 });

@@ -1,3 +1,4 @@
+import { prepareImageForUpload } from "@/lib/imageCompression";
 import { useState } from "react";
 import { useShowcaseFeatures } from "@/hooks/useShowcaseFeatures";
 import { MediaLinkControl } from "./MediaLinkControl";
@@ -11,7 +12,7 @@ export function ProjectMediaControl({ projectId, onSave, label = "Upload media" 
       const file = event.target.files?.[0]; event.target.value = ""; if (!file) return;
       setSaving(true); setError("");
       try {
-        const body = new FormData(); body.append("media", file);
+        const body = new FormData(); body.append("media", await prepareImageForUpload(file));
         const response = await fetch(`/api/projects/${projectId}/media`, { method: "POST", body, credentials: "include" });
         const result = await response.json();
         if (!response.ok) throw new Error(result.message ?? "Upload failed");

@@ -38,7 +38,20 @@ If a limit does not apply to you, the meter says **Unlimited**.
 - how many projects, showcases and collaborators you can have
 - how much you can store
 - showcase extras: colour palettes, font pairings, post-it notes and video
+- whether photos are compressed when you upload them (on by default on the Free plan)
 - the "Powered by RenoVote" mark, which the Free plan shows on the showcase
+
+## Photo compression
+
+Photos take up your storage, so RenoVote can shrink them as you upload.
+
+- Open **Profile** > **Preferences**.
+- Turn **Compress photos when uploading** on or off.
+- JPEG and PNG photos become smaller WebP files, done in your browser before they upload.
+- The Free plan has it on by default. Other plans and self-hosted installs start with it off.
+- Your choice always wins over the default.
+
+Photos you already uploaded are not changed. To shrink one, turn compression on and add it again.
 
 ## When you hit a limit
 

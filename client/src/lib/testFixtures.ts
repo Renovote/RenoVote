@@ -148,6 +148,7 @@ const demoUser: User = {
   emailVerified: true,
   profileImageUrl: null,
   preferredCurrency: "USD",
+  imageCompression: true,
   createdAt: baseDate,
   updatedAt: baseDate,
 };

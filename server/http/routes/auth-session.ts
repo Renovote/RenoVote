@@ -7,6 +7,7 @@ import { db } from "../../db";
 import { storage } from "../../storage";
 import { isSelfHost, nonEmpty, runtimeConfig } from "../../config/runtime";
 import { seedSampleProjectContent } from "../../sampleProjectContent";
+import { getEntitlements } from "../../entitlements";
 import {
   AUTH_BASE_PATH,
   markDevFallbackDisabled,
@@ -42,9 +43,19 @@ const updateProfileSchema = z
     lastName: z.string().trim().max(100).nullable(),
     profileImageUrl: z.string().max(2048).nullable(),
     preferredCurrency: z.string().length(3),
+    // null clears the choice, so the plan default applies again.
+    imageCompression: z.boolean().nullable(),
   })
   .partial()
   .strip();
+
+// The profile as the client sees it: imageCompression is always a concrete
+// on/off (the person's choice, else the plan default) so the browser never has
+// to know about plans. sqlite-family drivers hand booleans back as 0/1.
+function withEffectiveSettings<T extends { imageCompression?: unknown }>(user: T): T & { imageCompression: boolean } {
+  const chosen = user.imageCompression;
+  return { ...user, imageCompression: chosen == null ? getEntitlements().imageCompressionDefault : Boolean(chosen) };
+}
 
 const authSessionRoutes = new Hono<{ Variables: AuthVariables }>();
 
@@ -243,7 +254,7 @@ authSessionRoutes.get("/api/auth/user", requireAuth, async (c) => {
       }
     }
 
-    return c.json(dbUser);
+    return c.json(withEffectiveSettings(dbUser));
   } catch (error) {
     console.error("Error fetching user:", error);
     return c.json({ message: "Failed to fetch user" }, 500);
@@ -258,7 +269,7 @@ authSessionRoutes.patch("/api/auth/user", requireAuth, async (c) => {
       return c.json({ message: "Invalid profile update" }, 400);
     }
     const user = await storage.updateUser(userId, parsed.data);
-    return c.json(user);
+    return c.json(withEffectiveSettings(user));
   } catch (error) {
     console.error("Error updating user:", error);
     return c.json({ message: "Failed to update user" }, 500);

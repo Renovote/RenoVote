@@ -111,6 +111,15 @@ describe("plan tier data", () => {
   });
 });
 
+describe("image compression default", () => {
+  it("is on for the free plan only, and off for paid plans and selfhost", () => {
+    expect(ENTITLEMENT_LIMITS.free.imageCompressionDefault).toBe(true);
+    for (const limits of [ENTITLEMENT_LIMITS.plus, ENTITLEMENT_LIMITS.pro, ENTITLEMENT_LIMITS.business, UNLIMITED_ENTITLEMENTS]) {
+      expect(limits.imageCompressionDefault).toBe(false);
+    }
+  });
+});
+
 describe("showcase feature entitlements", () => {
   it("includes notes and personalization on paid plans and selfhost only", () => {
     expect(ENTITLEMENT_LIMITS.free.showcaseNotes).toBe(false);

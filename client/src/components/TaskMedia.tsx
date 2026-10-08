@@ -1,3 +1,4 @@
+import { prepareImageForUpload } from "@/lib/imageCompression";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Task, TaskPhoto } from "@contracts/models";
@@ -28,7 +29,7 @@ export function TaskMedia({ task }: { task: Task }) {
     mutationFn: async ({ files, featured }: { files: File[]; featured: boolean }) => {
       for (const file of files) {
         const body = new FormData();
-        body.append("photo", file);
+        body.append("photo", await prepareImageForUpload(file));
         const response = await fetch(`/api/tasks/${task.id}/${featured ? "featured-photo" : "photos"}`, { method: "POST", credentials: "include", body });
         if (!response.ok) throw new Error((await response.json()).message ?? "Could not upload media. Try again.");
       }

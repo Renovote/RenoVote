@@ -1,3 +1,4 @@
+import { prepareImagesForUpload } from "@/lib/imageCompression";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -246,7 +247,7 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
     },
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
     if (!projectId) {
@@ -280,7 +281,7 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
     }
     
     // Append all uploaded images
-    images.forEach((img) => {
+    (await prepareImagesForUpload(images)).forEach((img) => {
       data.append("images", img);
     });
     

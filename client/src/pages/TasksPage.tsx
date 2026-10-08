@@ -1,3 +1,4 @@
+import { prepareImageForUpload } from "@/lib/imageCompression";
 import { ShowcaseStory } from "@/components/ShowcaseStory";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -581,7 +582,7 @@ function TaskPhotosDialog({ open, onOpenChange, task }: { open: boolean; onOpenC
       if (!task) return;
       await Promise.all(files.map(async (file, index) => {
         const body = new FormData();
-        body.append("photo", file);
+        body.append("photo", await prepareImageForUpload(file));
         body.append("caption", caption);
         body.append("photoType", photoType === "none" ? "" : photoType);
         body.append("order", String(photos.length + index));
@@ -603,7 +604,7 @@ function TaskPhotosDialog({ open, onOpenChange, task }: { open: boolean; onOpenC
     mutationFn: async () => {
       if (!task || !featuredFile) return;
       const body = new FormData();
-      body.append("photo", featuredFile);
+      body.append("photo", await prepareImageForUpload(featuredFile));
       const response = await fetch(`/api/tasks/${task.id}/featured-photo`, { method: "POST", credentials: "include", body });
       if (!response.ok) throw new Error("Failed to upload featured photo");
     },

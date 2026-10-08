@@ -365,6 +365,16 @@ describe("Better Auth email flow", () => {
     await storage.updateIdea(candidate!.id, { status: originalStatus });
   });
 
+  it("resolves the photo-compression setting against the plan default", async () => {
+    // Selfhost: the plan default is off until the person chooses otherwise.
+    expect((await httpRequest<any>("GET", "/api/auth/user")).json?.imageCompression).toBe(false);
+    expect((await httpRequest<any>("PATCH", "/api/auth/user", { imageCompression: true })).json?.imageCompression).toBe(true);
+    expect((await httpRequest<any>("GET", "/api/auth/user")).json?.imageCompression).toBe(true);
+    expect((await httpRequest("PATCH", "/api/auth/user", { imageCompression: "yes" })).response.status).toBe(400);
+    // null clears the choice, so the plan default applies again.
+    expect((await httpRequest<any>("PATCH", "/api/auth/user", { imageCompression: null })).json?.imageCompression).toBe(false);
+  });
+
   it("persists private showcase copy and independent budget overrides through publication", async () => {
     const { storage } = await import("../../server/storage");
     const original = await storage.getProject(defaultProjectId);

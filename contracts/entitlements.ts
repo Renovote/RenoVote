@@ -32,6 +32,11 @@ export interface EntitlementLimits {
   maxItemsPerProject: number;
   /** Whether a replaced/original image is kept rather than deleted immediately. */
   originalImageRetention: boolean;
+  /** Whether new photos are converted to WebP in the browser before upload,
+   *  unless the person turns it off (or on) in their own profile settings. A
+   *  default only: the profile setting always wins. On for the free plan, where
+   *  storage is tight; off elsewhere, including selfhost. */
+  imageCompressionDefault: boolean;
   /** Whether the public showcase shows "Powered by RenoVote" branding. */
   renovoteBranding: boolean;
   /** Who manages affiliate links on featured items. Not yet enforced — no
@@ -66,6 +71,7 @@ export const ENTITLEMENT_LIMITS: Record<PlanTier, EntitlementLimits> = {
     maxPublicShowcases: 1,
     maxItemsPerProject: 50,
     originalImageRetention: false,
+    imageCompressionDefault: true,
     renovoteBranding: true,
     affiliateControl: "renovote",
     addOnsIncluded: "separate",
@@ -82,6 +88,7 @@ export const ENTITLEMENT_LIMITS: Record<PlanTier, EntitlementLimits> = {
     maxPublicShowcases: 3,
     maxItemsPerProject: 500,
     originalImageRetention: true,
+    imageCompressionDefault: false,
     renovoteBranding: false,
     affiliateControl: "creator",
     addOnsIncluded: "separate",
@@ -98,6 +105,7 @@ export const ENTITLEMENT_LIMITS: Record<PlanTier, EntitlementLimits> = {
     maxPublicShowcases: 15,
     maxItemsPerProject: 2500,
     originalImageRetention: true,
+    imageCompressionDefault: false,
     renovoteBranding: false,
     affiliateControl: "creator",
     addOnsIncluded: "some",
@@ -114,6 +122,7 @@ export const ENTITLEMENT_LIMITS: Record<PlanTier, EntitlementLimits> = {
     maxPublicShowcases: 50,
     maxItemsPerProject: 10000,
     originalImageRetention: true,
+    imageCompressionDefault: false,
     renovoteBranding: false,
     affiliateControl: "creator",
     addOnsIncluded: "most",
@@ -133,6 +142,7 @@ export const UNLIMITED_ENTITLEMENTS: EntitlementLimits = {
   maxPublicShowcases: Infinity,
   maxItemsPerProject: Infinity,
   originalImageRetention: true,
+  imageCompressionDefault: false,
   renovoteBranding: false,
   affiliateControl: "creator",
   addOnsIncluded: "most",

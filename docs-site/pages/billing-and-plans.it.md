@@ -38,7 +38,20 @@ Se un limite non vale per te, il contatore dice **Unlimited**.
 - quanti progetti, vetrine e collaboratori puoi avere
 - quanto puoi archiviare
 - gli extra della vetrina: tavolozze di colori, abbinamenti di caratteri, note adesive e video
+- se le foto vengono compresse quando le carichi (attivo di default nel piano Free)
 - il marchio "Powered by RenoVote", che il piano Free mostra nella vetrina
+
+## Compressione delle foto
+
+Le foto occupano spazio, quindi RenoVote può ridurle mentre le carichi.
+
+- Apri **Profile** > **Preferences**.
+- Attiva o disattiva **Compress photos when uploading**.
+- Le foto JPEG e PNG diventano file WebP più piccoli, nel tuo browser prima del caricamento.
+- Il piano Free lo ha attivo di default. Gli altri piani e le installazioni self-hosted partono con l'opzione disattivata.
+- La tua scelta vale sempre più del valore predefinito.
+
+Le foto già caricate non cambiano. Per ridurne una, attiva la compressione e aggiungila di nuovo.
 
 ## Quando arrivi a un limite
 

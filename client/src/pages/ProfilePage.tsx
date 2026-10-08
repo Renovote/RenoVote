@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -86,6 +87,20 @@ export default function ProfilePage() {
     },
     onError: () => {
       toast({ title: "Failed to update currency", variant: "destructive" });
+    },
+  });
+
+  const updateImageCompressionMutation = useMutation({
+    mutationFn: async (imageCompression: boolean) => {
+      const response = await apiRequest("PATCH", "/api/auth/user", { imageCompression });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+      toast({ title: "Photo compression updated" });
+    },
+    onError: () => {
+      toast({ title: "Failed to update photo compression", variant: "destructive" });
     },
   });
 
@@ -198,7 +213,7 @@ export default function ProfilePage() {
         <Card>
           <CardHeader>
             <CardTitle>Preferences</CardTitle>
-            <CardDescription>Choose how prices are displayed across your projects</CardDescription>
+            <CardDescription>Choose how prices and photos are handled across your projects</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="flex flex-col gap-2 sm:max-w-xs">
@@ -219,6 +234,22 @@ export default function ProfilePage() {
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+            <div className="mt-6 flex items-start justify-between gap-4 sm:max-w-xl">
+              <div className="space-y-1">
+                <Label htmlFor="image-compression">Compress photos when uploading</Label>
+                <p className="text-sm text-muted-foreground">
+                  Converts JPEG and PNG photos to WebP in your browser before they upload, so they take far less
+                  storage and load faster. Photos already uploaded are not changed; add one again to shrink it.
+                </p>
+              </div>
+              <Switch
+                id="image-compression"
+                data-testid="switch-image-compression"
+                checked={Boolean(user.imageCompression)}
+                disabled={updateImageCompressionMutation.isPending}
+                onCheckedChange={(checked) => updateImageCompressionMutation.mutate(checked)}
+              />
             </div>
           </CardContent>
         </Card>
