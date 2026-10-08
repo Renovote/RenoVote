@@ -40,7 +40,9 @@ interface R2HTTPMetadata {
 
 interface R2Object {
   size: number;
+  etag?: string;
   httpMetadata?: R2HTTPMetadata;
+  range?: { offset: number; length: number };
 }
 
 interface R2ObjectBody extends R2Object {
@@ -49,7 +51,7 @@ interface R2ObjectBody extends R2Object {
 
 interface R2Bucket {
   put(key: string, value: BodyInit | null, options?: { httpMetadata?: R2HTTPMetadata }): Promise<R2Object>;
-  get(key: string): Promise<R2ObjectBody | null>;
+  get(key: string, options?: { range?: { offset?: number; length?: number; suffix?: number } }): Promise<R2ObjectBody | null>;
   head(key: string): Promise<R2Object | null>;
   delete(key: string): Promise<void>;
 }

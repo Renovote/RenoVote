@@ -62,3 +62,20 @@ describe("serving the client bundle from R2", () => {
     expect((await app.request("/brand/missing.svg")).status).toBe(404);
   });
 });
+
+describe("serving uploads", () => {
+  afterEach(() => {
+    bindR2Bucket(undefined as never);
+  });
+
+  it("does not look up user upload keys in R2 before the upload route", async () => {
+    const asked: string[] = [];
+    bindR2Bucket({ async get(key: string) { asked.push(key); return null; } } as never);
+    const app = new Hono();
+    app.use("*", serveStaticFromR2);
+    app.get("*", (c) => c.text("upload route", 200));
+    expect(await (await app.request("/assets/tasks/1234-photo.jpg")).text()).toBe("upload route");
+    await app.request("/assets/index-AbC123.js");
+    expect(asked).toEqual(["assets/index-AbC123.js"]);
+  });
+});

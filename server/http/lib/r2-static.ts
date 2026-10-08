@@ -49,9 +49,16 @@ async function respondFromR2(key: string): Promise<Response | null> {
   return new Response(object.body, { headers });
 }
 
+// The Vite bundle is flat (assets/<hash>.js|css); user uploads live one level
+// deeper (assets/<folder>/<uuid>-name) and are served by the upload route. Asking
+// R2 for the bundle key first would just cost a guaranteed miss on every image.
+function isUploadKey(key: string): boolean {
+  return key.startsWith("assets/") && key.indexOf("/", "assets/".length) !== -1;
+}
+
 export const serveStaticFromR2: MiddlewareHandler = async (c, next) => {
   const key = c.req.path.replace(/^\/+/, "");
-  const response = key ? await respondFromR2(key) : null;
+  const response = key && !isUploadKey(key) ? await respondFromR2(key) : null;
   if (!response) {
     await next();
     return;

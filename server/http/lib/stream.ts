@@ -17,13 +17,20 @@ export function assetToResponse(asset: StoredAsset, rangeHeader?: string): Respo
     headers.set("Content-Length", asset.contentLength.toString());
   }
   headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  if (asset.etag) {
+    headers.set("ETag", `"${asset.etag}"`);
+  }
   // User uploads are same-origin; keep an uploaded HTML/SVG file from running script.
   headers.set("Content-Security-Policy", "default-src 'none'; sandbox");
 
   if (asset.contentRange) {
     headers.set("Accept-Ranges", "bytes");
     headers.set("Content-Range", asset.contentRange);
-    return new Response(Readable.toWeb(asset.body) as ReadableStream, { status: 206, headers });
+    return new Response(asset.webBody ?? (Readable.toWeb(asset.body) as ReadableStream), { status: 206, headers });
+  }
+  if (asset.webBody && (asset.contentLength === undefined || !rangeHeader)) {
+    headers.set("Accept-Ranges", "bytes");
+    return new Response(asset.webBody, { status: 200, headers });
   }
   if (asset.contentLength !== undefined) {
     headers.set("Accept-Ranges", "bytes");

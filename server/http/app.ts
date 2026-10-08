@@ -169,7 +169,10 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Variables: Aut
 
   app.use("*", async (c, next) => {
     const pathname = new URL(c.req.url).pathname;
-    if (pathname.startsWith(AUTH_BASE_PATH)) {
+    // Only /api routes read the signed-in user. Everything else (uploaded images,
+    // the client bundle, page loads) is public, and a session lookup on each of
+    // those is a database round trip per request, dozens per gallery page.
+    if (pathname.startsWith(AUTH_BASE_PATH) || !pathname.startsWith("/api/")) {
       await next();
       return;
     }

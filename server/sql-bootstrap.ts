@@ -447,6 +447,33 @@ async function migratePostgresVisibilityTables(): Promise<void> {
   }
 }
 
+// Bump when applySchema changes in a way the statement lists below don't capture
+// (the migrate* helpers, the backfill UPDATEs, the default-project pass).
+const SCHEMA_REVISION = 1;
+
+async function schemaFingerprint(parts: string[]): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${SCHEMA_REVISION}\n${parts.join(";\n")}`));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+// Cloudflare Workers start a fresh isolate often, and each start used to replay
+// every CREATE/ALTER/backfill as sequential D1 round trips before the first
+// request could be answered. The applied fingerprint is stored so an isolate on
+// an unchanged schema pays for a single SELECT instead. (Long-lived Node
+// processes bootstrap once per process, so they keep running it unconditionally.)
+async function d1SchemaIsCurrent(fingerprint: string): Promise<boolean> {
+  const d1 = connections.d1;
+  if (!d1) return false;
+  await d1.prepare("CREATE TABLE IF NOT EXISTS schema_state (id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL)").run();
+  const result = await d1.prepare("SELECT fingerprint FROM schema_state WHERE id = 'applied'").all<{ fingerprint: string }>();
+  return result.results?.[0]?.fingerprint === fingerprint;
+}
+
+async function markD1SchemaCurrent(fingerprint: string): Promise<void> {
+  await connections.d1?.prepare("INSERT INTO schema_state (id, fingerprint) VALUES ('applied', ?) ON CONFLICT(id) DO UPDATE SET fingerprint = excluded.fingerprint")
+    .bind(fingerprint).run();
+}
+
 async function applySchema() {
   const statements = schemaSql
     .split(/;\s*\n/)
@@ -639,6 +666,11 @@ async function applySchema() {
     )`,
   ];
 
+  const fingerprint = connections.d1 ? await schemaFingerprint([...statements, ...sqliteAlterStatements]) : "";
+  if (connections.d1 && await d1SchemaIsCurrent(fingerprint)) {
+    return;
+  }
+
   if (connections.libsql) {
     for (const statement of statements) {
       await connections.libsql.execute(statement);
@@ -811,6 +843,9 @@ async function applySchema() {
         .set({ isDefault: true, updatedAt: new Date() })
         .where(eq(projects.id, first.id));
     }
+  }
+  if (connections.d1) {
+    await markD1SchemaCurrent(fingerprint);
   }
 }
 
