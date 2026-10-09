@@ -42,7 +42,7 @@ test("commercial clean removes existing accounts and projects without adding dem
 });
 
 
-test("local startup and clean provision the configured login without sample projects", async () => {
+test("local startup and clean provision the configured login with only the example project", async () => {
   vi.stubEnv("NODE_ENV", "development");
   const { bootstrapDatabase } = await import("../../server/sql-bootstrap");
   const { db } = await import("../../server/db");
@@ -61,7 +61,8 @@ test("local startup and clean provision the configured login without sample proj
       const profile = await createApp().request("/api/auth/user", { headers: { cookie: cookies } });
       expect(profile.status).toBe(200);
       expect(await db.select().from(users)).toHaveLength(1);
-      expect(await db.select().from(projects)).toEqual([]);
+      // A new account gets the practice address and nothing from the demo data.
+      expect((await db.select().from(projects)).map((project) => project.name)).toEqual(["Example: Kitchen Refresh"]);
     }
   } finally {
     vi.unstubAllEnvs();

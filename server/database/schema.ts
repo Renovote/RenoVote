@@ -59,6 +59,8 @@ export const users = pgTable("users", {
   // Null means "use the plan's default" (see imageCompressionDefault in
   // contracts/entitlements.ts); true/false is the person's own choice.
   imageCompression: boolean("image_compression"),
+  // Set once the example address has been added, so deleting it never brings it back.
+  exampleSeededAt: timestamp("example_seeded_at"),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 });

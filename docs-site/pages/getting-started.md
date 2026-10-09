@@ -36,6 +36,8 @@ Get from first sign-in to a working project in a few minutes.
 
 Projects live under an address.
 
+New accounts start with an **Example Address** that holds a practice project, "Example: Kitchen Refresh". It has phases, tasks, ideas, a budget and two decisions, each with a note about what it is for. Look around, try things, and open **Decisions** to rate the tiles. When you are ready, delete the Example Address. Everything on it goes with it, and it does not come back.
+
 - Open **Profile**.
 - Find **Addresses** and choose **Add Address**.
 - Give it a name like "Home". That is enough to start.

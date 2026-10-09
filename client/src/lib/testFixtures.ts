@@ -150,6 +150,7 @@ const demoUser: User = {
   profileImageUrl: null,
   preferredCurrency: "USD",
   imageCompression: true,
+  exampleSeededAt: null,
   createdAt: baseDate,
   updatedAt: baseDate,
 };

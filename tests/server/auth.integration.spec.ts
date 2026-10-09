@@ -171,13 +171,13 @@ describe("Better Auth email flow", () => {
       expect.objectContaining({
         businessName: "ClearSite Demolition",
         email: "hello@clearsite.example.com",
-        logoUrl: "/assets/images/ClearSite_Demolition_logo.jpeg",
+        logoUrl: "/assets/images/ClearSite_Demolition_logo.webp",
         description: expect.stringContaining("demolition"),
       }),
       expect.objectContaining({
         businessName: "Northline Kitchens",
         email: "kitchens@example.com",
-        logoUrl: "/assets/images/Northline_Kitchens_logo.jpeg",
+        logoUrl: "/assets/images/Northline_Kitchens_logo.webp",
         description: expect.stringContaining("cabinet placement"),
       }),
     ]));
@@ -192,7 +192,7 @@ describe("Better Auth email flow", () => {
       expect(address.projects.length).toBeGreaterThan(0);
       for (const project of address.projects) {
         expect(Object.keys(project).sort()).toEqual(["description", "highlights", "id", "imageUrl", "name"]);
-        expect(project.imageUrl).toBe("/assets/images/project-feature-image.png");
+        expect(project.imageUrl).toBe("/assets/images/project-feature-image.webp");
       }
     }
   });
@@ -255,19 +255,19 @@ describe("Better Auth email flow", () => {
     const items = await fetch(`${baseUrl}/api/showcase/${projectId}/featured-items`).then(response => response.json());
     expect(items.every((item: any) => item.sourceUrl === "#")).toBe(true);
     const expected = [
-      ["Cordless Oscillating Multi-Tool Kit", "product-salvage-multitool.png"],
-      ["Field Oak Cabinet", "product-oak-cabinet.png"],
-      ["Handmade Cream Zellige Tile", "product-ivory-tile.png"],
-      ["Chalk Quartz Countertop", "product-limestone-counter.png"],
-      ["Harbor Reused Sink", "salvaged-harbor-sink.png"],
-      ["Hearth Stainless Appliance Package", "product-appliance-package.png"],
+      ["Cordless Oscillating Multi-Tool Kit", "product-salvage-multitool.webp"],
+      ["Field Oak Cabinet", "product-oak-cabinet.webp"],
+      ["Handmade Cream Zellige Tile", "product-ivory-tile.webp"],
+      ["Chalk Quartz Countertop", "product-limestone-counter.webp"],
+      ["Harbor Reused Sink", "salvaged-harbor-sink.webp"],
+      ["Hearth Stainless Appliance Package", "product-appliance-package.webp"],
     ];
     for (const [name, filename] of expected) {
       const item = items.find((candidate: any) => candidate.name === name);
       expect(item?.imageUrl).toBe(`/assets/images/${filename}`);
       const image = await fetch(`${baseUrl}${item.imageUrl}`);
       expect(image.status).toBe(200);
-      expect(image.headers.get("content-type")).toContain("image/png");
+      expect(image.headers.get("content-type")).toContain("image/webp");
       expect((await image.arrayBuffer()).byteLength).toBeGreaterThan(0);
     }
   });
@@ -277,10 +277,10 @@ describe("Better Auth email flow", () => {
     const projectId = addresses[0].projects[0].id;
     const ideas = await fetch(`${baseUrl}/api/showcase/${projectId}/ideas`).then(response => response.json());
     const idea = ideas.find((entry: any) => entry.title === "Appliance Selection");
-    expect(idea?.imageUrls).toEqual(["/assets/images/idea-appliance-selection.png"]);
+    expect(idea?.imageUrls).toEqual(["/assets/images/idea-appliance-selection.webp"]);
     const image = await fetch(`${baseUrl}${idea.imageUrls[0]}`);
     expect(image.status).toBe(200);
-    expect(image.headers.get("content-type")).toContain("image/png");
+    expect(image.headers.get("content-type")).toContain("image/webp");
     expect((await image.arrayBuffer()).byteLength).toBeGreaterThan(0);
   });
 
@@ -289,10 +289,10 @@ describe("Better Auth email flow", () => {
     const projectId = addresses[0].projects[0].id;
     const ideas = await fetch(`${baseUrl}/api/showcase/${projectId}/ideas`).then(response => response.json());
     const idea = ideas.find((entry: any) => entry.title === "Cabinet Layout and Wall Repair");
-    expect(idea?.imageUrls).toEqual(["/assets/images/idea-cabinet-layout-wall-repair.png"]);
+    expect(idea?.imageUrls).toEqual(["/assets/images/idea-cabinet-layout-wall-repair.webp"]);
     const image = await fetch(`${baseUrl}${idea.imageUrls[0]}`);
     expect(image.status).toBe(200);
-    expect(image.headers.get("content-type")).toContain("image/png");
+    expect(image.headers.get("content-type")).toContain("image/webp");
     expect((await image.arrayBuffer()).byteLength).toBeGreaterThan(0);
   });
 
@@ -308,7 +308,7 @@ describe("Better Auth email flow", () => {
     const project = await fetch(`${baseUrl}/api/showcase/${projectId}`).then(response => response.json());
     const tasks = await fetch(`${baseUrl}/api/showcase/${projectId}/tasks`).then(response => response.json()) as Array<{ id: string; featuredPhotoUrl: string }>;
 
-    expect(project.startingImageUrl).toBe("/assets/images/project-start.png");
+    expect(project.startingImageUrl).toBe("/assets/images/project-start.webp");
     expect(photos.some((photo) => photo.photoUrl === project.startingImageUrl)).toBe(false);
     expect(photos).toHaveLength(4);
     expect(new Set(photos.map((photo) => photo.photoUrl)).size).toBe(photos.length);
