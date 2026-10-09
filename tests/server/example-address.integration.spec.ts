@@ -32,14 +32,20 @@ describe("the example address", () => {
 
     const [address] = await h.db.select().from(schema.addresses).where(eq(schema.addresses.id, addressId));
     expect(address.name).toBe("Example Address");
-    expect(await h.storage.getPhasesByProjectId(projectId)).toHaveLength(3);
+    expect(await h.storage.getPhasesByProjectId(projectId)).toHaveLength(4);
     expect((await h.storage.getTasksByProjectId(projectId)).length).toBeGreaterThanOrEqual(5);
-    expect((await h.storage.getIdeasByProjectId(projectId)).length).toBeGreaterThanOrEqual(4);
+    expect((await h.storage.getIdeasByProjectId(projectId)).length).toBeGreaterThanOrEqual(5);
 
     const decisions = await h.db.select().from(schema.decisions).where(eq(schema.decisions.projectId, projectId));
     const live = decisions.find((d) => d.title === "Which backsplash tile?")!;
     expect(live.status).toBe("voting");
     expect(decisions.find((d) => d.title === "Cabinet style")!.status).toBe("decided");
+    // Deciding it worked like the real thing: the winning cabinets are chosen and attached to their task, the other idea is not.
+    const items = await h.storage.getFeaturedItemsByProjectId(projectId);
+    expect(items.find((item) => item.name === "White shaker cabinet set")!.purchaseStatus).toBe("chosen");
+    expect(items.find((item) => item.name === "Flat-panel oak cabinet set")!.purchaseStatus).toBe("considering");
+    const ideaRows = await h.storage.getIdeasByProjectId(projectId);
+    expect(ideaRows.find((idea) => idea.title === "Shaker cabinets")).toMatchObject({ status: "approved" });
     // The live decision can be worked through by one person.
     const form = await rounds.getBallotForm(live.id, "newcomer");
     expect(form.canVote).toBe(true);
@@ -95,5 +101,80 @@ describe("the example address", () => {
   it("does not touch the demo account's own sample renovation", async () => {
     const projects = await h.storage.getProjectsByOwnerId(h.ownerId);
     expect(projects.some((p) => p.name === "Example: Kitchen Refresh")).toBe(false);
+  });
+});
+
+describe("the example's pictures", () => {
+  it("only point at images that exist, and tell the story the photos show", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const path = await import("node:path");
+    await freshUser("pictures");
+    const { projectId, addressId } = await example.seedExampleAddress({ db: h.db, userId: "pictures" });
+    const project = (await h.storage.getProject(projectId))!;
+    const address = (await h.storage.getAddress(addressId))!;
+    const tasks = await h.storage.getTasksByProjectId(projectId);
+    const ideas = await h.storage.getIdeasByProjectId(projectId);
+    const products = await h.storage.getFeaturedItemsByProjectId(projectId);
+    const vendors = await h.storage.getVendorsByProjectId(projectId);
+    const photos = (await Promise.all(tasks.map((task) => h.storage.getTaskPhotos(task.id)))).flat();
+
+    const urls = [project.featuredImageUrl, project.startingImageUrl, address.floorplanUrl, ...tasks.map((task) => task.featuredPhotoUrl), ...ideas.flatMap((idea) => idea.imageUrls ?? []), ...products.map((item) => item.imageUrl), ...vendors.map((vendor) => vendor.logoUrl), ...photos.map((photo) => photo.photoUrl)];
+    const used = [...new Set(urls.filter((url): url is string => !!url))];
+    expect(used.length).toBeGreaterThanOrEqual(17);
+    for (const url of used) {
+      expect(url).toMatch(/^\/assets\/images\/.+\.webp$/);
+      await expect(readFile(path.join(process.cwd(), "data", url.replace("/assets/", ""))), url).resolves.toBeTruthy();
+    }
+
+    // Everything that can show a picture does; the only blanks are things with nothing to show.
+    expect(ideas.every((idea) => (idea.imageUrls ?? []).length > 0)).toBe(true);
+    expect(products.every((item) => !!item.imageUrl)).toBe(true);
+    // The gallery follows the work: finished tasks have a before and an after, started ones have
+    // progress photos, and nothing that has not happened yet shows work.
+    const photosOf = (name: string) => photos.filter((photo) => photo.taskId === tasks.find((task) => task.name === name)!.id).sort((x, y) => x.order - y.order);
+    for (const name of ["Remove old cabinets", "Patch and prime walls"]) {
+      expect(tasks.find((task) => task.name === name)!.status).toBe("completed");
+      const types = photosOf(name).map((photo) => photo.photoType);
+      expect(types[0], `${name} starts with its before`).toBe("before");
+      expect(types[types.length - 1], `${name} ends with its after`).toBe("after");
+    }
+    expect(photosOf("Remove old cabinets")).toHaveLength(4);
+    expect(photosOf("Measure and mark layout").length).toBeGreaterThanOrEqual(2);
+    expect(tasks.find((task) => task.name === "Measure and mark layout")!.status).toBe("in_progress");
+    expect(photosOf("Install cabinets")).toHaveLength(0);
+    expect(photos.every((photo) => !!photo.caption)).toBe(true);
+  });
+});
+
+describe("the example's dates", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  it("are counted from the day the account is created, so the current phase is under way", async () => {
+    await freshUser("on-schedule");
+    const before = Date.now();
+    const { projectId } = await example.seedExampleAddress({ db: h.db, userId: "on-schedule" });
+    const phases = (await h.storage.getPhasesByProjectId(projectId)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    const tasks = await h.storage.getTasksByProjectId(projectId);
+    const at = (value: unknown) => new Date(value as string | Date).getTime();
+
+    // Every date is real, and the phases run one after another.
+    for (const phase of phases) expect(Number.isFinite(at(phase.startDate)) && Number.isFinite(at(phase.endDate))).toBe(true);
+    for (let index = 1; index < phases.length; index++) expect(at(phases[index].startDate)).toBeGreaterThan(at(phases[index - 1].endDate));
+
+    // Today falls inside exactly one phase, and that is the one in progress. Earlier ones are done, later ones not started.
+    const current = phases.filter((phase) => at(phase.startDate) <= before && at(phase.endDate) >= before);
+    expect(current).toHaveLength(1);
+    expect(current[0].status).toBe("in_progress");
+    for (const phase of phases) {
+      if (at(phase.endDate) < before) expect(phase.status).toBe("completed");
+      if (at(phase.startDate) > before) expect(phase.status).toBe("pending");
+    }
+
+    // Nothing is more than a couple of months from today, and each task sits inside its own phase.
+    for (const task of tasks) {
+      expect(Math.abs(at(task.startDate) - before)).toBeLessThan(70 * DAY);
+      const phase = phases.find((candidate) => candidate.id === task.phaseId)!;
+      expect(at(task.startDate)).toBeGreaterThanOrEqual(at(phase.startDate) - DAY);
+      expect(at(task.endDate)).toBeLessThanOrEqual(at(phase.endDate) + DAY);
+    }
   });
 });

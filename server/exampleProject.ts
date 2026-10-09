@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { costItems, featuredItems, floorplanRooms, ideas, phases, projects, tasks, users } from "@database/schema";
+import { costItems, featuredItems, floorplanAssets, floorplanRooms, ideas, phases, projects, tasks, users } from "@database/schema";
 import { storage } from "./storage";
 import { publishProjectVersion } from "./services/project-publish";
-import { decisionStorage } from "./decision-storage";
 import { createDecision, setSlotIdeas } from "./services/decision-service";
-import { openDecision } from "./services/decision-rounds";
+import { openDecision, setWinner } from "./services/decision-rounds";
+import { promoteDecision } from "./services/decision-promotion";
 import { SAMPLE_ASSETS, type SampleAssetKey } from "../sql/demo-assets";
 
 /**
@@ -15,6 +15,11 @@ import { SAMPLE_ASSETS, type SampleAssetKey } from "../sql/demo-assets";
  * decision says what it is and where to look next, and the whole thing lives on
  * its own address so deleting that address removes all of it. The demo accounts
  * keep their own, richer sample renovation (see seedSampleProjectContent).
+ *
+ * Every date is counted from the day the account is created, so the first phase
+ * is always under way. The story the pictures tell: the old kitchen has been
+ * taken out (done, with before and after photos), the plan is being made (now),
+ * and the build and finish are still ahead.
  */
 export const EXAMPLE_ADDRESS_NAME = "Example Address";
 export const EXAMPLE_PROJECT_NAME = "Example: Kitchen Refresh";
@@ -43,9 +48,11 @@ export async function seedExampleAddress({ db, userId }: ExampleOptions): Promis
     state: "ST",
     zipCode: "00000",
     country: "United States",
+    floorplanUrl: asset("exampleFloorplan"),
     isDefault: true,
     isPublic: true,
   });
+  await db.insert(floorplanAssets).values({ id: randomUUID(), addressId: address.id, uploadedBy: userId, label: "Example floorplan", url: asset("exampleFloorplan") });
 
   const project = await storage.createProject({
     addressId: address.id,
@@ -55,14 +62,22 @@ export async function seedExampleAddress({ db, userId }: ExampleOptions): Promis
     ownerId: userId,
   });
   // Public so the showcase is there to look at, and flagged so it never uses up a plan's project or showcase allowance.
-  await db.update(projects).set({ contingencyPercent: "10", isPublic: true, isExample: true }).where(eq(projects.id, project.id));
+  await db.update(projects).set({
+    contingencyPercent: "10",
+    isPublic: true,
+    isExample: true,
+    useAddressFloorplan: true,
+    featuredImageUrl: asset("exampleKitchenHero"),
+    startingImageUrl: asset("exampleKitchenBefore"),
+  }).where(eq(projects.id, project.id));
 
   // Phases and what they cost.
   const phaseIds: Record<string, string> = {};
-  const phaseSamples = [
-    { name: "Plan", description: "Phases are the big stages of a project. This one is where you choose what to do and what to buy.", status: "in_progress", progress: 40, estimatedCost: "300", start: -5, end: 14 },
-    { name: "Build", description: "Each phase has its own tasks, budget and dates. The Projects page shows them side by side.", status: "pending", progress: 0, estimatedCost: "9000", start: 15, end: 40 },
-    { name: "Finish", description: "Mark a phase complete when its tasks are done and the progress bar fills itself in.", status: "pending", progress: 0, estimatedCost: "1800", start: 41, end: 55 },
+  const phaseSamples: Array<{ name: string; label?: string; description: string; status: string; progress: number; estimatedCost: string; start: number; end: number }> = [
+    { name: "Demo", label: "Demo and prep", description: "The old cabinets and counters are out and the walls are patched and primed. Phases are the big stages of a project, and a finished one shows 100%.", status: "completed", progress: 100, estimatedCost: "200", start: -22, end: -9 },
+    { name: "Plan", description: "You are here. This phase is where you choose what to do and what to buy, and today falls inside its dates.", status: "in_progress", progress: 40, estimatedCost: "300", start: -8, end: 10 },
+    { name: "Build", description: "Each phase has its own tasks, budget and dates. The Projects page shows them side by side.", status: "pending", progress: 0, estimatedCost: "9000", start: 11, end: 35 },
+    { name: "Finish", description: "Mark a phase complete when its tasks are done and the progress bar fills itself in.", status: "pending", progress: 0, estimatedCost: "1800", start: 36, end: 50 },
   ];
   for (const [index, sample] of phaseSamples.entries()) {
     const id = randomUUID();
@@ -70,7 +85,7 @@ export async function seedExampleAddress({ db, userId }: ExampleOptions): Promis
     await db.insert(phases).values({
       id,
       projectId: project.id,
-      name: sample.name,
+      name: sample.label ?? sample.name,
       description: sample.description,
       status: sample.status,
       progress: sample.progress,
@@ -83,10 +98,11 @@ export async function seedExampleAddress({ db, userId }: ExampleOptions): Promis
   }
 
   const costSamples = [
-    { phase: "Plan", category: "Design", description: "Measuring and drawing up the plan", estimatedCost: "300" },
-    { phase: "Build", category: "Cabinetry", description: "Shaker cabinets and hardware", estimatedCost: "7500" },
-    { phase: "Build", category: "Labor", description: "Removal and installation", estimatedCost: "1500" },
-    { phase: "Finish", category: "Backsplash", description: "Tile, grout and sealer", estimatedCost: "1800" },
+    { phase: "Demo", category: "Disposal", description: "Dumpster rental for the old cabinets", estimatedCost: "200", actualCost: "180" },
+    { phase: "Plan", category: "Design", description: "Measuring and drawing up the plan", estimatedCost: "300", actualCost: "0" },
+    { phase: "Build", category: "Cabinetry", description: "White shaker cabinets and brass pulls", estimatedCost: "7500", actualCost: "0" },
+    { phase: "Build", category: "Labor", description: "Installation", estimatedCost: "1500", actualCost: "0" },
+    { phase: "Finish", category: "Backsplash", description: "Tile, grout and sealer", estimatedCost: "1800", actualCost: "0" },
   ];
   for (const sample of costSamples) {
     await db.insert(costItems).values({
@@ -95,22 +111,33 @@ export async function seedExampleAddress({ db, userId }: ExampleOptions): Promis
       category: sample.category,
       description: sample.description,
       estimatedCost: sample.estimatedCost,
-      actualCost: "0",
+      actualCost: sample.actualCost,
     });
   }
+
+  // The picture each task shows on its card.
+  const COVERS: Record<string, SampleAssetKey> = {
+    "Remove old cabinets": "exampleTaskDemoAfter",
+    "Patch and prime walls": "exampleWallsPrimed",
+    "Measure and mark layout": "exampleLayoutMarked",
+  };
 
   // Tasks.
   const taskIds: Record<string, string> = {};
   const taskSamples = [
-    { name: "Start here: what is a task?", phase: "Plan", status: "in_progress", progress: 50, start: -5, end: 3,
+    { name: "Remove old cabinets", phase: "Demo", status: "completed", progress: 100, start: -20, end: -12, diy: true,
+      description: "Done, and done yourself: the task is marked do-it-yourself with what that saved. Open it to see the before and after photos." },
+    { name: "Patch and prime walls", phase: "Demo", status: "completed", progress: 100, start: -11, end: -9, diy: true,
+      description: "Filled the old screw holes, sanded and primed. Every task keeps its own photo gallery, so the whole process is documented as you go." },
+    { name: "Start here: what is a task?", phase: "Plan", status: "in_progress", progress: 50, start: -8, end: 2, diy: false,
       description: "A task is a piece of work with a date range and a status. Open a task to add photos, costs and the ideas it was chosen from. Change this one's status when you have read it." },
-    { name: "Order cabinets", phase: "Plan", status: "pending", progress: 0, start: 3, end: 10,
-      description: "The Shaker cabinets idea won a decision and was added here. Open Ideas to see where an idea ends up once it is decided." },
-    { name: "Remove old cabinets", phase: "Build", status: "pending", progress: 0, start: 15, end: 20,
-      description: "Mark a task as a do-it-yourself job and record what you save by not hiring it out." },
-    { name: "Install cabinets", phase: "Build", status: "pending", progress: 0, start: 21, end: 35,
+    { name: "Measure and mark layout", phase: "Plan", status: "in_progress", progress: 70, start: -5, end: 1, diy: true,
+      description: "Photos do not have to be before and after. Add progress shots like these as you go, and they appear in the task and in the showcase gallery." },
+    { name: "Order cabinets", phase: "Plan", status: "pending", progress: 0, start: 3, end: 10, diy: false,
+      description: "The shaker cabinets won the \"Cabinet style\" decision and were added here. Open Ideas to see where an idea ends up once it is decided." },
+    { name: "Install cabinets", phase: "Build", status: "pending", progress: 0, start: 14, end: 30, diy: false,
       description: "Tasks can be linked to the rooms on your floorplan, so you can see what is happening where." },
-    { name: "Install backsplash", phase: "Finish", status: "pending", progress: 0, start: 41, end: 48,
+    { name: "Install backsplash", phase: "Finish", status: "pending", progress: 0, start: 38, end: 46, diy: false,
       description: "Not decided yet. Open Decisions and finish \"Which backsplash tile?\", then choose this task when you add the winner." },
   ];
   for (const sample of taskSamples) {
@@ -126,30 +153,65 @@ export async function seedExampleAddress({ db, userId }: ExampleOptions): Promis
       progress: sample.progress,
       startDate: daysFromNow(sample.start),
       endDate: daysFromNow(sample.end),
-      isDiy: sample.name === "Remove old cabinets",
-      diySavings: sample.name === "Remove old cabinets" ? "600" : "0",
+      featuredPhotoUrl: COVERS[sample.name] ? asset(COVERS[sample.name]) : null,
+      isDiy: sample.diy,
+      diySavings: sample.diy ? "600" : "0",
       isPublic: true,
     });
   }
+  // The photo gallery: the work done so far, in order. Only before and after are tagged; progress shots are not.
+  const gallery: Array<{ task: string; photo: SampleAssetKey; caption: string; type?: "before" | "after" }> = [
+    { task: "Remove old cabinets", photo: "exampleKitchenBefore", caption: "Before: honey-oak cabinets and laminate counters.", type: "before" },
+    { task: "Remove old cabinets", photo: "exampleDemoProgress", caption: "Halfway: uppers down, lowers still in." },
+    { task: "Remove old cabinets", photo: "exampleDemoDumpster", caption: "Everything went into the dumpster in one trip." },
+    { task: "Remove old cabinets", photo: "exampleTaskDemoAfter", caption: "After: everything out and the plumbing capped.", type: "after" },
+    { task: "Patch and prime walls", photo: "exampleTaskDemoAfter", caption: "Before: old cabinet outlines and screw holes.", type: "before" },
+    { task: "Patch and prime walls", photo: "exampleWallsPrimed", caption: "After: patched, sanded and primed. Ready for cabinets.", type: "after" },
+    { task: "Measure and mark layout", photo: "exampleLayoutSketch", caption: "The sketch behind the tape." },
+    { task: "Measure and mark layout", photo: "exampleLayoutMarked", caption: "Blue tape shows where the cabinets will go." },
+    { task: "Order cabinets", photo: "exampleCabinetSamples", caption: "Door samples arrived. White shaker won." },
+    { task: "Install backsplash", photo: "exampleTileSamples", caption: "Tile samples side by side before the vote." },
+  ];
+  const photoCount: Record<string, number> = {};
+  for (const entry of gallery) {
+    const order = photoCount[entry.task] ?? 0;
+    photoCount[entry.task] = order + 1;
+    await storage.createTaskPhoto({ taskId: taskIds[entry.task], photoUrl: asset(entry.photo), caption: entry.caption, photoType: entry.type ?? null, order });
+  }
 
   // The floorplan belongs to the address, so the room goes with it when the address is deleted.
+  // Positions are percentages of the image: this is the kitchen drawn at its upper left.
   await db.insert(floorplanRooms).values({
     id: randomUUID(),
     addressId: address.id,
     projectId: null,
     name: "Kitchen",
-    x: "26.00",
-    y: "18.00",
+    x: "34.00",
+    y: "26.00",
     color: "#fb923c",
-    polygon: [{ x: 12, y: 10 }, { x: 32, y: 10 }, { x: 32, y: 24 }, { x: 12, y: 24 }],
+    polygon: [{ x: 22.6, y: 9.5 }, { x: 47, y: 9.5 }, { x: 47, y: 34 }, { x: 39.5, y: 34 }, { x: 39.5, y: 43 }, { x: 22.6, y: 43 }],
     phaseId: phaseIds.Build,
+  });
+
+  // A vendor, so the Vendors page has something to learn from.
+  await storage.createVendor({
+    userId,
+    projectId: project.id,
+    businessName: "Example Contractors",
+    contactName: "Alex Example",
+    email: "hello@example.com",
+    phone: "555-0100",
+    website: "https://example.com",
+    logoUrl: asset("exampleVendorLogo"),
+    description: "A sample vendor. Add the people you hire, their contact details and what they quoted.",
+    showPricePublic: false,
   });
 
   // Ideas are your moodboard: options you have not committed to. Categories group them.
   const finishes = await storage.createCategory({ projectId: project.id, name: "Finishes", sortOrder: 0, createdById: userId });
   const cabinets = await storage.createCategory({ projectId: project.id, name: "Cabinets", sortOrder: 1, createdById: userId });
 
-  const makeIdea = async (input: { title: string; description: string; image?: SampleAssetKey; estimatedCost: string; categoryId: string; item: { name: string; retailer: string; price: string; status: string; leadTimeDays?: number; taskName?: string } }) => {
+  const makeIdea = async (input: { title: string; description: string; image: SampleAssetKey; estimatedCost: string; categoryId: string; item: { name: string; retailer: string; price: string; leadTimeDays?: number } }) => {
     const id = randomUUID();
     await db.insert(ideas).values({
       id,
@@ -157,7 +219,7 @@ export async function seedExampleAddress({ db, userId }: ExampleOptions): Promis
       title: input.title,
       description: input.description,
       estimatedCost: input.estimatedCost,
-      imageUrls: input.image ? [asset(input.image)] : [],
+      imageUrls: [asset(input.image)],
       isPublic: true,
       createdById: userId,
     });
@@ -165,12 +227,12 @@ export async function seedExampleAddress({ db, userId }: ExampleOptions): Promis
     await db.insert(featuredItems).values({
       id: randomUUID(),
       ideaId: id,
-      taskId: input.item.taskName ? taskIds[input.item.taskName] : null,
       name: input.item.name,
       description: "An example product. Add real ones with a link, a price and a lead time.",
+      imageUrl: asset(input.image),
       retailerName: input.item.retailer,
       observedPrice: input.item.price,
-      purchaseStatus: input.item.status,
+      purchaseStatus: "considering",
       leadTimeDays: input.item.leadTimeDays ?? null,
       currency: "USD",
       isPublic: true,
@@ -185,7 +247,7 @@ export async function seedExampleAddress({ db, userId }: ExampleOptions): Promis
       image: "ideaBacksplashTile",
       estimatedCost: "1800",
       categoryId: finishes.id,
-      item: { name: "White handmade 3x6 tile", retailer: "Example Tile Co.", price: "14.50", status: "considering" },
+      item: { name: "White handmade 3x6 tile", retailer: "Example Tile Co.", price: "14.50" },
     }),
     await makeIdea({
       title: "Cream zellige tile",
@@ -193,37 +255,46 @@ export async function seedExampleAddress({ db, userId }: ExampleOptions): Promis
       image: "productIvoryTile",
       estimatedCost: "2300",
       categoryId: finishes.id,
-      item: { name: "Cream zellige 4x4 tile", retailer: "Example Tile Co.", price: "21.00", status: "considering" },
+      item: { name: "Cream zellige 4x4 tile", retailer: "Example Tile Co.", price: "21.00" },
     }),
     await makeIdea({
       title: "Classic subway tile",
-      description: "The safe, cheap option. Sometimes the plain choice wins, and the vote makes that clear.",
+      description: "The safe, inexpensive choice: plain white 3x6 tile in a simple running bond. Sometimes the plain option wins, and the vote makes that clear.",
+      image: "exampleSubwayTile",
       estimatedCost: "900",
       categoryId: finishes.id,
-      item: { name: "White subway 3x6 tile", retailer: "Example Tile Co.", price: "4.25", status: "considering" },
+      item: { name: "White subway 3x6 tile", retailer: "Example Tile Co.", price: "4.25" },
     }),
   ];
 
   const shaker = await makeIdea({
     title: "Shaker cabinets",
-    description: "This idea already won a decision, so it is attached to the \"Order cabinets\" task. A chosen product shows up on the Purchases page with an order-by date.",
-    image: "productOakCabinet",
+    description: "White shaker doors with brass pulls, the look in this project's cover photo. This idea won a decision, so it is attached to the \"Order cabinets\" task, and its product shows on the Purchases page with an order-by date.",
+    image: "exampleShakerCabinets",
     estimatedCost: "7500",
     categoryId: cabinets.id,
-    item: { name: "Oak shaker cabinet set", retailer: "Example Cabinets", price: "7200.00", status: "chosen", leadTimeDays: 42, taskName: "Order cabinets" },
+    item: { name: "White shaker cabinet set", retailer: "Example Cabinets", price: "7200.00", leadTimeDays: 42 },
+  });
+  const flatPanel = await makeIdea({
+    title: "Flat-panel oak cabinets",
+    description: "A flatter, more modern look in oak. It lost the \"Cabinet style\" decision, but it stays on the Ideas page and the decision's history shows how the choice was made.",
+    image: "ideaCabinetLayoutWallRepair",
+    estimatedCost: "5900",
+    categoryId: cabinets.id,
+    item: { name: "Flat-panel oak cabinet set", retailer: "Example Cabinets", price: "5900.00", leadTimeDays: 28 },
   });
   await storage.setIdeaScore(shaker, userId, 9);
+  await storage.setIdeaScore(flatPanel, userId, 6);
 
-  // A finished decision, so the history of how something was chosen is there to read.
-  await decisionStorage.createDecidedDecision({
-    projectId: project.id,
+  // A finished decision, made the way you would: both options entered, one picked, then added to its task.
+  const cabinetDecision = await createDecision(project.id, userId, {
     title: "Cabinet style",
-    ideaId: shaker,
-    taskId: taskIds["Order cabinets"],
-    createdById: userId,
-    snapshot: await decisionStorage.buildIdeaSnapshot(shaker, "Choice"),
-    outcomeMode: "manual",
+    description: "A finished decision. Open it to see the options, the pick and the reason, which stay as the record of how this was chosen.",
   });
+  const cabinetSlot = (await setSlotIdeas(cabinetDecision.id, cabinetDecision.slots[0].id, userId, { ideaIds: [shaker, flatPanel] })).decision.slots[0];
+  const winner = cabinetSlot.candidates.find((candidate) => candidate.ideaId === shaker)!;
+  await setWinner(cabinetDecision.id, userId, { slotIdeaIds: [winner.id], reason: "It matches the rest of the kitchen and the budget has room for it." });
+  await promoteDecision(cabinetDecision.id, userId, { taskId: taskIds["Order cabinets"] });
 
   // A live one to try: with one person the rating round closes as soon as you submit.
   const tile = await createDecision(project.id, userId, {
