@@ -2,7 +2,7 @@
 title: "Planimetria e stanze"
 description: "Carica la pianta della tua proprietà, segna le stanze, e filtra le idee per stanza."
 translated_from: floorplan.md
-source_checksum: 284a5c7d9235
+source_checksum: 5f595a22b129
 ---
 
 # Planimetria e stanze
@@ -37,6 +37,12 @@ Ogni stanza compare nell'elenco **Rooms**. Usa la matita per modificarla e il ce
 - In **Ideas**, filtra per stanza.
 - Su un lavoro, spunta le stanze che copre.
 - Sulla planimetria, clicca un segnaposto per filtrare le idee.
+
+## Decidi a cosa serve una stanza
+
+Accanto a ogni stanza nell'elenco, scegli **What is it for?** per stabilire, insieme alle persone del progetto, cosa deve fare la stanza. Vedi [Decisioni](/docs/decisions#a-cosa-serve-una-stanza).
+
+Una volta stabilito, la stanza mostra i suoi usi, come "sedersi in quattro" o "compiti mentre si cucina", direttamente nell'elenco.
 
 ## Condivisa o per progetto
 

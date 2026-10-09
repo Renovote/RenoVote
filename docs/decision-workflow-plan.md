@@ -563,7 +563,9 @@ exclusion rules by room or category.
 - Strong stances (Love, Can't-live-with) are unlimited unless the requester sets
   a cap, per decision or per slot.
 - Ballot target is chosen when the decision is requested: Ideas by default,
-  Combinations as an option. No hard cap on combinations; setup warns only.
+  Combinations as an option for the shortlist rounds (round 1 always rates
+  ideas). No hard cap on combinations in the product; setup warns, and the engine
+  only refuses past a 5,000 safety ceiling.
 - Ideas are independent and carry only an active / archived state. Win, decline
   and promotion state live on decision and promotion links.
 - One task per decision by default; the requester can split to one per slot.

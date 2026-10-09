@@ -15,7 +15,7 @@ test("project cards flex between compact pairs and the full public layout", asyn
   const toggle = await cards.first().locator('[id^="project-public-"]').boundingBox();
   expect(toggle!.width).toBe(44);
   expect(toggle!.height).toBe(24);
-  await expect(cards.first().getByRole("button", { name: "Change featured image url" })).toHaveCount(1);
+  await expect(cards.first().getByLabel("Upload media")).toHaveCount(1);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(async () => (await cards.first().boundingBox())!.width / (await grid.boundingBox())!.width).toBeGreaterThan(0.95);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -185,7 +185,7 @@ test("private showcase, editing, navigation and direct idea votes work on mobile
   await expect(page.getByText("Private showcase", { exact: false })).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit showcase" })).toBeEnabled();
   await page.getByRole("button", { name: "Edit showcase" }).click();
-  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Loft Lighting Refresh");
+  await expect(page.getByRole("complementary", { name: "Showcase editor" })).toBeVisible();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByTestId("select-project").click();
   await page.getByRole("option", { name: "Historic Loft Kitchen" }).click();
@@ -195,13 +195,20 @@ test("private showcase, editing, navigation and direct idea votes work on mobile
   await expect(page.locator('[data-testid^="dialog-timeline-task-"]')).toBeVisible();
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("link", { name: "Ideas", exact: true }).click();
-  await expect(page.getByTestId("button-vote-up").first()).toBeVisible();
+  await expect(page.getByTestId("button-score").first()).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  const voteButton = page.locator('[data-testid="button-vote-up"]:not(:disabled)').first();
-  const voteCount = voteButton.locator("..").getByTestId("text-vote-count");
-  const initialVotes = Number(await voteCount.textContent());
-  await voteButton.click();
-  await expect(voteCount).toHaveText(String(initialVotes + 1));
+  // The backsplash idea starts unscored by the demo user; scoring it shows the new count.
+  const rateButton = page.getByTestId("button-score").filter({ hasText: "Rate" }).first();
+  const card = rateButton.locator("xpath=ancestor::div[contains(@class,'rounded-lg')][1]");
+  const count = card.getByTestId("text-score-count");
+  const before = Number(((await count.textContent()) ?? "").match(/\d+/)?.[0] ?? 0);
+  await rateButton.click();
+  await page.getByTestId("button-score-7").click();
+  // The list re-sorts once an idea is scored, so find the card again by the score just given.
+  const scored = page.getByTestId("button-score").filter({ hasText: "You: 7" });
+  await expect(scored).toHaveCount(1);
+  const scoredCount = scored.locator("xpath=ancestor::div[contains(@class,'rounded-lg')][1]").getByTestId("text-score-count");
+  await expect(scoredCount).toHaveText(`${before + 1} ${before + 1 === 1 ? "score" : "scores"}`);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
@@ -246,7 +253,7 @@ test("navigation brand stays on one line across desktop routes", async ({ page }
     const brand = page.locator(".workspace-brand");
     await expect(brand).toBeVisible();
     const bounds = await brand.evaluate(el => {
-      const icon = el.querySelector("svg")!.getBoundingClientRect();
+      const icon = el.querySelector("img")!.getBoundingClientRect();
       const text = el.querySelector("strong")!.getBoundingClientRect();
       return { iconY: icon.y, textY: text.y, height: el.getBoundingClientRect().height };
     });

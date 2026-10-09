@@ -48,27 +48,16 @@ const SHOTS: Shot[] = [
   { name: "task-details", path: "/tasks", prepare: (page) => scrollTo(page, 560) },
   { name: "ideas", path: "/ideas" },
   {
-    name: "idea-voting",
+    name: "idea-scoring",
     path: "/ideas",
     prepare: async (page) => {
-      await page.getByTestId("button-vote-up").first().scrollIntoViewIfNeeded();
+      await page.getByTestId("button-score").first().scrollIntoViewIfNeeded();
       await settle(page, 300);
     },
     clipFor: async (page) => {
-      const box = (await page.getByTestId("button-vote-up").first().boundingBox())!;
-      return { x: Math.max(0, box.x - 24), y: Math.max(0, box.y - 150), width: 480, height: 210 };
-    },
-  },
-  {
-    name: "idea-voting-open",
-    path: "/ideas",
-    prepare: async (page) => {
-      await page.locator('[data-testid="button-vote-up"]:not([disabled])').first().scrollIntoViewIfNeeded();
-      await settle(page, 300);
-    },
-    clipFor: async (page) => {
-      const box = (await page.locator('[data-testid="button-vote-up"]:not([disabled])').first().boundingBox())!;
-      return { x: Math.max(0, box.x - 24), y: Math.max(0, box.y - 150), width: 480, height: 210 };
+      // The average and count sit just left of the button, so frame the whole control.
+      const box = (await page.getByTestId("button-score").first().boundingBox())!;
+      return { x: Math.max(0, box.x - 175), y: Math.max(0, box.y - 28), width: 300, height: 92 };
     },
   },
   {

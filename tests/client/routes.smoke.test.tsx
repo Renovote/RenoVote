@@ -136,7 +136,7 @@ describe("App route smoke tests", () => {
     expect(screen.queryByRole("group", { name: "Idea card size" })).not.toBeInTheDocument();
   });
 
-  test("uses the shared idea card in task management with voting and inline editing", async () => {
+  test("uses the shared idea card in task management with scoring and inline editing", async () => {
     await renderAuthenticatedRoute("/tasks");
     fireEvent.click(await screen.findByTestId("button-view-ideas-task-finishes"));
     const dialog = await screen.findByTestId("dialog-task-ideas");
@@ -145,13 +145,19 @@ describe("App route smoke tests", () => {
     expect(approvedCard).toHaveClass("showcase-timeline-card");
     expect(approvedCard).toHaveAttribute("data-card-size", "auto");
     expect(within(approvedCard).getByRole("img", { name: "Oak Cabinetry with Brass Rails" })).toBeInTheDocument();
-    expect(within(approvedCard).getByTestId("button-vote-up")).toBeDisabled();
-    expect(within(approvedCard).getByText("Voting closed")).toBeInTheDocument();
-    expect(within(dialog).getAllByRole("button", { name: "Remove from task" })).toHaveLength(cards.length);
+    // Scoring stays open on an approved idea; a decision, not a status, closes a choice.
+    expect(within(approvedCard).getByTestId("button-score")).toBeEnabled();
+    expect(within(approvedCard).queryByText("Voting closed")).not.toBeInTheDocument();
+    expect(within(approvedCard).getByTestId("text-score-count")).toBeInTheDocument();
+    expect(within(dialog).getAllByRole("button", { name: "Detach from task" })).toHaveLength(cards.length);
+    // Ideas join a task through a decision, so there is no way to assign one here, only to go and decide.
+    expect(within(dialog).queryByTestId("button-show-add-ideas")).not.toBeInTheDocument();
     fireEvent.click(within(approvedCard).getByRole("button", { name: "Change idea title" }));
     expect(within(approvedCard).getByLabelText("Idea title")).toHaveValue("Oak Cabinetry with Brass Rails");
     fireEvent.click(within(approvedCard).getByRole("button", { name: "Cancel" }));
-    expect(within(approvedCard).getByTestId("select-edit-idea-status")).toHaveTextContent("Approved");
+    // The status is worked out from decisions, so it is shown, not edited.
+    expect(within(approvedCard).queryByTestId("select-edit-idea-status")).not.toBeInTheDocument();
+    expect(within(approvedCard).getByText("Approved")).toBeInTheDocument();
     expect(within(approvedCard).getByRole("region", { name: "Idea items" })).toBeInTheDocument();
     expect(within(approvedCard).getByRole("button", { name: "Add item" })).toBeInTheDocument();
   });

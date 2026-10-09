@@ -1,7 +1,7 @@
 ---
 title: "Budget and actual costs"
 description: "Compare what you planned to spend with what you spent, phase by phase."
-order: 8
+order: 9
 section: decide
 ---
 
@@ -60,6 +60,18 @@ Use the chips at the top to narrow the page:
 - **Category**
 
 For example, pick a vendor to see everything you spent with them.
+
+## Budget health
+
+At the top of the page, **Budget health** shows where the money is drifting while you can still do something about it.
+
+- **Contingency.** Set a percentage of your estimate, often 10 to 20 percent, to hold back for what nobody can see yet. It is kept apart from your lines. Overages draw it down, and the page tells you when it runs low.
+- **What is still movable.** What you have spent so far, and what is still only an estimate. The estimated part is where to look if you need to save.
+- **Drift.** Once at least three lines have both an estimate and money against them, you see whether they are running over or under, and where the project would land if the rest does the same.
+- **Biggest overages.** The three lines furthest over, by amount. One line a few hundred over matters more than ten a few dollars over.
+- **Products waiting.** How many chosen products have not been ordered yet.
+
+Only people who can see the project see this. It is never shown on your public showcase.
 
 ## Pick your currency
 

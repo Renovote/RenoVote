@@ -1,17 +1,18 @@
 ---
 title: "Idee e voti"
-description: "Raccogli le idee, fai votare tutti, e chiudi la decisione quando sei pronto."
+description: "Raccogli le idee, dai un punteggio insieme, e avvia una decisione quando devi scegliere."
 translated_from: voting-and-decisions.md
-source_checksum: 0e654fa3e5fd
+source_checksum: 70093165b9b2
 ---
 
 # Idee e voti
 
-La pagina **Ideas** è la tua bacheca. Aggiungi opzioni, votate insieme e scegliete le vincitrici.
+La pagina **Ideas** è la tua bacheca. Aggiungi opzioni, dategli un punteggio insieme e avvia una decisione quando devi scegliere.
 
 > - **Ideas** > **Add Idea**
-> - Vota con i pollici
-> - Imposta lo stato su **Approved** o **Rejected** per chiudere il voto
+> - Dai a ogni idea un punteggio da 1 a 10
+> - Raggruppa le idee con **Categories**
+> - Per scegliere tra più idee, avvia una [decisione](/docs/decisions)
 
 ## Aggiungi un'idea
 
@@ -38,31 +39,29 @@ Puoi aggiungere:
 
 > **Attenzione:** Alcune pagine non si riescono a leggere. Puoi comunque salvare il link e scrivere i dettagli a mano.
 
-## Vota
+## Dai un punteggio a un'idea
 
-![I pulsanti di voto su un'idea](/docs-assets/idea-voting-open.jpg)
+![Il controllo del punteggio di un'idea con la media, il numero di punteggi e il tuo punteggio](/docs-assets/idea-scoring.jpg)
 
-- Il pollice in su vale **+1**.
-- Il pollice in giù vale **-1**.
-- Il numero è il totale.
-- Hai **un voto** per idea.
-- Clicca di nuovo il tuo voto per ritirarlo, oppure clicca l'altro pollice per cambiarlo.
+- Scegli **Rate** su un'idea, poi un punteggio da **1** a **10**.
+- La scheda mostra la **media** e quante persone hanno dato un punteggio.
+- Hai **un punteggio** per idea. Scegli un altro numero per cambiarlo, oppure **Clear my score** per ritirarlo.
+- Il tuo punteggio resta sempre visibile sul pulsante, così vedi cosa hai dato.
 
-Possono votare tutti nel progetto, anche i Viewer. Devi aver effettuato l'accesso.
+Possono dare un punteggio tutti nel progetto, anche i Viewer. Devi aver effettuato l'accesso.
 
-## Imposta lo stato
+> **Da sapere:** I punteggi sono un segnale rapido di cosa preferiscono le persone. Non chiudono nulla: puoi dare un punteggio a un'idea in qualsiasi momento, anche dopo che è stata approvata.
 
-Chi può modificare il progetto può impostare un'idea su:
+## Lo stato di un'idea
 
-- **Pending**
-- **Approved**
-- **Rejected**
-- **In Progress**
-- **Completed**
+Lo stato di un'idea non si imposta a mano. Segue ciò che le è successo:
 
-![Un'idea con il voto chiuso](/docs-assets/idea-voting.jpg)
+- **Pending**: non è stato deciso ancora nulla.
+- **Approved**: ha vinto una [decisione](/docs/decisions).
+- **In Progress** o **Completed**: ha vinto una decisione e il lavoro che ne è nato è in corso o finito.
+- **Rejected**: ha perso una decisione e non ne ha vinta un'altra.
 
-> **Da sapere:** Il voto si chiude quando un'idea è **Approved** o **Rejected**. I voti restano visibili. Riportala su Pending per riaprire il voto.
+> **Da sapere:** Lo stato non impedisce mai a nessuno di dare un punteggio.
 
 ## Aggiungi prodotti a un'idea
 
@@ -72,21 +71,31 @@ Sotto un'idea puoi aggiungere degli item, cioè i prodotti veri che stai valutan
 - Ogni item ha un link, un'immagine, un prezzo di listino (MSRP) e il prezzo che hai **pagato**.
 - Attiva **Public** per mostrare l'item nella tua vetrina.
 
-## Collega un'idea a un lavoro
+## Trasforma un'idea in un lavoro
 
-- Scegli un lavoro sull'idea, oppure usa **View Ideas** sul lavoro.
-- Così una decisione diventa lavoro.
+Un'idea entra a far parte di un lavoro quando una [decisione](/docs/decisions) la sceglie.
 
-## Filtra e riordina
+- Mettila in una decisione insieme alle altre opzioni.
+- Quando la decisione è presa, scegli **Turn into a task**.
+- **View Ideas** su un lavoro mostra le idee scelte per quel lavoro. **Detach from task** toglie il collegamento e conserva l'idea e la decisione.
+- Eliminare un lavoro non elimina mai le sue idee.
 
-- Filtra per **fase** o per **stanza**.
-- **Archivia** un'idea che non vuoi ancora buttare. Nessuno può votarla, e puoi ripristinarla.
+## Raggruppa e filtra
+
+- Scegli **Categories** su un'idea per metterla in uno o più gruppi, come "Piastrelle del paraspruzzi". Scrivi un nome per crearne uno nuovo.
+- Scegli le **stanze** a cui serve un'idea quando la aggiungi. Un'idea può stare in più stanze.
+- Filtra la pagina per **fase**, **stanza** o **categoria**.
+- Eliminare una categoria toglie solo il raggruppamento. Le idee restano.
+
+## Riordina
+
+- **Archivia** un'idea che non vuoi ancora buttare. Nessuno può darle un punteggio, e puoi ripristinarla.
 - Eliminala definitivamente con l'icona del cestino.
 
 ## Domande frequenti
 
-**La pagina mostra chi ha votato cosa?**
-No. Mostra solo il totale.
+**La pagina mostra chi ha dato quale punteggio?**
+No. Mostra la media e il numero di punteggi, più il tuo.
 
-**I visitatori della mia vetrina possono votare?**
-No. Possono vedere il numero di voti delle idee che condividi, ma solo i membri del progetto possono votare.
+**I visitatori della mia vetrina possono dare un punteggio?**
+No. Possono vedere la media e il numero di punteggi delle idee che condividi, ma solo i membri del progetto possono darne uno.

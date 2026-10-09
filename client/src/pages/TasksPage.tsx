@@ -1,3 +1,4 @@
+import { Link } from "wouter";
 import { prepareImageForUpload } from "@/lib/imageCompression";
 import { ShowcaseStory } from "@/components/ShowcaseStory";
 import { useState } from "react";
@@ -19,7 +20,8 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { IdeaCardCollection } from "@/components/IdeaCardCollection";
 import { IdeaCard } from "@/components/IdeaCard";
 import type { Status } from "@/components/StatusBadge";
-import { safeVotes, toNumberOrZero } from "@/lib/utils";
+import { toNumberOrZero } from "@/lib/utils";
+import type { IdeaAssociations } from "@contracts/decisions";
 import { formatCurrency } from "@/lib/currency";
 import { ProductPriceEditor } from "@/components/ProductPriceEditor";
 import type { FeaturedItem } from "@contracts/models";
@@ -680,199 +682,87 @@ function TaskPhotosDialog({ open, onOpenChange, task }: { open: boolean; onOpenC
   );
 }
 
+type TaskIdea = Idea & IdeaAssociations & { promotionId: string | null; decisionId: string | null };
+
+/** The ideas a task came from. An idea joins a task when a decision chooses it, so this lists and detaches; it does not assign. */
 function TaskIdeasDialog({ open, onOpenChange, task }: { open: boolean; onOpenChange: (open: boolean) => void; task: Task | null }) {
   const { toast } = useToast();
-  const [showAddIdeas, setShowAddIdeas] = useState(false);
-  const [selectedNewIdeaIds, setSelectedNewIdeaIds] = useState<string[]>([]);
 
-  const { data: projectIdeas } = useQuery<(Idea & { votes: number })[]>({
-    queryKey: ["/api/projects", task?.projectId, "ideas"],
-    enabled: !!task && (open || showAddIdeas),
+  const { data: ideas } = useQuery<TaskIdea[]>({
+    queryKey: ["/api/tasks", task?.id, "ideas"],
+    enabled: !!task && open,
   });
-  const ideas = projectIdeas?.filter((idea) => idea.taskId === task?.id);
 
   const { data: featuredItems = [] } = useQuery<FeaturedItem[]>({
     queryKey: ["/api/projects", task?.projectId, "featured-items"],
     enabled: !!task && open,
   });
 
-  const availableIdeas = projectIdeas?.filter(
-    (projectIdea) => !ideas?.some((idea) => idea.id === projectIdea.id)
-  );
-
-  const updateIdeaMutation = useMutation({
-    mutationFn: async ({ ideaId, data }: { ideaId: string; data: { status?: string; actualCost?: string; taskId?: string | null } }) => {
-      return apiRequest("PATCH", `/api/ideas/${ideaId}`, data);
-    },
+  const detachMutation = useMutation({
+    mutationFn: async (promotionId: string) => apiRequest("DELETE", `/api/promotions/${promotionId}/task`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/tasks", task?.id, "ideas"] });
       queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
-      toast({ title: "Idea updated successfully" });
+      toast({ title: "Idea detached from this task", description: "The decision that chose it is unchanged." });
     },
     onError: () => {
-      toast({ title: "Failed to update idea", variant: "destructive" });
+      toast({ title: "Couldn't detach the idea", variant: "destructive" });
     },
   });
-
-  const handleRemoveIdea = (ideaId: string) => {
-    updateIdeaMutation.mutate({ ideaId, data: { taskId: null } });
-  };
-
-  const handleAddIdeas = () => {
-    if (selectedNewIdeaIds.length === 0) return;
-    
-    Promise.all(
-      selectedNewIdeaIds.map(ideaId =>
-        apiRequest("PATCH", `/api/ideas/${ideaId}`, { taskId: task?.id })
-      )
-    ).then(() => {
-      queryClient.invalidateQueries({ queryKey: ["/api/tasks", task?.id, "ideas"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/projects", task?.projectId, "ideas"] });
-      setSelectedNewIdeaIds([]);
-      setShowAddIdeas(false);
-      toast({ title: "Ideas added to task" });
-    }).catch(() => {
-      toast({ title: "Failed to add ideas", variant: "destructive" });
-    });
-  };
-
-  const toggleNewIdeaSelection = (ideaId: string) => {
-    setSelectedNewIdeaIds(prev =>
-      prev.includes(ideaId) ? prev.filter(id => id !== ideaId) : [...prev, ideaId]
-    );
-  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-5xl max-h-[80vh] overflow-y-auto" data-testid="dialog-task-ideas">
         <DialogHeader>
-          <DialogTitle>Manage Ideas for {task?.name}</DialogTitle>
-          <DialogDescription>Add, remove, and update ideas associated with this task</DialogDescription>
+          <DialogTitle>Ideas chosen for {task?.name}</DialogTitle>
+          <DialogDescription>An idea joins a task when a decision chooses it. Detaching an idea keeps the decision and the idea.</DialogDescription>
         </DialogHeader>
-        
-        {!showAddIdeas ? (
-          <>
-            <div className="flex justify-end mb-2">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setShowAddIdeas(true)}
-                data-testid="button-show-add-ideas"
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                Add Ideas
-              </Button>
-            </div>
 
-            {ideas && ideas.length > 0 ? (
-              <IdeaCardCollection>
-                {(cardSize) => ideas.map((idea) => (
-                  <div key={idea.id}>
-                    <IdeaCard
-                      size={cardSize}
-                      showAdminControls
-                      id={idea.id}
-                      projectId={task?.projectId}
-                      taskId={idea.taskId}
-                      title={idea.title}
-                      description={idea.description || ""}
-                      imageUrls={idea.imageUrls}
-                      status={idea.status as Status}
-                      votes={safeVotes(idea.votes)}
-                      actualCost={toNumberOrZero(idea.actualCost) || undefined}
-                      isPublic={idea.isPublic}
-                      isArchived={idea.isArchived}
-                      verified={idea.verified}
-                      featuredItems={featuredItems.filter((item) => item.ideaId === idea.id)}
-                    />
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={updateIdeaMutation.isPending}
-                      onClick={() => handleRemoveIdea(idea.id)}
-                      data-testid={`button-remove-idea-${idea.id}`}
-                    >
-                      Remove from task
-                    </Button>
-                  </div>
-                ))}
-              </IdeaCardCollection>
-            ) : (
-              <div className="text-center py-8 text-muted-foreground">
-                <p>No ideas associated with this task yet.</p>
-                <p className="text-sm mt-2">Click "Add Ideas" to get started.</p>
-              </div>
-            )}
-          </>
-        ) : (
-          <>
-            <div className="flex justify-between items-center mb-2">
-              <h3 className="text-sm font-medium">Select Ideas to Add</h3>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  setShowAddIdeas(false);
-                  setSelectedNewIdeaIds([]);
-                }}
-                data-testid="button-cancel-add-ideas"
-              >
-                Cancel
-              </Button>
-            </div>
-
-            {availableIdeas && availableIdeas.length > 0 ? (
-              <div className="space-y-2 max-h-96 overflow-y-auto">
-                {availableIdeas.map((idea) => (
-                  <div
-                    key={idea.id}
-                    className="flex items-start space-x-2 p-3 rounded hover-elevate border"
-                    data-testid={`add-idea-option-${idea.id}`}
+        {ideas && ideas.length > 0 ? (
+          <IdeaCardCollection>
+            {(cardSize) => ideas.map((idea) => (
+              <div key={idea.id}>
+                <IdeaCard
+                  size={cardSize}
+                  showAdminControls
+                  id={idea.id}
+                  projectId={task?.projectId}
+                  taskId={idea.taskId}
+                  title={idea.title}
+                  description={idea.description || ""}
+                  imageUrls={idea.imageUrls}
+                  status={idea.status as Status}
+                  scoreAverage={idea.scoreAverage}
+                  scoreCount={idea.scoreCount}
+                  myScore={idea.myScore}
+                  categoryIds={idea.categoryIds}
+                  actualCost={toNumberOrZero(idea.actualCost) || undefined}
+                  isPublic={idea.isPublic}
+                  isArchived={idea.isArchived}
+                  verified={idea.verified}
+                  featuredItems={featuredItems.filter((item) => item.ideaId === idea.id)}
+                />
+                {idea.promotionId && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="mt-2 min-h-11"
+                    disabled={detachMutation.isPending}
+                    onClick={() => detachMutation.mutate(idea.promotionId!)}
+                    data-testid={`button-remove-idea-${idea.id}`}
                   >
-                    <Checkbox
-                      id={`new-idea-${idea.id}`}
-                      checked={selectedNewIdeaIds.includes(idea.id)}
-                      onCheckedChange={() => toggleNewIdeaSelection(idea.id)}
-                    />
-                    <div className="flex-1 space-y-1">
-                      <label
-                        htmlFor={`new-idea-${idea.id}`}
-                        className="text-sm font-medium leading-none cursor-pointer"
-                      >
-                        {idea.title}
-                      </label>
-                      {idea.description && (
-                        <p className="text-sm text-muted-foreground line-clamp-2">
-                          {idea.description}
-                        </p>
-                      )}
-                      {idea.estimatedCost && Number(idea.estimatedCost) > 0 && (
-                        <p className="text-xs text-muted-foreground">
-                          Est. Cost: ${Number(idea.estimatedCost).toFixed(2)}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                    Detach from task
+                  </Button>
+                )}
               </div>
-            ) : (
-              <div className="text-center py-8 text-muted-foreground">
-                <p>No ideas available to add.</p>
-              </div>
-            )}
-
-            {availableIdeas && availableIdeas.length > 0 && (
-              <div className="flex justify-end gap-2 mt-4">
-                <Button
-                  onClick={handleAddIdeas}
-                  disabled={selectedNewIdeaIds.length === 0}
-                  data-testid="button-confirm-add-ideas"
-                >
-                  Add {selectedNewIdeaIds.length > 0 ? `(${selectedNewIdeaIds.length})` : ''} Ideas
-                </Button>
-              </div>
-            )}
-          </>
+            ))}
+          </IdeaCardCollection>
+        ) : (
+          <div className="text-center py-8 text-muted-foreground">
+            <p>No ideas have been chosen for this task yet.</p>
+            <p className="text-sm mt-2">Put ideas up for a decision and turn the winner into this task.</p>
+            <Link href="/decisions" className="mt-3 inline-flex min-h-11 items-center underline" data-testid="link-go-decisions">Go to Decisions</Link>
+          </div>
         )}
       </DialogContent>
     </Dialog>

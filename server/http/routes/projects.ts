@@ -183,12 +183,17 @@ projectsRoutes.post("/api/projects/:projectId/videos", requireAuth, async (c, ne
 
 // With autoPublish on, successful edits made through project-scoped routes go live.
 projectsRoutes.use("/api/projects/:projectId/*", async (c, next) => {
+  // Read the id before the handler runs: afterwards the route parameters belong to whichever handler
+  // matched last, and a handler that names it `:id` leaves `projectId` empty.
+  const projectId = c.req.param("projectId");
   await next();
   const path = new URL(c.req.url).pathname;
   if (c.req.method === "GET" || c.res.status >= 400) return;
   if (/\/(publish|snapshot|rollback|visibility)(\/|$)/.test(path)) return;
+  // A handler that already published (the project edit route does, in some cases) must not publish twice.
+  if ((c as unknown as { get(key: string): unknown }).get("autoPublished")) return;
   const userId = c.get("user")?.claims.sub;
-  if (userId) await autoPublishIfEnabled(c.req.param("projectId"), userId);
+  if (userId && projectId) await autoPublishIfEnabled(projectId, userId);
 });
 
 projectsRoutes.get("/api/projects", requireAuth, async (c) => {
@@ -296,6 +301,12 @@ projectsRoutes.patch("/api/projects/:id", requireAuth, async (c) => {
         updates[key] = z.union([z.null(), z.string().regex(/^\d{1,10}(\.\d{1,2})?$/)]).parse(updates[key]);
       }
     }
+    if (updates.contingencyPercent !== undefined) {
+      // A share of the estimate held back for the unknown: 0 to 100, at most two decimals.
+      updates.contingencyPercent = z
+        .union([z.null(), z.union([z.number(), z.string()]).transform(String).pipe(z.string().regex(/^\d{1,3}(\.\d{1,2})?$/)).refine((value) => Number(value) <= 100)])
+        .parse(updates.contingencyPercent);
+    }
     if (updates.showcaseCopy !== undefined) {
       updates.showcaseCopy = mergeShowcaseCopy(project.showcaseCopy, updates.showcaseCopy, getEntitlements());
       await validateVideoAssets(updates.showcaseCopy as NonNullable<Project["showcaseCopy"]>, id);
@@ -352,6 +363,7 @@ projectsRoutes.patch("/api/projects/:id", requireAuth, async (c) => {
     // Turning autoPublish on (or sharing with it on) publishes right away.
     if (publishingShowcase || updates.autoPublish === true || updates.showcaseCopy !== undefined) {
       await autoPublishIfEnabled(id, c.get("user")!.claims.sub);
+      (c as unknown as { set(key: string, value: unknown): void }).set("autoPublished", true);
     }
     if (updates.showcaseCopy !== undefined) {
       const oldVideos = Object.values(project.showcaseCopy?.videos ?? {}).flatMap(video => video?.url.startsWith("/assets/") ? [video.url] : []);

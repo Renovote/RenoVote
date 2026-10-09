@@ -3,7 +3,8 @@ import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { VoteButton } from "./VoteButton";
+import { ScoreControl } from "./ScoreControl";
+import { IdeaCategoryPicker } from "./IdeaCategoryPicker";
 import { Progress } from "@/components/ui/progress";
 import { StatusBadge, type Status } from "./StatusBadge";
 import { DollarSign, MapPin, Trash2, Upload, Settings, Calendar, Archive, ArchiveRestore } from "lucide-react";
@@ -36,6 +37,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useState } from "react";
+import { Link } from "wouter";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { resolveAssetUrl } from "@/lib/assetUrls";
@@ -44,11 +46,10 @@ import { MediaDisplay } from "@/components/MediaDisplay";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { formatCurrency } from "@/lib/currency";
-import type { Phase, Task } from "@contracts/models";
+import type { Task } from "@contracts/models";
 import { FeaturedItemCard } from "./FeaturedItemCard";
 import { IdeaItemsEditor } from "./IdeaItemsEditor";
 import { InlineProjectField } from "./InlineProjectField";
-import { InlineStatus } from "./InlineStatus";
 import { IdeaPhotos } from "./IdeaPhotos";
 import type { IdeaCardSize } from "./IdeaCardCollection";
 
@@ -61,7 +62,12 @@ interface IdeaCardProps {
   description: string;
   imageUrls: string[] | null;
   status: Status;
-  votes: number;
+  /** Group average of the 1-10 scores, or null when nobody has scored yet. */
+  scoreAverage?: number | null;
+  scoreCount?: number;
+  /** The signed-in person's own score. */
+  myScore?: number | null;
+  categoryIds?: string[];
   actualCost?: number;
   startDate?: string | null;
   endDate?: string | null;
@@ -91,7 +97,10 @@ export function IdeaCard({
   description, 
   imageUrls, 
   status, 
-  votes,
+  scoreAverage = null,
+  scoreCount = 0,
+  myScore = null,
+  categoryIds = [],
   actualCost,
   startDate,
   endDate,
@@ -112,8 +121,6 @@ export function IdeaCard({
 }: IdeaCardProps) {
   const editableStatus: Status = status === "in_progress" ? "in-progress" : status;
   const [showDeleteAlert, setShowDeleteAlert] = useState(false);
-  const [showTaskDialog, setShowTaskDialog] = useState(false);
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(taskId || null);
   const { toast } = useToast();
   const { inPreviewMode, onEditIdea } = usePreviewMode();
   const { user } = useAuth();
@@ -122,18 +129,6 @@ export function IdeaCard({
   const { data: visibilityOverride } = useQuery<IdeaVisibilityOverride | null>({
     queryKey: ["/api/ideas", id, "visibility-override"],
     enabled: !!id && inPreviewMode,
-  });
-
-  const { data: phases } = useQuery<Phase[]>({
-    queryKey: ["/api/projects", projectId, "phases"],
-    queryFn: async () => {
-      const response = await fetch(`/api/projects/${projectId}/phases`, {
-        credentials: "include",
-      });
-      if (!response.ok) throw new Error("Failed to fetch phases");
-      return response.json();
-    },
-    enabled: !!projectId && showTaskDialog,
   });
 
   const { data: currentTask } = useQuery<Task | null>({
@@ -147,18 +142,6 @@ export function IdeaCard({
       return response.json();
     },
     enabled: !!taskId && showAdminControls,
-  });
-
-  const { data: availableTasks } = useQuery<Task[]>({
-    queryKey: ["/api/projects", projectId, "tasks"],
-    queryFn: async () => {
-      const response = await fetch(`/api/projects/${projectId}/tasks`, {
-        credentials: "include",
-      });
-      if (!response.ok) throw new Error("Failed to fetch tasks");
-      return response.json();
-    },
-    enabled: !!projectId && showAdminControls,
   });
 
   const deleteIdeaMutation = useMutation({
@@ -192,36 +175,6 @@ export function IdeaCard({
     },
     onError: () => toast({ title: "Could not save idea", variant: "destructive" }),
   });
-
-  const updateTaskMutation = useMutation({
-    mutationFn: async (newTaskId: string | null) => {
-      return await apiRequest("PATCH", `/api/ideas/${id}`, { taskId: newTaskId });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "ideas"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/tasks", selectedTaskId, "ideas"] });
-      if (taskId) {
-        queryClient.invalidateQueries({ queryKey: ["/api/tasks", taskId, "ideas"] });
-      }
-      toast({
-        title: "Task assignment updated",
-        description: "The task has been updated successfully.",
-      });
-      setShowTaskDialog(false);
-    },
-    onError: () => {
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "Failed to update task assignment.",
-      });
-    },
-  });
-
-  const handleTaskUpdate = () => {
-    updateTaskMutation.mutate(selectedTaskId);
-  };
 
   const handleDelete = () => {
     deleteIdeaMutation.mutate();
@@ -274,7 +227,8 @@ export function IdeaCard({
             </Badge>
           )}
           <div className="absolute top-3 left-3 flex flex-wrap items-center gap-2">
-            {showAdminControls && projectId ? <InlineStatus label="Idea status" value={editableStatus} disabled={inlineUpdate.isPending} onChange={status => inlineUpdate.mutate({ status })} testId="select-edit-idea-status" options={[{ value: "pending", label: "Pending" }, { value: "approved", label: "Approved" }, { value: "rejected", label: "Rejected" }, { value: "in-progress", label: "In Progress" }, { value: "completed", label: "Completed" }]} /> : <StatusBadge status={status} />}
+            {/* The status is worked out from decisions; it is not something to edit here. */}
+            <StatusBadge status={editableStatus} />
           </div>
           {showAdminControls && projectId && (
             <div className="absolute bottom-3 left-3 flex gap-2">
@@ -377,85 +331,29 @@ export function IdeaCard({
         )}
 
         {showAdminControls && projectId && (
-          <div className="flex items-center justify-between pt-2 border-t">
-            <div className="flex items-center gap-2 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-sm" data-testid={`idea-task-${id}`}>
+            <div className="flex items-center gap-2">
               <Calendar className="h-4 w-4 text-muted-foreground" />
               {currentTask ? (
                 <span className="text-muted-foreground">
                   Task: <span className="font-medium text-foreground">{currentTask.name}</span>
                 </span>
               ) : (
-                <span className="text-muted-foreground">No task assigned</span>
+                <span className="text-muted-foreground">Not on a task yet</span>
               )}
             </div>
-            <Select value={taskId || "_none"} disabled={updateTaskMutation.isPending} onValueChange={value => updateTaskMutation.mutate(value === "_none" ? null : value)}>
-              <SelectTrigger aria-label="Idea task" className="h-8 w-auto px-2 py-1 text-sm" data-testid={`button-manage-task-${id}`}><SelectValue placeholder="Assign task" /></SelectTrigger>
-              <SelectContent><SelectItem value="_none">No task</SelectItem>{availableTasks?.map(task => <SelectItem key={task.id} value={task.id}>{task.name}</SelectItem>)}</SelectContent>
-            </Select>
+            {!currentTask && (
+              <Link href="/decisions" className="flex min-h-11 items-center underline">Choose it in a decision</Link>
+            )}
           </div>
         )}
       </CardContent>
       
-      {showVoting && <CardFooter className="idea-card-footer pt-0">
-        <VoteButton
-          ideaId={id}
-          initialVotes={votes}
-          disabled={status === "approved" || status === "rejected"}
-        />
+      {showVoting && <CardFooter className="idea-card-footer flex flex-wrap items-center gap-2 pt-0">
+        <ScoreControl ideaId={id} average={scoreAverage} count={scoreCount} myScore={myScore} />
+        {showAdminControls && projectId && <IdeaCategoryPicker ideaId={id} projectId={projectId} categoryIds={categoryIds} />}
       </CardFooter>}
     </Card>
-
-    <Dialog open={showTaskDialog} onOpenChange={setShowTaskDialog}>
-      <DialogContent className="sm:max-w-[400px]">
-        <DialogHeader>
-          <DialogTitle>Manage Task Assignment</DialogTitle>
-          <DialogDescription>
-            Assign this idea to a task or remove the current assignment.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4 py-4">
-          <div className="space-y-2">
-            <Label htmlFor="task-select">Select Task</Label>
-            <Select value={selectedTaskId || "_none"} onValueChange={(value) => setSelectedTaskId(value === "_none" ? null : value)}>
-              <SelectTrigger id="task-select" data-testid="select-idea-task">
-                <SelectValue placeholder="Select a task" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="_none">No Task</SelectItem>
-                {availableTasks?.map((task) => {
-                  const taskPhase = phases?.find(p => p.id === task.phaseId);
-                  return (
-                    <SelectItem key={task.id} value={task.id}>
-                      {task.name} {taskPhase && `(${taskPhase.name})`}
-                    </SelectItem>
-                  );
-                })}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-        <DialogFooter>
-          <Button 
-            type="button" 
-            variant="outline" 
-            onClick={() => {
-              setShowTaskDialog(false);
-              setSelectedTaskId(taskId || null);
-            }}
-          >
-            Cancel
-          </Button>
-          <Button 
-            type="button"
-            onClick={handleTaskUpdate}
-            disabled={updateTaskMutation.isPending || selectedTaskId === taskId}
-            data-testid="button-confirm-task-assignment"
-          >
-            {updateTaskMutation.isPending ? "Updating..." : "Update Task"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
 
     <AlertDialog open={showDeleteAlert} onOpenChange={setShowDeleteAlert}>
       <AlertDialogContent>

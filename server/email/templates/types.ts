@@ -11,5 +11,5 @@ export type EmailTemplateContentOverride = {
   [K in keyof EmailTemplateContent]?: string | null;
 } | null;
 
-export const EMAIL_TEMPLATE_KEYS = ["welcomeUser", "passwordReset", "projectInvitation"] as const;
+export const EMAIL_TEMPLATE_KEYS = ["welcomeUser", "passwordReset", "projectInvitation", "decisionOpened", "decisionReminder"] as const;
 export type EmailTemplateKey = (typeof EMAIL_TEMPLATE_KEYS)[number];

@@ -1,7 +1,7 @@
 ---
 title: "Sharing and showcase"
 description: "Publish a public page for your renovation and choose exactly what visitors see."
-order: 10
+order: 11
 section: share
 ---
 

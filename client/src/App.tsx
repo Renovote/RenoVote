@@ -21,6 +21,9 @@ import ProfilePage from "@/pages/ProfilePage";
 import UserManagementPage from "@/pages/UserManagementPage";
 import EmailTemplatesPage from "@/pages/EmailTemplatesPage";
 import IdeasPage from "@/pages/IdeasPage";
+import DecisionsPage from "@/pages/DecisionsPage";
+import DecisionPage from "@/pages/DecisionPage";
+import PurchasesPage from "@/pages/PurchasesPage";
 import FloorplanPage from "@/pages/FloorplanPage";
 import BudgetPage from "@/pages/BudgetPage";
 import NotFound from "@/pages/not-found";
@@ -197,7 +200,7 @@ function PreviewHeaderControls() {
 const PUBLIC_PATHS = new Set(["/", "/login", "/accept-invitation", "/public"]);
 const PROTECTED_PATHS = new Set([
   "/dashboard", "/overview", "/public-preview", "/floorplan", "/projects", "/phases", "/tasks",
-  "/ideas", "/vendors", "/budget", "/user-management", "/email-templates", "/profile",
+  "/ideas", "/decisions", "/purchases", "/vendors", "/budget", "/user-management", "/email-templates", "/profile",
 ]);
 
 // wouter's useLocation() is the path only; the query string comes from useSearch().
@@ -209,6 +212,7 @@ function classifyPath(location: string, search: string): "public" | "protected" 
   }
   if (PUBLIC_PATHS.has(path)) return "public";
   if (PROTECTED_PATHS.has(path)) return "protected";
+  if (path.startsWith("/decisions/") && path.length > "/decisions/".length) return "protected";
   return "unknown";
 }
 
@@ -274,6 +278,9 @@ function Router() {
             <Route path="/phases"><Redirect to="/projects" /></Route>
             <Route path="/tasks"><RequireProject><TasksPage /></RequireProject></Route>
             <Route path="/ideas"><RequireProject><IdeasPage /></RequireProject></Route>
+            <Route path="/decisions"><RequireProject><DecisionsPage /></RequireProject></Route>
+            <Route path="/decisions/:id">{(params) => <RequireProject><DecisionPage id={params.id} /></RequireProject>}</Route>
+            <Route path="/purchases"><RequireProject><PurchasesPage /></RequireProject></Route>
             <Route path="/vendors"><RequireProject><VendorsPage /></RequireProject></Route>
             <Route path="/budget"><RequireProject><BudgetPage /></RequireProject></Route>
             <Route path="/user-management"><RequireProject><UserManagementPage /></RequireProject></Route>

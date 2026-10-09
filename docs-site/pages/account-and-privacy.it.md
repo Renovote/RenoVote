@@ -2,7 +2,7 @@
 title: "Account e privacy"
 description: "Gestisci il tuo profilo e i tuoi indirizzi, e controlla cosa è pubblico."
 translated_from: account-and-privacy.md
-source_checksum: 642df39d5441
+source_checksum: c465f83abce1
 ---
 
 # Account e privacy

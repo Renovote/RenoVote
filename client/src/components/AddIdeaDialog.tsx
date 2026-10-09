@@ -46,7 +46,6 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
     description: "",
     estimatedCost: "",
     selectedRooms: [] as string[],
-    taskId: "",
     isPublic: false,
   });
   const [newRoomName, setNewRoomName] = useState("");
@@ -73,17 +72,6 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
   });
   const rooms = floorplanSummary?.rooms ?? [];
 
-  const { data: tasks } = useQuery<Task[]>({
-    queryKey: ["/api/projects", projectId, "tasks"],
-    queryFn: async () => {
-      const response = await fetch(`/api/projects/${projectId}/tasks`, {
-        credentials: "include",
-      });
-      if (!response.ok) throw new Error("Failed to fetch tasks");
-      return response.json();
-    },
-    enabled: !!projectId,
-  });
 
   const createIdeaMutation = useMutation({
     mutationFn: async (data: FormData) => {
@@ -101,7 +89,19 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...scrapedFeaturedItem, taskId: formData.taskId || null, isPublic: formData.isPublic, scrapedAt: new Date().toISOString() }),
+          body: JSON.stringify({ ...scrapedFeaturedItem, taskId: null, isPublic: formData.isPublic, scrapedAt: new Date().toISOString() }),
+        });
+      }
+      // Rooms are an association on the idea, saved separately from its own fields.
+      const roomIds = formData.selectedRooms
+        .map((name) => rooms.find((room) => room.name === name)?.id)
+        .filter((id): id is string => Boolean(id));
+      if (roomIds.length > 0) {
+        await fetch(`/api/ideas/${idea.id}/rooms`, {
+          method: "PUT",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ roomIds }),
         });
       }
       queryClient.invalidateQueries({ queryKey: ["/api/projects", projectId, "ideas"] });
@@ -117,7 +117,6 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
         description: "",
         estimatedCost: "",
         selectedRooms: [],
-        taskId: "",
         isPublic: false,
       });
       setImages([]);
@@ -273,13 +272,8 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
     data.append("title", formData.title);
     data.append("description", formData.description);
     data.append("estimatedCost", formData.estimatedCost || "0");
-    data.append("status", "pending");
     data.append("isPublic", String(formData.isPublic));
 
-    if (formData.taskId) {
-      data.append("taskId", formData.taskId);
-    }
-    
     // Append all uploaded images
     (await prepareImagesForUpload(images)).forEach((img) => {
       data.append("images", img);
@@ -479,25 +473,6 @@ export function AddIdeaDialog({ projectId, trigger, buttonProps }: AddIdeaDialog
                   data-testid="input-idea-cost"
                 />
               </div>
-
-              {tasks && tasks.length > 0 && (
-                <div className="space-y-2">
-                  <Label htmlFor="task">Assign to Task (optional)</Label>
-                  <Select value={formData.taskId || "_none"} onValueChange={(value) => setFormData({ ...formData, taskId: value === "_none" ? "" : value })}>
-                    <SelectTrigger id="task" data-testid="select-idea-task">
-                      <SelectValue placeholder="Select a task" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="_none">No Task</SelectItem>
-                      {tasks.map((task) => (
-                        <SelectItem key={task.id} value={task.id}>
-                          {task.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
 
               <div className="flex items-center justify-between rounded-lg border p-4">
                 <div className="space-y-0.5">

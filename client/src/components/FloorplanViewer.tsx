@@ -504,6 +504,7 @@ export function FloorplanViewer({ projectId, onRoomClick }: FloorplanViewerProps
             </p>
           </div>
           <RoomList
+            projectId={projectId}
             rooms={resolvedRooms}
             onEdit={handleEditRoom}
             onDelete={handleDeleteRoom}

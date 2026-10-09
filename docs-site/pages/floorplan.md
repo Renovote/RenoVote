@@ -38,6 +38,12 @@ Every room appears in the **Rooms** list. Use the pencil to edit it and the bin 
 - On a task, tick the rooms it covers.
 - On the floorplan, click a marker to filter ideas.
 
+## Decide what a room is for
+
+Next to each room in the list, choose **What is it for?** to agree, with the people on the project, what the room must do. See [Decisions](/docs/decisions#what-is-a-room-for).
+
+Once it is agreed, the room shows its uses, such as "seat four" or "homework while cooking", right in the list.
+
 ## Shared or per project
 
 The page tells you which plan you are looking at:

@@ -1,7 +1,7 @@
 ---
 title: "Help and troubleshooting"
 description: "Quick fixes for the things people most often get stuck on."
-order: 13
+order: 14
 section: help
 ---
 

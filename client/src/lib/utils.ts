@@ -29,11 +29,6 @@ export function safeAverage(values: Array<unknown>): number {
   return numericValues.length > 0 ? sum / numericValues.length : 0;
 }
 
-export function safeVotes(value: unknown): number {
-  const votes = Math.round(toNumberOrZero(value));
-  return Number.isFinite(votes) ? votes : 0;
-}
-
 export function normalizeCostItems<T extends {
   category?: string | null;
   estimated?: unknown;

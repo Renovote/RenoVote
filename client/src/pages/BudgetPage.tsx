@@ -2,6 +2,7 @@ import { AddTaskCostDialog } from "@/components/AddTaskCostDialog";
 import { BudgetEntryEditor } from "@/components/BudgetEntryEditor";
 import { FeaturedItemCard } from "@/components/FeaturedItemCard";
 import { ShowcaseBudget, type BudgetPhase } from "@/components/ShowcaseBudget";
+import { BudgetHealthCard } from "@/components/BudgetHealthCard";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { motion, animate, useMotionValue } from "framer-motion";
@@ -413,6 +414,10 @@ export default function BudgetPage() {
                 </span>
               </div>
             </div>
+          )}
+
+          {!showSkeleton && currentProject && (
+            <BudgetHealthCard projectId={currentProject.id} currency={currency} version={data?.generatedAt} />
           )}
 
           <div className="budget-toolbar">

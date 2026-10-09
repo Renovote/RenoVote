@@ -52,3 +52,11 @@ beforeEach(async () => {
   const { resetTestModeMemoization } = await import("@/lib/testMode");
   resetTestModeMemoization();
 });
+
+// jsdom lacks the pointer-capture and scroll APIs that Radix Select calls when opened by a click.
+if (typeof Element !== "undefined") {
+  Element.prototype.hasPointerCapture ??= () => false;
+  Element.prototype.setPointerCapture ??= () => undefined;
+  Element.prototype.releasePointerCapture ??= () => undefined;
+  Element.prototype.scrollIntoView ??= () => undefined;
+}

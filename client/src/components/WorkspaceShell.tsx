@@ -10,6 +10,8 @@ import {
   Users,
   Map,
   DollarSign,
+  Vote,
+  ShoppingCart,
   Folder,
   UserCircle,
   Mail,
@@ -54,12 +56,14 @@ interface NavItem {
 const EMAILS_PATH = "/email-templates";
 
 const primary: NavItem[] = [
+  { path: "/tasks", label: "Tasks", icon: CheckSquare },
   { path: "/ideas", label: "Ideas", icon: Lightbulb },
+  { path: "/decisions", label: "Decisions", icon: Vote },
   { path: "/public-preview", label: "Showcase", icon: Eye },
 ];
 const tools: NavItem[] = [
   { path: "/projects", label: "Projects & Phases", icon: Folder },
-  { path: "/tasks", label: "Tasks", icon: CheckSquare },
+  { path: "/purchases", label: "Purchases", icon: ShoppingCart },
   { path: "/floorplan", label: "Floorplan", icon: Map },
   { path: "/budget", label: "Budget", icon: DollarSign },
   { path: "/vendors", label: "Vendors", icon: Users },
@@ -74,6 +78,8 @@ const desktopNav: NavItem[] = [
   { path: "/projects", label: "Projects & Phases", icon: Folder },
   { path: "/tasks", label: "Tasks", icon: CheckSquare },
   { path: "/ideas", label: "Ideas", icon: Lightbulb },
+  { path: "/decisions", label: "Decisions", icon: Vote },
+  { path: "/purchases", label: "Purchases", icon: ShoppingCart },
   { path: "/budget", label: "Budget", icon: DollarSign },
   { path: "/vendors", label: "Vendors", icon: Users },
   { path: "/floorplan", label: "Floorplan", icon: Map },
@@ -110,7 +116,10 @@ export function WorkspaceShell({
     setMenuOpen(false);
   }, [location]);
   const active = (target: string) =>
-    path === target || (target === "/dashboard" && path === "/");
+    path === target ||
+    (target === "/dashboard" && path === "/") ||
+    // A decision's own page keeps "Decisions" highlighted.
+    (target === "/decisions" && path.startsWith("/decisions/"));
   const links = (items: NavItem[]) =>
     items.map((item) =>
       item.external ? (

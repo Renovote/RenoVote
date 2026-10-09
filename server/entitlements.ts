@@ -82,13 +82,13 @@ export async function getStorageUsedBytes(): Promise<number> {
  */
 export async function countItemsForProject(projectId: string): Promise<number> {
   const [[ideaRow], [taskRow], [itemRow]] = await Promise.all([
-    db.select({ value: count() }).from(ideas).where(and(eq(ideas.projectId, projectId), eq(ideas.isArchived, false))),
+    db.select({ value: count() }).from(ideas).where(and(eq(ideas.projectId, projectId), eq(ideas.kind, "idea"), eq(ideas.isArchived, false))),
     db.select({ value: count() }).from(tasks).where(and(eq(tasks.projectId, projectId), eq(tasks.isArchived, false))),
     db
       .select({ value: count() })
       .from(featuredItems)
       .innerJoin(ideas, eq(featuredItems.ideaId, ideas.id))
-      .where(and(eq(ideas.projectId, projectId), eq(ideas.isArchived, false))),
+      .where(and(eq(ideas.projectId, projectId), eq(ideas.kind, "idea"), eq(ideas.isArchived, false))),
   ]);
   return (ideaRow?.value ?? 0) + (taskRow?.value ?? 0) + (itemRow?.value ?? 0);
 }

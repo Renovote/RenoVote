@@ -1,17 +1,18 @@
 ---
 title: "Ideas and voting"
-description: "Collect ideas, let everyone vote, and close the decision when you are ready."
+description: "Collect ideas, score them together, and mark the winners when you are ready."
 order: 7
 section: decide
 ---
 
 # Ideas and voting
 
-The **Ideas** page is your moodboard. Add options, vote together and pick the winners.
+The **Ideas** page is your moodboard. Add options, score them together, and start a decision when you need to choose.
 
 > - **Ideas** > **Add Idea**
-> - Vote with the thumbs
-> - Set the status to **Approved** or **Rejected** to close voting
+> - Give each idea a score from 1 to 10
+> - Group ideas with **Categories**
+> - To choose between ideas, start a [decision](/docs/decisions)
 
 ## Add an idea
 
@@ -38,31 +39,29 @@ You can add:
 
 > **Heads up:** Some pages cannot be read. You can still save the link and type the details yourself.
 
-## Vote
+## Score an idea
 
-![The vote buttons on an idea](/docs-assets/idea-voting-open.jpg)
+![An idea's score control showing the average, the number of scores and your own score](/docs-assets/idea-scoring.jpg)
 
-- Thumbs up counts **+1**.
-- Thumbs down counts **-1**.
-- The number is the total.
-- You get **one vote** per idea.
-- Click your vote again to take it back, or click the other thumb to change it.
+- Choose **Rate** on an idea, then pick a score from **1** to **10**.
+- The card shows the **average** and how many people have scored.
+- You get **one score** per idea. Pick a different number to change it, or choose **Clear my score** to take it back.
+- Your own score is always shown on the button, so you can see what you gave.
 
-Everyone in the project can vote, including Viewers. You need to be signed in.
+Everyone in the project can score, including Viewers. You need to be signed in.
 
-## Set the status
+> **Good to know:** Scores are a quick signal of what people lean towards. They do not close anything: you can score an idea at any time, even after it is approved.
 
-Anyone who can edit the project can set an idea to:
+## The status on an idea
 
-- **Pending**
-- **Approved**
-- **Rejected**
-- **In Progress**
-- **Completed**
+You do not set an idea's status by hand. It follows what has happened to it:
 
-![An idea with voting closed](/docs-assets/idea-voting.jpg)
+- **Pending**: nothing has been decided yet.
+- **Approved**: it won a [decision](/docs/decisions).
+- **In Progress** or **Completed**: it won a decision, and the task it became is under way or finished.
+- **Rejected**: it lost a decision and has not won another.
 
-> **Good to know:** Voting closes when an idea is **Approved** or **Rejected**. The votes stay visible. Set it back to Pending to reopen voting.
+> **Good to know:** The status never stops anyone scoring.
 
 ## Add products to an idea
 
@@ -72,21 +71,31 @@ Under an idea you can add items, which are the actual products you are consideri
 - Each item has a link, an image, a list price (MSRP) and the price you **paid**.
 - Switch **Public** on to show the item on your showcase.
 
-## Link an idea to a task
+## Turn an idea into a task
 
-- Pick a task on the idea, or use **View Ideas** on the task.
-- That turns a decision into work.
+An idea becomes part of a task when a [decision](/docs/decisions) chooses it.
 
-## Filter and tidy
+- Put it in a decision with the other options.
+- When the decision is made, choose **Turn into a task**.
+- **View Ideas** on a task shows the ideas that were chosen for it. **Detach from task** removes the link and keeps the idea and the decision.
+- Deleting a task never deletes its ideas.
 
-- Filter by **phase** or **room**.
-- **Archive** an idea you are not ready to throw away. Nobody can vote on it, and you can restore it.
+## Group and filter
+
+- Choose **Categories** on an idea to put it in one or more groups, such as "Backsplash tile". Type a name to make a new category.
+- Pick the **rooms** an idea is for when you add it. Ideas can be in several rooms.
+- Filter the page by **phase**, **room** or **category**.
+- Deleting a category only removes the grouping. The ideas stay.
+
+## Tidy up
+
+- **Archive** an idea you are not ready to throw away. Nobody can score it, and you can restore it.
 - Delete it for good with the bin icon.
 
 ## Common questions
 
-**Does the page show who voted what?**
-No. It only shows the total.
+**Does the page show who scored what?**
+No. It shows the average and the number of scores, plus your own score.
 
-**Can visitors to my showcase vote?**
-No. They can see the vote counts on ideas you share, but only project members can vote.
+**Can visitors to my showcase score?**
+No. They can see the average and count on ideas you share, but only project members can score.

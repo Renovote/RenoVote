@@ -7,6 +7,7 @@ import { bootstrapDatabase } from "./sql-bootstrap";
 import { log } from "./log";
 import { getEntitlements } from "./entitlements";
 import { sweepAffiliateLookups } from "./services/affiliate-links";
+import { sweepDecisions } from "./services/decision-scheduler";
 
 // Node/Bun entrypoint for the Hono-based server (the eventual replacement
 // for server/index.ts once every route group in server/routes.ts has been
@@ -74,6 +75,12 @@ async function main() {
   serve({ fetch: app.fetch, port, hostname: "0.0.0.0" }, () => {
     log(`serving on http://localhost:${port}`);
   });
+
+  // Close decision rounds whose deadline has passed and send voter reminders.
+  // Cheap when nothing is due, and safe if several processes run it at once.
+  setInterval(() => {
+    sweepDecisions().catch((error) => logProcessError("decision_sweep_failed", error));
+  }, 60_000).unref();
 
   // Free-plan product links: keep asking RenoVote's main site about anything that
   // is due, whether or not anyone is viewing the showcase (see

@@ -1,7 +1,7 @@
 ---
 title: "Billing and plans"
 description: "See your plan, how much you have used, and what happens at the limits."
-order: 11
+order: 12
 section: account
 ---
 

@@ -9,11 +9,13 @@ import {
   taskCosts,
   ideas,
   featuredItems,
-  votes,
+  ideaScores,
+  promotions,
   vendors,
   ideaVendors,
 } from "@database/schema";
 import { and, eq, inArray, sql } from "drizzle-orm";
+import { decisionStorage } from "./decision-storage";
 import { SAMPLE_ASSETS, type SampleAssetKey } from "../sql/demo-assets";
 import { DEMO_IDEA_PHOTO_PLAN, DEMO_TASK_PHOTO_PLAN } from "../sql/demo-photo-plan";
 
@@ -562,10 +564,8 @@ export async function seedSampleProjectContent({
     if (existingIdeaId) {
       // Keep an existing demo database useful after the seed evolves.
       await db.update(ideas).set({
-        taskId: taskMap.get(sample.taskName) ?? null,
         title: sample.title,
         description: sample.description,
-        status: sample.status,
         verified: sample.verified ? 1 : 0,
         estimatedCost: sample.estimatedCost,
         actualCost: sample.actualCost,
@@ -581,10 +581,8 @@ export async function seedSampleProjectContent({
     await db.insert(ideas).values({
       id: ideaId,
       projectId,
-      taskId: taskMap.get(sample.taskName) ?? null,
       title: sample.title,
       description: sample.description,
-      status: sample.status,
       verified: sample.verified ? 1 : 0,
       estimatedCost: sample.estimatedCost,
       actualCost: sample.actualCost,
@@ -595,6 +593,25 @@ export async function seedSampleProjectContent({
       createdById: ownerUserId,
     });
     ideaMap.set(sample.title, ideaId);
+  }
+
+  // Ideas are independent; an approved idea reaches its task through a decided decision.
+  for (const sample of ideaSamples) {
+    if (!["approved", "in_progress", "completed"].includes(sample.status)) continue;
+    const ideaId = ideaMap.get(sample.title);
+    const taskId = taskMap.get(sample.taskName);
+    if (!ideaId || !taskId) continue;
+    const [already] = await db.select({ id: promotions.id }).from(promotions).where(eq(promotions.ideaId, ideaId)).limit(1);
+    if (already) continue;
+    await decisionStorage.createDecidedDecision({
+      projectId,
+      title: sample.title,
+      ideaId,
+      taskId,
+      createdById: ownerUserId,
+      snapshot: await decisionStorage.buildIdeaSnapshot(ideaId, "Choice"),
+      outcomeMode: "manual",
+    });
   }
 
   const ideaIds = Array.from(ideaMap.values());
@@ -631,6 +648,15 @@ export async function seedSampleProjectContent({
     { ideaTitle: "Appliance Selection", taskName: "Install Appliances", name: "Hearth Stainless Appliance Package", description: "Fictional range, refrigerator, and dishwasher package sized for the existing kitchen layout.", sourceUrl: "#", retailerName: "Demo Appliances", observedPrice: "4000.00", purchasedPrice: null, imageUrl: resolveSampleAsset("productAppliancePackage") },
   ];
 
+  // Where each demo product is in the buying process: paid ones have arrived, products of an
+  // approved idea are chosen, and a few carry a lead time so the Purchases screen has something to flag.
+  const wonIdeaTitles = new Set(ideaSamples.filter((idea) => ["approved", "in_progress", "completed"].includes(idea.status)).map((idea) => idea.title));
+  const LEAD_TIME_DAYS: Record<string, number> = { "Chalk Quartz Countertop": 28, "Hearth Stainless Appliance Package": 35, "Field Oak Cabinet": 42 };
+  const purchaseFields = (sample: { ideaTitle: string; name: string; purchasedPrice: string | null }) => ({
+    purchaseStatus: sample.purchasedPrice != null ? "delivered" : wonIdeaTitles.has(sample.ideaTitle) ? "chosen" : "considering",
+    leadTimeDays: LEAD_TIME_DAYS[sample.name] ?? null,
+  });
+
   if (ideaIds.length) {
     const existingFeaturedItems = await db.select().from(featuredItems).where(inArray(featuredItems.ideaId, ideaIds));
     for (const sample of featuredItemSamples) {
@@ -647,6 +673,7 @@ export async function seedSampleProjectContent({
           retailerName: sample.retailerName,
           observedPrice: sample.observedPrice,
           purchasedPrice: sample.purchasedPrice,
+          ...purchaseFields(sample),
           imageUrl: sample.imageUrl,
           currency: "USD",
           isPublic: true,
@@ -666,6 +693,7 @@ export async function seedSampleProjectContent({
         retailerName: sample.retailerName,
         observedPrice: sample.observedPrice,
         purchasedPrice: sample.purchasedPrice,
+        ...purchaseFields(sample),
         currency: "USD",
         isPublic: true,
         scrapedAt: new Date(),
@@ -673,32 +701,32 @@ export async function seedSampleProjectContent({
     }
   }
 
-  // Votes
+  // Scores
   if (ideaIds.length) {
-    const existingVotesArr = await db
+    const existingScoresArr = await db
       .select()
-      .from(votes)
-      .where(inArray(votes.ideaId, ideaIds));
-    const voteKeys = new Set<string>(existingVotesArr.map((vote: any) => `${vote.ideaId}:${vote.userId}`));
+      .from(ideaScores)
+      .where(inArray(ideaScores.ideaId, ideaIds));
+    const scoreKeys = new Set<string>(existingScoresArr.map((entry: any) => `${entry.ideaId}:${entry.userId}`));
 
-    const voteSamples = [
-      { ideaTitle: "Kitchen Demolition Plan", userId: ownerUserId, value: 1 },
-      { ideaTitle: "Kitchen Demolition Plan", userId: collaboratorId, value: 1 },
-      { ideaTitle: "Handmade Backsplash Tile", userId: collaboratorId, value: 1 },
+    const scoreSamples = [
+      { ideaTitle: "Kitchen Demolition Plan", userId: ownerUserId, score: 8 },
+      { ideaTitle: "Kitchen Demolition Plan", userId: collaboratorId, score: 9 },
+      { ideaTitle: "Handmade Backsplash Tile", userId: collaboratorId, score: 8 },
     ];
 
-    for (const sample of voteSamples) {
+    for (const sample of scoreSamples) {
       const ideaId = ideaMap.get(sample.ideaTitle);
       if (!ideaId) continue;
       const key = `${ideaId}:${sample.userId}`;
-      if (voteKeys.has(key)) continue;
-      await db.insert(votes).values({
+      if (scoreKeys.has(key)) continue;
+      await db.insert(ideaScores).values({
         id: randomUUID(),
         ideaId,
         userId: sample.userId,
-        value: sample.value,
+        score: sample.score,
       });
-      voteKeys.add(key);
+      scoreKeys.add(key);
     }
   }
 

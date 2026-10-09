@@ -24,7 +24,7 @@ import type { Phase, Idea, ProjectVisibilitySettings } from "@contracts/models";
 interface PublishPreviewDialogProps {
   projectId: string | undefined;
   phases: Phase[] | undefined;
-  ideas: (Idea & { votes: number })[] | undefined;
+  ideas: Idea[] | undefined;
 }
 
 export function PublishPreviewDialog({ projectId, phases, ideas }: PublishPreviewDialogProps) {

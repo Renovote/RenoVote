@@ -25,7 +25,7 @@ afterAll(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
-test("explicit demo mode gives the configured local admin a sample project without duplicating it", async () => {
+test("explicit demo mode gives the configured local admin a sample project without duplicating it", { timeout: 30_000 }, async () => {
   const { bootstrapDatabase } = await import("../../server/sql-bootstrap");
   const { db } = await import("../../server/db");
   const { storage } = await import("../../server/storage");

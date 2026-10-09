@@ -61,3 +61,23 @@ test("confirms removal and keeps edits open when a save fails", async () => {
   await waitFor(() => expect(screen.getAllByRole("alert").some(alert => alert.textContent?.includes("Unable to save"))).toBe(true));
   expect(screen.getByLabelText("Item name")).toHaveValue("New cabinets");
 });
+
+test("saves buying details as numbers and trimmed text, and rejects a bad lead time", async () => {
+  const user = setup();
+  await user.click(screen.getByRole("button", { name: "Add item" }));
+  await user.type(screen.getByLabelText("Name"), "Faucet");
+  await user.click(screen.getByText("Buying details (private)"));
+  await user.type(screen.getByLabelText("Lead time (days)"), "2.5");
+  await user.click(screen.getByRole("button", { name: "Save item" }));
+  expect(screen.getByRole("alert")).toHaveTextContent("whole numbers");
+  expect(request).not.toHaveBeenCalled();
+
+  await user.clear(screen.getByLabelText("Lead time (days)"));
+  await user.type(screen.getByLabelText("Lead time (days)"), "21");
+  await user.type(screen.getByLabelText("Dimensions"), "  8 x 12 in  ");
+  await user.type(screen.getByLabelText("Spares to keep"), "2");
+  await user.click(screen.getByRole("button", { name: "Save item" }));
+  await waitFor(() => expect(request).toHaveBeenCalledWith("POST", "/api/ideas/idea/featured-items", expect.objectContaining({
+    name: "Faucet", leadTimeDays: 21, spareQuantity: 2, dimensions: "8 x 12 in", finish: null, purchaseStatus: "considering",
+  })));
+});

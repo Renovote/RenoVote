@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { storage } from "../../storage";
-import { insertIdeaSchema, insertVoteSchema } from "@database/schema";
+import { decisionStorage } from "../../decision-storage";
+import { insertIdeaSchema } from "@database/schema";
 import { removeManagedAssets, storeUploadedAsset } from "../../services/assets";
 import {
   checkItemsPerProjectLimit,
@@ -18,6 +19,7 @@ import { bodyLimit } from "hono/body-limit";
 import { MAX_VIDEO_UPLOAD_BYTES } from "../../config/runtime";
 import { cleanupShowcaseVideos } from "../../services/showcase-video";
 import { isVideoUrl } from "../../../contracts/media";
+import { isValidAdHocScore } from "../../../contracts/decisions";
 
 async function readJsonBody(c: import("hono").Context): Promise<any> {
   try {
@@ -51,18 +53,35 @@ async function readUploadedImages(form: Record<string, unknown>): Promise<Upload
   return files.filter((file): file is UploadedFile => file !== null);
 }
 
-async function withVotes<T extends { id: string }>(items: T[]): Promise<Array<T & { votes: number }>> {
-  return Promise.all(
-    items.map(async (idea) => {
-      const votes = await storage.getVotesByIdeaId(idea.id);
-      const totalVotes = votes.reduce((sum, vote) => sum + vote.value, 0);
-      return { ...idea, votes: totalVotes };
-    }),
-  );
+/**
+ * Adds everything an idea is associated with: the caller's own score, the
+ * project's score summary, categories and rooms. One query per association for
+ * the whole list, not one per idea.
+ */
+async function withAssociations<T extends { id: string }>(items: T[], projectId: string | undefined, userId: string) {
+  if (!items.length || !projectId) return items.map((idea) => ({ ...idea, myScore: null, scoreAverage: null, scoreCount: 0, categoryIds: [] as string[], roomIds: [] as string[], rooms: [] as string[] }));
+  const [scores, categoryIds, rooms] = await Promise.all([
+    storage.getIdeaScoreSummaries(projectId, userId),
+    storage.getIdeaCategoryIdsByProjectId(projectId),
+    storage.getIdeaRoomsByProjectId(projectId),
+  ]);
+  return items.map((idea) => {
+    const summary = scores.get(idea.id);
+    const ideaRooms = rooms.get(idea.id) ?? [];
+    return {
+      ...idea,
+      myScore: summary?.mine ?? null,
+      scoreAverage: summary?.average ?? null,
+      scoreCount: summary?.count ?? 0,
+      categoryIds: categoryIds.get(idea.id) ?? [],
+      roomIds: ideaRooms.map((room) => room.id),
+      rooms: ideaRooms.map((room) => room.name),
+    };
+  });
 }
 
-// Routes keyed by an idea/phase/task id resolve the owning project here; the
-// /api/projects/:projectId/* middleware doesn't cover them.
+const callerId = (c: import("hono").Context<{ Variables: AuthVariables }>) => c.get("user")!.claims.sub;
+
 async function canUseProject(c: import("hono").Context<{ Variables: AuthVariables }>, projectId: string | undefined, write: boolean, allowWhenArchived = false) {
   return Boolean(projectId) && canAccessProject(projectId!, c.get("user")!.claims.sub, write, { allowWhenArchived });
 }
@@ -77,7 +96,13 @@ ideasRoutes.get("/api/tasks/:taskId/ideas", requireAuth, async (c) => {
     const task = await storage.getTask(c.req.param("taskId"));
     if (!(await canUseProject(c, task?.projectId, false))) return ideaDenied(c);
     const ideas = await storage.getIdeasByTaskId(c.req.param("taskId"));
-    return c.json(await withVotes(ideas));
+    // An idea is on a task because a decision chose it; say which one so it can be detached.
+    const promotionsForTask = await decisionStorage.getPromotionsForTask(c.req.param("taskId"));
+    const linked = ideas.map((idea) => {
+      const promotion = promotionsForTask.find((entry) => entry.ideaId === idea.id);
+      return { ...idea, promotionId: promotion?.id ?? null, decisionId: promotion?.decisionId ?? null };
+    });
+    return c.json(await withAssociations(linked, task?.projectId, callerId(c)));
   } catch (error) {
     console.error("Error fetching task ideas:", error);
     return c.json({ message: "Failed to fetch task ideas" }, 500);
@@ -87,7 +112,7 @@ ideasRoutes.get("/api/tasks/:taskId/ideas", requireAuth, async (c) => {
 ideasRoutes.get("/api/projects/:projectId/ideas", requireAuth, async (c) => {
   try {
     const ideas = await storage.getIdeasByProjectId(c.req.param("projectId"));
-    return c.json(await withVotes(ideas));
+    return c.json(await withAssociations(ideas, c.req.param("projectId"), callerId(c)));
   } catch (error) {
     console.error("Error fetching ideas:", error);
     return c.json({ message: "Failed to fetch ideas" }, 500);
@@ -97,7 +122,7 @@ ideasRoutes.get("/api/projects/:projectId/ideas", requireAuth, async (c) => {
 ideasRoutes.get("/api/projects/:projectId/verified-ideas", requireAuth, async (c) => {
   try {
     const ideas = await storage.getVerifiedIdeasByProjectId(c.req.param("projectId"));
-    return c.json(await withVotes(ideas));
+    return c.json(await withAssociations(ideas, c.req.param("projectId"), callerId(c)));
   } catch (error) {
     console.error("Error fetching verified ideas:", error);
     return c.json({ message: "Failed to fetch verified ideas" }, 500);
@@ -379,44 +404,84 @@ ideasRoutes.post("/api/phases/:phaseId/ideas/bulk-visibility", requireAuth, asyn
   }
 });
 
-// Vote routes
-ideasRoutes.post("/api/votes", requireAuth, async (c) => {
+// Ad hoc scores. Any member who can see the idea may score it, Viewers included;
+// scoring never closes (a decision is what produces a result), but an archived
+// idea cannot be scored.
+ideasRoutes.put("/api/ideas/:ideaId/score", requireAuth, async (c) => {
   try {
-    const userId = c.get("user")!.claims.sub;
-    const body = await readJsonBody(c);
-    const idea = await storage.getIdea(String(body.ideaId));
+    const idea = await storage.getIdea(c.req.param("ideaId"));
     if (!idea) return c.json({ message: "Idea not found" }, 404);
     if (!(await canUseProject(c, idea.projectId, false))) return ideaDenied(c);
-    if (idea.isArchived) {
-      return c.json({ message: "This idea is archived" }, 409);
-    }
-    if (["approved", "rejected"].includes(String(idea.status).toLowerCase())) {
-      return c.json({ message: "Voting is closed for this idea" }, 409);
-    }
-    const data = insertVoteSchema.parse({ ...body, userId });
-    const vote = await storage.upsertVote(data);
-    return c.json(vote);
+    if (idea.isArchived) return c.json({ message: "This idea is archived" }, 409);
+    const body = await readJsonBody(c);
+    const score = Number(body.score);
+    if (!isValidAdHocScore(score)) return c.json({ message: "Score must be a whole number from 1 to 10" }, 400);
+    await storage.setIdeaScore(idea.id, callerId(c), score);
+    return c.json({ ideaId: idea.id, score });
   } catch (error) {
-    console.error("Error creating vote:", error);
-    return c.json({ message: "Failed to create vote" }, 400);
+    console.error("Error saving idea score:", error);
+    return c.json({ message: "Failed to save score" }, 400);
   }
 });
 
-ideasRoutes.delete("/api/votes/:ideaId", requireAuth, async (c) => {
+ideasRoutes.delete("/api/ideas/:ideaId/score", requireAuth, async (c) => {
   try {
-    const userId = c.get("user")!.claims.sub;
-    const ideaId = c.req.param("ideaId");
-    const idea = await storage.getIdea(ideaId);
+    const idea = await storage.getIdea(c.req.param("ideaId"));
     if (!idea) return c.json({ message: "Idea not found" }, 404);
     if (!(await canUseProject(c, idea.projectId, false))) return ideaDenied(c);
-    if (["approved", "rejected"].includes(String(idea.status).toLowerCase())) {
-      return c.json({ message: "Voting is closed for this idea" }, 409);
-    }
-    await storage.deleteVote(ideaId, userId);
+    await storage.deleteIdeaScore(idea.id, callerId(c));
     return c.json({ success: true });
   } catch (error) {
-    console.error("Error deleting vote:", error);
-    return c.json({ message: "Failed to delete vote" }, 400);
+    console.error("Error deleting idea score:", error);
+    return c.json({ message: "Failed to delete score" }, 400);
+  }
+});
+
+const MAX_IDEA_ASSOCIATIONS = 25;
+
+function readIdList(body: any, key: string): string[] | null {
+  const raw = body?.[key];
+  if (!Array.isArray(raw) || raw.some((value) => typeof value !== "string")) return null;
+  const ids = [...new Set(raw as string[])];
+  return ids.length > MAX_IDEA_ASSOCIATIONS ? null : ids;
+}
+
+// Associations replace the whole set. They need write access to the project, and
+// every id must belong to that project so nothing can be linked across tenants.
+ideasRoutes.put("/api/ideas/:ideaId/categories", requireAuth, async (c) => {
+  try {
+    const idea = await storage.getIdea(c.req.param("ideaId"));
+    if (!idea) return c.json({ message: "Idea not found" }, 404);
+    if (!(await canUseProject(c, idea.projectId, true))) return ideaDenied(c);
+    const categoryIds = readIdList(await readJsonBody(c), "categoryIds");
+    if (!categoryIds) return c.json({ message: "categoryIds must be a list of up to 25 ids" }, 400);
+    const known = new Set((await storage.getCategoriesByProjectId(idea.projectId)).map((category) => category.id));
+    if (categoryIds.some((id) => !known.has(id))) return c.json({ message: "Unknown category" }, 400);
+    await storage.setIdeaCategories(idea.id, categoryIds);
+    return c.json({ ideaId: idea.id, categoryIds });
+  } catch (error) {
+    console.error("Error updating idea categories:", error);
+    return c.json({ message: "Failed to update categories" }, 400);
+  }
+});
+
+ideasRoutes.put("/api/ideas/:ideaId/rooms", requireAuth, async (c) => {
+  try {
+    const idea = await storage.getIdea(c.req.param("ideaId"));
+    if (!idea) return c.json({ message: "Idea not found" }, 404);
+    if (!(await canUseProject(c, idea.projectId, true))) return ideaDenied(c);
+    const roomIds = readIdList(await readJsonBody(c), "roomIds");
+    if (!roomIds) return c.json({ message: "roomIds must be a list of up to 25 ids" }, 400);
+    const project = await storage.getProject(idea.projectId);
+    const rooms = await Promise.all(roomIds.map((id) => storage.getFloorplanRoom(id)));
+    if (rooms.some((room) => !room || room.addressId !== project?.addressId)) {
+      return c.json({ message: "Unknown room" }, 400);
+    }
+    await storage.setIdeaRooms(idea.id, roomIds);
+    return c.json({ ideaId: idea.id, roomIds });
+  } catch (error) {
+    console.error("Error updating idea rooms:", error);
+    return c.json({ message: "Failed to update rooms" }, 400);
   }
 });
 

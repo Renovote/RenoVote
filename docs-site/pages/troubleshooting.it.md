@@ -2,7 +2,7 @@
 title: "Aiuto e risoluzione dei problemi"
 description: "Soluzioni rapide per le cose su cui ci si blocca più spesso."
 translated_from: troubleshooting.md
-source_checksum: 709ad48b8a4b
+source_checksum: 32a370fd36ae
 ---
 
 # Aiuto e risoluzione dei problemi

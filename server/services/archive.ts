@@ -38,8 +38,8 @@ async function archiveIdeaCore(ideaId: string, now: Date): Promise<void> {
 }
 
 async function archiveTaskCore(taskId: string, now: Date): Promise<void> {
+  // Ideas are independent of tasks, so archiving a task leaves its ideas alone.
   await db.update(tasks).set({ isArchived: true, archivedAt: now }).where(eq(tasks.id, taskId));
-  await db.update(ideas).set({ isArchived: true, archivedAt: now }).where(eq(ideas.taskId, taskId));
 }
 
 async function archivePhaseCore(phaseId: string, now: Date): Promise<void> {
@@ -87,7 +87,6 @@ async function unarchiveIdeaCore(ideaId: string): Promise<void> {
 
 async function unarchiveTaskCore(taskId: string): Promise<void> {
   await db.update(tasks).set({ isArchived: false, archivedAt: null }).where(eq(tasks.id, taskId));
-  await db.update(ideas).set({ isArchived: false, archivedAt: null }).where(eq(ideas.taskId, taskId));
 }
 
 async function unarchivePhaseCore(phaseId: string): Promise<void> {
@@ -103,14 +102,6 @@ async function unarchiveProjectCore(projectId: string): Promise<void> {
   await db.update(phases).set({ isArchived: false, archivedAt: null }).where(eq(phases.projectId, projectId));
   await db.update(tasks).set({ isArchived: false, archivedAt: null }).where(eq(tasks.projectId, projectId));
   await db.update(ideas).set({ isArchived: false, archivedAt: null }).where(eq(ideas.projectId, projectId));
-}
-
-async function countArchivedChildIdeas(taskId: string): Promise<number> {
-  const [row] = await db
-    .select({ value: count() })
-    .from(ideas)
-    .where(and(eq(ideas.taskId, taskId), eq(ideas.isArchived, true)));
-  return row?.value ?? 0;
 }
 
 // ---- Public (locked, quota-checked) API ----
@@ -160,10 +151,8 @@ export async function unarchiveTask(taskId: string): Promise<void> {
   return withEntitlementLock(async () => {
     const [task] = await db.select({ projectId: tasks.projectId }).from(tasks).where(eq(tasks.id, taskId));
     if (!task) throw new NotFoundError("Task not found");
-    // Restoring a task also restores whichever of its ideas were archived
-    // alongside it, so the quota check has to cover the whole bundle, not
-    // just the task itself.
-    const bundleSize = 1 + (await countArchivedChildIdeas(taskId));
+    // A task's ideas are independent of it, so restoring a task restores only the task.
+    const bundleSize = 1;
     const limits = getEntitlements();
     if (Number.isFinite(limits.maxItemsPerProject)) {
       const current = await countItemsForProject(task.projectId);
@@ -183,10 +172,7 @@ export async function unarchivePhase(phaseId: string): Promise<void> {
       .select({ id: tasks.id })
       .from(tasks)
       .where(and(eq(tasks.phaseId, phaseId), eq(tasks.isArchived, true)));
-    let bundleSize = 0;
-    for (const task of phaseTasks) {
-      bundleSize += 1 + (await countArchivedChildIdeas(task.id));
-    }
+    const bundleSize = phaseTasks.length;
     const limits = getEntitlements();
     if (Number.isFinite(limits.maxItemsPerProject) && bundleSize > 0) {
       const current = await countItemsForProject(phase.projectId);

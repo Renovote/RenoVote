@@ -35,9 +35,10 @@ interface TestInvitationDetails {
   invitedBy: string | null;
 }
 
-interface TestVoteSummary {
+interface TestScoreSummary {
   ideaId: string;
-  total: number;
+  /** Score per user id, so the fixture can answer for the signed-in demo user. */
+  scores: Record<string, number>;
 }
 
 interface TestPublicProject {
@@ -69,7 +70,7 @@ interface MutableTestData {
   taskPhotos: TaskPhoto[];
   taskCosts: TaskCost[];
   ideas: Idea[];
-  ideaVotes: TestVoteSummary[];
+  ideaScores: TestScoreSummary[];
   ideaVendors: IdeaVendor[];
   vendors: Vendor[];
   floorplanRooms: FloorplanRoom[];
@@ -216,7 +217,7 @@ const sampleProjects: Project[] = [
     ownerId: demoUser.id,
     name: "Historic Loft Kitchen",
     featuredImageUrl: getSampleAssetUrl("marketingHero"),
-    estimatedBudget: null, actualBudget: null, showcaseCopy: null,
+    estimatedBudget: null, actualBudget: null, contingencyPercent: null, showcaseCopy: null,
     startingImageUrl: getSampleAssetUrl("taskLayoutSketch"),
     description: "Transform the loft kitchen with warm oak cabinetry and brass fixtures.",
     floorplanUrl: null,
@@ -235,7 +236,7 @@ const sampleProjects: Project[] = [
     ownerId: demoUser.id,
     name: "Loft Lighting Refresh",
     featuredImageUrl: null,
-    estimatedBudget: null, actualBudget: null, showcaseCopy: null,
+    estimatedBudget: null, actualBudget: null, contingencyPercent: null, showcaseCopy: null,
     startingImageUrl: null,
     description: "Layered lighting plan to highlight exposed brick and new artwork.",
     floorplanUrl: null,
@@ -254,7 +255,7 @@ const sampleProjects: Project[] = [
     ownerId: demoUser.id,
     name: "Lake Cottage Exterior",
     featuredImageUrl: null,
-    estimatedBudget: null, actualBudget: null, showcaseCopy: null,
+    estimatedBudget: null, actualBudget: null, contingencyPercent: null, showcaseCopy: null,
     startingImageUrl: null,
     description: "Upgrade siding, windows, and outdoor living zones for the cottage.",
     floorplanUrl: null,
@@ -665,10 +666,10 @@ const sampleIdeas: Idea[] = [
   },
 ];
 
-const sampleIdeaVotes: TestVoteSummary[] = [
-  { ideaId: kitchenIdeaId, total: 18 },
-  { ideaId: backsplashIdeaId, total: 9 },
-  { ideaId: banquetteIdeaId, total: 3 },
+const sampleIdeaScores: TestScoreSummary[] = [
+  { ideaId: kitchenIdeaId, scores: { [demoUser.id]: 8, "member-2": 10 } },
+  { ideaId: backsplashIdeaId, scores: { "member-2": 9 } },
+  { ideaId: banquetteIdeaId, scores: { "member-2": 3 } },
 ];
 
 const clearSiteVendorId = "vendor-clearsite";
@@ -900,7 +901,7 @@ const initialState: MutableTestData = {
   taskPhotos: sampleTaskPhotos,
   taskCosts: sampleTaskCosts,
   ideas: sampleIdeas,
-  ideaVotes: sampleIdeaVotes,
+  ideaScores: sampleIdeaScores,
   ideaVendors: sampleIdeaVendors,
   vendors: sampleVendors,
   floorplanRooms: sampleFloorplanRooms,
@@ -961,6 +962,20 @@ function buildFloorplanSummary(project: Project): FloorplanSummary {
     addressRoomCount: addressRooms.length,
     projectRoomCount: projectRooms.length,
   } satisfies FloorplanSummary;
+}
+
+/** The score fields the API adds to an idea. Public viewers never see the caller's own score. */
+function scoreFields(ideaId: string, forPublic = false) {
+  const scores = Object.entries(mutableState.ideaScores.find((entry) => entry.ideaId === ideaId)?.scores ?? {});
+  const total = scores.reduce((sum, [, score]) => sum + score, 0);
+  return {
+    myScore: forPublic ? null : (scores.find(([userId]) => userId === mutableState.user.id)?.[1] ?? null),
+    scoreAverage: scores.length ? total / scores.length : null,
+    scoreCount: scores.length,
+    categoryIds: [] as string[],
+    roomIds: [] as string[],
+    rooms: [] as string[],
+  };
 }
 
 function jsonResponse(body: unknown, init?: ResponseInit): Response {
@@ -1135,7 +1150,7 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       ownerId: body.ownerId ?? mutableState.user.id,
       name: body.name ?? "Untitled Project",
       featuredImageUrl: body.featuredImageUrl ?? null,
-      estimatedBudget: null, actualBudget: null, showcaseCopy: null,
+      estimatedBudget: null, actualBudget: null, contingencyPercent: null, showcaseCopy: null,
     startingImageUrl: body.startingImageUrl ?? null,
       description: body.description ?? null,
       floorplanUrl: null,
@@ -1415,11 +1430,32 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       });
     }
 
+    if (method === "GET" && suffix === "/categories") {
+      return jsonResponse([]);
+    }
+
+    if (method === "GET" && suffix === "/decisions") {
+      return jsonResponse([]);
+    }
+
+    if (method === "GET" && suffix === "/budget-health") {
+      return jsonResponse({
+        projectId, generatedAt: new Date().toISOString(),
+        totals: { estimated: 0, actual: 0, variance: 0, variancePercent: null }, contingency: null,
+        committed: { actual: 0, spentLines: 0 }, uncommitted: { estimated: 0, openLines: 0 },
+        biggestOverages: [], drift: null, toOrder: { count: 0, totalsByCurrency: {} },
+      });
+    }
+
+    if (method === "GET" && suffix === "/purchases") {
+      return jsonResponse([]);
+    }
+
     if (method === "GET" && suffix === "/ideas") {
       const ideas = mutableState.ideas.filter((idea) => idea.projectId === projectId);
       const enriched = ideas.map((idea) => ({
         ...idea,
-        votes: mutableState.ideaVotes.find((vote) => vote.ideaId === idea.id)?.total ?? 0,
+        ...scoreFields(idea.id),
       }));
       return jsonResponse(serialize(enriched));
     }
@@ -1727,7 +1763,7 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
           .filter((idea) => idea.projectId === projectId && idea.isPublic)
           .map((idea) => ({
             ...idea,
-            votes: mutableState.ideaVotes.find((vote) => vote.ideaId === idea.id)?.total ?? 0,
+            ...scoreFields(idea.id, true),
           }));
         return jsonResponse(serialize(ideas));
       }
@@ -2018,7 +2054,10 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       const ideas = mutableState.ideas.filter((idea) => idea.taskId === taskId);
       const enriched = ideas.map((idea) => ({
         ...idea,
-        votes: mutableState.ideaVotes.find((vote) => vote.ideaId === idea.id)?.total ?? 0,
+        ...scoreFields(idea.id),
+        // An idea is on a task because a decision chose it; the task screen detaches by promotion.
+        promotionId: `promotion-${idea.id}`,
+        decisionId: `decision-${idea.id}`,
       }));
       return jsonResponse(serialize(enriched));
     }
@@ -2051,7 +2090,7 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
       const index = mutableState.ideas.findIndex((item) => item.id === ideaId);
       if (index !== -1) {
         mutableState.ideas.splice(index, 1);
-        mutableState.ideaVotes = mutableState.ideaVotes.filter((vote) => vote.ideaId !== ideaId);
+        mutableState.ideaScores = mutableState.ideaScores.filter((entry) => entry.ideaId !== ideaId);
       }
       return noContentResponse();
     }
@@ -2097,29 +2136,26 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
     return jsonResponse(serialize(mutableState.publicProjects));
   }
 
-  if (method === "POST" && pathname === "/api/votes") {
-    const body = (payload ?? {}) as { ideaId?: string; value?: number };
-    if (!body.ideaId) {
-      return jsonResponse({ success: false, message: "Missing ideaId" }, { status: 400 });
+  const scoreMatch = pathname.match(/^\/api\/ideas\/([^/]+)\/score$/);
+  if (scoreMatch && method === "PUT") {
+    const ideaId = scoreMatch[1];
+    const score = Number((payload as { score?: number } | undefined)?.score);
+    if (!Number.isInteger(score) || score < 1 || score > 10) {
+      return jsonResponse({ message: "Score must be a whole number from 1 to 10" }, { status: 400 });
     }
-    const value = Number(body.value ?? 0);
-    let entry = mutableState.ideaVotes.find((vote) => vote.ideaId === body.ideaId);
+    let entry = mutableState.ideaScores.find((item) => item.ideaId === ideaId);
     if (!entry) {
-      entry = { ideaId: body.ideaId, total: 0 };
-      mutableState.ideaVotes.push(entry);
+      entry = { ideaId, scores: {} };
+      mutableState.ideaScores.push(entry);
     }
-    entry.total += value;
-    return jsonResponse({ success: true, total: entry.total });
+    entry.scores[mutableState.user.id] = score;
+    return jsonResponse({ ideaId, score });
   }
 
-  const voteMatch = pathname.match(/^\/api\/votes\/([^/]+)$/);
-  if (voteMatch && method === "DELETE") {
-    const ideaId = voteMatch[1];
-    const entry = mutableState.ideaVotes.find((vote) => vote.ideaId === ideaId);
-    if (entry) {
-      entry.total = Math.max(0, entry.total - 1);
-    }
-    return noContentResponse();
+  if (scoreMatch && method === "DELETE") {
+    const entry = mutableState.ideaScores.find((item) => item.ideaId === scoreMatch[1]);
+    if (entry) delete entry.scores[mutableState.user.id];
+    return jsonResponse({ success: true });
   }
 
   if (method === "POST" && pathname === "/api/vendors") {

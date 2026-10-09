@@ -350,19 +350,18 @@ describe("Better Auth email flow", () => {
     expect(signIn.json?.user.email).toBe("demo@example.com");
   });
 
-  it("closes voting mutations once an idea is approved or rejected", async () => {
+  it("keeps ad hoc scoring open on an idea that has already won a decision", async () => {
+    // Scores are a casual signal. Winning a decision does not close them.
     const { storage } = await import("../../server/storage");
-    const candidate = (await storage.getIdeasByProjectId(defaultProjectId)).find(
-      (idea) => !["approved", "rejected"].includes(String(idea.status).toLowerCase()),
-    );
-    expect(candidate).toBeDefined();
-    const originalStatus = candidate!.status;
-    await storage.updateIdea(candidate!.id, { status: "approved" });
-
-    expect((await httpRequest("POST", "/api/votes", { ideaId: candidate!.id, value: 1 })).response.status).toBe(409);
-    expect((await httpRequest("DELETE", `/api/votes/${candidate!.id}`)).response.status).toBe(409);
-
-    await storage.updateIdea(candidate!.id, { status: originalStatus });
+    const { decisionStorage } = await import("../../server/decision-storage");
+    const idea = await storage.createIdea({ projectId: defaultProjectId, title: "Won idea", createdById: "demo-user" });
+    await decisionStorage.createDecidedDecision({
+      projectId: defaultProjectId, title: "Won", ideaId: idea.id, taskId: null, createdById: "demo-user",
+      snapshot: await decisionStorage.buildIdeaSnapshot(idea.id, "Choice"),
+    });
+    expect((await storage.getIdea(idea.id))?.status).toBe("approved");
+    expect((await httpRequest("PUT", `/api/ideas/${idea.id}/score`, { score: 6 })).response.status).toBe(200);
+    expect((await httpRequest("DELETE", `/api/ideas/${idea.id}/score`)).response.status).toBe(200);
   });
 
   it("resolves the photo-compression setting against the plan default", async () => {
@@ -581,7 +580,7 @@ describe("Better Auth email flow", () => {
     const second = await httpRequest<any>("POST", `/api/ideas/${idea.id}/featured-items`, { name: "Repair kit", isPublic: false });
     expect(first.response.status).toBe(201);
     expect(second.response.status).toBe(201);
-    expect(first.json.taskId).toBe(idea.taskId);
+    expect(first.json.taskId).toBeNull();
     const updated = await httpRequest<any>("PATCH", `/api/featured-items/${first.json.id}`, { name: "Oak cabinets", purchasedPrice: "25.00", isPublic: false });
     expect(updated.response.status).toBe(200);
     expect(updated.json.name).toBe("Oak cabinets");

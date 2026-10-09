@@ -18,7 +18,7 @@ process.env.BETTER_AUTH_URL = "http://localhost:5001";
 
 const { bootstrapDatabase } = await import("../../server/sql-bootstrap");
 const { db } = await import("../../server/db");
-const { users, addresses, projects, phases, tasks, ideas, entitlementReconciliations } = await import("../../server/database/schema");
+const { users, addresses, projects, phases, tasks, ideas, promotions, entitlementReconciliations } = await import("../../server/database/schema");
 const {
   archiveProject,
   archiveTask,
@@ -87,9 +87,11 @@ async function makeTask(projectId: string, phaseId: string, createdAt?: Date): P
   return taskId;
 }
 
+/** An idea is independent; passing a task attaches it the way a decision would, through a promotion. */
 async function makeIdea(projectId: string, createdById: string, taskId?: string, createdAt?: Date): Promise<string> {
   const ideaId = id("idea");
-  await db.insert(ideas).values({ id: ideaId, projectId, taskId, title: "Idea", createdById, createdAt });
+  await db.insert(ideas).values({ id: ideaId, projectId, title: "Idea", createdById, createdAt });
+  if (taskId) await db.insert(promotions).values({ ideaId, taskId, snapshot: {} });
   return ideaId;
 }
 
@@ -116,7 +118,7 @@ describe("archiving cascades and excludes archived rows from usage", () => {
     expect(Boolean(archivedIdea.isArchived)).toBe(true);
   });
 
-  it("archiving a task cascades to its own ideas but not to sibling ideas in the project", async () => {
+  it("archiving a task leaves its ideas alone, because an idea is independent of any task", async () => {
     const addressId = await makeAddress();
     const projectId = await makeProject(addressId);
     const phaseId = await makePhase(projectId);
@@ -129,8 +131,10 @@ describe("archiving cascades and excludes archived rows from usage", () => {
 
     const [archivedTaskIdea] = await db.select().from(ideas).where(eq(ideas.id, taskIdeaId));
     const [untouchedIdea] = await db.select().from(ideas).where(eq(ideas.id, looseIdeaId));
-    expect(Boolean(archivedTaskIdea.isArchived)).toBe(true);
+    expect(Boolean(archivedTaskIdea.isArchived)).toBe(false);
     expect(Boolean(untouchedIdea.isArchived)).toBe(false);
+    const [archivedTask] = await db.select().from(tasks).where(eq(tasks.id, taskId));
+    expect(Boolean(archivedTask.isArchived)).toBe(true);
   });
 
   it("excludes archived projects and items from usage counts", async () => {
@@ -169,7 +173,7 @@ describe("unarchiving re-checks the current plan's limits", () => {
     expect(Boolean(restored.isArchived)).toBe(false);
   });
 
-  it("restoring a task also restores the ideas archived alongside it, checked as one bundle against the item cap", async () => {
+  it("restoring a task restores only the task, and its ideas were never archived with it", async () => {
     const addressId = await makeAddress();
     const projectId = await makeProject(addressId);
     const phaseId = await makePhase(projectId);
@@ -184,6 +188,9 @@ describe("unarchiving re-checks the current plan's limits", () => {
     const [restoredIdea] = await db.select().from(ideas).where(eq(ideas.id, ideaId));
     expect(Boolean(restoredTask.isArchived)).toBe(false);
     expect(Boolean(restoredIdea.isArchived)).toBe(false);
+    // Deleting the task detaches the idea instead of taking it along.
+    await db.delete(tasks).where(eq(tasks.id, taskId));
+    expect(await db.select().from(ideas).where(eq(ideas.id, ideaId))).toHaveLength(1);
   });
 
   it("blocks restoring an idea once the per-project item cap is full", async () => {

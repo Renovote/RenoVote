@@ -1,7 +1,7 @@
 ---
 title: "Account and privacy"
 description: "Manage your profile and addresses, and control what is public."
-order: 12
+order: 13
 section: account
 ---
 

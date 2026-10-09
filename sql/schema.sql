@@ -288,10 +288,8 @@ CREATE INDEX IF NOT EXISTS idx_asset_metadata_address_id ON asset_metadata(addre
 CREATE TABLE IF NOT EXISTS ideas (
   id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
   project_id TEXT NOT NULL,
-  task_id TEXT,
   title TEXT NOT NULL,
   description TEXT,
-  status TEXT NOT NULL DEFAULT 'pending',
   image_urls TEXT,
   estimated_cost REAL NOT NULL DEFAULT 0,
   actual_cost REAL DEFAULT 0,
@@ -305,11 +303,9 @@ CREATE TABLE IF NOT EXISTS ideas (
   created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
-  FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE SET NULL,
   FOREIGN KEY (created_by_id) REFERENCES users(id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_ideas_project_id ON ideas(project_id);
-CREATE INDEX IF NOT EXISTS idx_ideas_task_id ON ideas(task_id);
 
 CREATE TABLE IF NOT EXISTS featured_items (
   id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
@@ -333,17 +329,6 @@ CREATE TABLE IF NOT EXISTS featured_items (
 );
 CREATE INDEX IF NOT EXISTS idx_featured_items_idea_id ON featured_items(idea_id);
 CREATE INDEX IF NOT EXISTS idx_featured_items_task_id ON featured_items(task_id);
-
-CREATE TABLE IF NOT EXISTS votes (
-  id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
-  idea_id TEXT NOT NULL,
-  user_id TEXT NOT NULL,
-  value INTEGER NOT NULL,
-  created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
-  FOREIGN KEY (idea_id) REFERENCES ideas(id) ON DELETE CASCADE,
-  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-  UNIQUE (idea_id, user_id)
-);
 
 CREATE TABLE IF NOT EXISTS cost_items (
   id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),

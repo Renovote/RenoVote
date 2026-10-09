@@ -1,5 +1,5 @@
 import { log } from "./log";
-import { projectInvitationTemplate } from "./email/templates";
+import { decisionOpenedTemplate, decisionReminderTemplate, projectInvitationTemplate } from "./email/templates";
 import { storage } from "./storage";
 import { appBaseUrl, nonEmpty } from "./config/runtime";
 
@@ -110,3 +110,45 @@ export async function sendProjectInvitationEmail(
     throw error;
   }
 }
+
+export interface DecisionEmailPayload {
+  to: string;
+  kind: "opened" | "reminder";
+  decisionId: string;
+  decisionTitle: string;
+  projectName: string;
+  /** When the round closes, if it has a deadline. */
+  closesAt: Date | null;
+}
+
+export type DecisionEmailSender = (payload: DecisionEmailPayload) => Promise<"sent" | "skipped">;
+
+const dateFormatter = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC", timeZoneName: "short" });
+
+/** Emails a household member about a vote. Skipped quietly when email is not configured. */
+export const sendDecisionEmail: DecisionEmailSender = async (payload) => {
+  if (!isConfigured) {
+    log(`[email] Skipping decision ${payload.kind} email to ${payload.to} - Cloudflare Email Service is not configured`, "email");
+    return "skipped";
+  }
+  const key = payload.kind === "opened" ? "decisionOpened" : "decisionReminder";
+  const override = await storage.getEmailTemplateOverride(key);
+  const template = payload.kind === "opened" ? decisionOpenedTemplate : decisionReminderTemplate;
+  const rendered = await template(
+    {
+      decisionTitle: payload.decisionTitle,
+      projectName: payload.projectName,
+      voteUrl: `${BASE_URL}/decisions/${payload.decisionId}`,
+      deadlineText: payload.closesAt ? `Voting closes ${dateFormatter.format(payload.closesAt)}.` : "",
+    },
+    override ?? null,
+  );
+  await sendViaCloudflare({
+    to: payload.to,
+    subject: rendered.subject,
+    html: rendered.html,
+    text: rendered.text,
+    headers: { "X-Entity": `decision-${payload.kind}` },
+  });
+  return "sent";
+};

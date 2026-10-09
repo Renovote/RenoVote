@@ -4,7 +4,8 @@ import { seedDatabase, seedDemoCredentials, seedConfiguredAdmin, seedConfiguredA
 import { seedSampleAssets } from "../sql/seed-assets";
 import { SAMPLE_ASSETS } from "../sql/demo-assets";
 import { getEntitlements } from "./entitlements";
-import { users, projects } from "@database/schema";
+import { users, projects, ideaScores, dataMigrations } from "@database/schema";
+import { decisionStorage } from "./decision-storage";
 import { eq } from "drizzle-orm";
 import { nonEmpty, runtimeConfig } from "./config/runtime";
 import { reconcileEntitlements } from "./services/entitlements-reconcile";
@@ -521,6 +522,7 @@ async function applySchema(state?: BootstrapState) {
     "ALTER TABLE projects ADD COLUMN starting_image_url TEXT",
     "ALTER TABLE projects ADD COLUMN estimated_budget NUMERIC",
     "ALTER TABLE projects ADD COLUMN actual_budget NUMERIC",
+    "ALTER TABLE projects ADD COLUMN contingency_percent REAL",
     "ALTER TABLE projects ADD COLUMN showcase_copy TEXT",
     "ALTER TABLE projects ADD COLUMN auto_publish INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE tasks ADD COLUMN featured_photo_url TEXT",
@@ -561,6 +563,19 @@ async function applySchema(state?: BootstrapState) {
     )`,
     "ALTER TABLE featured_items ADD COLUMN renovote_affiliate INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE featured_items ADD COLUMN purchased_price REAL",
+    "ALTER TABLE featured_items ADD COLUMN purchase_status TEXT NOT NULL DEFAULT 'considering'",
+    "ALTER TABLE featured_items ADD COLUMN ordered_at TEXT",
+    "ALTER TABLE featured_items ADD COLUMN delivered_at TEXT",
+    "ALTER TABLE featured_items ADD COLUMN installed_at TEXT",
+    "ALTER TABLE featured_items ADD COLUMN lead_time_days INTEGER",
+    "ALTER TABLE featured_items ADD COLUMN dimensions TEXT",
+    "ALTER TABLE featured_items ADD COLUMN finish TEXT",
+    "ALTER TABLE featured_items ADD COLUMN material TEXT",
+    "ALTER TABLE featured_items ADD COLUMN warranty_note TEXT",
+    "ALTER TABLE featured_items ADD COLUMN return_policy TEXT",
+    "ALTER TABLE featured_items ADD COLUMN batch_note TEXT",
+    "ALTER TABLE featured_items ADD COLUMN spare_quantity INTEGER",
+    "ALTER TABLE featured_items ADD COLUMN receipt_url TEXT",
     "ALTER TABLE users ADD COLUMN preferred_currency TEXT NOT NULL DEFAULT 'USD'",
     "ALTER TABLE users ADD COLUMN image_compression INTEGER",
     "ALTER TABLE vendors ADD COLUMN show_price_public INTEGER NOT NULL DEFAULT 0",
@@ -574,10 +589,140 @@ async function applySchema(state?: BootstrapState) {
     "ALTER TABLE tasks ADD COLUMN archived_at TEXT",
     "ALTER TABLE ideas ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE ideas ADD COLUMN archived_at TEXT",
+    "ALTER TABLE ideas ADD COLUMN kind TEXT NOT NULL DEFAULT 'idea'",
     `CREATE TABLE IF NOT EXISTS entitlement_reconciliations (
       id TEXT PRIMARY KEY, archived_project_ids TEXT NOT NULL, unpublished_project_ids TEXT NOT NULL,
       archived_items TEXT NOT NULL, acknowledged_at TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP
     )`,
+    `CREATE TABLE IF NOT EXISTS categories (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))), project_id TEXT NOT NULL,
+      name TEXT NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0, created_by_id TEXT,
+      created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+      FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+      FOREIGN KEY (created_by_id) REFERENCES users(id) ON DELETE SET NULL,
+      UNIQUE (project_id, name)
+    )`,
+    `CREATE TABLE IF NOT EXISTS idea_categories (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))), idea_id TEXT NOT NULL, category_id TEXT NOT NULL,
+      created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+      FOREIGN KEY (idea_id) REFERENCES ideas(id) ON DELETE CASCADE,
+      FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE CASCADE,
+      UNIQUE (idea_id, category_id)
+    )`,
+    `CREATE TABLE IF NOT EXISTS idea_rooms (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))), idea_id TEXT NOT NULL, room_id TEXT NOT NULL,
+      created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+      FOREIGN KEY (idea_id) REFERENCES ideas(id) ON DELETE CASCADE,
+      FOREIGN KEY (room_id) REFERENCES floorplan_rooms(id) ON DELETE CASCADE,
+      UNIQUE (idea_id, room_id)
+    )`,
+    `CREATE TABLE IF NOT EXISTS idea_scores (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))), idea_id TEXT NOT NULL, user_id TEXT NOT NULL,
+      score INTEGER NOT NULL CHECK (score BETWEEN 1 AND 10),
+      created_at TEXT DEFAULT (CURRENT_TIMESTAMP), updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+      FOREIGN KEY (idea_id) REFERENCES ideas(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      UNIQUE (idea_id, user_id)
+    )`,
+    "CREATE INDEX IF NOT EXISTS idx_idea_scores_idea_id ON idea_scores(idea_id)",
+    "CREATE INDEX IF NOT EXISTS idx_idea_categories_category_id ON idea_categories(category_id)",
+    "CREATE INDEX IF NOT EXISTS idx_idea_rooms_room_id ON idea_rooms(room_id)",
+    `CREATE TABLE IF NOT EXISTS data_migrations (
+      id TEXT PRIMARY KEY, applied_at TEXT DEFAULT (CURRENT_TIMESTAMP)
+    )`,
+    `CREATE TABLE IF NOT EXISTS decisions (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))), project_id TEXT NOT NULL,
+      title TEXT NOT NULL, description TEXT, kind TEXT NOT NULL DEFAULT 'choice', room_id TEXT, status TEXT NOT NULL DEFAULT 'collecting',
+      current_round INTEGER NOT NULL DEFAULT 0, current_cycle INTEGER NOT NULL DEFAULT 1,
+      settings TEXT NOT NULL DEFAULT '{}', due_at TEXT, outcome_mode TEXT, decided_at TEXT,
+      decided_by_user_id TEXT, version INTEGER NOT NULL DEFAULT 1, created_by_id TEXT,
+      created_at TEXT DEFAULT (CURRENT_TIMESTAMP), updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+      FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+      FOREIGN KEY (decided_by_user_id) REFERENCES users(id) ON DELETE SET NULL,
+      FOREIGN KEY (created_by_id) REFERENCES users(id) ON DELETE SET NULL,
+      FOREIGN KEY (room_id) REFERENCES floorplan_rooms(id) ON DELETE SET NULL
+    )`,
+    "CREATE INDEX IF NOT EXISTS idx_decisions_project_id ON decisions(project_id)",
+    "ALTER TABLE decisions ADD COLUMN kind TEXT NOT NULL DEFAULT 'choice'",
+    "ALTER TABLE decisions ADD COLUMN room_id TEXT REFERENCES floorplan_rooms(id) ON DELETE SET NULL",
+    `CREATE TABLE IF NOT EXISTS decision_slots (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))), decision_id TEXT NOT NULL,
+      name TEXT NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0, weight REAL NOT NULL DEFAULT 1,
+      FOREIGN KEY (decision_id) REFERENCES decisions(id) ON DELETE CASCADE
+    )`,
+    `CREATE TABLE IF NOT EXISTS decision_slot_ideas (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))), slot_id TEXT NOT NULL, idea_id TEXT NOT NULL,
+      state TEXT NOT NULL DEFAULT 'candidate', declined_in_round INTEGER, decline_reason TEXT, added_by_id TEXT,
+      created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+      FOREIGN KEY (slot_id) REFERENCES decision_slots(id) ON DELETE CASCADE,
+      FOREIGN KEY (idea_id) REFERENCES ideas(id) ON DELETE CASCADE,
+      FOREIGN KEY (added_by_id) REFERENCES users(id) ON DELETE SET NULL,
+      UNIQUE (slot_id, idea_id)
+    )`,
+    "CREATE INDEX IF NOT EXISTS idx_decision_slot_ideas_idea_id ON decision_slot_ideas(idea_id)",
+    `CREATE TABLE IF NOT EXISTS decision_rounds (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))), decision_id TEXT NOT NULL,
+      cycle INTEGER NOT NULL DEFAULT 1, number INTEGER NOT NULL, method TEXT NOT NULL,
+      target TEXT NOT NULL DEFAULT 'ideas', status TEXT NOT NULL DEFAULT 'open',
+      opened_at TEXT DEFAULT (CURRENT_TIMESTAMP), closes_at TEXT, closed_at TEXT, close_reason TEXT,
+      closed_by_user_id TEXT, result TEXT,
+      FOREIGN KEY (decision_id) REFERENCES decisions(id) ON DELETE CASCADE,
+      FOREIGN KEY (closed_by_user_id) REFERENCES users(id) ON DELETE SET NULL,
+      UNIQUE (decision_id, cycle, number)
+    )`,
+    `CREATE TABLE IF NOT EXISTS voter_identities (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))), kind TEXT NOT NULL DEFAULT 'member',
+      user_id TEXT UNIQUE, upstream_subject TEXT, display_name TEXT, email TEXT, metadata TEXT,
+      created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS decision_voters (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))), decision_id TEXT NOT NULL,
+      voter_identity_id TEXT NOT NULL, pool TEXT NOT NULL DEFAULT 'household', required INTEGER NOT NULL DEFAULT 1,
+      invited_at TEXT DEFAULT (CURRENT_TIMESTAMP), last_reminder_at TEXT,
+      FOREIGN KEY (decision_id) REFERENCES decisions(id) ON DELETE CASCADE,
+      FOREIGN KEY (voter_identity_id) REFERENCES voter_identities(id) ON DELETE CASCADE,
+      UNIQUE (decision_id, voter_identity_id)
+    )`,
+    `CREATE TABLE IF NOT EXISTS ballots (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))), round_id TEXT NOT NULL, voter_identity_id TEXT NOT NULL,
+      slot_idea_id TEXT, combination_key TEXT, value INTEGER NOT NULL CHECK (value BETWEEN -2 AND 10),
+      pool TEXT NOT NULL DEFAULT 'household', is_late INTEGER NOT NULL DEFAULT 0, is_seeded INTEGER NOT NULL DEFAULT 0,
+      invalidated_at TEXT, invalidated_by_id TEXT, metadata TEXT,
+      created_at TEXT DEFAULT (CURRENT_TIMESTAMP), updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+      FOREIGN KEY (round_id) REFERENCES decision_rounds(id) ON DELETE CASCADE,
+      FOREIGN KEY (voter_identity_id) REFERENCES voter_identities(id) ON DELETE CASCADE,
+      FOREIGN KEY (slot_idea_id) REFERENCES decision_slot_ideas(id) ON DELETE CASCADE,
+      FOREIGN KEY (invalidated_by_id) REFERENCES users(id) ON DELETE SET NULL,
+      CHECK ((slot_idea_id IS NULL) <> (combination_key IS NULL)),
+      UNIQUE (round_id, voter_identity_id, slot_idea_id),
+      UNIQUE (round_id, voter_identity_id, combination_key)
+    )`,
+    "CREATE INDEX IF NOT EXISTS idx_ballots_round_id ON ballots(round_id)",
+    `CREATE TABLE IF NOT EXISTS ballot_submissions (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))), round_id TEXT NOT NULL, voter_identity_id TEXT NOT NULL,
+      submitted_at TEXT DEFAULT (CURRENT_TIMESTAMP), is_late INTEGER NOT NULL DEFAULT 0,
+      FOREIGN KEY (round_id) REFERENCES decision_rounds(id) ON DELETE CASCADE,
+      FOREIGN KEY (voter_identity_id) REFERENCES voter_identities(id) ON DELETE CASCADE,
+      UNIQUE (round_id, voter_identity_id)
+    )`,
+    `CREATE TABLE IF NOT EXISTS decision_events (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))), decision_id TEXT NOT NULL, type TEXT NOT NULL,
+      actor_user_id TEXT, payload TEXT, created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+      FOREIGN KEY (decision_id) REFERENCES decisions(id) ON DELETE CASCADE,
+      FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE SET NULL
+    )`,
+    "CREATE INDEX IF NOT EXISTS idx_decision_events_decision_id ON decision_events(decision_id)",
+    `CREATE TABLE IF NOT EXISTS promotions (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))), decision_id TEXT, slot_id TEXT, idea_id TEXT, task_id TEXT,
+      snapshot TEXT NOT NULL DEFAULT '{}', created_at TEXT DEFAULT (CURRENT_TIMESTAMP), updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+      FOREIGN KEY (decision_id) REFERENCES decisions(id) ON DELETE SET NULL,
+      FOREIGN KEY (slot_id) REFERENCES decision_slots(id) ON DELETE SET NULL,
+      FOREIGN KEY (idea_id) REFERENCES ideas(id) ON DELETE SET NULL,
+      FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE SET NULL
+    )`,
+    "CREATE INDEX IF NOT EXISTS idx_promotions_task_id ON promotions(task_id)",
+    "CREATE INDEX IF NOT EXISTS idx_promotions_decision_id ON promotions(decision_id)",
     `CREATE TABLE IF NOT EXISTS affiliate_lookups (
       clean_url TEXT PRIMARY KEY, status TEXT NOT NULL DEFAULT 'pending', affiliate_url TEXT,
       attempts INTEGER NOT NULL DEFAULT 0, next_attempt_at TEXT NOT NULL, checked_at TEXT
@@ -615,6 +760,7 @@ async function applySchema(state?: BootstrapState) {
     "ALTER TABLE projects ADD COLUMN IF NOT EXISTS starting_image_url TEXT",
     "ALTER TABLE projects ADD COLUMN IF NOT EXISTS estimated_budget NUMERIC(12,2)",
     "ALTER TABLE projects ADD COLUMN IF NOT EXISTS actual_budget NUMERIC(12,2)",
+    "ALTER TABLE projects ADD COLUMN IF NOT EXISTS contingency_percent NUMERIC(5,2)",
     "ALTER TABLE projects ADD COLUMN IF NOT EXISTS showcase_copy JSONB",
     "ALTER TABLE projects ADD COLUMN IF NOT EXISTS auto_publish BOOLEAN NOT NULL DEFAULT FALSE",
     "ALTER TABLE tasks ADD COLUMN IF NOT EXISTS featured_photo_url TEXT",
@@ -655,6 +801,19 @@ async function applySchema(state?: BootstrapState) {
     )`,
     "ALTER TABLE featured_items ADD COLUMN IF NOT EXISTS renovote_affiliate BOOLEAN NOT NULL DEFAULT FALSE",
     "ALTER TABLE featured_items ADD COLUMN IF NOT EXISTS purchased_price NUMERIC(12,2)",
+    "ALTER TABLE featured_items ADD COLUMN IF NOT EXISTS purchase_status VARCHAR(15) NOT NULL DEFAULT 'considering'",
+    "ALTER TABLE featured_items ADD COLUMN IF NOT EXISTS ordered_at TIMESTAMP",
+    "ALTER TABLE featured_items ADD COLUMN IF NOT EXISTS delivered_at TIMESTAMP",
+    "ALTER TABLE featured_items ADD COLUMN IF NOT EXISTS installed_at TIMESTAMP",
+    "ALTER TABLE featured_items ADD COLUMN IF NOT EXISTS lead_time_days INTEGER",
+    "ALTER TABLE featured_items ADD COLUMN IF NOT EXISTS dimensions TEXT",
+    "ALTER TABLE featured_items ADD COLUMN IF NOT EXISTS finish TEXT",
+    "ALTER TABLE featured_items ADD COLUMN IF NOT EXISTS material TEXT",
+    "ALTER TABLE featured_items ADD COLUMN IF NOT EXISTS warranty_note TEXT",
+    "ALTER TABLE featured_items ADD COLUMN IF NOT EXISTS return_policy TEXT",
+    "ALTER TABLE featured_items ADD COLUMN IF NOT EXISTS batch_note TEXT",
+    "ALTER TABLE featured_items ADD COLUMN IF NOT EXISTS spare_quantity INTEGER",
+    "ALTER TABLE featured_items ADD COLUMN IF NOT EXISTS receipt_url TEXT",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS preferred_currency VARCHAR(3) NOT NULL DEFAULT 'USD'",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS image_compression BOOLEAN",
     "ALTER TABLE vendors ADD COLUMN IF NOT EXISTS show_price_public BOOLEAN NOT NULL DEFAULT FALSE",
@@ -668,10 +827,117 @@ async function applySchema(state?: BootstrapState) {
     "ALTER TABLE tasks ADD COLUMN IF NOT EXISTS archived_at TIMESTAMP",
     "ALTER TABLE ideas ADD COLUMN IF NOT EXISTS is_archived BOOLEAN NOT NULL DEFAULT FALSE",
     "ALTER TABLE ideas ADD COLUMN IF NOT EXISTS archived_at TIMESTAMP",
+    "ALTER TABLE ideas ADD COLUMN IF NOT EXISTS kind VARCHAR(15) NOT NULL DEFAULT 'idea'",
     `CREATE TABLE IF NOT EXISTS entitlement_reconciliations (
       id TEXT PRIMARY KEY, archived_project_ids JSONB NOT NULL, unpublished_project_ids JSONB NOT NULL,
       archived_items JSONB NOT NULL, acknowledged_at TIMESTAMP, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )`,
+    `CREATE TABLE IF NOT EXISTS categories (
+      id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+      name VARCHAR(100) NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0,
+      created_by_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, UNIQUE (project_id, name)
+    )`,
+    `CREATE TABLE IF NOT EXISTS idea_categories (
+      id TEXT PRIMARY KEY, idea_id TEXT NOT NULL REFERENCES ideas(id) ON DELETE CASCADE,
+      category_id TEXT NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, UNIQUE (idea_id, category_id)
+    )`,
+    `CREATE TABLE IF NOT EXISTS idea_rooms (
+      id TEXT PRIMARY KEY, idea_id TEXT NOT NULL REFERENCES ideas(id) ON DELETE CASCADE,
+      room_id TEXT NOT NULL REFERENCES floorplan_rooms(id) ON DELETE CASCADE,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, UNIQUE (idea_id, room_id)
+    )`,
+    `CREATE TABLE IF NOT EXISTS idea_scores (
+      id TEXT PRIMARY KEY, idea_id TEXT NOT NULL REFERENCES ideas(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      score INTEGER NOT NULL CHECK (score BETWEEN 1 AND 10),
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE (idea_id, user_id)
+    )`,
+    "CREATE INDEX IF NOT EXISTS idx_idea_scores_idea_id ON idea_scores(idea_id)",
+    "CREATE INDEX IF NOT EXISTS idx_idea_categories_category_id ON idea_categories(category_id)",
+    "CREATE INDEX IF NOT EXISTS idx_idea_rooms_room_id ON idea_rooms(room_id)",
+    `CREATE TABLE IF NOT EXISTS data_migrations (
+      id TEXT PRIMARY KEY, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`,
+    `CREATE TABLE IF NOT EXISTS decisions (
+      id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+      title VARCHAR(255) NOT NULL, description TEXT, kind VARCHAR(15) NOT NULL DEFAULT 'choice',
+      room_id TEXT REFERENCES floorplan_rooms(id) ON DELETE SET NULL, status VARCHAR(20) NOT NULL DEFAULT 'collecting',
+      current_round INTEGER NOT NULL DEFAULT 0, current_cycle INTEGER NOT NULL DEFAULT 1,
+      settings JSONB NOT NULL DEFAULT '{}'::jsonb, due_at TIMESTAMP, outcome_mode VARCHAR(20), decided_at TIMESTAMP,
+      decided_by_user_id TEXT REFERENCES users(id) ON DELETE SET NULL, version INTEGER NOT NULL DEFAULT 1,
+      created_by_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`,
+    "CREATE INDEX IF NOT EXISTS idx_decisions_project_id ON decisions(project_id)",
+    "ALTER TABLE decisions ADD COLUMN IF NOT EXISTS kind VARCHAR(15) NOT NULL DEFAULT 'choice'",
+    "ALTER TABLE decisions ADD COLUMN IF NOT EXISTS room_id TEXT REFERENCES floorplan_rooms(id) ON DELETE SET NULL",
+    `CREATE TABLE IF NOT EXISTS decision_slots (
+      id TEXT PRIMARY KEY, decision_id TEXT NOT NULL REFERENCES decisions(id) ON DELETE CASCADE,
+      name VARCHAR(100) NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0, weight REAL NOT NULL DEFAULT 1
+    )`,
+    `CREATE TABLE IF NOT EXISTS decision_slot_ideas (
+      id TEXT PRIMARY KEY, slot_id TEXT NOT NULL REFERENCES decision_slots(id) ON DELETE CASCADE,
+      idea_id TEXT NOT NULL REFERENCES ideas(id) ON DELETE CASCADE, state VARCHAR(20) NOT NULL DEFAULT 'candidate',
+      declined_in_round INTEGER, decline_reason JSONB, added_by_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, UNIQUE (slot_id, idea_id)
+    )`,
+    "CREATE INDEX IF NOT EXISTS idx_decision_slot_ideas_idea_id ON decision_slot_ideas(idea_id)",
+    `CREATE TABLE IF NOT EXISTS decision_rounds (
+      id TEXT PRIMARY KEY, decision_id TEXT NOT NULL REFERENCES decisions(id) ON DELETE CASCADE,
+      cycle INTEGER NOT NULL DEFAULT 1, number INTEGER NOT NULL, method VARCHAR(10) NOT NULL,
+      target VARCHAR(15) NOT NULL DEFAULT 'ideas', status VARCHAR(10) NOT NULL DEFAULT 'open',
+      opened_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, closes_at TIMESTAMP, closed_at TIMESTAMP, close_reason VARCHAR(15),
+      closed_by_user_id TEXT REFERENCES users(id) ON DELETE SET NULL, result JSONB,
+      UNIQUE (decision_id, cycle, number)
+    )`,
+    `CREATE TABLE IF NOT EXISTS voter_identities (
+      id TEXT PRIMARY KEY, kind VARCHAR(15) NOT NULL DEFAULT 'member',
+      user_id TEXT UNIQUE REFERENCES users(id) ON DELETE SET NULL, upstream_subject VARCHAR(255),
+      display_name VARCHAR(255), email VARCHAR(255), metadata JSONB, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`,
+    `CREATE TABLE IF NOT EXISTS decision_voters (
+      id TEXT PRIMARY KEY, decision_id TEXT NOT NULL REFERENCES decisions(id) ON DELETE CASCADE,
+      voter_identity_id TEXT NOT NULL REFERENCES voter_identities(id) ON DELETE CASCADE,
+      pool VARCHAR(15) NOT NULL DEFAULT 'household', required BOOLEAN NOT NULL DEFAULT TRUE,
+      invited_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, last_reminder_at TIMESTAMP,
+      UNIQUE (decision_id, voter_identity_id)
+    )`,
+    `CREATE TABLE IF NOT EXISTS ballots (
+      id TEXT PRIMARY KEY, round_id TEXT NOT NULL REFERENCES decision_rounds(id) ON DELETE CASCADE,
+      voter_identity_id TEXT NOT NULL REFERENCES voter_identities(id) ON DELETE CASCADE,
+      slot_idea_id TEXT REFERENCES decision_slot_ideas(id) ON DELETE CASCADE, combination_key TEXT,
+      value INTEGER NOT NULL CHECK (value BETWEEN -2 AND 10), pool VARCHAR(15) NOT NULL DEFAULT 'household',
+      is_late BOOLEAN NOT NULL DEFAULT FALSE, is_seeded BOOLEAN NOT NULL DEFAULT FALSE,
+      invalidated_at TIMESTAMP, invalidated_by_id TEXT REFERENCES users(id) ON DELETE SET NULL, metadata JSONB,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      CHECK ((slot_idea_id IS NULL) <> (combination_key IS NULL)),
+      UNIQUE (round_id, voter_identity_id, slot_idea_id),
+      UNIQUE (round_id, voter_identity_id, combination_key)
+    )`,
+    "CREATE INDEX IF NOT EXISTS idx_ballots_round_id ON ballots(round_id)",
+    `CREATE TABLE IF NOT EXISTS ballot_submissions (
+      id TEXT PRIMARY KEY, round_id TEXT NOT NULL REFERENCES decision_rounds(id) ON DELETE CASCADE,
+      voter_identity_id TEXT NOT NULL REFERENCES voter_identities(id) ON DELETE CASCADE,
+      submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, is_late BOOLEAN NOT NULL DEFAULT FALSE,
+      UNIQUE (round_id, voter_identity_id)
+    )`,
+    `CREATE TABLE IF NOT EXISTS decision_events (
+      id TEXT PRIMARY KEY, decision_id TEXT NOT NULL REFERENCES decisions(id) ON DELETE CASCADE,
+      type VARCHAR(30) NOT NULL, actor_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      payload JSONB, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`,
+    "CREATE INDEX IF NOT EXISTS idx_decision_events_decision_id ON decision_events(decision_id)",
+    `CREATE TABLE IF NOT EXISTS promotions (
+      id TEXT PRIMARY KEY, decision_id TEXT REFERENCES decisions(id) ON DELETE SET NULL,
+      slot_id TEXT REFERENCES decision_slots(id) ON DELETE SET NULL, idea_id TEXT REFERENCES ideas(id) ON DELETE SET NULL,
+      task_id TEXT REFERENCES tasks(id) ON DELETE SET NULL, snapshot JSONB NOT NULL DEFAULT '{}'::jsonb,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`,
+    "CREATE INDEX IF NOT EXISTS idx_promotions_task_id ON promotions(task_id)",
+    "CREATE INDEX IF NOT EXISTS idx_promotions_decision_id ON promotions(decision_id)",
     `CREATE TABLE IF NOT EXISTS affiliate_lookups (
       clean_url TEXT PRIMARY KEY, status TEXT NOT NULL DEFAULT 'pending', affiliate_url TEXT,
       attempts INTEGER NOT NULL DEFAULT 0, next_attempt_at TEXT NOT NULL, checked_at TEXT
@@ -823,6 +1089,8 @@ async function applySchema(state?: BootstrapState) {
     throw new Error("Database connection not initialised.");
   }
 
+  await runLegacyDataMigrations();
+
   const projectRows = await db
     .select({
       id: projects.id,
@@ -859,6 +1127,122 @@ async function applySchema(state?: BootstrapState) {
   if (connections.d1) {
     await saveD1State("schema", fingerprint);
   }
+}
+
+// ---------------------------------------------------------------------------
+// One-time data migrations from the pre-decisions model. Each is guarded by a
+// marker row so it runs exactly once, reads the old tables and columns with raw
+// SQL (they are no longer in the Drizzle schema), and is safe on a fresh database
+// where they never existed.
+// ---------------------------------------------------------------------------
+
+async function rawQuery(sqlText: string): Promise<Array<Record<string, unknown>>> {
+  if (connections.libsql || connections.d1) {
+    return (await execSqliteFamily(sqlText)).rows as Array<Record<string, unknown>>;
+  }
+  if (connections.pgPool) {
+    return (await connections.pgPool.query(sqlText)).rows;
+  }
+  throw new Error("Database connection not initialised.");
+}
+
+async function legacyTableExists(table: string): Promise<boolean> {
+  const rows = connections.pgPool
+    ? await rawQuery(`SELECT 1 AS found FROM information_schema.tables WHERE table_name = '${table}' AND table_schema = current_schema()`)
+    : await rawQuery(`SELECT 1 AS found FROM sqlite_master WHERE type = 'table' AND name = '${table}'`);
+  return rows.length > 0;
+}
+
+async function legacyColumnExists(table: string, column: string): Promise<boolean> {
+  if (connections.pgPool) {
+    const rows = await rawQuery(
+      `SELECT 1 AS found FROM information_schema.columns WHERE table_name = '${table}' AND column_name = '${column}' AND table_schema = current_schema()`,
+    );
+    return rows.length > 0;
+  }
+  return sqliteTableHasColumn(table, column);
+}
+
+const markerApplied = async (id: string) => (await db.select().from(dataMigrations).where(eq(dataMigrations.id, id)).limit(1)).length > 0;
+const markApplied = (id: string) => db.insert(dataMigrations).values({ id }).onConflictDoNothing();
+
+const IDEA_SCORES_FROM_VOTES = "idea_scores_from_votes";
+const IDEA_LINKS_TO_DECISIONS = "ideas_task_links_to_decisions";
+
+/**
+ * Legacy +1/-1 votes become 1-10 scores once: a thumbs up is an 8 and a thumbs
+ * down a 3, which keeps the order without pretending to precision. The marker
+ * makes this run exactly once, so a score a person later deletes is never
+ * resurrected. The old `votes` table is dropped afterwards.
+ */
+export async function backfillIdeaScoresFromVotes(): Promise<void> {
+  const hasVotes = await legacyTableExists("votes");
+  if (await markerApplied(IDEA_SCORES_FROM_VOTES)) {
+    // Already converted by an earlier start; just make sure the leftover table is gone.
+    if (hasVotes) await rawQuery("DROP TABLE votes");
+    return;
+  }
+  if (hasVotes) {
+    const legacy = await rawQuery("SELECT idea_id, user_id, value FROM votes");
+    const rows = legacy.map((vote) => ({ ideaId: String(vote.idea_id), userId: String(vote.user_id), score: Number(vote.value) > 0 ? 8 : 3 }));
+    for (let index = 0; index < rows.length; index += 50) {
+      await db.insert(ideaScores).values(rows.slice(index, index + 50)).onConflictDoNothing();
+    }
+  }
+  await markApplied(IDEA_SCORES_FROM_VOTES);
+  if (hasVotes) await rawQuery("DROP TABLE votes");
+}
+
+const LEGACY_WON_STATUSES = new Set(["approved", "in_progress", "in-progress", "completed"]);
+
+/**
+ * An idea used to belong to one task through `ideas.task_id`. Now an idea reaches a
+ * task only through a decision, so each idea that was approved or in progress under
+ * a task becomes an already-decided decision whose promotion keeps that task. Ideas
+ * that were only pending or rejected simply lose the link. The legacy columns are
+ * then emptied (SQLite cannot drop a column that carries a foreign key without
+ * rebuilding the table) or, on Postgres, dropped.
+ */
+export async function migrateIdeaLinksToDecisions(): Promise<void> {
+  if (await markerApplied(IDEA_LINKS_TO_DECISIONS)) return;
+  if (await legacyColumnExists("ideas", "task_id")) {
+    const hasStatus = await legacyColumnExists("ideas", "status");
+    const rows = await rawQuery(
+      `SELECT id, project_id, task_id, ${hasStatus ? "status" : "'approved' AS status"}, created_by_id, title FROM ideas WHERE task_id IS NOT NULL`,
+    );
+    for (const row of rows) {
+      if (!LEGACY_WON_STATUSES.has(String(row.status ?? "").toLowerCase())) continue;
+      await decisionStorage.createDecidedDecision({
+        projectId: String(row.project_id),
+        title: String(row.title),
+        ideaId: String(row.id),
+        taskId: String(row.task_id),
+        createdById: row.created_by_id ? String(row.created_by_id) : null,
+        snapshot: await decisionStorage.buildIdeaSnapshot(String(row.id), "Choice"),
+      });
+    }
+    await rawQuery("UPDATE ideas SET task_id = NULL WHERE task_id IS NOT NULL");
+    if (connections.pgPool) {
+      await rawQuery("ALTER TABLE ideas DROP COLUMN IF EXISTS task_id");
+      await rawQuery("ALTER TABLE ideas DROP COLUMN IF EXISTS status");
+    }
+  }
+  await markApplied(IDEA_LINKS_TO_DECISIONS);
+}
+
+const PURCHASE_STATUS_FROM_PAID = "purchase_status_from_paid_price";
+
+/** A product that already has a price paid has been bought, so it starts at "ordered" rather than "considering". */
+export async function backfillPurchaseStatus(): Promise<void> {
+  if (await markerApplied(PURCHASE_STATUS_FROM_PAID)) return;
+  await rawQuery("UPDATE featured_items SET purchase_status = 'ordered' WHERE purchased_price IS NOT NULL AND purchase_status = 'considering'");
+  await markApplied(PURCHASE_STATUS_FROM_PAID);
+}
+
+async function runLegacyDataMigrations(): Promise<void> {
+  await migrateIdeaLinksToDecisions();
+  await backfillIdeaScoresFromVotes();
+  await backfillPurchaseStatus();
 }
 
 async function shouldSeed(force: boolean) {

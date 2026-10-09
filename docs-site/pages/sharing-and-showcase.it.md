@@ -2,7 +2,7 @@
 title: "Condivisione e vetrina"
 description: "Pubblica una pagina pubblica per la tua ristrutturazione e scegli esattamente cosa vedono i visitatori."
 translated_from: sharing-and-showcase.md
-source_checksum: 474c4295fb0d
+source_checksum: 8e91bdcf1d57
 ---
 
 # Condivisione e vetrina

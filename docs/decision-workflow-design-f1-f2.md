@@ -1,6 +1,6 @@
 # Decision workflow: F1 + F2 design (schema, engine, API)
 
-Status: draft, 2026-10-08. Implements F1 and F2 of
+Status: draft, 2026-10-08. All six slices are built (see "Built" sections). Implements F1 and F2 of
 [`decision-workflow-plan.md`](decision-workflow-plan.md). Read that first for the
 why and the product rules; this file is the how.
 
@@ -78,6 +78,7 @@ All `ON DELETE` rules remove only the link, never the other side.
 | `title`, `description` | |
 | `status` | `collecting`, `voting`, `discussing`, `needs_call`, `decided` |
 | `current_round` | 0 while collecting, then 1-3 |
+| `current_cycle` | starts at 1; increments each time the decision returns to collecting (drawing board or reopen), so round numbers can restart without colliding |
 | `settings` | JSON validated by the zod `DecisionSettings` contract: ballot target, strong-stance caps, private-until-close, seed-from-scores, deadline mode, late ballots, pool config, weights, promotion mode |
 | `due_at` | optional deadline for the current round |
 | `outcome_mode` | `automatic`, `vote`, `manual`, `migrated`; null until decided |
@@ -93,12 +94,12 @@ All `ON DELETE` rules remove only the link, never the other side.
 `won`), `declined_in_round`, `decline_reason` (JSON: rule and numbers),
 `added_by_id`, `created_at`, `UNIQUE(slot_id, idea_id)`.
 
-**`decision_rounds`**: `id`, `decision_id` (cascade), `number` (1-3), `method`
+**`decision_rounds`**: `id`, `decision_id` (cascade), `cycle`, `number` (1-3), `method`
 (`rating`, `stance`), `target` (`ideas`, `combinations`), `status` (`open`,
 `closed`), `opened_at`, `closes_at`, `closed_at`, `close_reason`
 (`all_voted`, `deadline`, `manual`), `closed_by_user_id`, `result` (JSON
 snapshot written on close: per-link and per-combination totals by pool, cull
-outcome, classification), `UNIQUE(decision_id, number)`.
+outcome, classification), `UNIQUE(decision_id, cycle, number)`.
 
 The `result` snapshot is the audit record. Deleting an idea cascades its
 candidate link and ballots but never the snapshot, so the decision card still
@@ -155,6 +156,129 @@ built first and tested hardest.
 | `eligibility.ts` | Rule list `(decision, slot, voter) -> allowed`; v1 ships role rules |
 | `rounds.ts` | Lifecycle state machine: legal transitions and their guards |
 
+### Built (slice 0)
+
+`contracts/decisions.ts` and `server/services/decisions/` (constants, types,
+scoring, cull, combinations, classify, eligibility, rounds, evaluate) with
+`tests/server/decisions-engine.spec.ts`. The main entry point is
+`evaluateRound(input)`, which takes the ballots for a closed round and returns the
+outcome (`auto_decided`, `advance`, `clear`, `no_clear`), who was declined and why,
+the ranked combinations (official and "with late ballots"), and a score snapshot
+for the record. `transition(state, event)` is the lifecycle state machine.
+
+Decisions made while building it:
+
+- Round 1 always rates individual ideas. The `ballotTarget` setting (ideas or
+  combinations) applies to the shortlist rounds 2-3, which matches the plan's
+  "use Ideas for round 1 and Combinations for the shortlist round".
+- A slot with a single surviving idea has no ballot and is skipped when scoring
+  combinations, identically for every combination, so it cannot bias the ranking.
+- A polarized idea or too many objections make a *split*; a thin lead is a *tie*;
+  there is no separate "no ballots" kind, it reports a tie with reason `no_ballots`.
+- Enumeration refuses past 5,000 combinations with `CombinationLimitError`.
+
+### Built (slice 1)
+
+Ad hoc 1-10 scoring, categories and idea rooms. The old thumbs are gone from the
+product; the `votes` table is kept only so the one-time backfill can read it, and
+is dropped in slice 6.
+
+- Tables: `categories`, `idea_categories`, `idea_rooms`, `idea_scores`, and
+  `data_migrations` (a marker so the votes-to-scores backfill runs exactly once).
+  Added to the Drizzle schema and to the SQLite and Postgres bootstrap lists.
+- API: `PUT/DELETE /api/ideas/:id/score`, `PUT /api/ideas/:id/categories`,
+  `PUT /api/ideas/:id/rooms`, and category CRUD. Idea list endpoints now return
+  `myScore`, `scoreAverage`, `scoreCount`, `categoryIds`, `roomIds` and `rooms`.
+  The public showcase returns the summary only.
+- Scoring never closes. Approving or rejecting an idea no longer stops people
+  scoring it; an archived idea still cannot be scored.
+- Rooms: the Add Idea dialog's room picker never saved anything (`rooms` was not a
+  column), so the Ideas page room filter could not work. Rooms are now saved as
+  `idea_rooms` links.
+- Still on `ideas` until decisions replace them: `task_id`, `status`,
+  `actual_cost`, `planned_date`, `reported_at`. These move in slices 2-6.
+- Not done in this slice: the `promotions` table (slice 2, with decisions).
+
+### Built (slices 2-6)
+
+- **Decisions and slots** (`decisions`, `decision_slots`, `decision_slot_ideas`), the
+  open-decisions list, and the non-blocking "also in another open decision" notice.
+- **Round runner** (`server/services/decision-rounds.ts`): open with a frozen
+  household roster, ballots (ratings, four stances, whole combinations), strong-stance
+  caps per decision or slot, private-until-close enforced on the server, close by
+  everyone-voted / deadline / manual, cull, auto-decide, shortlist, discuss, round 3,
+  needs-call, manual pick (any state), restore, drawing board (new cycle), reopen.
+  Lifecycle changes use a compare-and-swap on `version`; closing a round claims it
+  with a conditional update, so a deadline sweep and a manual close cannot both win.
+- **Late ballots** are stored and flagged, never change the official result, and are
+  shown as a separate "with late ballots" ranking. A voter who submitted on time
+  cannot rewrite their ballot after the round closes (`already_voted`).
+- **Scheduler** (`decision-scheduler.ts`): closes overdue rounds, sends reminders 24h
+  and 2h before a deadline (once per window, retried if mail fails), and emails
+  household members when a vote opens. Hooked to the Node interval and the Worker
+  `scheduled` handler. Two editable email templates were added.
+- **Promotion** (`decision-promotion.ts`): turn a decided decision into one task or
+  one per slot, or attach to an existing task. Promotions are optional links with a
+  snapshot; deleting a task, idea or decision only detaches. Detach by promotion id
+  works even after the decision is gone.
+- **Idea contract**: `ideas.task_id` and `ideas.status` are no longer stored. They are
+  derived (`server/idea-links.ts`) and the API keeps returning `status`, `taskId` and
+  `taskIds`, so snapshots and the showcase did not change shape. A one-time migration
+  turns approved / in-progress task-linked ideas into decided decisions
+  (`outcome_mode = migrated`), then clears the legacy link. SQLite-family databases
+  keep the two legacy columns as empty, inert columns (SQLite cannot drop a column
+  with a foreign key without rebuilding the table); Postgres drops them. The old
+  `votes` table is dropped after its one-time backfill.
+- **Not changed on purpose**: `ideas.actual_cost`, `planned_date` and `reported_at`
+  stay until purchase tracking and budget (F5/F6) replace them, because nothing else
+  holds that data yet. Archiving a task no longer archives its ideas.
+- **UI**: Decisions list and detail pages, setup (slots, candidates, settings), the
+  ballot form, round results with the per-person reveal, collaborator controls,
+  the decision card and promotion, and history.
+
+Decisions made while building:
+
+- Culling was too aggressive for small fields, so `CULL_MIN_RANGE` is 2.0 and a cull
+  never leaves one survivor unless it leads by `DECISIVE_LEAD` (3.0).
+- A collaborator can pick a winner from any state, including collecting.
+- Reopening returns to collecting in a new cycle; the promotion row is reused so a
+  task stays linked and follows the new result.
+
+### Built beyond F1-F2 (F5 and F6)
+
+- **Purchases**: `featured_items` gained a purchase status and details (see
+  `contracts/purchases.ts`). Moving a status stamps its date and moving back clears
+  later dates. A decision's winner makes its products `chosen`; a changed winner puts
+  un-ordered products back to `considering`, and never undoes an order. The
+  Purchases page and `GET /api/projects/:id/purchases` derive the order-by date as
+  task start minus lead time (earliest task when an idea is on several). Purchase
+  fields are private: the public showcase serves products through an explicit
+  field list, and a test pins that.
+- **Budget health**: `buildBudgetSummary` was extracted so the budget screen and the
+  new `GET /api/projects/:id/budget-health` cannot disagree. `computeBudgetHealth` is
+  pure (variance, drift needing 3+ compared lines with a 5% tolerance, top three
+  overages by amount, contingency as a share of the estimate drawn down by
+  overages). The contingency lives on `projects.contingency_percent`, validated 0-100
+  in the project PATCH, and never appears on the public showcase.
+
+### Built beyond F1-F2 (room uses)
+
+A room's purpose is an ordinary decision, on purpose: same roster, rounds, privacy, cull,
+shortlist, history and reopen. Differences, all small:
+
+- `decisions.kind = "room_use"` and `decisions.room_id`; one slot ("Uses"). The evaluator
+  has a "pick the top few" mode (`pickCount`, at most 5): the rating round also drops
+  options averaging under 5, the shortlist keeps those above zero, and the answer can be
+  fewer than the limit. With no support at all it never auto-decides.
+- Options are written by the people taking part. A proposal is an idea with
+  `ideas.kind = "room_use"`, linked to the room, private. Those ideas are excluded from
+  the Ideas page, the item count, reconcile and every published snapshot.
+- Each person sees only their own proposals until voting opens (`scrubForViewer`, applied
+  to every decision response), so the first to speak does not set the answer.
+- Participants are chosen by whoever adds the room (`participantUserIds`, default
+  everyone) and become the frozen roster; each may propose up to `proposalsPerPerson`.
+- No promotion, task or product status changes when a room is decided.
+
 ### Starting constants
 
 Chosen by the implementer as defaults, covered by tests, not product decisions.
@@ -164,9 +288,11 @@ Chosen by the implementer as defaults, covered by tests, not product decisions.
   0.5 standard deviations.
 - `LOW_BAND_MAX=3`, `LOW_MAJORITY=0.5`: also decline a candidate if over half its
   ballots are 3 or lower.
-- `MIN_RANGE=1.0`: if the slot's means span less than this, do not cull.
-- `MIN_SURVIVORS_PER_SLOT=1`, with an exception: if culling would leave one and
-  the runner-up is within `MIN_RANGE` of it, keep the top two.
+- `CULL_MIN_RANGE=2.0`: if the slot's means span less than two points, do not cull.
+- `MIN_SURVIVORS_PER_SLOT=1`, and `DECISIVE_LEAD=3.0`: never cull down to a single survivor
+  unless it leads the best declined idea by at least three points; otherwise keep
+  that idea too. (A one-point lead between two ideas must not end the decision
+  with no shortlist vote.)
 - `WINNER_MARGIN=0.10` of the scale span between the top two combinations.
 - `MAX_OBJECTION_SHARE=0.20`: more than this share of Can't-live-with ballots on
   any idea in the top combination blocks a clear win.

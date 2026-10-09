@@ -1,4 +1,5 @@
 import type { ShowcaseCopy } from "../../contracts/showcase";
+import { purchaseFieldsSchema } from "../../contracts/purchases";
 import { sql } from "drizzle-orm";
 import {
   index,
@@ -10,6 +11,7 @@ import {
   integer,
   boolean,
   decimal,
+  real,
   pgEnum,
   unique,
 } from "drizzle-orm/pg-core";
@@ -231,6 +233,8 @@ export const projects = pgTable("projects", {
   startingImageUrl: text("starting_image_url"),
   estimatedBudget: decimal("estimated_budget", { precision: 12, scale: 2 }),
   actualBudget: decimal("actual_budget", { precision: 12, scale: 2 }),
+  // Held back for what nobody can see yet (old wiring, a damaged subfloor), as a share of the estimate.
+  contingencyPercent: decimal("contingency_percent", { precision: 5, scale: 2 }),
   showcaseCopy: jsonb("showcase_copy").$type<ShowcaseCopy>(),
   floorplanUrl: text("floorplan_url"),
   useAddressFloorplan: boolean("use_address_floorplan").notNull().default(true),
@@ -249,6 +253,13 @@ export const insertProjectSchema = createInsertSchema(projects).omit({
   archivedAt: true,
   createdAt: true,
   updatedAt: true,
+}).extend({
+  contingencyPercent: z
+    .union([z.string(), z.number()])
+    .transform((value) => String(value))
+    .refine((value) => Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 100, "Contingency must be between 0 and 100 percent")
+    .nullable()
+    .optional(),
 });
 
 export type InsertProject = z.infer<typeof insertProjectSchema>;
@@ -409,15 +420,20 @@ export const insertTaskCostSchema = createInsertSchema(taskCosts).omit({
 export type InsertTaskCost = z.infer<typeof insertTaskCostSchema>;
 export type TaskCost = typeof taskCosts.$inferSelect;
 
-// Ideas (can be created independently, then linked to tasks for execution)
+// Ideas are independent records. What they relate to (categories, rooms, decision
+  // candidates, tasks via promotions) lives in link tables, and their old `status` and
+  // `task_id` are derived from those (see server/idea-links.ts). Existing SQLite-family
+  // databases keep the two legacy columns as inert, emptied columns, because SQLite
+  // cannot drop a column that carries a foreign key without rebuilding the table.
 export const ideas = pgTable("ideas", {
   id: varchar("id").$defaultFn(generateId).primaryKey(),
   projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
-  taskId: varchar("task_id").references(() => tasks.id, { onDelete: "cascade" }),
   title: varchar("title", { length: 255 }).notNull(),
   description: text("description"),
   imageUrls: text("image_urls").array(),
-  status: varchar("status", { length: 50 }).notNull().default("pending"),
+  // "idea" is the ordinary kind. "room_use" is a proposal for what a room is for; it is kept off the
+  // Ideas page, the public showcase and the plan's item count.
+  kind: varchar("kind", { length: 15 }).notNull().default("idea"),
   verified: boolean("verified").notNull().default(false),
   estimatedCost: decimal("estimated_cost", { precision: 12, scale: 2 }).default("0"),
   actualCost: decimal("actual_cost", { precision: 12, scale: 2 }),
@@ -456,6 +472,21 @@ export const featuredItems = pgTable("featured_items", {
   retailerName: varchar("retailer_name", { length: 255 }),
   observedPrice: decimal("observed_price", { precision: 12, scale: 2 }),
   purchasedPrice: decimal("purchased_price", { precision: 12, scale: 2 }),
+  // Purchase tracking (see contracts/purchases.ts). These are private: the public showcase
+  // serves products through an explicit field list that does not include them.
+  purchaseStatus: varchar("purchase_status", { length: 15 }).notNull().default("considering"),
+  orderedAt: timestamp("ordered_at"),
+  deliveredAt: timestamp("delivered_at"),
+  installedAt: timestamp("installed_at"),
+  leadTimeDays: integer("lead_time_days"),
+  dimensions: text("dimensions"),
+  finish: text("finish"),
+  material: text("material"),
+  warrantyNote: text("warranty_note"),
+  returnPolicy: text("return_policy"),
+  batchNote: text("batch_note"),
+  spareQuantity: integer("spare_quantity"),
+  receiptUrl: text("receipt_url"),
   currency: varchar("currency", { length: 3 }).notNull().default("USD"),
   isPublic: boolean("is_public").notNull().default(false),
   scrapedAt: timestamp("scraped_at"),
@@ -471,27 +502,10 @@ export const insertFeaturedItemSchema = createInsertSchema(featuredItems).omit({
 }).extend({
   scrapedAt: z.coerce.date().optional().nullable(),
   purchasedPrice: z.string().refine((value) => Number.isFinite(Number(value)) && Number(value) >= 0, "Purchase price must be nonnegative").optional().nullable(),
-});
+}).extend(purchaseFieldsSchema.shape);
 
 export type InsertFeaturedItem = z.infer<typeof insertFeaturedItemSchema>;
 export type FeaturedItem = typeof featuredItems.$inferSelect;
-
-// Votes
-export const votes = pgTable("votes", {
-  id: varchar("id").$defaultFn(generateId).primaryKey(),
-  ideaId: varchar("idea_id").notNull().references(() => ideas.id, { onDelete: "cascade" }),
-  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  value: integer("value").notNull(), // 1 for upvote, -1 for downvote
-  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
-});
-
-export const insertVoteSchema = createInsertSchema(votes).omit({
-  id: true,
-  createdAt: true,
-});
-
-export type InsertVote = z.infer<typeof insertVoteSchema>;
-export type Vote = typeof votes.$inferSelect;
 
 // Floorplan Rooms
 export const floorplanRooms = pgTable("floorplan_rooms", {
@@ -822,6 +836,242 @@ export const insertIdeaVendorSchema = createInsertSchema(ideaVendors).omit({
 
 export type InsertIdeaVendor = z.infer<typeof insertIdeaVendorSchema>;
 export type IdeaVendor = typeof ideaVendors.$inferSelect;
+
+// Categories bucket ideas for search and grouping. They never restrict what a
+// decision can pull from.
+export const categories = pgTable("categories", {
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
+  projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 100 }).notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdById: varchar("created_by_id").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [
+  unique().on(table.projectId, table.name),
+]);
+
+export const insertCategorySchema = createInsertSchema(categories).omit({
+  id: true,
+  createdAt: true,
+}).extend({
+  name: z.string().trim().min(1).max(100),
+});
+
+export type InsertCategory = z.infer<typeof insertCategorySchema>;
+export type Category = typeof categories.$inferSelect;
+
+// An idea can sit in any number of categories and rooms; neither side owns the other.
+export const ideaCategories = pgTable("idea_categories", {
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
+  ideaId: varchar("idea_id").notNull().references(() => ideas.id, { onDelete: "cascade" }),
+  categoryId: varchar("category_id").notNull().references(() => categories.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [
+  unique().on(table.ideaId, table.categoryId),
+]);
+
+export type IdeaCategory = typeof ideaCategories.$inferSelect;
+
+export const ideaRooms = pgTable("idea_rooms", {
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
+  ideaId: varchar("idea_id").notNull().references(() => ideas.id, { onDelete: "cascade" }),
+  roomId: varchar("room_id").notNull().references(() => floorplanRooms.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [
+  unique().on(table.ideaId, table.roomId),
+]);
+
+export type IdeaRoom = typeof ideaRooms.$inferSelect;
+
+// Ad hoc 1-10 scores: a member's casual signal on an idea, any time. These
+// replace the old +1/-1 votes and are separate from formal decision ballots.
+export const ideaScores = pgTable("idea_scores", {
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
+  ideaId: varchar("idea_id").notNull().references(() => ideas.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  score: integer("score").notNull(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [
+  unique().on(table.ideaId, table.userId),
+]);
+
+export type IdeaScore = typeof ideaScores.$inferSelect;
+
+// One-time data migrations that must not run twice (for example turning legacy
+// votes into scores), so a user deleting a score is never undone by a restart.
+export const dataMigrations = pgTable("data_migrations", {
+  id: varchar("id").primaryKey(),
+  appliedAt: timestamp("applied_at").default(sql`CURRENT_TIMESTAMP`),
+});
+
+// ---------------------------------------------------------------------------
+// Decisions (docs/decision-workflow-plan.md). A decision picks from ideas. Every
+// foreign key on the promotion chain is SET NULL: deleting a task, idea or
+// decision never deletes another, and the promotion keeps a snapshot.
+// ---------------------------------------------------------------------------
+export const decisions = pgTable("decisions", {
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
+  projectId: varchar("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+  title: varchar("title", { length: 255 }).notNull(),
+  description: text("description"),
+  // "choice" picks one idea per slot; "room_use" picks the top few uses for a room.
+  kind: varchar("kind", { length: 15 }).notNull().default("choice"),
+  roomId: varchar("room_id").references(() => floorplanRooms.id, { onDelete: "set null" }),
+  status: varchar("status", { length: 20 }).notNull().default("collecting"),
+  currentRound: integer("current_round").notNull().default(0),
+  currentCycle: integer("current_cycle").notNull().default(1),
+  settings: jsonb("settings").notNull().default({}),
+  dueAt: timestamp("due_at"),
+  outcomeMode: varchar("outcome_mode", { length: 20 }),
+  decidedAt: timestamp("decided_at"),
+  decidedByUserId: varchar("decided_by_user_id").references(() => users.id, { onDelete: "set null" }),
+  version: integer("version").notNull().default(1),
+  createdById: varchar("created_by_id").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
+});
+
+export type Decision = typeof decisions.$inferSelect;
+
+export const decisionSlots = pgTable("decision_slots", {
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
+  decisionId: varchar("decision_id").notNull().references(() => decisions.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 100 }).notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+  weight: real("weight").notNull().default(1),
+});
+
+export type DecisionSlot = typeof decisionSlots.$inferSelect;
+
+// The candidate link; ballots hang off it.
+export const decisionSlotIdeas = pgTable("decision_slot_ideas", {
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
+  slotId: varchar("slot_id").notNull().references(() => decisionSlots.id, { onDelete: "cascade" }),
+  ideaId: varchar("idea_id").notNull().references(() => ideas.id, { onDelete: "cascade" }),
+  state: varchar("state", { length: 20 }).notNull().default("candidate"),
+  declinedInRound: integer("declined_in_round"),
+  declineReason: jsonb("decline_reason"),
+  addedById: varchar("added_by_id").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [
+  unique().on(table.slotId, table.ideaId),
+]);
+
+export type DecisionSlotIdea = typeof decisionSlotIdeas.$inferSelect;
+
+export const decisionRounds = pgTable("decision_rounds", {
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
+  decisionId: varchar("decision_id").notNull().references(() => decisions.id, { onDelete: "cascade" }),
+  cycle: integer("cycle").notNull().default(1),
+  number: integer("number").notNull(),
+  method: varchar("method", { length: 10 }).notNull(),
+  target: varchar("target", { length: 15 }).notNull().default("ideas"),
+  status: varchar("status", { length: 10 }).notNull().default("open"),
+  openedAt: timestamp("opened_at").default(sql`CURRENT_TIMESTAMP`),
+  closesAt: timestamp("closes_at"),
+  closedAt: timestamp("closed_at"),
+  closeReason: varchar("close_reason", { length: 15 }),
+  closedByUserId: varchar("closed_by_user_id").references(() => users.id, { onDelete: "set null" }),
+  // Snapshot written on close: scores by pool, cull outcome, classification.
+  result: jsonb("result"),
+}, (table) => [
+  unique().on(table.decisionId, table.cycle, table.number),
+]);
+
+export type DecisionRound = typeof decisionRounds.$inferSelect;
+
+// Who is voting. Members only for now; guests, accounts and anonymous voters add rows, not a migration.
+export const voterIdentities = pgTable("voter_identities", {
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
+  kind: varchar("kind", { length: 15 }).notNull().default("member"),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "set null" }).unique(),
+  upstreamSubject: varchar("upstream_subject", { length: 255 }),
+  displayName: varchar("display_name", { length: 255 }),
+  email: varchar("email", { length: 255 }),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+});
+
+export type VoterIdentity = typeof voterIdentities.$inferSelect;
+
+// The roster of people expected to vote, frozen when the vote opens.
+export const decisionVoters = pgTable("decision_voters", {
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
+  decisionId: varchar("decision_id").notNull().references(() => decisions.id, { onDelete: "cascade" }),
+  voterIdentityId: varchar("voter_identity_id").notNull().references(() => voterIdentities.id, { onDelete: "cascade" }),
+  pool: varchar("pool", { length: 15 }).notNull().default("household"),
+  required: boolean("required").notNull().default(true),
+  invitedAt: timestamp("invited_at").default(sql`CURRENT_TIMESTAMP`),
+  lastReminderAt: timestamp("last_reminder_at"),
+}, (table) => [
+  unique().on(table.decisionId, table.voterIdentityId),
+]);
+
+export type DecisionVoter = typeof decisionVoters.$inferSelect;
+
+export const ballots = pgTable("ballots", {
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
+  roundId: varchar("round_id").notNull().references(() => decisionRounds.id, { onDelete: "cascade" }),
+  voterIdentityId: varchar("voter_identity_id").notNull().references(() => voterIdentities.id, { onDelete: "cascade" }),
+  slotIdeaId: varchar("slot_idea_id").references(() => decisionSlotIdeas.id, { onDelete: "cascade" }),
+  combinationKey: text("combination_key"),
+  value: integer("value").notNull(),
+  pool: varchar("pool", { length: 15 }).notNull().default("household"),
+  isLate: boolean("is_late").notNull().default(false),
+  isSeeded: boolean("is_seeded").notNull().default(false),
+  invalidatedAt: timestamp("invalidated_at"),
+  invalidatedById: varchar("invalidated_by_id").references(() => users.id, { onDelete: "set null" }),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [
+  unique().on(table.roundId, table.voterIdentityId, table.slotIdeaId),
+  unique().on(table.roundId, table.voterIdentityId, table.combinationKey),
+]);
+
+export type Ballot = typeof ballots.$inferSelect;
+
+// "Finished voting" is a submission row; partial ballots can be saved but do not count as done.
+export const ballotSubmissions = pgTable("ballot_submissions", {
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
+  roundId: varchar("round_id").notNull().references(() => decisionRounds.id, { onDelete: "cascade" }),
+  voterIdentityId: varchar("voter_identity_id").notNull().references(() => voterIdentities.id, { onDelete: "cascade" }),
+  submittedAt: timestamp("submitted_at").default(sql`CURRENT_TIMESTAMP`),
+  isLate: boolean("is_late").notNull().default(false),
+}, (table) => [
+  unique().on(table.roundId, table.voterIdentityId),
+]);
+
+export type BallotSubmission = typeof ballotSubmissions.$inferSelect;
+
+// Audit and override log.
+export const decisionEvents = pgTable("decision_events", {
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
+  decisionId: varchar("decision_id").notNull().references(() => decisions.id, { onDelete: "cascade" }),
+  type: varchar("type", { length: 30 }).notNull(),
+  actorUserId: varchar("actor_user_id").references(() => users.id, { onDelete: "set null" }),
+  payload: jsonb("payload"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+});
+
+export type DecisionEvent = typeof decisionEvents.$inferSelect;
+
+// A decided slot's winning idea, optionally attached to a task. Optionally
+// relational, never dependent: every link may be null and the snapshot keeps the
+// record readable if the idea or task disappears.
+export const promotions = pgTable("promotions", {
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
+  decisionId: varchar("decision_id").references(() => decisions.id, { onDelete: "set null" }),
+  slotId: varchar("slot_id").references(() => decisionSlots.id, { onDelete: "set null" }),
+  ideaId: varchar("idea_id").references(() => ideas.id, { onDelete: "set null" }),
+  taskId: varchar("task_id").references(() => tasks.id, { onDelete: "set null" }),
+  snapshot: jsonb("snapshot").notNull().default({}),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
+});
+
+export type Promotion = typeof promotions.$inferSelect;
 
 // Email Template Overrides — customized copy for transactional emails,
 // keyed by template name. A missing row means "use the built-in default".

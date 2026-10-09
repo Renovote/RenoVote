@@ -25,7 +25,7 @@ describe("test fixtures", () => {
     expect(assets[0]).toMatchObject({ addressId: "addr-heritage-loft" });
   });
 
-  test("exposes public showcase data with votes", async () => {
+  test("exposes public showcase data with score summaries", async () => {
     const projectRes = await request("GET", "/api/showcase/proj-heritage-kitchen");
     const project = await projectRes.json();
 
@@ -41,7 +41,10 @@ describe("test fixtures", () => {
     const ideas = await ideasRes.json();
 
     expect(ideas.length).toBeGreaterThan(0);
-    expect(ideas.every((idea: any) => typeof idea.votes === "number")).toBe(true);
+    expect(ideas.every((idea: any) => typeof idea.scoreCount === "number")).toBe(true);
+    expect(ideas.every((idea: any) => idea.scoreAverage === null || typeof idea.scoreAverage === "number")).toBe(true);
+    // Public viewers see the summary only, never their own or anyone's individual score.
+    expect(ideas.every((idea: any) => idea.myScore === null)).toBe(true);
   });
 
   test("filters private showcase resources and returns floorplan summary", async () => {

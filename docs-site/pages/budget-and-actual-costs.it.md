@@ -2,7 +2,7 @@
 title: "Budget e costi effettivi"
 description: "Confronta quello che avevi previsto di spendere con quello che hai speso, fase per fase."
 translated_from: budget-and-actual-costs.md
-source_checksum: cdf99584134f
+source_checksum: 0d7a6bbd368f
 ---
 
 # Budget e costi effettivi
@@ -60,6 +60,18 @@ Usa i chip in alto per restringere la pagina:
 - **Category**
 
 Per esempio, scegli un fornitore per vedere tutto quello che hai speso con lui.
+
+## Stato del budget
+
+In cima alla pagina, **Budget health** mostra dove stanno andando i soldi mentre puoi ancora intervenire.
+
+- **Imprevisti.** Imposta una percentuale della stima, spesso dal 10 al 20 percento, da tenere da parte per ciò che nessuno può ancora vedere. Resta separata dalle tue voci. Gli sforamenti la consumano e la pagina ti avvisa quando sta finendo.
+- **Cosa si può ancora muovere.** Quanto hai speso finora e quanto è ancora solo una stima. La parte stimata è dove guardare se devi risparmiare.
+- **Tendenza.** Quando almeno tre voci hanno sia una stima sia dei soldi spesi, vedi se stanno andando sopra o sotto e dove arriverebbe il progetto se il resto facesse lo stesso.
+- **Sforamenti maggiori.** Le tre voci che superano di più la stima, per importo. Una voce sforata di qualche centinaio conta più di dieci sforate di pochi euro.
+- **Prodotti in attesa.** Quanti prodotti scelti non sono ancora stati ordinati.
+
+Lo vedono solo le persone che possono vedere il progetto. Non compare mai nella tua vetrina pubblica.
 
 ## Scegli la valuta
 

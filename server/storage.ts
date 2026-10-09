@@ -1,6 +1,8 @@
 import { groupPublicAddresses } from "./services/public-addresses";
 import { getEntitlements } from "./entitlements";
 import type { PublicAddress } from "../contracts/public-addresses";
+import type { IdeaLinks, IdeaScoreSummary } from "../contracts/decisions";
+import { withIdeaLinks } from "./idea-links";
 import {
   users,
   addresses,
@@ -10,7 +12,11 @@ import {
   phases,
   ideas,
   featuredItems,
-  votes,
+  ideaScores,
+  promotions,
+  categories,
+  ideaCategories,
+  ideaRooms,
   floorplanRooms,
   floorplanAssets,
   costItems,
@@ -43,8 +49,8 @@ import {
   type InsertIdea,
   type FeaturedItem,
   type InsertFeaturedItem,
-  type Vote,
-  type InsertVote,
+  type Category,
+  type InsertCategory,
   type FloorplanRoom,
   type InsertFloorplanRoom,
   type FloorplanAsset,
@@ -118,6 +124,9 @@ type AddressMembershipInput = Omit<InsertAddressMembership, "scope"> & { scope?:
 type ProjectMemberInput = Omit<InsertProjectMember, "scope"> & { scope?: string };
 type ProjectInvitationInput = Omit<InsertProjectInvitation, "scope"> & { scope?: string };
 type AddressInvitationInput = Omit<InsertAddressInvitation, "scope"> & { scope?: string };
+
+/** An idea with the status and task links derived from its decisions (see idea-links.ts). */
+export type IdeaWithLinks = Idea & IdeaLinks;
 
 export interface IStorage {
   // User operations (required for Replit Auth)
@@ -232,13 +241,13 @@ export interface IStorage {
   deleteVendor(id: string): Promise<void>;
 
   // Idea operations
-  getIdea(id: string): Promise<Idea | undefined>;
-  getIdeasByProjectId(projectId: string): Promise<Idea[]>;
-  getVerifiedIdeasByProjectId(projectId: string): Promise<Idea[]>;
-  getIdeasByTaskId(taskId: string): Promise<Idea[]>;
-  getIdeasByPhaseId(phaseId: string): Promise<Idea[]>;
-  createIdea(idea: InsertIdea): Promise<Idea>;
-  updateIdea(id: string, idea: Partial<InsertIdea>): Promise<Idea>;
+  getIdea(id: string): Promise<IdeaWithLinks | undefined>;
+  getIdeasByProjectId(projectId: string): Promise<IdeaWithLinks[]>;
+  getVerifiedIdeasByProjectId(projectId: string): Promise<IdeaWithLinks[]>;
+  getIdeasByTaskId(taskId: string): Promise<IdeaWithLinks[]>;
+  getIdeasByPhaseId(phaseId: string): Promise<IdeaWithLinks[]>;
+  createIdea(idea: InsertIdea): Promise<IdeaWithLinks>;
+  updateIdea(id: string, idea: Partial<InsertIdea>): Promise<IdeaWithLinks>;
   deleteIdea(id: string): Promise<void>;
 
   // Featured product/material references attached to ideas (not budget data)
@@ -249,11 +258,21 @@ export interface IStorage {
   updateFeaturedItem(id: string, item: Partial<InsertFeaturedItem>): Promise<FeaturedItem>;
   deleteFeaturedItem(id: string): Promise<void>;
 
-  // Vote operations
-  getVote(ideaId: string, userId: string): Promise<Vote | undefined>;
-  getVotesByIdeaId(ideaId: string): Promise<Vote[]>;
-  upsertVote(vote: InsertVote): Promise<Vote>;
-  deleteVote(ideaId: string, userId: string): Promise<void>;
+  // Ad hoc idea scores (1-10). Summaries are per project so one query serves a whole list.
+  getIdeaScoreSummaries(projectId: string, userId?: string | null): Promise<Map<string, IdeaScoreSummary>>;
+  setIdeaScore(ideaId: string, userId: string, score: number): Promise<void>;
+  deleteIdeaScore(ideaId: string, userId: string): Promise<void>;
+
+  // Categories and the idea associations that hang off them
+  getCategoriesByProjectId(projectId: string): Promise<Category[]>;
+  getCategory(id: string): Promise<Category | undefined>;
+  createCategory(category: InsertCategory): Promise<Category>;
+  updateCategory(id: string, updates: { name?: string; sortOrder?: number }): Promise<Category>;
+  deleteCategory(id: string): Promise<void>;
+  getIdeaCategoryIdsByProjectId(projectId: string): Promise<Map<string, string[]>>;
+  setIdeaCategories(ideaId: string, categoryIds: string[]): Promise<void>;
+  getIdeaRoomsByProjectId(projectId: string): Promise<Map<string, Array<{ id: string; name: string }>>>;
+  setIdeaRooms(ideaId: string, roomIds: string[]): Promise<void>;
 
   // Floorplan room operations
   getFloorplanRoom(id: string): Promise<FloorplanRoom | undefined>;
@@ -1064,46 +1083,58 @@ export class DatabaseStorage implements IStorage {
     await db.delete(vendors).where(eq(vendors.id, id));
   }
 
-  // Idea operations
-  async getIdea(id: string): Promise<Idea | undefined> {
+  // Idea operations. Ideas are independent; `status` and `taskId` are derived (see idea-links.ts).
+  async getIdea(id: string): Promise<IdeaWithLinks | undefined> {
     const [idea] = await db.select().from(ideas).where(eq(ideas.id, id));
-    return idea;
+    return idea ? (await withIdeaLinks([idea]))[0] : undefined;
   }
 
-  async getIdeasByProjectId(projectId: string): Promise<Idea[]> {
-    return db.select().from(ideas).where(eq(ideas.projectId, projectId)).orderBy(desc(ideas.createdAt));
+  async getIdeasByProjectId(projectId: string): Promise<IdeaWithLinks[]> {
+    // Room-use proposals are not ideas: they stay off the Ideas page, snapshots and the showcase.
+    return withIdeaLinks(await db.select().from(ideas).where(and(eq(ideas.projectId, projectId), eq(ideas.kind, "idea"))).orderBy(desc(ideas.createdAt)));
   }
 
-  async getVerifiedIdeasByProjectId(projectId: string): Promise<Idea[]> {
-    return db.select().from(ideas).where(and(eq(ideas.projectId, projectId), eq(ideas.verified, true))).orderBy(desc(ideas.createdAt));
+  async getVerifiedIdeasByProjectId(projectId: string): Promise<IdeaWithLinks[]> {
+    return withIdeaLinks(
+      await db.select().from(ideas).where(and(eq(ideas.projectId, projectId), eq(ideas.kind, "idea"), eq(ideas.verified, true))).orderBy(desc(ideas.createdAt)),
+    );
   }
 
-  async getIdeasByTaskId(taskId: string): Promise<Idea[]> {
-    return db.select().from(ideas).where(eq(ideas.taskId, taskId)).orderBy(desc(ideas.createdAt));
-  }
-
-  async getIdeasByPhaseId(phaseId: string): Promise<Idea[]> {
-    const result = await db
+  /** The ideas promoted to a task, through the decisions that chose them. */
+  async getIdeasByTaskId(taskId: string): Promise<IdeaWithLinks[]> {
+    const rows = await db
       .select({ idea: ideas })
-      .from(ideas)
-      .leftJoin(tasks, eq(ideas.taskId, tasks.id))
+      .from(promotions)
+      .innerJoin(ideas, eq(ideas.id, promotions.ideaId))
+      .where(eq(promotions.taskId, taskId))
+      .orderBy(desc(ideas.createdAt));
+    const unique = [...new Map(rows.map((row) => [row.idea.id, row.idea])).values()];
+    return withIdeaLinks(unique);
+  }
+
+  async getIdeasByPhaseId(phaseId: string): Promise<IdeaWithLinks[]> {
+    const rows = await db
+      .select({ idea: ideas })
+      .from(promotions)
+      .innerJoin(tasks, eq(tasks.id, promotions.taskId))
+      .innerJoin(ideas, eq(ideas.id, promotions.ideaId))
       .where(eq(tasks.phaseId, phaseId))
       .orderBy(desc(ideas.createdAt));
-    return result.map(r => r.idea);
+    return withIdeaLinks([...new Map(rows.map((row) => [row.idea.id, row.idea])).values()]);
   }
 
-  async createIdea(ideaData: InsertIdea): Promise<Idea> {
+  async createIdea(ideaData: InsertIdea): Promise<IdeaWithLinks> {
     const [idea] = await db.insert(ideas).values(ideaData).returning();
-    return idea;
+    return (await withIdeaLinks([idea]))[0];
   }
 
-  async updateIdea(id: string, ideaData: Partial<InsertIdea>): Promise<Idea> {
+  async updateIdea(id: string, ideaData: Partial<InsertIdea>): Promise<IdeaWithLinks> {
     const [idea] = await db
       .update(ideas)
       .set({ ...ideaData, updatedAt: new Date() })
       .where(eq(ideas.id, id))
       .returning();
-    return idea;
+    return (await withIdeaLinks([idea]))[0];
   }
 
   async deleteIdea(id: string): Promise<void> {
@@ -1143,33 +1174,123 @@ export class DatabaseStorage implements IStorage {
     await db.delete(featuredItems).where(eq(featuredItems.id, id));
   }
 
-  // Vote operations
-  async getVote(ideaId: string, userId: string): Promise<Vote | undefined> {
-    const [vote] = await db
-      .select()
-      .from(votes)
-      .where(and(eq(votes.ideaId, ideaId), eq(votes.userId, userId)));
-    return vote;
-  }
-
-  async getVotesByIdeaId(ideaId: string): Promise<Vote[]> {
-    return db.select().from(votes).where(eq(votes.ideaId, ideaId));
-  }
-
-  async upsertVote(voteData: InsertVote): Promise<Vote> {
-    const [vote] = await db
-      .insert(votes)
-      .values(voteData)
-      .onConflictDoUpdate({
-        target: [votes.ideaId, votes.userId],
-        set: { value: voteData.value },
+  // Ad hoc idea scores
+  async getIdeaScoreSummaries(projectId: string, userId?: string | null): Promise<Map<string, IdeaScoreSummary>> {
+    const rows = await db
+      .select({
+        ideaId: ideaScores.ideaId,
+        count: sql<number>`count(*)`,
+        total: sql<number>`sum(${ideaScores.score})`,
+        mine: sql<number | null>`max(case when ${ideaScores.userId} = ${userId ?? ""} then ${ideaScores.score} end)`,
       })
-      .returning();
-    return vote;
+      .from(ideaScores)
+      .innerJoin(ideas, eq(ideas.id, ideaScores.ideaId))
+      .where(eq(ideas.projectId, projectId))
+      .groupBy(ideaScores.ideaId);
+    const summaries = new Map<string, IdeaScoreSummary>();
+    for (const row of rows) {
+      const count = Number(row.count);
+      summaries.set(row.ideaId, {
+        ideaId: row.ideaId,
+        count,
+        average: count > 0 ? Number(row.total) / count : null,
+        mine: row.mine == null ? null : Number(row.mine),
+      });
+    }
+    return summaries;
   }
 
-  async deleteVote(ideaId: string, userId: string): Promise<void> {
-    await db.delete(votes).where(and(eq(votes.ideaId, ideaId), eq(votes.userId, userId)));
+  async setIdeaScore(ideaId: string, userId: string, score: number): Promise<void> {
+    await db
+      .insert(ideaScores)
+      .values({ ideaId, userId, score })
+      .onConflictDoUpdate({
+        target: [ideaScores.ideaId, ideaScores.userId],
+        set: { score, updatedAt: new Date() },
+      });
+  }
+
+  async deleteIdeaScore(ideaId: string, userId: string): Promise<void> {
+    await db.delete(ideaScores).where(and(eq(ideaScores.ideaId, ideaId), eq(ideaScores.userId, userId)));
+  }
+
+  // Categories
+  async getCategoriesByProjectId(projectId: string): Promise<Category[]> {
+    return db
+      .select()
+      .from(categories)
+      .where(eq(categories.projectId, projectId))
+      .orderBy(categories.sortOrder, categories.name);
+  }
+
+  async getCategory(id: string): Promise<Category | undefined> {
+    const [category] = await db.select().from(categories).where(eq(categories.id, id));
+    return category;
+  }
+
+  async createCategory(category: InsertCategory): Promise<Category> {
+    const [created] = await db.insert(categories).values(category).returning();
+    return created;
+  }
+
+  async updateCategory(id: string, updates: { name?: string; sortOrder?: number }): Promise<Category> {
+    const [updated] = await db.update(categories).set(updates).where(eq(categories.id, id)).returning();
+    return updated;
+  }
+
+  async deleteCategory(id: string): Promise<void> {
+    await db.delete(categories).where(eq(categories.id, id));
+  }
+
+  async getIdeaCategoryIdsByProjectId(projectId: string): Promise<Map<string, string[]>> {
+    const rows = await db
+      .select({ ideaId: ideaCategories.ideaId, categoryId: ideaCategories.categoryId })
+      .from(ideaCategories)
+      .innerJoin(ideas, eq(ideas.id, ideaCategories.ideaId))
+      .where(eq(ideas.projectId, projectId));
+    const byIdea = new Map<string, string[]>();
+    for (const row of rows) byIdea.set(row.ideaId, [...(byIdea.get(row.ideaId) ?? []), row.categoryId]);
+    return byIdea;
+  }
+
+  async setIdeaCategories(ideaId: string, categoryIds: string[]): Promise<void> {
+    const wanted = new Set(categoryIds);
+    const current = await db.select().from(ideaCategories).where(eq(ideaCategories.ideaId, ideaId));
+    const currentIds = new Set(current.map((row) => row.categoryId));
+    const remove = [...currentIds].filter((id) => !wanted.has(id));
+    const add = [...wanted].filter((id) => !currentIds.has(id));
+    if (remove.length) {
+      await db.delete(ideaCategories).where(and(eq(ideaCategories.ideaId, ideaId), inArray(ideaCategories.categoryId, remove)));
+    }
+    if (add.length) {
+      await db.insert(ideaCategories).values(add.map((categoryId) => ({ ideaId, categoryId }))).onConflictDoNothing();
+    }
+  }
+
+  async getIdeaRoomsByProjectId(projectId: string): Promise<Map<string, Array<{ id: string; name: string }>>> {
+    const rows = await db
+      .select({ ideaId: ideaRooms.ideaId, roomId: floorplanRooms.id, name: floorplanRooms.name })
+      .from(ideaRooms)
+      .innerJoin(ideas, eq(ideas.id, ideaRooms.ideaId))
+      .innerJoin(floorplanRooms, eq(floorplanRooms.id, ideaRooms.roomId))
+      .where(eq(ideas.projectId, projectId));
+    const byIdea = new Map<string, Array<{ id: string; name: string }>>();
+    for (const row of rows) byIdea.set(row.ideaId, [...(byIdea.get(row.ideaId) ?? []), { id: row.roomId, name: row.name }]);
+    return byIdea;
+  }
+
+  async setIdeaRooms(ideaId: string, roomIds: string[]): Promise<void> {
+    const wanted = new Set(roomIds);
+    const current = await db.select().from(ideaRooms).where(eq(ideaRooms.ideaId, ideaId));
+    const currentIds = new Set(current.map((row) => row.roomId));
+    const remove = [...currentIds].filter((id) => !wanted.has(id));
+    const add = [...wanted].filter((id) => !currentIds.has(id));
+    if (remove.length) {
+      await db.delete(ideaRooms).where(and(eq(ideaRooms.ideaId, ideaId), inArray(ideaRooms.roomId, remove)));
+    }
+    if (add.length) {
+      await db.insert(ideaRooms).values(add.map((roomId) => ({ ideaId, roomId }))).onConflictDoNothing();
+    }
   }
 
   // Floorplan room operations

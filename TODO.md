@@ -79,28 +79,46 @@ per-slot cull, shortlist ballot, discuss, manual pick). The decision-to-task lin
 optional and never owning. See
 [`docs/decision-workflow-plan.md`](docs/decision-workflow-plan.md).
 
-- [ ] F1 Categories, 1-10 idea scoring, decisions with slots; remove direct
-  idea -> task link and the `ideas.task_id` cascade (deleting a task currently
-  deletes its ideas); make ideas independent, with categories, rooms, slots
-  and promotions as link records
-- [ ] F2 Voting engine: pools/eligibility, rating round, per-slot cull,
-  combination score, clear-winner/tie/split, discuss/dead-end, manual pick,
-  own-vote fix
-- [ ] F3 Decision card, audit record, promotion with snapshots, reopen-as-edit
-- [ ] F4 Shortlist ballot UI (side-by-side; love / fine / rather not / can't
-  live with; strong-stance caps set per decision, unlimited by default;
-  ideas or combinations ballot target; accessible)
-- [ ] F5 Purchase tracking: lifecycle, lead time, specs, receipts, warranty
-- [ ] F6 Budget intelligence: contingency, variance, committed vs uncommitted
-- [ ] F7 Planning templates and records
-- [ ] F8 Guest, RenoVote-account and anonymous voting (voter identities, upstream
-  participant token, captcha, late ballots, reminders, post-decision polling)
+- [x] F1 Categories, 1-10 idea scoring, decisions with slots; ideas are independent
+  (status and task link derived from decisions; old links migrated)
+- [x] F2 Voting engine for household members: rating round, per-slot cull,
+  combination scoring, clear/tie/split, discuss, three rounds, manual pick,
+  private ballots, strong-stance caps, late ballots, deadlines and reminders
+- [x] F3 Decision card, audit history and promotion to tasks (reopen as an edit)
+- [x] F4 Shortlist ballot UI (side by side; ideas or whole combinations)
+- [x] F5 Purchase tracking: considering / chosen / ordered / delivered / installed
+  (a decision's winner makes its products "chosen"), lead time and order-by dates,
+  specs, warranty, return policy, batch, receipt link, spares, Purchases page.
+  Left in place on purpose: `ideas.actual_cost`, `planned_date`, `reported_at` (cost
+  tracking on ideas still works); retire them only if a later change moves that
+  data onto purchases.
+- [x] F6 Budget health: contingency as its own line, variance, drift and projection,
+  biggest overages, committed vs still-movable money, chosen products not yet ordered
+- [x] F7a Room uses ("what is this room for?"): on the floorplan, each person writes up to
+  five uses privately, then the same rate / set aside / shortlist rounds keep the top
+  few (up to five, fewer if fewer have support). Participants chosen per room.
+- [ ] F7b Planning templates and records: starter kitchen template (phases, tasks,
+  categories, empty decisions, a room brief), live decision checklist, "behind the wall"
+  photos, lighting markers on the floorplan. Needs the starter contents from the owner.
+- [ ] F8 Guest, RenoVote-account and anonymous voting (voter identities exist; needs
+  the upstream participant token, captcha provider, reminders for non-members,
+  post-decision polling)
 - [ ] Later: linked ideas, per-slot weights, voter exclusion by room/category
 - [x] Open questions in the plan resolved (see plan, "Decided")
-- [ ] F1/F2 build, in slices per
-  [`docs/decision-workflow-design-f1-f2.md`](docs/decision-workflow-design-f1-f2.md):
-  0 contracts + engine, 1 independent ideas, 2 decisions and slots, 3 rating
-  round, 4 stance rounds and endgame, 5 deadlines and reminders, 6 cleanup
+- Built per [`docs/decision-workflow-design-f1-f2.md`](docs/decision-workflow-design-f1-f2.md)
+
+## Known issues and follow-ups
+
+- [ ] The Decisions, Purchases, Budget health and floorplan room screens have component and API
+  tests but have not been clicked through in a real browser.
+- [x] Mobile Playwright suite is green (17/17). Fixed: the bottom nav grew to four items in a
+  three-column grid, wrapped to two rows and covered the showcase editor's Cancel button; plus
+  three stale tests (editor "Title" field, featured-image control, brand markup) and a
+  positional locator that broke when the ideas list re-sorted after scoring.
+- [x] Idea score docs screenshot captured and added to the English and Italian pages.
+- [x] "What is it for?" on a floorplan room is hidden from viewers (server still enforces).
+- [x] `selfhost-demo-admin.spec.ts` given a 30s timeout; it only timed out under full-suite load.
+- [x] Auto-publish: editing a project on an auto-publish showcase now goes live, exactly once.
 
 ## Definition of done
 

@@ -1,7 +1,7 @@
 ---
 title: "Members and roles"
 description: "Invite people, choose what each person can do, and manage invitations."
-order: 9
+order: 10
 section: team
 ---
 

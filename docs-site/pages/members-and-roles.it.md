@@ -2,7 +2,7 @@
 title: "Membri e ruoli"
 description: "Invita le persone, scegli cosa può fare ciascuno, e gestisci gli inviti."
 translated_from: members-and-roles.md
-source_checksum: 65fb4f2f4df5
+source_checksum: 0833e1b4a1ff
 ---
 
 # Membri e ruoli

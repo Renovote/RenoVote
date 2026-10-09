@@ -35,7 +35,8 @@ import type { FloorplanSummary } from "@/types/floorplan";
 import { resolveAssetUrl } from "@/lib/assetUrls";
 import { usePreviewMode } from "@/contexts/PreviewModeContext";
 import { Settings, CheckSquare } from "lucide-react";
-import { cn, ensureArray, normalizeCostItems, safeAverage, safeVotes, toNumberOrZero } from "@/lib/utils";
+import { cn, ensureArray, normalizeCostItems, safeAverage, toNumberOrZero } from "@/lib/utils";
+import type { IdeaAssociations, PublicIdeaScore } from "@contracts/decisions";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 import { PublicFooter } from "@/components/PublicFooter";
@@ -96,7 +97,7 @@ export default function LandingPage({ projectId, editorOverrides, notes, onNoteC
     retry: false,
   });
 
-  const { data: ideas } = useQuery<(Idea & { votes: number })[]>({
+  const { data: ideas } = useQuery<(Idea & Partial<IdeaAssociations> & PublicIdeaScore)[]>({
     queryKey: projectId
       ? (inPreviewMode ? ["/api/projects", projectId, "ideas"] : ["/api/showcase", projectId, "ideas"])
       : [],
@@ -674,7 +675,7 @@ export default function LandingPage({ projectId, editorOverrides, notes, onNoteC
             {(cardSize) => plannedIdeas.map((idea) => {
               const visibility = getEffectiveVisibility(idea.id, "idea");
               const actualCost = toNumberOrZero((idea as any)?.actualCost);
-              return <div className="w-full max-w-5xl" key={idea.id}><IdeaCard size={cardSize} showAdminControls={!!showPrivateContent} projectId={projectId} taskId={idea.taskId} isPublic={idea.isPublic} verified={idea.verified} id={idea.id} title={idea.title} description={idea.description || ""} imageUrls={idea.imageUrls || null} status={ideaStatus(idea) as any} votes={safeVotes(idea.votes)} actualCost={actualCost > 0 ? actualCost : undefined} showPrice={visibility.showPrice} featuredItems={featuredItems.filter((item) => item.ideaId === idea.id)} rooms={ensureArray<string>((idea as any).rooms)} onRoomClick={toggleRoom} className="showcase-timeline-card" /></div>;
+              return <div className="w-full max-w-5xl" key={idea.id}><IdeaCard size={cardSize} showAdminControls={!!showPrivateContent} projectId={projectId} taskId={idea.taskId} isPublic={idea.isPublic} verified={idea.verified} id={idea.id} title={idea.title} description={idea.description || ""} imageUrls={idea.imageUrls || null} status={ideaStatus(idea) as any} scoreAverage={idea.scoreAverage ?? null} scoreCount={idea.scoreCount ?? 0} myScore={idea.myScore ?? null} categoryIds={idea.categoryIds} actualCost={actualCost > 0 ? actualCost : undefined} showPrice={visibility.showPrice} featuredItems={featuredItems.filter((item) => item.ideaId === idea.id)} rooms={ensureArray<string>((idea as any).rooms)} onRoomClick={toggleRoom} className="showcase-timeline-card" /></div>;
             })}
           </IdeaCardCollection>
         </section>
@@ -806,7 +807,7 @@ export default function LandingPage({ projectId, editorOverrides, notes, onNoteC
             const taskImages = task.featuredPhotoUrl ? [task.featuredPhotoUrl] : null;
             const disclosedCost = taskCostsList.filter(cost => cost.taskId === task.id).reduce((sum, cost) => sum + toNumberOrZero(cost.amount), 0);
             const taskIdeas = publicIdeas.filter((idea) => idea.taskId === task.id);
-            const taskCard = <IdeaCard id={task.id} title={task.name} description={task.description || ""} imageUrls={taskImages} status={ideaStatus(task as any) as any} votes={0} startDate={task.startDate ? new Date(task.startDate).toISOString() : null} endDate={task.endDate ? new Date(task.endDate).toISOString() : null} progress={task.progress} contextLabel={phaseName ? `Phase: ${phaseName}` : null} actualCost={disclosedCost || undefined} showVoting={false} showPrice={showPublicPrices} className="showcase-timeline-card" />;
+            const taskCard = <IdeaCard id={task.id} title={task.name} description={task.description || ""} imageUrls={taskImages} status={ideaStatus(task as any) as any} startDate={task.startDate ? new Date(task.startDate).toISOString() : null} endDate={task.endDate ? new Date(task.endDate).toISOString() : null} progress={task.progress} contextLabel={phaseName ? `Phase: ${phaseName}` : null} actualCost={disclosedCost || undefined} showVoting={false} showPrice={showPublicPrices} className="showcase-timeline-card" />;
             return {
               title: task.name,
               date: dateLabel,
@@ -826,7 +827,7 @@ export default function LandingPage({ projectId, editorOverrides, notes, onNoteC
                     <DialogDescription>Ideas assigned to this task that are currently visible in the showcase.</DialogDescription>
                   </DialogHeader>
                   {taskIdeas.length > 0 ? <IdeaCardCollection>
-                    {(cardSize) => taskIdeas.map((idea) => <IdeaCard size={cardSize} showAdminControls={!!showPrivateContent} projectId={projectId} taskId={idea.taskId} isPublic={idea.isPublic} verified={idea.verified} key={idea.id} id={idea.id} title={idea.title} description={idea.description || ""} imageUrls={idea.imageUrls || null} status={ideaStatus(idea) as any} votes={safeVotes(idea.votes)} actualCost={toNumberOrZero(idea.actualCost) || undefined} rooms={ensureArray<string>((idea as any).rooms)} showPrice={getEffectiveVisibility(idea.id, "idea").showPrice} featuredItems={featuredItems.filter((item) => item.ideaId === idea.id)} />)}
+                    {(cardSize) => taskIdeas.map((idea) => <IdeaCard size={cardSize} showAdminControls={!!showPrivateContent} projectId={projectId} taskId={idea.taskId} isPublic={idea.isPublic} verified={idea.verified} key={idea.id} id={idea.id} title={idea.title} description={idea.description || ""} imageUrls={idea.imageUrls || null} status={ideaStatus(idea) as any} scoreAverage={idea.scoreAverage ?? null} scoreCount={idea.scoreCount ?? 0} myScore={idea.myScore ?? null} categoryIds={idea.categoryIds} actualCost={toNumberOrZero(idea.actualCost) || undefined} rooms={ensureArray<string>((idea as any).rooms)} showPrice={getEffectiveVisibility(idea.id, "idea").showPrice} featuredItems={featuredItems.filter((item) => item.ideaId === idea.id)} />)}
                   </IdeaCardCollection> : <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">No public ideas are assigned to this task.</p>}
                 </DialogContent>
               </Dialog>,

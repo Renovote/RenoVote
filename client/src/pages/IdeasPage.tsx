@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import type { Phase, Idea, FeaturedItem } from "@contracts/models";
+import type { Phase, Idea, FeaturedItem, Category } from "@contracts/models";
+import type { IdeaAssociations } from "@contracts/decisions";
 import type { FloorplanSummary } from "@/types/floorplan";
 import { IdeaCardCollection } from "@/components/IdeaCardCollection";
 import { IdeaCard } from "@/components/IdeaCard";
@@ -28,7 +29,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useProject } from "@/contexts/ProjectContext";
-import { ensureArray, safeVotes, toNumberOrZero } from "@/lib/utils";
+import { ensureArray, toNumberOrZero } from "@/lib/utils";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 
@@ -36,6 +37,7 @@ export default function IdeasPage() {
   const [location] = useLocation();
   const [selectedRoom, setSelectedRoom] = useState<string | null>(null);
   const [selectedPhase, setSelectedPhase] = useState<string | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const { user } = useAuth();
   const { currentProject, isLoading: loadingProjects } = useProject();
   const checklist = PAGE_CHECKLISTS.IdeasPage;
@@ -46,9 +48,14 @@ export default function IdeasPage() {
   });
 
   const { data: ideas, isLoading: loadingIdeas } = useQuery<
-    (Idea & { votes: number })[]
+    (Idea & IdeaAssociations)[]
   >({
     queryKey: ["/api/projects", currentProject?.id, "ideas"],
+    enabled: !!currentProject,
+  });
+
+  const { data: categories = [] } = useQuery<Category[]>({
+    queryKey: ["/api/projects", currentProject?.id, "categories"],
     enabled: !!currentProject,
   });
 
@@ -80,6 +87,7 @@ export default function IdeasPage() {
   const filteredIdeas = ideaList.filter((idea) => {
     if (selectedRoom && !(idea as any).rooms?.includes(selectedRoom))
       return false;
+    if (selectedCategory && !idea.categoryIds?.includes(selectedCategory)) return false;
     if (selectedPhase && (idea as any).phaseId !== selectedPhase) return false;
     return true;
   });
@@ -91,6 +99,7 @@ export default function IdeasPage() {
   const clearFilters = () => {
     setSelectedRoom(null);
     setSelectedPhase(null);
+    setSelectedCategory(null);
   };
 
   return (
@@ -106,7 +115,7 @@ export default function IdeasPage() {
           <p className="eyebrow">COLLECT THE POSSIBILITIES</p>
           <h1>Renovation Ideas</h1>
           <p>
-            A moodboard for the home you’re making. Tap an idea to vote, edit,
+            A moodboard for the home you’re making. Score your favorites, edit,
             or explore.
           </p>
         </div>
@@ -191,7 +200,40 @@ export default function IdeasPage() {
               </Select>
             </div>
 
-            {(selectedRoom || selectedPhase) && (
+            {categories.length > 0 && (
+              <div className="flex min-w-0 basis-full items-center gap-2 sm:basis-auto">
+                <Label
+                  htmlFor="category-filter"
+                  className="w-12 shrink-0 text-sm text-muted-foreground"
+                >
+                  Type:
+                </Label>
+                <Select
+                  value={selectedCategory || "_all"}
+                  onValueChange={(value) =>
+                    setSelectedCategory(value === "_all" ? null : value)
+                  }
+                >
+                  <SelectTrigger
+                    id="category-filter"
+                    className="w-full sm:w-[180px]"
+                    data-testid="select-filter-category"
+                  >
+                    <SelectValue placeholder="All Categories" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="_all">All Categories</SelectItem>
+                    {categories.map((category) => (
+                      <SelectItem key={category.id} value={category.id}>
+                        {category.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            {(selectedRoom || selectedPhase || selectedCategory) && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -236,7 +278,10 @@ export default function IdeasPage() {
                         description={idea.description || ""}
                         imageUrls={idea.imageUrls || null}
                         status={status}
-                        votes={safeVotes(idea.votes)}
+                        scoreAverage={idea.scoreAverage}
+                        scoreCount={idea.scoreCount}
+                        myScore={idea.myScore}
+                        categoryIds={idea.categoryIds}
                         featuredItems={featuredItems.filter((item) => item.ideaId === idea.id)}
                         actualCost={actualCost > 0 ? actualCost : undefined}
                         startDate={
@@ -249,7 +294,7 @@ export default function IdeasPage() {
                             ? new Date((idea as any).endDate).toISOString()
                             : null
                         }
-                        rooms={ensureArray<string>((idea as any).rooms)}
+                        rooms={ensureArray<string>(idea.rooms)}
                         isPublic={idea.isPublic}
                         isArchived={(idea as any).isArchived}
                         verified={(idea as any).verified || false}
@@ -259,7 +304,7 @@ export default function IdeasPage() {
                 );
               })}
             </IdeaCardCollection>
-          ) : currentProject && (selectedRoom || selectedPhase) ? (
+          ) : currentProject && (selectedRoom || selectedPhase || selectedCategory) ? (
             <div className="text-center p-8">
               <p className="text-muted-foreground">
                 No ideas match the selected filters.

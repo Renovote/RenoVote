@@ -87,7 +87,7 @@ export async function reconcileEntitlements(): Promise<ReconcileResult> {
           db
             .select({ id: ideas.id, createdAt: ideas.createdAt })
             .from(ideas)
-            .where(and(eq(ideas.projectId, project.id), eq(ideas.isArchived, false))),
+            .where(and(eq(ideas.projectId, project.id), eq(ideas.kind, "idea"), eq(ideas.isArchived, false))),
           db
             .select({ id: tasks.id, createdAt: tasks.createdAt })
             .from(tasks)
