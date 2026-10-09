@@ -237,6 +237,8 @@ export const projects = pgTable("projects", {
   actualBudget: decimal("actual_budget", { precision: 12, scale: 2 }),
   // Held back for what nobody can see yet (old wiring, a damaged subfloor), as a share of the estimate.
   contingencyPercent: decimal("contingency_percent", { precision: 5, scale: 2 }),
+  // The practice project every new account starts with. It never counts toward plan limits.
+  isExample: boolean("is_example").notNull().default(false),
   showcaseCopy: jsonb("showcase_copy").$type<ShowcaseCopy>(),
   floorplanUrl: text("floorplan_url"),
   useAddressFloorplan: boolean("use_address_floorplan").notNull().default(true),

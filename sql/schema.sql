@@ -122,6 +122,7 @@ CREATE TABLE IF NOT EXISTS projects (
   floorplan_url TEXT,
   featured_image_url TEXT,
   starting_image_url TEXT,
+  is_example INTEGER NOT NULL DEFAULT 0,
   estimated_budget NUMERIC(12,2),
   actual_budget NUMERIC(12,2),
   showcase_copy JSONB,

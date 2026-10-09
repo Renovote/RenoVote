@@ -51,7 +51,7 @@ export function getEntitlements(): EntitlementLimits {
 // customer-facing lever for a downgrade to stop counting against the new,
 // lower limits without deleting anything. See server/services/archive.ts.
 export async function countActiveProjects(): Promise<number> {
-  const [row] = await db.select({ value: count() }).from(projects).where(eq(projects.isArchived, false));
+  const [row] = await db.select({ value: count() }).from(projects).where(and(eq(projects.isArchived, false), eq(projects.isExample, false)));
   return row?.value ?? 0;
 }
 
@@ -59,7 +59,7 @@ export async function countPublicShowcases(): Promise<number> {
   const [row] = await db
     .select({ value: count() })
     .from(projects)
-    .where(and(eq(projects.isPublic, true), eq(projects.isArchived, false)));
+    .where(and(eq(projects.isPublic, true), eq(projects.isArchived, false), eq(projects.isExample, false)));
   return row?.value ?? 0;
 }
 

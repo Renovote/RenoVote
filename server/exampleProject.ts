@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { costItems, featuredItems, floorplanRooms, ideas, phases, projects, tasks, users } from "@database/schema";
 import { storage } from "./storage";
+import { publishProjectVersion } from "./services/project-publish";
 import { decisionStorage } from "./decision-storage";
 import { createDecision, setSlotIdeas } from "./services/decision-service";
 import { openDecision } from "./services/decision-rounds";
@@ -43,7 +44,7 @@ export async function seedExampleAddress({ db, userId }: ExampleOptions): Promis
     zipCode: "00000",
     country: "United States",
     isDefault: true,
-    isPublic: false,
+    isPublic: true,
   });
 
   const project = await storage.createProject({
@@ -53,7 +54,8 @@ export async function seedExampleAddress({ db, userId }: ExampleOptions): Promis
       "A practice project that shows how RenoVote fits together. Look around and try things. When you are ready, delete this whole address and add your own.",
     ownerId: userId,
   });
-  await db.update(projects).set({ contingencyPercent: "10" }).where(eq(projects.id, project.id));
+  // Public so the showcase is there to look at, and flagged so it never uses up a plan's project or showcase allowance.
+  await db.update(projects).set({ contingencyPercent: "10", isPublic: true, isExample: true }).where(eq(projects.id, project.id));
 
   // Phases and what they cost.
   const phaseIds: Record<string, string> = {};
@@ -76,7 +78,7 @@ export async function seedExampleAddress({ db, userId }: ExampleOptions): Promis
       order: index + 1,
       startDate: daysFromNow(sample.start),
       endDate: daysFromNow(sample.end),
-      isPublic: false,
+      isPublic: true,
     });
   }
 
@@ -126,7 +128,7 @@ export async function seedExampleAddress({ db, userId }: ExampleOptions): Promis
       endDate: daysFromNow(sample.end),
       isDiy: sample.name === "Remove old cabinets",
       diySavings: sample.name === "Remove old cabinets" ? "600" : "0",
-      isPublic: false,
+      isPublic: true,
     });
   }
 
@@ -156,7 +158,7 @@ export async function seedExampleAddress({ db, userId }: ExampleOptions): Promis
       description: input.description,
       estimatedCost: input.estimatedCost,
       imageUrls: input.image ? [asset(input.image)] : [],
-      isPublic: false,
+      isPublic: true,
       createdById: userId,
     });
     await storage.setIdeaCategories(id, [input.categoryId]);
@@ -171,7 +173,7 @@ export async function seedExampleAddress({ db, userId }: ExampleOptions): Promis
       purchaseStatus: input.item.status,
       leadTimeDays: input.item.leadTimeDays ?? null,
       currency: "USD",
-      isPublic: false,
+      isPublic: true,
     });
     return id;
   };
@@ -232,6 +234,9 @@ export async function seedExampleAddress({ db, userId }: ExampleOptions): Promis
   });
   await setSlotIdeas(tile.id, tile.slots[0].id, userId, { ideaIds: tileIdeas });
   await openDecision(tile.id, userId);
+
+  // Publish it so the showcase page works straight away.
+  await publishProjectVersion(project.id, userId, "Example project");
 
   await db.update(users).set({ exampleSeededAt: new Date() }).where(eq(users.id, userId));
   return { addressId: address.id, projectId: project.id };

@@ -2,7 +2,7 @@
 title: "Primi passi"
 description: "Accedi, aggiungi la tua proprietà, crea un progetto e invita le persone, passo dopo passo."
 translated_from: getting-started.md
-source_checksum: 1c0cf9da2de3
+source_checksum: 7f7c5c4ff418
 ---
 
 # Primi passi
@@ -36,7 +36,7 @@ Dal primo accesso a un progetto che funziona in pochi minuti.
 
 I progetti vivono sotto un indirizzo.
 
-I nuovi account partono con un **Example Address** che contiene un progetto di prova, "Example: Kitchen Refresh". Ha fasi, lavori, idee, un budget e due decisioni, ognuna con una nota che spiega a cosa serve. Guardati intorno, prova le cose e apri **Decisions** per dare un voto alle piastrelle. Quando sei pronto, elimina l'Example Address. Tutto ciò che contiene sparisce con lui e non torna.
+I nuovi account partono con un **Example Address** che contiene un progetto di prova, "Example: Kitchen Refresh". Ha fasi, lavori, idee, un budget e due decisioni, ognuna con una nota che spiega a cosa serve. Guardati intorno, prova le cose e apri **Decisions** per dare un voto alle piastrelle. L'esempio è pubblico, quindi puoi aprire la sua vetrina e vedere cosa vedono i visitatori. Non conta nei limiti del tuo piano. Quando sei pronto, elimina l'Example Address. Tutto ciò che contiene sparisce con lui e non torna.
 
 - Apri **Profile**.
 - Trova **Addresses** e scegli **Add Address**.

@@ -49,7 +49,7 @@ export async function reconcileEntitlements(): Promise<ReconcileResult> {
       const activeProjects = await db
         .select({ id: projects.id })
         .from(projects)
-        .where(eq(projects.isArchived, false))
+        .where(and(eq(projects.isArchived, false), eq(projects.isExample, false)))
         .orderBy(asc(projects.createdAt));
       const excess = activeProjects.length - entitlements.maxActiveProjects;
       for (let i = 0; i < excess; i++) {
@@ -66,7 +66,7 @@ export async function reconcileEntitlements(): Promise<ReconcileResult> {
       const publicProjects = await db
         .select({ id: projects.id })
         .from(projects)
-        .where(and(eq(projects.isPublic, true), eq(projects.isArchived, false)))
+        .where(and(eq(projects.isPublic, true), eq(projects.isArchived, false), eq(projects.isExample, false)))
         .orderBy(asc(projects.createdAt));
       const excess = publicProjects.length - entitlements.maxPublicShowcases;
       for (let i = 0; i < excess; i++) {

@@ -47,6 +47,35 @@ describe("the example address", () => {
     expect(await example.needsExampleAddress(h.db, "newcomer")).toBe(false);
   });
 
+  it("is public from the start, published, and leaves purchase details and contingency out", async () => {
+    await freshUser("sharer");
+    const { addressId, projectId } = await example.seedExampleAddress({ db: h.db, userId: "sharer" });
+    const [address] = await h.db.select().from(schema.addresses).where(eq(schema.addresses.id, addressId));
+    const [project] = await h.db.select().from(schema.projects).where(eq(schema.projects.id, projectId));
+    expect(Boolean(address.isPublic)).toBe(true);
+    expect([Boolean(project.isPublic), Boolean(project.isExample)]).toEqual([true, true]);
+    expect(Boolean((await h.storage.getLatestPublishedVersion(projectId))?.isLatestPublished)).toBe(true);
+
+    h.signOut();
+    const listed = await h.request<any[]>("GET", "/api/public-projects");
+    const entry = listed.json!.find((candidate) => candidate.id === projectId);
+    expect(entry, "the example appears in the public list").toBeTruthy();
+    const items = await h.request<any[]>("GET", `/api/showcase/${projectId}/featured-items`);
+    expect(items.response.status).toBe(200);
+    const text = JSON.stringify([entry, items.json]);
+    for (const hidden of ["contingency", "purchaseStatus", "leadTimeDays", "receiptUrl"]) expect(text).not.toContain(hidden);
+    await h.signInAsDemo();
+  });
+
+  it("does not use up a plan's project or showcase allowance", async () => {
+    const entitlements = await import("../../server/entitlements");
+    await freshUser("counter");
+    const before = { active: await entitlements.countActiveProjects(), shown: await entitlements.countPublicShowcases() };
+    await example.seedExampleAddress({ db: h.db, userId: "counter" });
+    expect(await entitlements.countActiveProjects()).toBe(before.active);
+    expect(await entitlements.countPublicShowcases()).toBe(before.shown);
+  });
+
   it("is removed completely by deleting the address, and never comes back", async () => {
     await freshUser("leaver");
     const { addressId, projectId } = await example.seedExampleAddress({ db: h.db, userId: "leaver" });
