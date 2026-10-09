@@ -123,12 +123,11 @@ optional and never owning. See
 - [x] Media is deleted when it would otherwise be orphaned: deleting an address or project removes
   every file uploaded for it, and replacing or removing an image deletes the old one unless an idea,
   task, published version or decision snapshot still uses it (`cleanupUnusedMedia`).
-- [ ] Orphan sweep: the storage adapters have no `list()`, so nothing finds objects that were
-  uploaded but never recorded (a Worker dying between the put and the insert), or files whose
-  deletion failed and were left with their metadata row. Needs `list()` plus a scheduled job that
-  skips the shared sample images.
-- [ ] No account-deletion feature exists yet; when one is added it must purge the user's uploads
-  the same way (`collectOwnedAssetKeys` before, `purgeAssetKeys` after).
+- [x] Orphan sweep: daily at 03:00 UTC (Worker cron and Node), `server/services/asset-sweep.ts`.
+  Removes files older than 24h that look like our uploads, are not referenced by any record, and
+  either have no metadata row or belong to an address/project that no longer exists. Caps work per
+  run (20,000 files listed, 500 deleted) and continues next run. `ASSET_SWEEP=off` disables it.
+  A schema test fails when a new URL or snapshot column is not in its reference list.
 
 ## Definition of done
 

@@ -1,8 +1,8 @@
 import { createReadStream } from "node:fs";
-import { access, mkdir, rm, stat, writeFile } from "node:fs/promises";
+import { access, mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseByteRange } from "./byte-range";
-import type { AssetStorageAdapter, PutAssetInput, StoredAsset } from "./asset-storage";
+import type { AssetStorageAdapter, ListAssetsInput, ListAssetsResult, PutAssetInput, StoredAsset } from "./asset-storage";
 
 function safePath(root: string, key: string): string {
   const normalized = key.replace(/^[/\\]+/, "");
@@ -57,5 +57,33 @@ export class LocalAssetStorage implements AssetStorageAdapter {
     } catch {
       return false;
     }
+  }
+
+  async list({ prefix = "", cursor, limit = 1000 }: ListAssetsInput = {}): Promise<ListAssetsResult> {
+    const keys: string[] = [];
+    const walk = async (directory: string): Promise<void> => {
+      let entries;
+      try {
+        entries = await readdir(directory, { withFileTypes: true });
+      } catch (error: any) {
+        if (error?.code === "ENOENT") return;
+        throw error;
+      }
+      for (const entry of entries) {
+        const full = path.join(directory, entry.name);
+        if (entry.isDirectory()) await walk(full);
+        else if (entry.isFile()) keys.push(path.relative(this.root, full).split(path.sep).join("/"));
+      }
+    };
+    await walk(this.root);
+    const sorted = keys.filter((key) => key.startsWith(prefix)).sort();
+    const start = cursor ? sorted.findIndex((key) => key > cursor) : 0;
+    if (start === -1) return { objects: [] };
+    const page = sorted.slice(start, start + limit);
+    const objects = await Promise.all(page.map(async (key) => {
+      const details = await stat(safePath(this.root, key));
+      return { key, size: details.size, uploadedAt: details.mtime };
+    }));
+    return { objects, cursor: start + limit < sorted.length ? page[page.length - 1] : undefined };
   }
 }

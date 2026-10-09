@@ -1,6 +1,6 @@
-import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, DeleteObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand, DeleteObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { Readable } from "node:stream";
-import type { AssetStorageAdapter, PutAssetInput, StoredAsset } from "./asset-storage";
+import type { AssetStorageAdapter, ListAssetsInput, ListAssetsResult, PutAssetInput, StoredAsset } from "./asset-storage";
 
 export interface S3AssetStorageOptions {
   endpoint?: string;
@@ -58,5 +58,13 @@ export class S3AssetStorage implements AssetStorageAdapter {
       if (error?.$metadata?.httpStatusCode === 404 || error?.name === "NotFound" || error?.name === "NoSuchKey") return false;
       throw error;
     }
+  }
+
+  async list({ prefix, cursor, limit = 1000 }: ListAssetsInput = {}): Promise<ListAssetsResult> {
+    const page = await this.client.send(new ListObjectsV2Command({ Bucket: this.options.bucket, Prefix: prefix, ContinuationToken: cursor, MaxKeys: limit }));
+    return {
+      objects: (page.Contents ?? []).flatMap((object) => object.Key ? [{ key: object.Key, size: object.Size ?? 0, uploadedAt: object.LastModified ?? new Date(0) }] : []),
+      cursor: page.IsTruncated ? page.NextContinuationToken : undefined,
+    };
   }
 }

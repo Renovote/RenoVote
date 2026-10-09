@@ -7,6 +7,7 @@ import { serveIndexHtmlFromR2, serveStaticFromR2 } from "./http/lib/r2-static";
 import { getEntitlements } from "./entitlements";
 import { sweepAffiliateLookups } from "./services/affiliate-links";
 import { sweepDecisions } from "./services/decision-scheduler";
+import { sweepOrphanedAssetsIfDue } from "./services/asset-sweep";
 
 // Cloudflare Workers entrypoint — the `main` a generated wrangler.toml should
 // point at for the commercial Cloudflare-native runtime (see the
@@ -62,6 +63,8 @@ export default {
     await ensureBootstrapped();
     // Decision deadlines and reminders run on every tick, whatever the plan.
     ctx.waitUntil(sweepDecisions());
+    // Once a day, remove uploads nothing owns or uses any more.
+    ctx.waitUntil(sweepOrphanedAssetsIfDue().catch((error) => console.error("Asset sweep failed:", error)));
     if (getEntitlements().affiliateControl === "renovote") {
       ctx.waitUntil(sweepAffiliateLookups());
     }

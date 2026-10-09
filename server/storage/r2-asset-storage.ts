@@ -1,6 +1,6 @@
 import { Readable } from "node:stream";
 import { parseByteRange } from "./byte-range";
-import type { AssetStorageAdapter, PutAssetInput, StoredAsset } from "./asset-storage";
+import type { AssetStorageAdapter, ListAssetsInput, ListAssetsResult, PutAssetInput, StoredAsset } from "./asset-storage";
 
 // Like D1 (see server/db.ts), an R2 bucket is a per-Worker binding handed to
 // us at runtime, not a connection string available at module load — so this
@@ -80,5 +80,13 @@ export class R2AssetStorage implements AssetStorageAdapter {
   async exists(key: string): Promise<boolean> {
     const head = await requireBucket().head(key);
     return head !== null;
+  }
+
+  async list({ prefix, cursor, limit = 1000 }: ListAssetsInput = {}): Promise<ListAssetsResult> {
+    const page = await requireBucket().list({ prefix, cursor, limit });
+    return {
+      objects: page.objects.map((object) => ({ key: object.key, size: object.size, uploadedAt: object.uploaded })),
+      cursor: page.truncated ? page.cursor : undefined,
+    };
   }
 }

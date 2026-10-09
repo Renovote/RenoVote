@@ -71,7 +71,16 @@ jobs:
           mkdir -p release
           cp dist-worker/worker.js "release/renovote-worker-${{ steps.version.outputs.tag }}.js"
           cp dist-worker/worker.js.map "release/renovote-worker-${{ steps.version.outputs.tag }}.js.map"
-          tar -C dist/public -czf "release/renovote-client-${{ steps.version.outputs.tag }}.tar.gz" .
+          # The sample images the app seeds new workspaces with go into the
+          # client bundle too. A Worker has no disk to read data/images from,
+          # and the control plane uploads every file in this archive into the
+          # tenant's own R2 bucket, at its path, before the Worker goes live.
+          # Copied into a staging directory so the local dist/public stays as
+          # vite built it. A missing or invalid image fails the release here.
+          rm -rf release-client
+          cp -R dist/public release-client
+          bun scripts/package-sample-assets.ts release-client
+          tar -C release-client -czf "release/renovote-client-${{ steps.version.outputs.tag }}.tar.gz" .
           cp dist-docs/renovote-docs.tar.gz "release/renovote-docs-${{ steps.version.outputs.tag }}.tar.gz"
 
       # Order of preference: a hand-written release-notes/<date>.md, then an

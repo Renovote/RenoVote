@@ -39,6 +39,8 @@ interface R2HTTPMetadata {
 }
 
 interface R2Object {
+  key: string;
+  uploaded: Date;
   size: number;
   etag?: string;
   httpMetadata?: R2HTTPMetadata;
@@ -54,6 +56,7 @@ interface R2Bucket {
   get(key: string, options?: { range?: { offset?: number; length?: number; suffix?: number } }): Promise<R2ObjectBody | null>;
   head(key: string): Promise<R2Object | null>;
   delete(key: string): Promise<void>;
+  list(options?: { prefix?: string; cursor?: string; limit?: number }): Promise<{ objects: R2Object[]; truncated: boolean; cursor?: string }>;
 }
 
 // Not declared here: server/worker-entry.ts uses Hono's own ExecutionContext

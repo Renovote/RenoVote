@@ -8,6 +8,7 @@ import { log } from "./log";
 import { getEntitlements } from "./entitlements";
 import { sweepAffiliateLookups } from "./services/affiliate-links";
 import { sweepDecisions } from "./services/decision-scheduler";
+import { sweepOrphanedAssetsIfDue } from "./services/asset-sweep";
 
 // Node/Bun entrypoint for the Hono-based server (the eventual replacement
 // for server/index.ts once every route group in server/routes.ts has been
@@ -80,6 +81,8 @@ async function main() {
   // Cheap when nothing is due, and safe if several processes run it at once.
   setInterval(() => {
     sweepDecisions().catch((error) => logProcessError("decision_sweep_failed", error));
+    // Once a day, remove uploads nothing owns or uses any more.
+    sweepOrphanedAssetsIfDue().catch((error) => logProcessError("asset_sweep_failed", error));
   }, 60_000).unref();
 
   // Free-plan product links: keep asking RenoVote's main site about anything that

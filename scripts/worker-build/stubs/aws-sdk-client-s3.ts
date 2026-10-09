@@ -15,3 +15,4 @@ export class GetObjectCommand extends Unavailable {}
 export class HeadObjectCommand extends Unavailable {}
 export class PutObjectCommand extends Unavailable {}
 export class DeleteObjectCommand extends Unavailable {}
+export class ListObjectsV2Command extends Unavailable {}

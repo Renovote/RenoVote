@@ -18,9 +18,30 @@ export interface PutAssetInput {
   contentType?: string;
 }
 
+export interface ListedAsset {
+  key: string;
+  size: number;
+  uploadedAt: Date;
+}
+
+export interface ListAssetsInput {
+  prefix?: string;
+  /** Opaque value from the previous page's result. */
+  cursor?: string;
+  limit?: number;
+}
+
+export interface ListAssetsResult {
+  objects: ListedAsset[];
+  /** Present when there is another page. */
+  cursor?: string;
+}
+
 export interface AssetStorageAdapter {
   put(input: PutAssetInput): Promise<void>;
   read(key: string, range?: string): Promise<StoredAsset | null>;
   delete(key: string): Promise<void>;
   exists(key: string): Promise<boolean>;
+  /** One page of objects under a prefix, oldest key first. Used by the orphan sweep. */
+  list(input?: ListAssetsInput): Promise<ListAssetsResult>;
 }
