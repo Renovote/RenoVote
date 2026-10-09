@@ -1,5 +1,5 @@
 import { mergeShowcaseCopy } from "../../services/showcase-copy";
-import { cleanupShowcaseVideos, removeProjectVideos, uploadShowcaseVideo, validateVideoAssets } from "../../services/showcase-video";
+import { cleanupShowcaseVideos, uploadShowcaseVideo, validateVideoAssets } from "../../services/showcase-video";
 import { readFormFile } from "../lib/multipart";
 import { bodyLimit } from "hono/body-limit";
 import { MAX_VIDEO_UPLOAD_BYTES } from "../../config/runtime";
@@ -9,6 +9,7 @@ import { z } from "zod";
 import { eq, and } from "drizzle-orm";
 import { db } from "../../db";
 import { storage } from "../../storage";
+import { collectOwnedAssetKeys, purgeAssetKeys } from "../../services/assets";
 import {
   insertProjectSchema,
   insertProjectVisibilitySettingsSchema,
@@ -365,9 +366,13 @@ projectsRoutes.patch("/api/projects/:id", requireAuth, async (c) => {
       await autoPublishIfEnabled(id, c.get("user")!.claims.sub);
       (c as unknown as { set(key: string, value: unknown): void }).set("autoPublished", true);
     }
-    if (updates.showcaseCopy !== undefined) {
-      const oldVideos = Object.values(project.showcaseCopy?.videos ?? {}).flatMap(video => video?.url.startsWith("/assets/") ? [video.url] : []);
-      await cleanupShowcaseVideos(id, oldVideos).catch(error => console.error("Unused video cleanup failed", error));
+    // Videos dropped from the showcase, and cover images that were just swapped out.
+    const replaced = (["featuredImageUrl", "startingImageUrl"] as const).flatMap(field => updates[field] !== undefined && project[field] && project[field] !== updates[field] ? [project[field]!] : []);
+    const oldVideos = updates.showcaseCopy !== undefined
+      ? Object.values(project.showcaseCopy?.videos ?? {}).flatMap(video => video?.url.startsWith("/assets/") ? [video.url] : [])
+      : [];
+    if (replaced.length || oldVideos.length) {
+      await cleanupShowcaseVideos(id, [...oldVideos, ...replaced]).catch(error => console.error("Unused media cleanup failed", error));
     }
 
     return c.json(await storage.getProject(id) ?? updatedProject);
@@ -403,9 +408,11 @@ projectsRoutes.post("/api/projects/:id/set-default", requireAuth, async (c) => {
 
 projectsRoutes.delete("/api/projects/:id", requireAuth, async (c) => {
   try {
-    const restore = await removeProjectVideos(c.req.param("id"));
-    try { await storage.deleteProject(c.req.param("id")); }
-    catch (error) { await restore(); throw error; }
+    const id = c.req.param("id");
+    // Collected first: once the project is gone nothing records whose the files were.
+    const keys = await collectOwnedAssetKeys({ projectIds: [id] });
+    await storage.deleteProject(id);
+    await purgeAssetKeys(keys);
     return c.json({ success: true });
   } catch (error) {
     console.error("Error deleting project:", error);

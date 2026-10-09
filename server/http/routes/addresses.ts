@@ -11,6 +11,7 @@ import {
   roleHasPermission,
 } from "../../rbac";
 import { fetchLinkMetadata, linkMetadataErrorMessage } from "../../adapters/link-metadata";
+import { collectOwnedAssetKeys, purgeAssetKeys } from "../../services/assets";
 import { archiveAddress, NotFoundError, unarchiveAddress } from "../../services/archive";
 import { EntitlementLimitError } from "../../entitlements";
 import { requireAuth, type AuthVariables } from "../middleware/auth";
@@ -123,7 +124,12 @@ addressesRoutes.delete("/api/addresses/:id", requireAuth, async (c) => {
       return c.json({ message: "Unauthorized to delete this address" }, 403);
     }
 
+    // Collected first: the cascade only nulls the ownership columns, so afterwards
+    // nothing would say whose the files were.
+    const projectIds = (await storage.getProjectsByAddressId(id)).map((project) => project.id);
+    const keys = await collectOwnedAssetKeys({ addressId: id, projectIds });
     await storage.deleteAddress(id);
+    await purgeAssetKeys(keys);
     return c.json({ success: true });
   } catch (error) {
     console.error("Error deleting address:", error);

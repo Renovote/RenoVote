@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { assetMetadata } from "@database/schema";
+import { assetMetadata, decisionEvents, decisions } from "@database/schema";
 import { db } from "../db";
 import type { ShowcaseCopy } from "../../contracts/showcase";
 import { MAX_VIDEO_UPLOAD_BYTES } from "../config/runtime";
@@ -7,35 +7,41 @@ import { removeManagedAssets, storeUploadedAsset, type UploadedFileLike, type As
 import { storage } from "../storage";
 import { withEntitlementLock } from "../entitlements";
 
-export async function cleanupShowcaseVideos(projectId: string, urls: string[]) {
+/**
+ * Deletes media a project no longer uses. Callers pass the URLs a change just
+ * replaced or removed; each is deleted only if it is the project's own upload and
+ * nothing still points at it: not the live records, not a published version, and
+ * not a decision's saved snapshot of an idea. Covers images and videos alike.
+ */
+export async function cleanupUnusedMedia(projectId: string, urls: string[]) {
   return withEntitlementLock(async () => {
+  const candidates = [...new Set(urls)].filter(url => url.startsWith("/assets/"));
+  if (!candidates.length) return;
   const project = await storage.getProject(projectId);
   const versions = await storage.getPublishedVersions(projectId);
-  const referenced = new Set([project, ...versions.map(version => version.projectSnapshot as typeof project)].flatMap(record => Object.values(record?.showcaseCopy?.videos ?? {}).flatMap(video => video ? [video.url] : [])));
   const tasks = await storage.getTasksByProjectId(projectId);
   const ideas = await storage.getIdeasByProjectId(projectId);
   const photos = (await Promise.all(tasks.map(task => storage.getTaskPhotos(task.id)))).flat();
-  const collect = (record: any) => {
-    for (const url of [record?.featuredPhotoUrl, record?.featuredImageUrl, record?.startingImageUrl, record?.photoUrl, ...(record?.imageUrls ?? [])]) if (typeof url === "string") referenced.add(url);
-  };
-  [project, ...tasks, ...ideas, ...photos].forEach(collect);
-  for (const version of versions) {
-    collect(version.projectSnapshot);
-    for (const list of [version.tasks, version.ideas, version.taskPhotos]) if (Array.isArray(list)) list.forEach(collect);
-  }
-  for (const url of new Set(urls)) {
-    if (referenced.has(url)) continue;
-    const [owned] = await db.select().from(assetMetadata).where(and(eq(assetMetadata.storageKey, url.slice(8)), eq(assetMetadata.projectId, projectId), eq(assetMetadata.assetType, "showcase-videos")));
+  const products = await storage.getFeaturedItemsByProjectId(projectId);
+  const decisionRecords = await db
+    .select({ payload: decisionEvents.payload })
+    .from(decisionEvents)
+    .innerJoin(decisions, eq(decisions.id, decisionEvents.decisionId))
+    .where(eq(decisions.projectId, projectId));
+  // A plain text search is deliberate: references hide in JSON snapshots and showcase copy,
+  // and a missed one would delete an image that something still shows.
+  const haystack = JSON.stringify([project, versions, tasks, ideas, photos, products, decisionRecords]);
+  for (const url of candidates) {
+    if (haystack.includes(url)) continue;
+    const [owned] = await db.select().from(assetMetadata).where(and(eq(assetMetadata.storageKey, url.slice("/assets/".length)), eq(assetMetadata.projectId, projectId)));
     if (!owned) continue;
     await removeManagedAssets([url]);
   }
   });
 }
 
-export async function removeProjectVideos(projectId: string) {
-  const assets = await db.select().from(assetMetadata).where(and(eq(assetMetadata.projectId, projectId), eq(assetMetadata.assetType, "showcase-videos")));
-  return removeManagedAssets(assets.map(asset => `/assets/${asset.storageKey}`));
-}
+/** The old name, kept so existing call sites keep working; it now covers images too. */
+export const cleanupShowcaseVideos = cleanupUnusedMedia;
 
 export async function validateVideoAssets(copy: ShowcaseCopy, projectId: string) {
   for (const video of Object.values(copy.videos ?? {})) {

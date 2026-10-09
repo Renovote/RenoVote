@@ -120,6 +120,16 @@ optional and never owning. See
 - [x] `selfhost-demo-admin.spec.ts` given a 30s timeout; it only timed out under full-suite load.
 - [x] Auto-publish: editing a project on an auto-publish showcase now goes live, exactly once.
 
+- [x] Media is deleted when it would otherwise be orphaned: deleting an address or project removes
+  every file uploaded for it, and replacing or removing an image deletes the old one unless an idea,
+  task, published version or decision snapshot still uses it (`cleanupUnusedMedia`).
+- [ ] Orphan sweep: the storage adapters have no `list()`, so nothing finds objects that were
+  uploaded but never recorded (a Worker dying between the put and the insert), or files whose
+  deletion failed and were left with their metadata row. Needs `list()` plus a scheduled job that
+  skips the shared sample images.
+- [ ] No account-deletion feature exists yet; when one is added it must purge the user's uploads
+  the same way (`collectOwnedAssetKeys` before, `purgeAssetKeys` after).
+
 ## Definition of done
 
 - The shell and public showcase work one-handed at the target phone widths.
