@@ -171,7 +171,7 @@ export function WorkspaceShell({
       </aside>
       <div className="workspace-body">
         <header className="workspace-header">
-          <div className="workspace-header-selectors" aria-label="Workspace selection">
+          <div className="workspace-header-selectors" role="group" aria-label="Workspace selection">
             <AddressSwitcher />
             <ProjectSwitcher />
           </div>

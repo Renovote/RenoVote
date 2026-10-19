@@ -413,7 +413,7 @@ export default function TasksPage() {
             <div>
               <Label htmlFor="task-phase">Phase</Label>
               <Select value={taskPhaseId} onValueChange={setTaskPhaseId}>
-                <SelectTrigger data-testid="select-task-phase">
+                <SelectTrigger id="task-phase" data-testid="select-task-phase">
                   <SelectValue placeholder="Select a phase" />
                 </SelectTrigger>
                 <SelectContent>
@@ -433,7 +433,7 @@ export default function TasksPage() {
               </div>
               {editingTask && featuredProducts.filter((item) => item.taskId === editingTask.id).map((item) => <ProductPriceEditor key={item.id} item={item} />)}
               <Select value={taskStatus} onValueChange={setTaskStatus}>
-                <SelectTrigger data-testid="select-task-status">
+                <SelectTrigger id="task-status" data-testid="select-task-status">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -665,16 +665,16 @@ function TaskPhotosDialog({ open, onOpenChange, task }: { open: boolean; onOpenC
               <h3 className="font-medium">Additional task media</h3><MediaLinkControl onAdd={url => addLink(url, false)} />
               <p className="text-sm text-muted-foreground">Upload multiple photos or videos together and optionally classify the batch.</p>
             </div>
-            <Input type="file" accept={mediaAccept} multiple onChange={(event) => setFiles(Array.from(event.target.files ?? []))} data-testid="input-task-photos" />
+            <Input type="file" accept={mediaAccept} multiple onChange={(event) => setFiles(Array.from(event.target.files ?? []))} aria-label="Upload task photos" data-testid="input-task-photos" />
             <div className="grid gap-3 sm:grid-cols-2">
-              <div><Label>Photo type</Label><Select value={photoType} onValueChange={(value) => setPhotoType(value as typeof photoType)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem value="none">Unclassified</SelectItem><SelectItem value="before">Before</SelectItem><SelectItem value="after">After</SelectItem></SelectGroup></SelectContent></Select></div>
+              <div><Label htmlFor="task-photo-type">Photo type</Label><Select value={photoType} onValueChange={(value) => setPhotoType(value as typeof photoType)}><SelectTrigger id="task-photo-type"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem value="none">Unclassified</SelectItem><SelectItem value="before">Before</SelectItem><SelectItem value="after">After</SelectItem></SelectGroup></SelectContent></Select></div>
               <div><Label htmlFor="task-photo-caption">Caption</Label><Input id="task-photo-caption" value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="Optional shared caption" /></div>
             </div>
             <Button className="self-end" onClick={() => uploadPhotos.mutate()} disabled={!files.length || uploadPhotos.isPending}><Upload data-icon="inline-start" />Upload {files.length || ""} media</Button>
           </div>
 
           {photos.length > 0 && <div className="grid gap-4 sm:grid-cols-2">
-            {photos.map((photo) => <Card key={photo.id} className="overflow-hidden"><MediaDisplay url={photo.photoUrl} alt={photo.caption || "Task photo"} className="h-40 w-full object-cover" /><CardContent className="flex flex-col gap-3 p-4"><p className="line-clamp-2 text-sm text-muted-foreground">{photo.caption || "No caption"}</p><div className="flex items-center gap-2"><Select value={photo.photoType || "none"} onValueChange={(value) => updatePhotoType(photo, value)}><SelectTrigger className="flex-1"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem value="none">Unclassified</SelectItem><SelectItem value="before">Before</SelectItem><SelectItem value="after">After</SelectItem></SelectGroup></SelectContent></Select><Button variant="ghost" size="icon" onClick={() => deletePhoto(photo)} aria-label="Delete photo"><Trash2 /></Button></div></CardContent></Card>)}
+            {photos.map((photo) => <Card key={photo.id} className="overflow-hidden"><MediaDisplay url={photo.photoUrl} alt={photo.caption || "Task photo"} className="h-40 w-full object-cover" /><CardContent className="flex flex-col gap-3 p-4"><p className="line-clamp-2 text-sm text-muted-foreground">{photo.caption || "No caption"}</p><div className="flex items-center gap-2"><Select value={photo.photoType || "none"} onValueChange={(value) => updatePhotoType(photo, value)}><SelectTrigger className="flex-1" aria-label="Photo type"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem value="none">Unclassified</SelectItem><SelectItem value="before">Before</SelectItem><SelectItem value="after">After</SelectItem></SelectGroup></SelectContent></Select><Button variant="ghost" size="icon" onClick={() => deletePhoto(photo)} aria-label="Delete photo"><Trash2 /></Button></div></CardContent></Card>)}
           </div>}
         </div>
       </DialogContent>

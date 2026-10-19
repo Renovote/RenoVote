@@ -363,6 +363,7 @@ CREATE TABLE IF NOT EXISTS project_visibility_settings (
   footer_contact_email TEXT,
   footer_instagram_url TEXT,
   footer_pinterest_url TEXT,
+  show_renovote_credit INTEGER NOT NULL DEFAULT 1,
   created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE

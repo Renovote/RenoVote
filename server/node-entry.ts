@@ -3,6 +3,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import fs from "node:fs";
 import path from "node:path";
 import { createApp } from "./http/app";
+import { decorateIndexHtml } from "./http/routes/seo";
 import { bootstrapDatabase } from "./sql-bootstrap";
 import { log } from "./log";
 import { getEntitlements } from "./entitlements";
@@ -66,9 +67,9 @@ async function main() {
   });
 
   if (hasClientBuild) {
-    app.get("*", (c) => {
+    app.get("*", async (c) => {
       const indexPath = path.join(distPath, "index.html");
-      return c.html(fs.readFileSync(indexPath, "utf-8"));
+      return c.html(await decorateIndexHtml(c, fs.readFileSync(indexPath, "utf-8")));
     });
   }
 

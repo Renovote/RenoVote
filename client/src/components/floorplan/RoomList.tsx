@@ -50,6 +50,7 @@ export function RoomList({ rooms, onEdit, onDelete, className, emptyMessage, pro
             <Button
               variant="ghost"
               size="icon"
+              aria-label={`Edit ${room.name}`}
               onClick={() => onEdit(room)}
               data-testid={`button-edit-room-${room.id}`}
             >
@@ -58,6 +59,7 @@ export function RoomList({ rooms, onEdit, onDelete, className, emptyMessage, pro
             <Button
               variant="ghost"
               size="icon"
+              aria-label={`Delete ${room.name}`}
               onClick={() => onDelete(room)}
               data-testid={`button-delete-room-${room.id}`}
             >

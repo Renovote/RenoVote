@@ -184,6 +184,7 @@ const PROJECT_VISIBILITY_SETTINGS_CREATE_SQL = `
         footer_contact_email TEXT,
         footer_instagram_url TEXT,
         footer_pinterest_url TEXT,
+        show_renovote_credit INTEGER NOT NULL DEFAULT 1,
         created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
         updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
         FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
@@ -540,6 +541,7 @@ async function applySchema(state?: BootstrapState) {
     "ALTER TABLE project_visibility_settings ADD COLUMN footer_contact_email TEXT",
     "ALTER TABLE project_visibility_settings ADD COLUMN footer_instagram_url TEXT",
     "ALTER TABLE project_visibility_settings ADD COLUMN footer_pinterest_url TEXT",
+    "ALTER TABLE project_visibility_settings ADD COLUMN show_renovote_credit INTEGER NOT NULL DEFAULT 1",
     "ALTER TABLE idea_visibility_overrides ADD COLUMN show_dates INTEGER",
     "ALTER TABLE ideas ADD COLUMN planned_date TEXT",
     "ALTER TABLE ideas ADD COLUMN reported_at TEXT",
@@ -780,6 +782,7 @@ async function applySchema(state?: BootstrapState) {
     "ALTER TABLE project_visibility_settings ADD COLUMN IF NOT EXISTS footer_contact_email TEXT",
     "ALTER TABLE project_visibility_settings ADD COLUMN IF NOT EXISTS footer_instagram_url TEXT",
     "ALTER TABLE project_visibility_settings ADD COLUMN IF NOT EXISTS footer_pinterest_url TEXT",
+    "ALTER TABLE project_visibility_settings ADD COLUMN IF NOT EXISTS show_renovote_credit BOOLEAN NOT NULL DEFAULT TRUE",
     "ALTER TABLE idea_visibility_overrides ADD COLUMN IF NOT EXISTS show_dates BOOLEAN",
     "ALTER TABLE ideas ADD COLUMN IF NOT EXISTS planned_date TIMESTAMP",
     "ALTER TABLE ideas ADD COLUMN IF NOT EXISTS reported_at TIMESTAMP",

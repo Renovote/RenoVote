@@ -8,6 +8,7 @@ import { NotFoundError } from "../services/archive";
 import { isDemoProfile, isSelfHost } from "../config/runtime";
 import { demoAuthGuard, demoWriteGuard } from "./middleware/demo-guard";
 import demoRoutes from "./routes/demo";
+import seoRoutes from "./routes/seo";
 import {
   AUTH_BASE_PATH,
   hydrateSession,
@@ -227,6 +228,8 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Variables: Aut
 
   app.route("/", authSessionRoutes);
   app.route("/", demoRoutes);
+  // The text tour, llms.txt, robots.txt and sitemap.xml.
+  app.route("/", seoRoutes);
   if (options.staticAssets) {
     // /assets/* is the hashed client bundle; the rest are the unhashed files in
     // client/public that need a stable URL (email logo, sounds). Without the

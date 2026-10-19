@@ -261,6 +261,7 @@ export function IdeaCard({
                     onEditIdea(idea, visibilityOverride);
                   }}
                   className="bg-background/80 hover:bg-background"
+                  aria-label={`Sharing settings for ${title}`}
                   data-testid={`gear-idea-${id}`}
                 >
                   <Settings className="h-4 w-4" />

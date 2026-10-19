@@ -71,7 +71,9 @@ export const serveStaticFromR2: MiddlewareHandler = async (c, next) => {
 // Registered last, directly on the app returned by createApp() — see
 // server/worker-entry.ts — the same position server/node-entry.ts registers
 // its own index.html fallback in.
-export async function serveIndexHtmlFromR2(): Promise<Response> {
+// `decorate`, when given, gets the built HTML and returns the HTML to send (the
+// demo puts each page's own title and tags in; see routes/seo.ts).
+export async function serveIndexHtmlFromR2(decorate?: (html: string) => Promise<string>): Promise<Response> {
   const bucket = getBoundR2Bucket();
   if (!bucket) {
     return new Response("Not found", { status: 404 });
@@ -80,7 +82,7 @@ export async function serveIndexHtmlFromR2(): Promise<Response> {
   if (!object) {
     return new Response("Not found", { status: 404 });
   }
-  return new Response(object.body, {
+  return new Response(decorate ? await decorate(await new Response(object.body).text()) : object.body, {
     headers: { "Content-Type": "text/html; charset=utf-8" },
   });
 }

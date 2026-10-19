@@ -49,6 +49,7 @@ import { BeforeAfterGallery, type GalleryPhoto } from "@/components/BeforeAfterG
 import { ShowcaseVideoContext, ShowcaseVideoSurface } from "@/components/ShowcaseVideo";
 import type { ShowcaseVideo } from "@contracts/showcase-video";
 import { isVideoUrl } from "@contracts/media";
+import { SHOWCASE_DEFAULT_DESCRIPTION, SHOWCASE_DEFAULT_TITLE } from "@contracts/showcase-defaults";
 import {
   Dialog,
   DialogContent,
@@ -530,17 +531,17 @@ export default function LandingPage({ projectId, editorOverrides, notes, onNoteC
         
         <div className="relative z-10 max-w-5xl mx-auto px-4 text-center text-white sm:px-6">
           <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold mb-4 leading-tight">
-            {editableCopy("heroTitle", "Showcase title", editorOverrides?.heroTitle ?? publicProject?.name ?? 'A home in the making')}
+            {editableCopy("heroTitle", "Showcase title", editorOverrides?.heroTitle ?? publicProject?.name ?? SHOWCASE_DEFAULT_TITLE)}
           </h1>
           <p className="text-xl md:text-2xl text-white/90 max-w-3xl mx-auto">
-            {editableCopy("heroDescription", "Showcase description", editorOverrides?.heroDescription ?? publicProject?.description ?? 'The inspiration, the details, and the transformation.', true)}
+            {editableCopy("heroDescription", "Showcase description", editorOverrides?.heroDescription ?? publicProject?.description ?? SHOWCASE_DEFAULT_DESCRIPTION, true)}
           </p>
         </div>
       </section>}
       </ShowcaseVideoSurface>
       {effectiveVideos["section:hero"] && <div className="mx-auto max-w-5xl px-4 py-8 text-center">
-        <h1 className="text-3xl font-bold">{editableCopy("heroTitle", "Showcase title", editorOverrides?.heroTitle ?? publicProject?.name ?? "A home in the making")}</h1>
-        <p className="mt-3 text-muted-foreground">{editableCopy("heroDescription", "Showcase description", editorOverrides?.heroDescription ?? publicProject?.description ?? "The inspiration, the details, and the transformation.", true)}</p>
+        <h1 className="text-3xl font-bold">{editableCopy("heroTitle", "Showcase title", editorOverrides?.heroTitle ?? publicProject?.name ?? SHOWCASE_DEFAULT_TITLE)}</h1>
+        <p className="mt-3 text-muted-foreground">{editableCopy("heroDescription", "Showcase description", editorOverrides?.heroDescription ?? publicProject?.description ?? SHOWCASE_DEFAULT_DESCRIPTION, true)}</p>
       </div>}
 
       {(showPrivateContent || effectiveGlobalSettings?.showProgressPublic) && sortedPhases.length > 0 && (
@@ -839,7 +840,7 @@ export default function LandingPage({ projectId, editorOverrides, notes, onNoteC
       </section>
 
       <div className="mx-auto max-w-5xl px-4">{effectiveGlobalSettings?.showFooterPublic !== false && sectionStory("footer")}</div>
-      <PublicFooter settings={effectiveGlobalSettings} renovoteBranding={brandingConfig?.renovoteBranding ?? true} />
+      <PublicFooter settings={effectiveGlobalSettings} showRenovoteCredit={(brandingConfig?.renovoteBranding ?? true) || effectiveGlobalSettings?.showRenovoteCredit !== false} />
     </div>
     </ShowcaseNotes>
     </ShowcaseStoryContext.Provider>

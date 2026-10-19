@@ -5,6 +5,7 @@ import { bindR2Bucket } from "./storage/index";
 import { bootstrapDatabase } from "./sql-bootstrap";
 import { serveIndexHtmlFromR2, serveStaticFromR2 } from "./http/lib/r2-static";
 import { getEntitlements } from "./entitlements";
+import { decorateIndexHtml } from "./http/routes/seo";
 import { sweepAffiliateLookups } from "./services/affiliate-links";
 import { sweepDecisions } from "./services/decision-scheduler";
 import { sweepOrphanedAssetsIfDue } from "./services/asset-sweep";
@@ -28,7 +29,7 @@ const app = createApp({ staticAssets: serveStaticFromR2 });
 // middleware above (client-side routes like /dashboard, and "/" itself) —
 // same position server/node-entry.ts registers its own index.html fallback
 // in, just reading from R2 instead of local disk.
-app.get("*", () => serveIndexHtmlFromR2());
+app.get("*", (c) => serveIndexHtmlFromR2((html) => decorateIndexHtml(c, html)));
 
 // One shared promise, not a boolean flag: requests that arrive while a cold
 // isolate is still bootstrapping wait for it instead of racing ahead against a

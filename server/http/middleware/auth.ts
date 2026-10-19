@@ -4,6 +4,7 @@ import { isDemoProfile, nonEmpty } from "../../config/runtime";
 import { storage } from "../../storage";
 import { SANDBOX_COOKIE, readCookie, sandboxCookie, verifySandboxToken } from "../../config/demo-sandbox-policy";
 import { createSandbox, demoSecret } from "../../services/demo-sandbox";
+import { isBotUserAgent } from "../../config/bot-agents";
 
 // Hono port of the Express-facing half of server/auth.ts (setupAuth,
 // isAuthenticated, attachUser, appendSetCookie, hydrateRequestWithSession,
@@ -141,6 +142,8 @@ async function resolveSharedDemoUser(headers: Headers): Promise<AuthenticatedUse
  *    first time (GET /api/session/status): make them a copy and set the cookie.
  *    Only here, so a crawler fetching a data route gets the shared view and
  *    does not cost a copy per request. The caps in createSandbox bound the rest.
+ *    A known crawler or agent (config/bot-agents.ts) is never given a copy, even
+ *    here: it would use up the capped copies real visitors need.
  * 3. Otherwise, or when a cap is hit: the shared demo account, read-only.
  */
 async function resolveDemoViewer(c: Context): Promise<AuthenticatedUser | null> {
@@ -153,7 +156,7 @@ async function resolveDemoViewer(c: Context): Promise<AuthenticatedUser | null> 
     if (row) return toAuthenticatedUser(row, headers);
   }
 
-  if (c.req.method === "GET" && new URL(c.req.url).pathname === "/api/session/status") {
+  if (c.req.method === "GET" && new URL(c.req.url).pathname === "/api/session/status" && !isBotUserAgent(headers.get("user-agent"))) {
     const created = await createSandbox(now);
     if (created.ok) {
       const row = await storage.getUser(created.userId);

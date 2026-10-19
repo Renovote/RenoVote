@@ -433,7 +433,7 @@ describe("Authentication and task authorization", () => {
 
     it("answers a missing file with a 404, not a 200 page of HTML", async () => {
       const app = await staticApp();
-      for (const missing of ["/brand/nope.svg", "/audio/nope.wav", "/favicon.ico", "/robots.txt"]) {
+      for (const missing of ["/brand/nope.svg", "/audio/nope.wav", "/favicon.ico", "/humans.txt"]) {
         const response = await app.request(missing);
         expect(response.status, missing).toBe(404);
         expect(response.headers.get("content-type"), missing).not.toContain("text/html");

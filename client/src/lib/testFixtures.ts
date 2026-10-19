@@ -737,6 +737,7 @@ const sampleVisibilitySettings: ProjectVisibilitySettings[] = [
     footerContactEmail: "hello@renovote.app",
     footerInstagramUrl: null,
     footerPinterestUrl: null,
+    showRenovoteCredit: true,
     createdAt: baseDate,
     updatedAt: baseDate,
   },

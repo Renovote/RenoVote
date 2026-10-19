@@ -424,6 +424,7 @@ projectsRoutes.get("/api/projects/:projectId/visibility-settings", requireAuth, 
         footerContactEmail: null,
         footerInstagramUrl: null,
         footerPinterestUrl: null,
+        showRenovoteCredit: true,
       });
     }
     return c.json(settings);
@@ -443,6 +444,8 @@ projectsRoutes.put("/api/projects/:projectId/visibility-settings", requireAuth, 
       projectId,
       ...body,
     });
+    // The free plan carries the credit; it cannot be saved as off.
+    if (getEntitlements().renovoteBranding) data.showRenovoteCredit = true;
     const settings = await storage.upsertVisibilitySettings(data);
     return c.json(settings);
   } catch (error) {

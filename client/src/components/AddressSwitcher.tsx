@@ -64,6 +64,7 @@ export function AddressSwitcher() {
         <Select value={currentAddressId} onValueChange={handleAddressChange}>
           <SelectTrigger
             className="w-[min(42vw,240px)] min-w-0 max-w-sm"
+            aria-label="Address"
             data-testid="select-address-switcher"
           >
             <div className="flex items-center gap-2">

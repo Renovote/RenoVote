@@ -1,15 +1,18 @@
 import { Instagram, Mail } from "lucide-react";
 import type { ProjectVisibilitySettings } from "@contracts/models";
+import { RENOVOTE_URL } from "@contracts/showcase-defaults";
 
 export function PublicFooter({
   settings,
-  renovoteBranding = true,
+  showRenovoteCredit = true,
 }: {
   settings?: Partial<ProjectVisibilitySettings>;
-  /** Free-tier entitlement: shows a "Powered by RenoVote" credit line. Paid tiers omit it. */
-  renovoteBranding?: boolean;
+  /** Whether to show the "Powered by RenoVote" link: always on the free plan, otherwise the owner's choice. */
+  showRenovoteCredit?: boolean;
 }) {
-  if (settings?.showFooterPublic === false) return null;
+  const credit = showRenovoteCredit && <>Powered by <a href={RENOVOTE_URL} rel="noopener">RenoVote</a></>;
+  // Hiding the footer hides the footer, not the credit.
+  if (settings?.showFooterPublic === false) return credit ? <p data-showcase-section="footer" className="public-footer-legal">{credit}</p> : null;
   const email = settings?.footerContactEmail || "hello@renovote.app";
   return (
     <footer data-showcase-section="footer" className="public-footer">
@@ -20,7 +23,7 @@ export function PublicFooter({
         {settings?.footerPinterestUrl ? <a href={settings.footerPinterestUrl} target="_blank" rel="noreferrer">Pinterest</a> : <span>Pinterest <small>coming soon</small></span>}
       </div></div>
       <p className="public-footer-legal">
-        © {new Date().getFullYear()}{renovoteBranding ? " · Powered by RenoVote" : ""}
+        © {new Date().getFullYear()}{credit && <> · {credit}</>}
       </p>
     </footer>
   );

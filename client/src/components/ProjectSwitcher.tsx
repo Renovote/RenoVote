@@ -54,7 +54,7 @@ export function ProjectSwitcher() {
           value={currentProject?.id ?? ""}
           onValueChange={handleProjectChange}
         >
-          <SelectTrigger className="w-[min(42vw,240px)] min-w-0 max-w-sm" data-testid="select-project">
+          <SelectTrigger className="w-[min(42vw,240px)] min-w-0 max-w-sm" aria-label="Project" data-testid="select-project">
             <SelectValue placeholder="Select a project" />
           </SelectTrigger>
           <SelectContent>

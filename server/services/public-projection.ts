@@ -146,7 +146,18 @@ export function projectPublicSettings(rawSettings: unknown): JsonRecord {
     footerContactEmail: settings.footerContactEmail ?? null,
     footerInstagramUrl: settings.footerInstagramUrl ?? null,
     footerPinterestUrl: settings.footerPinterestUrl ?? null,
+    showRenovoteCredit: settings.showRenovoteCredit === undefined ? true : publicBoolean(settings.showRenovoteCredit),
   };
+}
+
+/**
+ * Whether a showcase carries the "Powered by RenoVote" link. Plans that include
+ * the credit (renovoteBranding, the free plan) always do; elsewhere it is on
+ * unless the owner turned it off. Decided when the page is served, so a
+ * downgrade brings it back without anyone re-saving a setting.
+ */
+export function showRenovoteCredit(settings: unknown, renovoteBranding: boolean): boolean {
+  return renovoteBranding || snapshotRecord(settings).showRenovoteCredit !== false;
 }
 
 export function projectPublicCosts(

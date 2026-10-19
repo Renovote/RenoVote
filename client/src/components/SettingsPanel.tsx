@@ -33,6 +33,12 @@ export function SettingsPanel({ projectId, visibilitySettings }: SettingsPanelPr
     },
     onError: () => toast({ title: "Error", description: "Failed to update auto publish", variant: "destructive" }),
   });
+  // The free plan carries the credit and cannot turn it off.
+  const { data: branding } = useQuery<{ renovoteBranding: boolean }>({
+    queryKey: ["/api/public/branding"],
+    queryFn: async () => (await apiRequest("GET", "/api/public/branding")).json(),
+  });
+  const creditLocked = branding?.renovoteBranding ?? true;
   const [settings, setSettings] = useState({
     defaultNewItemsPublic: false,
     showPricesPublic: true,
@@ -49,6 +55,7 @@ export function SettingsPanel({ projectId, visibilitySettings }: SettingsPanelPr
     footerContactEmail: "",
     footerInstagramUrl: "",
     footerPinterestUrl: "",
+    showRenovoteCredit: true,
   });
 
   useEffect(() => {
@@ -69,6 +76,7 @@ export function SettingsPanel({ projectId, visibilitySettings }: SettingsPanelPr
         footerContactEmail: visibilitySettings.footerContactEmail ?? "",
         footerInstagramUrl: visibilitySettings.footerInstagramUrl ?? "",
         footerPinterestUrl: visibilitySettings.footerPinterestUrl ?? "",
+        showRenovoteCredit: visibilitySettings.showRenovoteCredit ?? true,
       });
     }
   }, [visibilitySettings]);
@@ -170,6 +178,15 @@ export function SettingsPanel({ projectId, visibilitySettings }: SettingsPanelPr
         <div className="flex items-center justify-between">
           <Label htmlFor="show-footer" className="flex-1">Show footer on showcase</Label>
           <Switch id="show-footer" checked={settings.showFooterPublic} onCheckedChange={() => handleToggle("showFooterPublic")} />
+        </div>
+        <div className="flex items-center justify-between">
+          <Label htmlFor="show-renovote-credit" className="flex-1">
+            <div>Show "Powered by RenoVote"</div>
+            <div className="text-sm font-normal text-muted-foreground">
+              {creditLocked ? "Included on the free plan." : "A small link to renovote.com on your showcase."}
+            </div>
+          </Label>
+          <Switch id="show-renovote-credit" checked={creditLocked || settings.showRenovoteCredit} disabled={creditLocked} onCheckedChange={() => handleToggle("showRenovoteCredit")} />
         </div>
         <Input aria-label="Footer contact email" placeholder="Contact email" value={settings.footerContactEmail} onChange={(e) => setSettings((s) => ({ ...s, footerContactEmail: e.target.value }))} />
         <Input aria-label="Footer Instagram URL" placeholder="Instagram URL" value={settings.footerInstagramUrl} onChange={(e) => setSettings((s) => ({ ...s, footerInstagramUrl: e.target.value }))} />

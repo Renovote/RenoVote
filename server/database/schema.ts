@@ -615,6 +615,9 @@ export const projectVisibilitySettings = pgTable("project_visibility_settings", 
   footerContactEmail: varchar("footer_contact_email", { length: 255 }),
   footerInstagramUrl: varchar("footer_instagram_url", { length: 500 }),
   footerPinterestUrl: varchar("footer_pinterest_url", { length: 500 }),
+  // The "Powered by RenoVote" credit. On unless turned off, and plans that carry the
+  // credit (renovoteBranding) cannot turn it off: see showRenovoteCredit() in services/public-projection.ts.
+  showRenovoteCredit: boolean("show_renovote_credit").notNull().default(true),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`),
 });
