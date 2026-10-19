@@ -13,7 +13,7 @@ interface PublicHeaderProps {
 export function PublicHeader({ projectId }: PublicHeaderProps = {}) {
   const [, setLocation] = useLocation();
   const { inPreviewMode, embeddedPreview } = usePreviewMode();
-  const { user } = useAuth();
+  const { user, isLoading } = useAuth();
 
   const handleAccountAction = () => {
     if (user) {
@@ -39,7 +39,8 @@ export function PublicHeader({ projectId }: PublicHeaderProps = {}) {
           <Button 
             variant="default" 
             size="sm" 
-            className="px-4"
+            className={`px-4${isLoading ? " invisible" : ""}`}
+            disabled={isLoading}
             onClick={handleAccountAction}
             data-testid="button-login"
           >
