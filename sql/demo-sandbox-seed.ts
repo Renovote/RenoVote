@@ -10,6 +10,9 @@ import {
 } from "@database/schema";
 import { SAMPLE_ASSETS } from "./demo-assets";
 import { seedSampleProjectContent } from "../server/sampleProjectContent";
+import { seedDemoCottage } from "./demo-cottage-project";
+import { DEMO_ADDRESS, DEMO_PROJECT } from "./demo-identity";
+import { applyDemoShowcaseNotes } from "../server/demoShowcaseNotes";
 import { buildAddressScope, buildProjectScope } from "../server/rbac";
 
 /**
@@ -58,12 +61,7 @@ export async function seedDemoSandbox({ db, userId, collaboratorUserId }: Sandbo
   await db.insert(addresses).values({
     id: addressId,
     userId,
-    name: "Default Address",
-    street: "123 Main St",
-    city: "Sample City",
-    state: "CA",
-    zipCode: "94016",
-    country: "United States",
+    ...DEMO_ADDRESS,
     isDefault: true,
     isPublic: false,
     floorplanUrl,
@@ -72,7 +70,7 @@ export async function seedDemoSandbox({ db, userId, collaboratorUserId }: Sandbo
   await db.insert(projects).values({
     id: projectId,
     addressId,
-    name: "Sample Renovation Project",
+    name: DEMO_PROJECT.name,
     description: "Your own copy of the demo. Change anything; it is yours until it resets.",
     featuredImageUrl: `/assets/${SAMPLE_ASSETS.marketingHero.objectKey}`,
     startingImageUrl: `/assets/${SAMPLE_ASSETS.taskDemolitionBefore.objectKey}`,
@@ -101,6 +99,7 @@ export async function seedDemoSandbox({ db, userId, collaboratorUserId }: Sandbo
   ]);
 
   await seedSampleProjectContent({ db, projectId, addressId, ownerUserId: userId, collaboratorUserId });
+  await applyDemoShowcaseNotes(db, projectId);
 
   // The same showcase settings the shared demo has: everything on, so the
   // visitor's own preview of the public page shows the whole renovation.
@@ -120,5 +119,6 @@ export async function seedDemoSandbox({ db, userId, collaboratorUserId }: Sandbo
     showFooterPublic: true,
     heroDisplayMode: "gallery",
   });
+  await seedDemoCottage({ db, ownerUserId: userId, collaboratorUserId, shared: false });
   return { addressId, projectId };
 }

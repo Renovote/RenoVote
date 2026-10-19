@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { runtimeConfig } from "../server/config/runtime";
+import { isDemoProfile, runtimeConfig } from "../server/config/runtime";
 import { and, eq } from "drizzle-orm";
 import { hashPassword } from "better-auth/crypto";
 import {
@@ -33,6 +33,9 @@ import { auth } from "../server/auth";
 import { seedSampleAssets } from "./seed-assets";
 import { SAMPLE_ASSETS } from "./demo-assets";
 import { seedSampleProjectContent } from "../server/sampleProjectContent";
+import { applyDemoShowcaseNotes } from "../server/demoShowcaseNotes";
+import { seedDemoCottage, COTTAGE_ADDRESS } from "./demo-cottage-project";
+import { DEMO_ADDRESS, DEMO_PROJECT, DEMO_SNAPSHOT } from "./demo-identity";
 import { buildAddressScope, buildProjectScope } from "../server/rbac";
 
 export async function wipeSeedData() {
@@ -81,14 +84,17 @@ const DEFAULT_LOCAL_DEV_PASSWORD = "demo1234";
  */
 export async function isDemoSeedComplete(): Promise<boolean> {
   const defaultUserId = process.env.DEFAULT_USER_ID ?? "demo-user";
-  const [project] = await (db as any).select({ id: projects.id }).from(projects).where(eq(projects.ownerId, defaultUserId)).limit(1);
-  if (!project) return false;
-  const [published] = await (db as any)
-    .select({ id: publishedVersions.id })
-    .from(publishedVersions)
-    .where(and(eq(publishedVersions.projectId, project.id), eq(publishedVersions.isLatestPublished, true)))
-    .limit(1);
-  return Boolean(published);
+  const owned = await (db as any).select({ id: projects.id }).from(projects).where(eq(projects.ownerId, defaultUserId));
+  if (!owned.length) return false;
+  // Every project the demo owns must be published, and the second house must exist.
+  for (const project of owned) {
+    const [published] = await (db as any).select({ id: publishedVersions.id }).from(publishedVersions)
+      .where(and(eq(publishedVersions.projectId, project.id), eq(publishedVersions.isLatestPublished, true))).limit(1);
+    if (!published) return false;
+  }
+  const [cottage] = await (db as any).select({ id: addresses.id }).from(addresses)
+    .where(and(eq(addresses.userId, defaultUserId), eq(addresses.name, COTTAGE_ADDRESS.name))).limit(1);
+  return Boolean(cottage);
 }
 
 /** Create or reset the explicit local-demo credential without touching other data. */
@@ -265,12 +271,9 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
     await (db as any).insert(addresses).values({
       id: addressId,
       userId: defaultUserId,
-      name: "Default Address",
-      street: "123 Main St",
-      city: "Sample City",
-      state: "CA",
-      zipCode: "94016",
-      country: "United States",
+      ...(isDemoProfile
+        ? DEMO_ADDRESS
+        : { name: "Default Address", street: "123 Main St", city: "Sample City", state: "CA", zipCode: "94016", country: "United States" }),
       isDefault: true,
       isPublic: true,
       floorplanUrl: demoFloorplanUrl,
@@ -298,8 +301,7 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
     await (db as any).insert(projects).values({
       id: projectId,
       addressId,
-      name: "Sample Renovation Project",
-      description: "Starter project seeded for local development",
+      ...(isDemoProfile ? DEMO_PROJECT : { name: "Sample Renovation Project", description: "Starter project seeded for local development" }),
       featuredImageUrl: demoFeaturedImageUrl,
       startingImageUrl: demoStartingImageUrl,
       ownerId: defaultUserId,
@@ -428,6 +430,7 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
     ownerUserId: defaultUserId,
     collaboratorUserId,
   });
+  await applyDemoShowcaseNotes(db, projectId);
 
   // The local demo exercises the optional public showcase paths.
   const demoVisibility = await (db as any)
@@ -476,8 +479,9 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
       versionNumber: existingPublished.length + 1,
       isSnapshot: true,
       isLatestPublished: true,
-      label: "Initial local demo",
-      description: "Initial public share of the local renovation demo.",
+      ...(isDemoProfile
+        ? DEMO_SNAPSHOT
+        : { label: "Initial local demo", description: "Initial public share of the local renovation demo." }),
       phases: seededPhases,
       tasks: seededTasks,
       ideas: seededIdeas,
@@ -532,6 +536,11 @@ export async function seedDatabase(options: { force?: boolean } = {}) {
         .where(eq(publishedVersions.id, latestPublished.id));
       console.log("Updated public demo snapshot visibility settings.");
     }
+  }
+
+  // The demo shows a second house and a second kind of renovation beside the kitchen.
+  if (isDemoProfile) {
+    await seedDemoCottage({ db, ownerUserId: defaultUserId, collaboratorUserId, shared: true });
   }
 
   // Seed a pending project invitation

@@ -385,7 +385,7 @@ export async function seedSampleProjectContent({
     {
       businessName: "ClearSite Demolition",
       legacyNames: ["Demo Vendor"],
-      contactName: "Jane Doe",
+      contactName: "Marcus Webb",
       email: "hello@clearsite.example.com",
       phone: "555-1234",
       website: "https://clearsite.example.com",
@@ -641,11 +641,11 @@ export async function seedSampleProjectContent({
       purchasedPrice: null,
       imageUrl: resolveSampleAsset("productIvoryTile"),
     },
-    { ideaTitle: "Cabinet Layout and Wall Repair", taskName: "Place Cabinets and Repair Walls", name: "Field Oak Cabinet", description: "Fictional flat-panel oak cabinet with an aged-brass pull, fitted to the existing kitchen layout.", sourceUrl: "#", retailerName: "Demo Millwork", observedPrice: "1200.00", purchasedPrice: "1100.00", imageUrl: resolveSampleAsset("productOakCabinet") },
-    { ideaTitle: "Handmade Backsplash Tile", taskName: "Install Countertops and Backsplash", name: "Chalk Quartz Countertop", description: "Fictional warm off-white countertop with fine beige flecks and a matte finish.", sourceUrl: "#", retailerName: "Demo Surfaces", observedPrice: "2200.00", purchasedPrice: null, imageUrl: resolveSampleAsset("productCountertop") },
+    { ideaTitle: "Cabinet Layout and Wall Repair", taskName: "Place Cabinets and Repair Walls", name: "Field Oak Cabinet", description: "Flat-panel oak cabinet with an aged-brass pull, fitted to the existing kitchen layout.", sourceUrl: "#", retailerName: "Alder & Oak Millwork", observedPrice: "1200.00", purchasedPrice: "1100.00", imageUrl: resolveSampleAsset("productOakCabinet") },
+    { ideaTitle: "Handmade Backsplash Tile", taskName: "Install Countertops and Backsplash", name: "Chalk Quartz Countertop", description: "Warm off-white countertop with fine beige flecks and a matte finish.", sourceUrl: "#", retailerName: "Stonebridge Surfaces", observedPrice: "2200.00", purchasedPrice: null, imageUrl: resolveSampleAsset("productCountertop") },
     { ideaTitle: "Handmade Backsplash Tile", taskName: "Install Countertops and Backsplash", name: "Harbor Reused Sink", description: "The original porcelain sink, retained for reuse with the new countertops. No additional purchase cost.", sourceUrl: "#", retailerName: "Reused from this home", observedPrice: "0.00", purchasedPrice: "0.00", imageUrl: resolveSampleAsset("productReusedSink") },
-    { ideaTitle: "Cabinet Layout and Wall Repair", taskName: "Place Cabinets and Repair Walls", name: "SmoothWall Repair Kit", description: "Fictional patching compound, mesh, and primer kit for wall repair after cabinet removal.", sourceUrl: "#", retailerName: "Demo Supply", observedPrice: "180.00", purchasedPrice: "150.00", imageUrl: resolveSampleAsset("productSmoothwall") },
-    { ideaTitle: "Appliance Selection", taskName: "Install Appliances", name: "Hearth Stainless Appliance Package", description: "Fictional range, refrigerator, and dishwasher package sized for the existing kitchen layout.", sourceUrl: "#", retailerName: "Demo Appliances", observedPrice: "4000.00", purchasedPrice: null, imageUrl: resolveSampleAsset("productAppliancePackage") },
+    { ideaTitle: "Cabinet Layout and Wall Repair", taskName: "Place Cabinets and Repair Walls", name: "SmoothWall Repair Kit", description: "Patching compound, mesh, and primer kit for wall repair after cabinet removal.", sourceUrl: "#", retailerName: "Hartwell Building Supply", observedPrice: "180.00", purchasedPrice: "150.00", imageUrl: resolveSampleAsset("productSmoothwall") },
+    { ideaTitle: "Appliance Selection", taskName: "Install Appliances", name: "Hearth Stainless Appliance Package", description: "Range, refrigerator, and dishwasher package sized for the existing kitchen layout.", sourceUrl: "#", retailerName: "Lakeside Appliance", observedPrice: "4000.00", purchasedPrice: null, imageUrl: resolveSampleAsset("productAppliancePackage") },
   ];
 
   // Where each demo product is in the buying process: paid ones have arrived, products of an

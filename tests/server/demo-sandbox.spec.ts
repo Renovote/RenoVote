@@ -59,9 +59,12 @@ function visitor(initialCookie?: string) {
   return { call, get cookie() { return cookie; } };
 }
 
+const kitchenOf = (projects: any[]) => projects.find((project) => project.name !== "Cedar Lane Primary Bathroom")!;
+
 async function firstProject(v: ReturnType<typeof visitor>) {
   const { json } = await v.call("GET", "/api/projects");
-  return (json as any[])[0];
+  // The copy holds two houses; the kitchen is the one these tests are about.
+  return (json as any[]).find((project) => project.id && project.addressId && project.name !== "Cedar Lane Primary Bathroom")!;
 }
 
 /**
@@ -94,7 +97,7 @@ describe("arriving at the demo", () => {
     expect(status.setCookie.join(";")).toContain("HttpOnly");
 
     const project = await firstProject(v);
-    expect(project.name).toBe("Sample Renovation Project");
+    expect(project.name).toBe("Maple Street Kitchen Remodel");
   });
 
   it("is the same copy on the next request", async () => {
@@ -139,7 +142,7 @@ describe("changes stay private", () => {
     expect(rename.status).toBe(200);
 
     expect((await firstProject(a)).name).toBe("Alex's kitchen");
-    expect((await firstProject(b)).name).toBe("Sample Renovation Project");
+    expect((await firstProject(b)).name).toBe("Maple Street Kitchen Remodel");
 
     // And B cannot reach A's copy by its id.
     const stolen = await b.call("PATCH", `/api/projects/${projectA.id}`, { name: "hijacked" });
@@ -155,8 +158,8 @@ describe("changes stay private", () => {
 
     const crawler = visitor();
     const { json } = await crawler.call("GET", "/api/projects");
-    expect(json[0].name).toBe("Sample Renovation Project");
-    expect(json[0].ownerId).toBe("demo-user");
+    expect(kitchenOf(json).name).toBe("Maple Street Kitchen Remodel");
+    expect(kitchenOf(json).ownerId).toBe("demo-user");
   });
 });
 
@@ -165,7 +168,7 @@ describe("the shared view, for anything that arrives without a copy", () => {
     const crawler = visitor();
     const projects = await crawler.call("GET", "/api/projects");
     expect(projects.status).toBe(200);
-    const project = projects.json[0];
+    const project = kitchenOf(projects.json);
     expect((await crawler.call("GET", `/api/projects/${project.id}`)).status).toBe(200);
   });
 
@@ -178,11 +181,11 @@ describe("the shared view, for anything that arrives without a copy", () => {
 
   it("cannot change anything", async () => {
     const crawler = visitor();
-    const project = (await crawler.call("GET", "/api/projects")).json[0];
+    const project = kitchenOf((await crawler.call("GET", "/api/projects")).json);
     const attempt = await crawler.call("PATCH", `/api/projects/${project.id}`, { name: "defaced" });
     expect(attempt.status).toBe(403);
     expect(attempt.json.code).toBe("demo_shared_readonly");
-    expect((await crawler.call("GET", "/api/projects")).json[0].name).toBe("Sample Renovation Project");
+    expect(kitchenOf((await crawler.call("GET", "/api/projects")).json).name).toBe("Maple Street Kitchen Remodel");
   });
 
   it("does not believe a forged or foreign cookie", async () => {
@@ -263,7 +266,7 @@ describe("starting over", () => {
 
     const now = await v.call("GET", "/api/session/status");
     expect(now.json.user.id).not.toBe(oldId);
-    expect((await firstProject(v)).name).toBe("Sample Renovation Project");
+    expect((await firstProject(v)).name).toBe("Maple Street Kitchen Remodel");
 
     // The old copy and everything under it is gone, by cascade.
     expect(await dbm.db.select().from(schema.users).where(eq(schema.users.id, oldId))).toHaveLength(0);
@@ -291,7 +294,7 @@ describe("copies expire and are cleaned up", () => {
     const created = await sandbox.createSandbox(past, roomy());
     expect(created.ok).toBe(true);
     if (!created.ok) return;
-    expect(await dbm.db.select().from(schema.projects).where(eq(schema.projects.ownerId, created.userId))).toHaveLength(1);
+    expect(await dbm.db.select().from(schema.projects).where(eq(schema.projects.ownerId, created.userId))).toHaveLength(2);
 
     const purged = await sandbox.purgeExpiredSandboxes(Date.now(), { limit: 50 });
     expect(purged).toBeGreaterThanOrEqual(1);
@@ -374,7 +377,7 @@ describe("the public side of the demo", () => {
 
   it("still shows the shared demo, unchanged, to everyone", async () => {
     const anyone = visitor();
-    const shared = (await dbm.db.select().from(schema.projects).where(eq(schema.projects.ownerId, "demo-user")))[0];
+    const shared = kitchenOf(await dbm.db.select().from(schema.projects).where(eq(schema.projects.ownerId, "demo-user")));
     expect(Boolean(shared.isPublic)).toBe(true);
     const projects = (await anyone.call("GET", "/api/public-projects")).json as any[];
     expect(projects.map((p) => p.id)).toContain(shared.id);

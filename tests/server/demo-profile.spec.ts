@@ -40,7 +40,7 @@ test("a demo workspace starts with the demo data, not the beginner starter", { t
   const [demoUser] = await db.select().from(users).where(eq(users.email, "demo@example.com"));
   expect(demoUser).toBeDefined();
   const demoProjects = await storage.getAllUserProjects(demoUser.id);
-  expect(demoProjects.map((project) => project.name)).toContain("Sample Renovation Project");
+  expect(demoProjects.map((project) => project.name)).toContain("Maple Street Kitchen Remodel");
 
   // None of the beginner material anywhere in the database.
   const everyAddress = await db.select().from(addresses);

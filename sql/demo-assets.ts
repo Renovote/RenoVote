@@ -43,6 +43,28 @@ export const SAMPLE_ASSETS = {
   exampleLayoutSketch: { objectKey: "images/example-layout-sketch.webp", contentType: "image/webp" },
   exampleCabinetSamples: { objectKey: "images/example-cabinet-door-samples.webp", contentType: "image/webp" },
   exampleTileSamples: { objectKey: "images/example-tile-samples.webp", contentType: "image/webp" },
+  // The demo's second renovation, the bathroom at Cedar Lane (sql/demo-cottage-project.ts).
+  cottageHero: { objectKey: "images/cottage-hero.webp", contentType: "image/webp" },
+  cottageBefore: { objectKey: "images/cottage-before.webp", contentType: "image/webp" },
+  cottageFloorplan: { objectKey: "images/cottage-floorplan.webp", contentType: "image/webp" },
+  cottageTaskLayout: { objectKey: "images/cottage-task-layout.webp", contentType: "image/webp" },
+  cottageTaskOrder: { objectKey: "images/cottage-task-order.webp", contentType: "image/webp" },
+  cottageTaskDemoTub: { objectKey: "images/cottage-task-demo-tub.webp", contentType: "image/webp" },
+  cottageTaskDemoAfter: { objectKey: "images/cottage-task-demo-after.webp", contentType: "image/webp" },
+  cottageTaskPlumbing: { objectKey: "images/cottage-task-plumbing.webp", contentType: "image/webp" },
+  cottageIdeaZellige: { objectKey: "images/cottage-idea-zellige.webp", contentType: "image/webp" },
+  cottageIdeaSubway: { objectKey: "images/cottage-idea-subway.webp", contentType: "image/webp" },
+  cottageIdeaHexFloor: { objectKey: "images/cottage-idea-hex-floor.webp", contentType: "image/webp" },
+  cottageIdeaFloatingVanity: { objectKey: "images/cottage-idea-floating-vanity.webp", contentType: "image/webp" },
+  cottageIdeaWalnutVanity: { objectKey: "images/cottage-idea-walnut-vanity.webp", contentType: "image/webp" },
+  cottageIdeaBrassFittings: { objectKey: "images/cottage-idea-brass-fittings.webp", contentType: "image/webp" },
+  cottageProductZellige: { objectKey: "images/cottage-product-zellige.webp", contentType: "image/webp" },
+  cottageProductSubway: { objectKey: "images/cottage-product-subway.webp", contentType: "image/webp" },
+  cottageProductHex: { objectKey: "images/cottage-product-hex.webp", contentType: "image/webp" },
+  cottageProductFloatingVanity: { objectKey: "images/cottage-product-floating-vanity.webp", contentType: "image/webp" },
+  cottageProductWalnutVanity: { objectKey: "images/cottage-product-walnut-vanity.webp", contentType: "image/webp" },
+  cottageProductBrassSet: { objectKey: "images/cottage-product-brass-set.webp", contentType: "image/webp" },
+  cottageVendorBlueRidge: { objectKey: "images/cottage-vendor-blue-ridge.webp", contentType: "image/webp" },
 } as const;
 
 export type SampleAssetKey = keyof typeof SAMPLE_ASSETS;
