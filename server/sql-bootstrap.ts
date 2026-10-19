@@ -1,6 +1,6 @@
 import schemaSql from "../sql/schema.sql?raw";
 import { db, connections } from "./db";
-import { seedDatabase, seedDemoCredentials, seedConfiguredAdmin, seedConfiguredAdminDemo, wipeSeedData } from "../sql/seed";
+import { isDemoSeedComplete, seedDatabase, seedDemoCredentials, seedConfiguredAdmin, seedConfiguredAdminDemo, wipeSeedData } from "../sql/seed";
 import { seedSampleAssets } from "../sql/seed-assets";
 import { SAMPLE_ASSETS } from "../sql/demo-assets";
 import { getEntitlements } from "./entitlements";
@@ -1336,13 +1336,33 @@ export async function bootstrapDatabase(
     return;
   }
 
-  const needsSeed = await shouldSeed(force);
+  const firstSeed = await shouldSeed(force);
 
-  if (needsSeed) {
+  if (firstSeed) {
     await seedDatabase({ force });
   } else {
-    await seedSampleAssets({ force: false });
-    await seedDemoCredentials();
+    // The demo workspace also finishes a seed that was cut short or failed
+    // part-way (see isDemoSeedComplete). seedDatabase leaves what is already
+    // there alone, so running it again only fills in what is missing.
+    //
+    // A repair must never be the thing that takes the demo down: it is running
+    // on a workspace that is already serving. If it fails, say so and carry on
+    // with what is there, as before, rather than failing every request.
+    let repaired = false;
+    if (isDemoProfile) {
+      try {
+        if (!(await isDemoSeedComplete())) {
+          await seedDatabase({ force: false });
+          repaired = true;
+        }
+      } catch (error) {
+        console.error("[demo] could not finish seeding the demo; serving what is there", error);
+      }
+    }
+    if (!repaired) {
+      await seedSampleAssets({ force: false });
+      await seedDemoCredentials();
+    }
   }
   if (process.env.NODE_ENV === "development") {
     await seedConfiguredAdmin();

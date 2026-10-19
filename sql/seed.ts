@@ -70,6 +70,27 @@ export async function wipeSeedData() {
 // SEED_ADMIN_EMAIL/SEED_ADMIN_PASSWORD for a real account instead).
 const DEFAULT_LOCAL_DEV_PASSWORD = "demo1234";
 
+/**
+ * Whether the demo seed ran to the end. Its last step publishes the sample
+ * project, and the public pages serve only a published snapshot, so a demo
+ * without one is a demo whose first start was cut short, whatever else is in
+ * the database. Judging by that, and not by whether the demo user exists, is
+ * what lets a half-seeded demo finish: the user is created first, so after a
+ * start that stopped part-way every later start saw "the user exists" and left
+ * the rest undone for good.
+ */
+export async function isDemoSeedComplete(): Promise<boolean> {
+  const defaultUserId = process.env.DEFAULT_USER_ID ?? "demo-user";
+  const [project] = await (db as any).select({ id: projects.id }).from(projects).where(eq(projects.ownerId, defaultUserId)).limit(1);
+  if (!project) return false;
+  const [published] = await (db as any)
+    .select({ id: publishedVersions.id })
+    .from(publishedVersions)
+    .where(and(eq(publishedVersions.projectId, project.id), eq(publishedVersions.isLatestPublished, true)))
+    .limit(1);
+  return Boolean(published);
+}
+
 /** Create or reset the explicit local-demo credential without touching other data. */
 export async function seedDemoCredentials(): Promise<void> {
   const explicitPassword = process.env.SEED_DEMO_PASSWORD?.trim();
