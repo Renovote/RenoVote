@@ -1,7 +1,7 @@
 import { log } from "./log";
 import { decisionOpenedTemplate, decisionReminderTemplate, projectInvitationTemplate } from "./email/templates";
 import { storage } from "./storage";
-import { appBaseUrl, nonEmpty } from "./config/runtime";
+import { appBaseUrl, isDemoProfile, nonEmpty } from "./config/runtime";
 
 const CLOUDFLARE_API_TOKEN = nonEmpty(process.env.CLOUDFLARE_EMAIL_API_TOKEN);
 const CLOUDFLARE_ACCOUNT_ID = nonEmpty(process.env.CLOUDFLARE_ACCOUNT_ID);
@@ -74,6 +74,8 @@ async function sendViaCloudflare(message: {
 export async function sendProjectInvitationEmail(
   payload: InvitationEmailPayload,
 ): Promise<void> {
+  // The public demo never sends mail, whatever is configured.
+  if (isDemoProfile) return;
   if (!isConfigured) {
     log(
       `[email] Skipping invitation email to ${payload.to} - Cloudflare Email Service is not configured`,
@@ -127,6 +129,7 @@ const dateFormatter = new Intl.DateTimeFormat("en-US", { weekday: "long", month:
 
 /** Emails a household member about a vote. Skipped quietly when email is not configured. */
 export const sendDecisionEmail: DecisionEmailSender = async (payload) => {
+  if (isDemoProfile) return "skipped";
   if (!isConfigured) {
     log(`[email] Skipping decision ${payload.kind} email to ${payload.to} - Cloudflare Email Service is not configured`, "email");
     return "skipped";

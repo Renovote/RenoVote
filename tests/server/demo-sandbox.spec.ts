@@ -1,0 +1,326 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { eq, like } from "drizzle-orm";
+
+vi.mock("../../sql/seed-assets", () => ({ seedSampleAssets: vi.fn().mockResolvedValue(0) }));
+
+// The public demo workspace: no login, a private copy per visitor.
+const directory = await mkdtemp(path.join(tmpdir(), "renovote-demo-sandbox-"));
+process.env.DATABASE_URL = `file:${path.join(directory, "app.db")}`;
+process.env.DATA_DIR = directory;
+process.env.DATABASE_PROVIDER = "libsql";
+process.env.DEPLOYMENT_MODE = "commercial";
+process.env.SEED_PROFILE = "demo";
+process.env.NODE_ENV = "test";
+process.env.AUTH_JWT_SECRET = "demo-test-secret-not-real";
+process.env.BASE_URL = "https://demo.example.test";
+process.env.BETTER_AUTH_URL = "https://demo.example.test";
+
+let app: { request: (input: string, init?: RequestInit) => Response | Promise<Response> };
+let sandbox: typeof import("../../server/services/demo-sandbox");
+let policy: typeof import("../../server/config/demo-sandbox-policy");
+let dbm: typeof import("../../server/db");
+let schema: typeof import("../../server/database/schema");
+
+beforeAll(async () => {
+  const { bootstrapDatabase } = await import("../../server/sql-bootstrap");
+  await bootstrapDatabase();
+  const { createApp } = await import("../../server/http/app");
+  app = createApp();
+  sandbox = await import("../../server/services/demo-sandbox");
+  policy = await import("../../server/config/demo-sandbox-policy");
+  dbm = await import("../../server/db");
+  schema = await import("../../server/database/schema");
+});
+afterAll(async () => {
+  dbm?.connections.libsql?.close();
+  await rm(directory, { recursive: true, force: true });
+});
+
+/** One browser: carries its own cookies between requests, as a real visitor's would. */
+function visitor(initialCookie?: string) {
+  let cookie = initialCookie ?? "";
+  async function call(method: string, url: string, body?: unknown) {
+    const headers: Record<string, string> = {};
+    if (cookie) headers.cookie = cookie;
+    if (body !== undefined) headers["content-type"] = "application/json";
+    const response = await app.request(`https://demo.example.test${url}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    const set = (response.headers as unknown as { getSetCookie?: () => string[] }).getSetCookie?.() ?? [];
+    for (const line of set) {
+      const pair = line.split(";")[0];
+      const [name] = pair.split("=");
+      cookie = [...cookie.split("; ").filter((c) => c && !c.startsWith(`${name}=`)), pair].join("; ");
+    }
+    const json = await response.json().catch(() => undefined);
+    return { status: response.status, json: json as any, setCookie: set };
+  }
+  return { call, get cookie() { return cookie; } };
+}
+
+async function firstProject(v: ReturnType<typeof visitor>) {
+  const { json } = await v.call("GET", "/api/projects");
+  return (json as any[])[0];
+}
+
+describe("arriving at the demo", () => {
+  it("gives a new visitor their own copy, already signed in, with no login", async () => {
+    const v = visitor();
+    const status = await v.call("GET", "/api/session/status");
+    expect(status.status).toBe(200);
+    expect(status.json.authenticated).toBe(true);
+    expect(status.json.user.id.startsWith("dv-")).toBe(true);
+    expect(status.json.features.demo).toBe(true);
+    expect(status.json.features.billing).toBe(false);
+    expect(status.setCookie.some((c) => c.startsWith("rv_demo="))).toBe(true);
+    expect(status.setCookie.join(";")).toContain("Secure");
+    expect(status.setCookie.join(";")).toContain("HttpOnly");
+
+    const project = await firstProject(v);
+    expect(project.name).toBe("Sample Renovation Project");
+  });
+
+  it("is the same copy on the next request", async () => {
+    const v = visitor();
+    const first = await v.call("GET", "/api/session/status");
+    const second = await v.call("GET", "/api/session/status");
+    expect(second.json.user.id).toBe(first.json.user.id);
+    expect(second.setCookie).toEqual([]);
+  });
+
+  it("gets none of the beginner starter", async () => {
+    const v = visitor();
+    await v.call("GET", "/api/session/status");
+    const user = await v.call("GET", "/api/auth/user");
+    expect(user.status).toBe(200);
+    const addresses = await dbm.db.select().from(schema.addresses);
+    expect(addresses.map((a: any) => a.name)).not.toContain("Example Address");
+  });
+
+  it("tells the visitor when their copy ends", async () => {
+    const v = visitor();
+    await v.call("GET", "/api/session/status");
+    const { json } = await v.call("GET", "/api/demo/session");
+    expect(json.mode).toBe("sandbox");
+    expect(json.lifetimeMs).toBe(policy.SANDBOX_LIFETIME_MS);
+    expect(json.expiresAt - json.serverNow).toBeGreaterThan(policy.SANDBOX_LIFETIME_MS - 60_000);
+    expect(json.expiresAt - json.serverNow).toBeLessThanOrEqual(policy.SANDBOX_LIFETIME_MS);
+  });
+});
+
+describe("changes stay private", () => {
+  it("lets a visitor change their copy and shows nobody else", async () => {
+    const a = visitor();
+    const b = visitor();
+    await a.call("GET", "/api/session/status");
+    await b.call("GET", "/api/session/status");
+    const projectA = await firstProject(a);
+    const projectB = await firstProject(b);
+    expect(projectA.id).not.toBe(projectB.id);
+
+    const rename = await a.call("PATCH", `/api/projects/${projectA.id}`, { name: "Alex's kitchen" });
+    expect(rename.status).toBe(200);
+
+    expect((await firstProject(a)).name).toBe("Alex's kitchen");
+    expect((await firstProject(b)).name).toBe("Sample Renovation Project");
+
+    // And B cannot reach A's copy by its id.
+    const stolen = await b.call("PATCH", `/api/projects/${projectA.id}`, { name: "hijacked" });
+    expect(stolen.status).toBeGreaterThanOrEqual(400);
+    expect((await firstProject(a)).name).toBe("Alex's kitchen");
+  });
+
+  it("never changes the shared demo", async () => {
+    const a = visitor();
+    await a.call("GET", "/api/session/status");
+    const projectA = await firstProject(a);
+    await a.call("PATCH", `/api/projects/${projectA.id}`, { name: "Alex's kitchen" });
+
+    const crawler = visitor();
+    const { json } = await crawler.call("GET", "/api/projects");
+    expect(json[0].name).toBe("Sample Renovation Project");
+    expect(json[0].ownerId).toBe("demo-user");
+  });
+});
+
+describe("the shared view, for anything that arrives without a copy", () => {
+  it("can read the whole demo", async () => {
+    const crawler = visitor();
+    const projects = await crawler.call("GET", "/api/projects");
+    expect(projects.status).toBe(200);
+    const project = projects.json[0];
+    expect((await crawler.call("GET", `/api/projects/${project.id}`)).status).toBe(200);
+  });
+
+  it("makes no copy for a crawler that never asks who it is", async () => {
+    const before = await sandbox.countSandboxes(Date.now());
+    const crawler = visitor();
+    for (let i = 0; i < 5; i++) await crawler.call("GET", "/api/projects");
+    expect((await sandbox.countSandboxes(Date.now())).active).toBe(before.active);
+  });
+
+  it("cannot change anything", async () => {
+    const crawler = visitor();
+    const project = (await crawler.call("GET", "/api/projects")).json[0];
+    const attempt = await crawler.call("PATCH", `/api/projects/${project.id}`, { name: "defaced" });
+    expect(attempt.status).toBe(403);
+    expect(attempt.json.code).toBe("demo_shared_readonly");
+    expect((await crawler.call("GET", "/api/projects")).json[0].name).toBe("Sample Renovation Project");
+  });
+
+  it("does not believe a forged or foreign cookie", async () => {
+    const forged = policy.signSandboxToken("dv-000000000-forged", Date.now() + 3_600_000, "some-other-secret");
+    const v = visitor(`rv_demo=${forged}`);
+    const projects = await v.call("GET", "/api/projects");
+    expect(projects.json[0].ownerId).toBe("demo-user");
+    const attempt = await v.call("PATCH", `/api/projects/${projects.json[0].id}`, { name: "x" });
+    expect(attempt.status).toBe(403);
+  });
+});
+
+describe("what stays off, even in a private copy", () => {
+  async function inCopy() {
+    const v = visitor();
+    await v.call("GET", "/api/session/status");
+    return { v, project: await firstProject(v) };
+  }
+
+  it("refuses invitations, members and email", async () => {
+    const { v, project } = await inCopy();
+    for (const [method, url, body] of [
+      ["POST", `/api/projects/${project.id}/invitations`, { email: "someone@example.com", role: "collaborator" }],
+      ["DELETE", `/api/projects/${project.id}/members/demo-collaborator`, undefined],
+      ["POST", `/api/addresses/${project.addressId}/invitations`, { email: "someone@example.com" }],
+    ] as const) {
+      const response = await v.call(method, url, body);
+      expect(response.status, `${method} ${url}`).toBe(403);
+      expect(response.json.code).toBe("demo_blocked");
+    }
+  });
+
+  it("has no sign-in, sign-up or sign-out", async () => {
+    const { v } = await inCopy();
+    for (const [method, url] of [
+      ["POST", "/api/auth/sign-in/email"],
+      ["POST", "/api/auth/sign-up/email"],
+      ["POST", "/api/auth/sign-out"],
+      ["POST", "/api/auth/backup-login"],
+      ["PATCH", "/api/auth/user"],
+    ] as const) {
+      const response = await v.call(method, url, {});
+      expect(response.status, `${method} ${url}`).toBe(403);
+      expect(response.json.code).toBe("demo_auth");
+    }
+  });
+});
+
+describe("starting over", () => {
+  /** A visitor who has been here a minute: the copy's age is in its id, so back-date a real one. */
+  async function settledVisitor() {
+    const created = await sandbox.createSandbox(Date.now() - 60_000, { maxActive: 1000, maxPerMinute: 1000, lifetimeMs: policy.SANDBOX_LIFETIME_MS });
+    if (!created.ok) throw new Error("no copy");
+    return visitor(`rv_demo=${created.token}`);
+  }
+
+  it("makes a brand-new copy wait a few seconds, so resets cannot be looped", async () => {
+    const v = visitor();
+    await v.call("GET", "/api/session/status");
+    const tooSoon = await v.call("POST", "/api/demo/reset");
+    expect(tooSoon.status).toBe(429);
+    expect(tooSoon.json.retryAfterMs).toBeGreaterThan(0);
+    // Still their copy: nothing was made or removed.
+    expect((await v.call("GET", "/api/session/status")).json.user.id.startsWith("dv-")).toBe(true);
+  });
+
+  it("replaces a visitor's copy with a fresh one and removes the old", async () => {
+    const v = await settledVisitor();
+    const first = await v.call("GET", "/api/session/status");
+    const oldId = first.json.user.id as string;
+    const project = await firstProject(v);
+    await v.call("PATCH", `/api/projects/${project.id}`, { name: "Mine" });
+
+    const reset = await v.call("POST", "/api/demo/reset");
+    expect(reset.status).toBe(200);
+    expect(reset.json.mode).toBe("sandbox");
+    expect(reset.setCookie.some((c) => c.startsWith("rv_demo="))).toBe(true);
+
+    const now = await v.call("GET", "/api/session/status");
+    expect(now.json.user.id).not.toBe(oldId);
+    expect((await firstProject(v)).name).toBe("Sample Renovation Project");
+
+    // The old copy and everything under it is gone, by cascade.
+    expect(await dbm.db.select().from(schema.users).where(eq(schema.users.id, oldId))).toHaveLength(0);
+    expect(await dbm.db.select().from(schema.projects).where(eq(schema.projects.ownerId, oldId))).toHaveLength(0);
+  });
+
+  it("lets someone viewing the shared demo ask for a copy", async () => {
+    const v = visitor();
+    expect((await v.call("GET", "/api/projects")).json[0].ownerId).toBe("demo-user");
+    const reset = await v.call("POST", "/api/demo/reset");
+    expect(reset.status).toBe(200);
+    expect(reset.json.mode).toBe("sandbox");
+    const project = await firstProject(v);
+    expect((await v.call("PATCH", `/api/projects/${project.id}`, { name: "Mine now" })).status).toBe(200);
+  });
+});
+
+describe("copies expire and are cleaned up", () => {
+  const hours = (n: number) => n * 60 * 60 * 1000;
+  // Not about the caps: the earlier tests have made a dozen copies this minute.
+  const roomy = () => ({ maxActive: 1000, maxPerMinute: 1000, lifetimeMs: policy.SANDBOX_LIFETIME_MS });
+
+  it("removes a copy, and everything under it, once its time is up", async () => {
+    const past = Date.now() - hours(5);
+    const created = await sandbox.createSandbox(past, roomy());
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    expect(await dbm.db.select().from(schema.projects).where(eq(schema.projects.ownerId, created.userId))).toHaveLength(1);
+
+    const purged = await sandbox.purgeExpiredSandboxes(Date.now(), { limit: 50 });
+    expect(purged).toBeGreaterThanOrEqual(1);
+    expect(await dbm.db.select().from(schema.users).where(eq(schema.users.id, created.userId))).toHaveLength(0);
+    expect(await dbm.db.select().from(schema.projects).where(eq(schema.projects.ownerId, created.userId))).toHaveLength(0);
+  });
+
+  it("leaves copies that are still alive alone, and never touches the real accounts", async () => {
+    const live = await sandbox.createSandbox(Date.now(), roomy());
+    expect(live.ok).toBe(true);
+    await sandbox.purgeExpiredSandboxes(Date.now(), { limit: 100 });
+    if (live.ok) expect(await dbm.db.select().from(schema.users).where(eq(schema.users.id, live.userId))).toHaveLength(1);
+    expect(await dbm.db.select().from(schema.users).where(eq(schema.users.id, "demo-user"))).toHaveLength(1);
+    expect(await dbm.db.select().from(schema.users).where(eq(schema.users.id, "demo-collaborator"))).toHaveLength(1);
+    expect(await sandbox.deleteSandbox("demo-user")).toBe(false);
+  });
+
+  it("treats an expired cookie as no cookie", async () => {
+    const created = await sandbox.createSandbox(Date.now(), roomy());
+    if (!created.ok) throw new Error("no copy");
+    const stale = policy.signSandboxToken(created.userId, Date.now() - 1000, "demo-test-secret-not-real");
+    const v = visitor(`rv_demo=${stale}`);
+    const projects = await v.call("GET", "/api/projects");
+    expect(projects.json[0].ownerId).toBe("demo-user");
+  });
+});
+
+describe("caps", () => {
+  it("stops making copies at capacity, and when they are made too fast", async () => {
+    const alive = (await sandbox.countSandboxes(Date.now())).active;
+    const tight = { maxActive: alive + 1, maxPerMinute: 1000, lifetimeMs: policy.SANDBOX_LIFETIME_MS };
+    expect((await sandbox.createSandbox(Date.now(), tight)).ok).toBe(true);
+    expect(await sandbox.createSandbox(Date.now(), tight)).toEqual({ ok: false, reason: "capacity" });
+
+    const slow = { maxActive: 1000, maxPerMinute: 1, lifetimeMs: policy.SANDBOX_LIFETIME_MS };
+    expect(await sandbox.createSandbox(Date.now(), slow)).toEqual({ ok: false, reason: "rate" });
+  });
+
+  it("falls back to the shared view for a visitor who cannot be given a copy", async () => {
+    const real = await import("../../server/services/demo-sandbox");
+    const spy = vi.spyOn(real, "createSandbox").mockResolvedValue({ ok: false, reason: "capacity" });
+    const v = visitor();
+    const status = await v.call("GET", "/api/session/status");
+    expect(status.json.authenticated).toBe(true);
+    expect(status.json.user.id).toBe("demo-user");
+    spy.mockRestore();
+  });
+});

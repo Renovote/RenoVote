@@ -5,7 +5,9 @@ import { canAccessProject } from "../services/project-access";
 import { EntitlementLimitError } from "../entitlements";
 import { requestId } from "./lib/request-id";
 import { NotFoundError } from "../services/archive";
-import { isSelfHost } from "../config/runtime";
+import { isDemoProfile, isSelfHost } from "../config/runtime";
+import { demoAuthGuard, demoWriteGuard } from "./middleware/demo-guard";
+import demoRoutes from "./routes/demo";
 import {
   AUTH_BASE_PATH,
   hydrateSession,
@@ -156,6 +158,10 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Variables: Aut
     }
   });
 
+  // The public demo has no login: refuse every auth route but the
+  // current-user read before better-auth, or anything else, can handle it.
+  if (isDemoProfile) app.use("*", demoAuthGuard);
+
   // better-auth's own Fetch-API handler, mounted directly — no Node adapter
   // needed since Hono already hands us a real Request/Headers. The "/user"
   // bypass matches server/auth.ts's setupAuth: requests to
@@ -181,6 +187,10 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Variables: Aut
     }
     await hydrateSession(c, next);
   });
+
+  // In the demo, now that the visitor is known: writes are allowed in their
+  // own copy and refused in the shared view (see config/demo-policy.ts).
+  if (isDemoProfile) app.use("*", demoWriteGuard);
 
   // Applies to every /api/projects/:projectId(/*) route regardless of which
   // route module registers it — mirrors the single app.use(...) chain
@@ -216,6 +226,7 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Variables: Aut
   app.use("/api/projects/:projectId/*", projectAccessMiddleware);
 
   app.route("/", authSessionRoutes);
+  app.route("/", demoRoutes);
   if (options.staticAssets) {
     // /assets/* is the hashed client bundle; the rest are the unhashed files in
     // client/public that need a stable URL (email logo, sounds). Without the

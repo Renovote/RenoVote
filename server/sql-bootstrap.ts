@@ -7,7 +7,7 @@ import { getEntitlements } from "./entitlements";
 import { users, projects, ideaScores, dataMigrations } from "@database/schema";
 import { decisionStorage } from "./decision-storage";
 import { eq } from "drizzle-orm";
-import { nonEmpty, runtimeConfig } from "./config/runtime";
+import { isDemoProfile, nonEmpty, runtimeConfig } from "./config/runtime";
 import { reconcileEntitlements } from "./services/entitlements-reconcile";
 
 const TRUE_STRINGS = new Set(["1", "true", "yes", "on"]);
@@ -1306,7 +1306,12 @@ export async function bootstrapDatabase(
   // (seedSampleProjectContent in server/http/routes/auth-session.ts),
   // references these same demo images, so skipping this too would just
   // trade one broken-image cause for another.
-  if (runtimeConfig.deploymentMode === "commercial") {
+  //
+  // The demo workspace is the exception (SEED_PROFILE=demo): it is the demo, so
+  // it falls through to the same seeding a self-hosted install gets, the demo
+  // accounts and the sample renovation, and starts from them again after each
+  // scheduled reset (see the control plane's demo reset).
+  if (runtimeConfig.deploymentMode === "commercial" && !isDemoProfile) {
     if (force) {
       await wipeSeedData();
       console.log("Commercial database reset complete; no demo data created.");

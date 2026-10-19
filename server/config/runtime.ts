@@ -38,6 +38,20 @@ if (configuredDeploymentMode && configuredDeploymentMode !== "commercial" && con
 // Commercial (our hosted SaaS) is the default run type; self-hosters opt in explicitly.
 const deploymentMode: DeploymentMode = configuredDeploymentMode === "selfhost" ? "selfhost" : "commercial";
 
+export type SeedProfile = "default" | "demo";
+const configuredSeedProfile = nonEmpty(process.env.SEED_PROFILE)?.toLowerCase();
+if (configuredSeedProfile && configuredSeedProfile !== "default" && configuredSeedProfile !== "demo") {
+  throw new Error("SEED_PROFILE must be default or demo.");
+}
+// What a fresh database starts with. "default" is the normal behaviour: a
+// commercial workspace seeds nothing for itself and gives each new account the
+// teaching starter project (server/exampleProject.ts); self-host seeds the demo
+// data. "demo" is the public demo workspace: it gets the full demo data (the
+// demo accounts and the richer sample renovation, sql/seed.ts) and never the
+// starter project, whatever the deployment mode. Set by the control plane for
+// the one workspace it runs as the demo.
+const seedProfile: SeedProfile = configuredSeedProfile === "demo" ? "demo" : "default";
+
 // Each commercial customer is a tenant — one running instance of this app —
 // so the plan tier is instance-wide config, not a per-user DB value. Ignored
 // entirely on selfhost, which is always unlimited. This env var is a stand-in
@@ -122,6 +136,7 @@ export const appBaseUrl =
 
 export const runtimeConfig = {
   deploymentMode,
+  seedProfile,
   planTier,
   billingPortalUrl,
   oauth,
@@ -215,3 +230,6 @@ if (runtimeConfig.assets.provider === "s3") {
     throw new Error(`ASSET_STORAGE_PROVIDER=s3 requires ${missing.join(", ")}.`);
   }
 }
+
+/** True for the public demo workspace (SEED_PROFILE=demo). */
+export const isDemoProfile = runtimeConfig.seedProfile === "demo";

@@ -36,6 +36,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { RenoVoteBrand } from "@/components/RenoVoteBrand";
 import { ReconciliationBanner } from "@/components/ReconciliationBanner";
+import { DemoBanner } from "@/components/DemoBanner";
 import { HelpEmbed } from "@/components/HelpEmbed";
 
 interface NavItem {
@@ -162,9 +163,11 @@ export function WorkspaceShell({
         <nav aria-label="Main navigation">
           {links(desktopNavItems)}
         </nav>
-        <Button variant="default" className="workspace-signout" onClick={logout}>
-          <LogOut data-icon="inline-start" /> Sign out
-        </Button>
+        {!features.demo && (
+          <Button variant="default" className="workspace-signout" onClick={logout}>
+            <LogOut data-icon="inline-start" /> Sign out
+          </Button>
+        )}
       </aside>
       <div className="workspace-body">
         <header className="workspace-header">
@@ -194,6 +197,7 @@ export function WorkspaceShell({
           className="workspace-content"
           tabIndex={-1}
         >
+          {features.demo && <DemoBanner />}
           {features.billing && <ReconciliationBanner />}
           {children}
         </main>
@@ -223,9 +227,11 @@ export function WorkspaceShell({
             <nav className="workspace-tools" aria-label="Project tools">
               {links(toolsItems)}
             </nav>
-            <Button variant="default" onClick={logout}>
-              <LogOut data-icon="inline-start" /> Sign out
-            </Button>
+            {!features.demo && (
+              <Button variant="default" onClick={logout}>
+                <LogOut data-icon="inline-start" /> Sign out
+              </Button>
+            )}
           </SheetContent>
         </Sheet>
       </nav>

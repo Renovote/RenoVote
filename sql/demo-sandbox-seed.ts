@@ -1,0 +1,99 @@
+import { randomUUID } from "node:crypto";
+import {
+  addressMemberships,
+  addresses,
+  floorplanAssets,
+  projectMembers,
+  projects,
+  users,
+} from "@database/schema";
+import { SAMPLE_ASSETS } from "./demo-assets";
+import { seedSampleProjectContent } from "../server/sampleProjectContent";
+import { buildAddressScope, buildProjectScope } from "../server/rbac";
+
+/**
+ * One visitor's private copy of the demo: their own account, address and
+ * sample renovation, built by the same content seed the shared demo uses, so
+ * it is the real thing and not a lookalike.
+ *
+ * Made for the public demo workspace (SEED_PROFILE=demo), where every visitor
+ * gets one on arrival and edits it freely without anyone else seeing a change.
+ * Nothing here is shared except the pictures (SAMPLE_ASSETS) and the fictional
+ * collaborator, who is a member of every copy so voting and assigning have
+ * someone to talk to. The copy is deleted whole, by deleting the user: every
+ * table below cascades from it.
+ *
+ * Deliberately not published: the shared demo's public showcase is its own,
+ * and a copy nobody has chosen to publish should not be on the internet.
+ */
+export interface SandboxSeedOptions {
+  db: any;
+  userId: string;
+  collaboratorUserId: string;
+}
+
+export async function seedDemoSandbox({ db, userId, collaboratorUserId }: SandboxSeedOptions): Promise<{ addressId: string; projectId: string }> {
+  const addressId = randomUUID();
+  const projectId = randomUUID();
+  const floorplanUrl = `/assets/${SAMPLE_ASSETS.floorplanBlueprint.objectKey}`;
+
+  await db.insert(users).values({
+    id: userId,
+    email: `${userId}@demo.invalid`,
+    name: "Demo Visitor",
+    emailVerified: true,
+    firstName: "Demo",
+    lastName: "Visitor",
+    profileImageUrl: "",
+    // The practice address is the beginner's starter, never the demo's.
+    exampleSeededAt: new Date(),
+  });
+
+  await db.insert(addresses).values({
+    id: addressId,
+    userId,
+    name: "Default Address",
+    street: "123 Main St",
+    city: "Sample City",
+    state: "CA",
+    zipCode: "94016",
+    country: "United States",
+    isDefault: true,
+    isPublic: false,
+    floorplanUrl,
+  });
+
+  await db.insert(projects).values({
+    id: projectId,
+    addressId,
+    name: "Sample Renovation Project",
+    description: "Your own copy of the demo. Change anything; it is yours until it resets.",
+    featuredImageUrl: `/assets/${SAMPLE_ASSETS.marketingHero.objectKey}`,
+    startingImageUrl: `/assets/${SAMPLE_ASSETS.taskDemolitionBefore.objectKey}`,
+    ownerId: userId,
+    useAddressFloorplan: true,
+    isDefault: true,
+    isPublic: false,
+  });
+
+  await db.insert(floorplanAssets).values({
+    id: randomUUID(),
+    addressId,
+    projectId,
+    uploadedBy: userId,
+    label: "Sample Floorplan",
+    url: floorplanUrl,
+  });
+
+  await db.insert(projectMembers).values([
+    { id: randomUUID(), projectId, userId, role: "owner", scope: buildProjectScope(projectId) },
+    { id: randomUUID(), projectId, userId: collaboratorUserId, role: "collaborator", scope: buildProjectScope(projectId) },
+  ]);
+  await db.insert(addressMemberships).values([
+    { id: randomUUID(), addressId, userId, role: "owner", scope: buildAddressScope(addressId) },
+    { id: randomUUID(), addressId, userId: collaboratorUserId, role: "collaborator", scope: buildAddressScope(addressId) },
+  ]);
+
+  await seedSampleProjectContent({ db, projectId, addressId, ownerUserId: userId, collaboratorUserId });
+  return { addressId, projectId };
+}

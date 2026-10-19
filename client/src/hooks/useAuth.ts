@@ -11,6 +11,8 @@ interface AuthFeatureFlags {
   /** The in-app Help panel is on (commercial tenants only); helpUrl is then its origin. */
   help: boolean;
   helpUrl?: string;
+  /** The public demo workspace: no sign-in, no sign-out, no plan. */
+  demo?: boolean;
 }
 
 interface AuthStatusResponse {
@@ -68,6 +70,7 @@ export function useAuth() {
     billingUrl: "https://openstarterkit.dev/billing",
     oauth: false,
     help: false,
+    demo: false,
   };
 
   return {

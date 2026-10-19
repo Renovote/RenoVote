@@ -5,8 +5,8 @@ import { constantTimeEqual, hashPassword } from "better-auth/crypto";
 import { auth } from "../../auth";
 import { db } from "../../db";
 import { storage } from "../../storage";
-import { isSelfHost, nonEmpty, runtimeConfig } from "../../config/runtime";
-import { needsExampleAddress, seedExampleAddress } from "../../exampleProject";
+import { isDemoProfile, isSelfHost, nonEmpty, runtimeConfig } from "../../config/runtime";
+import { seedExampleAddress, shouldSeedExampleAddress } from "../../exampleProject";
 import { getEntitlements } from "../../entitlements";
 import {
   AUTH_BASE_PATH,
@@ -159,7 +159,9 @@ authSessionRoutes.get("/api/session/status", (c) => {
   const user = c.get("user");
   const features = {
     emailTemplates: isSelfHost,
-    billing: !isSelfHost,
+    // The demo has no plan to manage and no account to sign out of.
+    billing: !isSelfHost && !isDemoProfile,
+    demo: isDemoProfile,
     billingUrl: runtimeConfig.billingPortalUrl,
     // Lets LoginPage show/hide "Continue with your account" without ever
     // guessing: a selfhost instance (or one whose OAuth env vars aren't all
@@ -216,7 +218,7 @@ authSessionRoutes.get("/api/auth/user", requireAuth, async (c) => {
     // is how people start fresh. exampleSeededAt makes sure it is only ever added once.
     const addresses = await storage.getAddressesByUserId(userId);
     if (addresses.length === 0) {
-      if (await needsExampleAddress(db, userId)) {
+      if (await shouldSeedExampleAddress(db, userId)) {
         await seedExampleAddress({ db, userId });
       } else {
         // Someone who has already seen the example and deleted everything still needs an

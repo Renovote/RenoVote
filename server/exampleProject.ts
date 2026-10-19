@@ -7,6 +7,7 @@ import { createDecision, setSlotIdeas } from "./services/decision-service";
 import { openDecision, setWinner } from "./services/decision-rounds";
 import { promoteDecision } from "./services/decision-promotion";
 import { SAMPLE_ASSETS, type SampleAssetKey } from "../sql/demo-assets";
+import { isDemoProfile } from "./config/runtime";
 
 /**
  * The practice address every new account starts with.
@@ -317,4 +318,13 @@ export async function seedExampleAddress({ db, userId }: ExampleOptions): Promis
 export async function needsExampleAddress(db: any, userId: string): Promise<boolean> {
   const [row] = await db.select({ seededAt: users.exampleSeededAt }).from(users).where(eq(users.id, userId)).limit(1);
   return !!row && row.seededAt == null;
+}
+
+/**
+ * Whether a person with no address yet should be given the practice address.
+ * Never in the demo workspace: it has its own richer sample renovation, and a
+ * second, teaching-sized project beside it would only muddy what it shows.
+ */
+export async function shouldSeedExampleAddress(db: any, userId: string): Promise<boolean> {
+  return !isDemoProfile && (await needsExampleAddress(db, userId));
 }

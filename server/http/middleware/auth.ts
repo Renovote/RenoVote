@@ -1,6 +1,9 @@
 import type { Context, MiddlewareHandler } from "hono";
 import { auth, type AuthenticatedUser } from "../../auth";
-import { nonEmpty } from "../../config/runtime";
+import { isDemoProfile, nonEmpty } from "../../config/runtime";
+import { storage } from "../../storage";
+import { SANDBOX_COOKIE, readCookie, sandboxCookie, verifySandboxToken } from "../../config/demo-sandbox-policy";
+import { createSandbox, demoSecret } from "../../services/demo-sandbox";
 
 // Hono port of the Express-facing half of server/auth.ts (setupAuth,
 // isAuthenticated, attachUser, appendSetCookie, hydrateRequestWithSession,
@@ -102,6 +105,68 @@ function resolveFallbackUser(headers: Headers): AuthenticatedUser | null {
   };
 }
 
+const SHARED_USER_CACHE_MS = 30_000;
+let sharedUserCache: { user: AuthenticatedUser; at: number } | null = null;
+
+function toAuthenticatedUser(row: { id: string; email?: string | null; name?: string | null; firstName?: string | null; lastName?: string | null; profileImageUrl?: string | null }, headers: Headers): AuthenticatedUser {
+  const tenantId = resolveTenantId(headers, { id: row.id });
+  return {
+    id: row.id,
+    email: row.email ?? "",
+    name: row.name ?? row.email ?? row.id,
+    emailVerified: true,
+    firstName: row.firstName ?? null,
+    lastName: row.lastName ?? null,
+    profileImageUrl: row.profileImageUrl ?? null,
+    claims: { sub: row.id, tenant_id: tenantId },
+    tenantId,
+  };
+}
+
+/** The shared demo account, read-only: what anyone without a copy sees. Cached briefly, since this runs on every API request. */
+async function resolveSharedDemoUser(headers: Headers): Promise<AuthenticatedUser | null> {
+  if (sharedUserCache && Date.now() - sharedUserCache.at < SHARED_USER_CACHE_MS) return sharedUserCache.user;
+  const row = await storage.getUser(DEFAULT_USER_ID);
+  if (!row) return null;
+  const user = toAuthenticatedUser(row, headers);
+  sharedUserCache = { user, at: Date.now() };
+  return user;
+}
+
+/**
+ * The public demo has no login. Who a visitor is comes from their cookie:
+ *
+ * 1. A valid, unexpired cookie for a copy that still exists: that copy's owner.
+ * 2. No such cookie, and this is the app asking who it is talking to for the
+ *    first time (GET /api/session/status): make them a copy and set the cookie.
+ *    Only here, so a crawler fetching a data route gets the shared view and
+ *    does not cost a copy per request. The caps in createSandbox bound the rest.
+ * 3. Otherwise, or when a cap is hit: the shared demo account, read-only.
+ */
+async function resolveDemoViewer(c: Context): Promise<AuthenticatedUser | null> {
+  const headers = c.req.raw.headers;
+  const now = Date.now();
+
+  const token = verifySandboxToken(readCookie(headers.get("cookie"), SANDBOX_COOKIE), demoSecret(), now);
+  if (token) {
+    const row = await storage.getUser(token.userId);
+    if (row) return toAuthenticatedUser(row, headers);
+  }
+
+  if (c.req.method === "GET" && new URL(c.req.url).pathname === "/api/session/status") {
+    const created = await createSandbox(now);
+    if (created.ok) {
+      const row = await storage.getUser(created.userId);
+      if (row) {
+        const secure = new URL(c.req.url).protocol === "https:";
+        c.header("set-cookie", sandboxCookie(created.token, created.expiresAt, now, secure), { append: true });
+        return toAuthenticatedUser(row, headers);
+      }
+    }
+  }
+  return resolveSharedDemoUser(headers);
+}
+
 function appendSetCookies(c: Context, headers: Headers | undefined): void {
   if (headers && typeof (headers as any).getSetCookie === "function") {
     const values = (headers as any).getSetCookie() as string[];
@@ -115,6 +180,14 @@ function appendSetCookies(c: Context, headers: Headers | undefined): void {
  * hydrateRequestWithSession middleware.
  */
 export const hydrateSession: MiddlewareHandler<{ Variables: AuthVariables }> = async (c, next) => {
+  if (isDemoProfile) {
+    // No sessions exist in the demo, so there is nothing to look up and a
+    // stray cookie from anywhere must not be believed.
+    const viewer = await resolveDemoViewer(c);
+    if (viewer) c.set("user", viewer);
+    await next();
+    return;
+  }
   try {
     const result = await auth.api.getSession({
       headers: c.req.raw.headers,
@@ -157,7 +230,7 @@ export const hydrateSession: MiddlewareHandler<{ Variables: AuthVariables }> = a
     }
   }
 
-  const fallbackUser = resolveFallbackUser(c.req.raw.headers);
+  const fallbackUser = resolveFallbackUser(c.req.raw.headers) ?? (await (isDemoProfile ? resolveDemoViewer(c) : null));
   if (fallbackUser) {
     c.set("user", fallbackUser);
   }
