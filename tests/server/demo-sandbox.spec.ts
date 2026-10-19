@@ -188,6 +188,27 @@ describe("the shared view, for anything that arrives without a copy", () => {
     expect(kitchenOf((await crawler.call("GET", "/api/projects")).json).name).toBe("Maple Street Kitchen Remodel");
   });
 
+  it("lists both houses in a visitor's address switcher", async () => {
+    const { v: mine, userId } = await visitorWithCopy();
+    const names = (await mine.call("GET", "/api/addresses")).json.map((address: { name: string }) => address.name);
+    expect(names).toEqual(["Cedar Lane Cottage", "Maple Street House"]);
+    // Leave no copy behind: later tests count copies against the real limits.
+    await sandbox.deleteSandbox(userId);
+  });
+
+  it("thanks the shared view for a rating without saving it", async () => {
+    const crawler = visitor();
+    const [idea] = await dbm.db.select().from(schema.ideas).where(eq(schema.ideas.title, "Appliance Selection"));
+    const before = (await dbm.db.select().from(schema.ideaScores)).length;
+    const rated = await crawler.call("PUT", `/api/ideas/${idea.id}/score`, { score: 9 });
+    expect(rated.status).toBe(200);
+    expect(rated.json).toMatchObject({ saved: false, demo: true, code: "demo_rating_thanks" });
+    expect(rated.json.message).toContain("demo");
+    expect((await dbm.db.select().from(schema.ideaScores)).length).toBe(before);
+    // Anything else is still refused.
+    expect((await crawler.call("PATCH", `/api/ideas/${idea.id}`, { title: "x" })).status).toBe(403);
+  });
+
   it("does not believe a forged or foreign cookie", async () => {
     const forged = policy.signSandboxToken("dv-000000000-forged", Date.now() + 3_600_000, "some-other-secret");
     const v = visitor(`rv_demo=${forged}`);

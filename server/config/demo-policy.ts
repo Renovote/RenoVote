@@ -20,7 +20,7 @@
  */
 
 export type DemoViewer = "sandbox" | "shared";
-export type DemoVerdict = { allowed: true } | { allowed: false; reason: "auth" | "shared-readonly" | "blocked" };
+export type DemoVerdict = { allowed: true } | { allowed: false; reason: "auth" | "shared-readonly" | "blocked" | "rating" };
 
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -31,6 +31,18 @@ const BLOCKED_PATHS: readonly RegExp[] = [
   /^\/api\/invitations(\/|$)/,
   /^\/api\/public\/invitations(\/|$)/,
   /^\/api\/email-templates(\/|$)/,
+];
+
+/**
+ * Ratings. The shared view cannot save anything, but turning a rating away with
+ * an error would punish the one thing a stranger is invited to try. These are
+ * accepted and thanked, and not stored. Matched on method and path.
+ */
+const RATING_PATHS: ReadonlyArray<{ method: string; pattern: RegExp }> = [
+  { method: "PUT", pattern: /^\/api\/ideas\/[^/]+\/score$/ },
+  { method: "DELETE", pattern: /^\/api\/ideas\/[^/]+\/score$/ },
+  { method: "PUT", pattern: /^\/api\/decisions\/[^/]+\/ballot$/ },
+  { method: "POST", pattern: /^\/api\/decisions\/[^/]+\/ballot\/submit$/ },
 ];
 
 /** The visitor's own controls for their copy. Always allowed, whoever asks. */
@@ -53,5 +65,7 @@ export function demoVerdict(method: string, pathname: string, viewer: DemoViewer
   if (DEMO_CONTROL.test(pathname)) return { allowed: true };
   if (reading) return { allowed: true };
   if (BLOCKED_PATHS.some((pattern) => pattern.test(pathname))) return { allowed: false, reason: "blocked" };
-  return viewer === "sandbox" ? { allowed: true } : { allowed: false, reason: "shared-readonly" };
+  if (viewer === "sandbox") return { allowed: true };
+  if (RATING_PATHS.some((entry) => entry.method === verb && entry.pattern.test(pathname))) return { allowed: false, reason: "rating" };
+  return { allowed: false, reason: "shared-readonly" };
 }

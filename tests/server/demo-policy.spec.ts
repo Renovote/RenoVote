@@ -38,6 +38,14 @@ describe("what a visitor may do", () => {
     expect(demoVerdict("POST", "/api/tasks", "shared")).toEqual({ allowed: false, reason: "shared-readonly" });
   });
 
+  it("accepts ratings in the shared view so they can be thanked, and nothing else beside them", () => {
+    for (const [method, path] of [["PUT", "/api/ideas/i1/score"], ["DELETE", "/api/ideas/i1/score"], ["PUT", "/api/decisions/d1/ballot"], ["POST", "/api/decisions/d1/ballot/submit"]]) {
+      expect(demoVerdict(method, path, "shared"), `${method} ${path}`).toEqual({ allowed: false, reason: "rating" });
+      expect(demoVerdict(method, path, "sandbox")).toEqual({ allowed: true });
+    }
+    expect(demoVerdict("POST", "/api/decisions/d1/winner", "shared")).toEqual({ allowed: false, reason: "shared-readonly" });
+  });
+
   it("refuses inviting people, changing members and email, even in a private copy", () => {
     const blocked = [
       ["POST", "/api/projects/p1/invitations"],

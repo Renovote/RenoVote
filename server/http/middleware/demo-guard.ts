@@ -9,6 +9,8 @@ const MESSAGES = {
   blocked: "Inviting people, changing members and sending email are turned off in the demo.",
 } as const;
 
+export const DEMO_RATING_THANKS = "Thanks for the rating. This is a demo, so it won't be updated.";
+
 function refuse(c: Parameters<MiddlewareHandler>[0], reason: keyof typeof MESSAGES) {
   return c.json({ message: MESSAGES[reason], demo: true, code: `demo_${reason.replace("-", "_")}` }, 403);
 }
@@ -34,5 +36,10 @@ export const demoWriteGuard: MiddlewareHandler = async (c, next) => {
   const viewer: DemoViewer = isSandboxUserId((c.get("user") as { id?: string } | undefined)?.id) ? "sandbox" : "shared";
   const verdict = demoVerdict(c.req.method, pathname, viewer, AUTH_BASE_PATH);
   if (verdict.allowed) return next();
+  if (verdict.reason === "rating") {
+    // Accepted and thanked, not stored. The header lets the app say so out loud.
+    c.header("X-Demo-Notice", "rating");
+    return c.json({ message: DEMO_RATING_THANKS, demo: true, saved: false, code: "demo_rating_thanks" }, 200);
+  }
   return refuse(c, verdict.reason as keyof typeof MESSAGES);
 };

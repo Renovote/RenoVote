@@ -123,6 +123,10 @@ export async function apiRequest(
   });
 
   await throwIfResNotOk(res);
+  // The shared demo accepts a rating without keeping it (see server/config/demo-policy.ts).
+  if (res.headers.get("x-demo-notice") === "rating") {
+    toast({ title: "Thanks for the rating", description: "This is a demo, so it won't be updated." });
+  }
   return res;
 }
 
