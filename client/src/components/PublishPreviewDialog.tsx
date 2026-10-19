@@ -1,3 +1,5 @@
+import { useAuth } from "@/hooks/useAuth";
+import { DemoPublishNotice } from "@/components/DemoPublishNotice";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
@@ -30,6 +32,7 @@ interface PublishPreviewDialogProps {
 export function PublishPreviewDialog({ projectId, phases, ideas }: PublishPreviewDialogProps) {
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
+  const { features } = useAuth();
 
   const { data: visibilitySettings, refetch: refetchSettings } = useQuery<ProjectVisibilitySettings>({
     queryKey: ["/api/projects", projectId, "visibility-settings"],
@@ -133,6 +136,7 @@ export function PublishPreviewDialog({ projectId, phases, ideas }: PublishPrevie
             Preview how your public showcase will look and control what gets published
           </DialogDescription>
         </DialogHeader>
+        {features.demo && <DemoPublishNotice />}
 
         <Tabs defaultValue="preview" className="flex-1 flex flex-col overflow-hidden">
           <TabsList className="grid w-full grid-cols-2">

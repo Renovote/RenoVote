@@ -77,6 +77,8 @@ describe("the demo banner", () => {
     renderBanner();
     expect(await screen.findByText(/your copy is private to you/i)).toBeTruthy();
     expect(screen.getByTestId("demo-countdown").textContent).toMatch(/^3:5\d:\d\d$/);
+    // And what a visitor can't change: the public side stays as it is.
+    expect(screen.getByTestId("demo-banner").textContent).toMatch(/public showcase is fixed, so changing or publishing here won't update it/i);
     expect(screen.getByRole("button", { name: /reset now/i })).toBeTruthy();
     expect(resets()).toHaveLength(0);
   });

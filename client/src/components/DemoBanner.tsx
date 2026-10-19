@@ -64,7 +64,8 @@ export function DemoBanner() {
         <>
           <span>
             <strong>This is a demo.</strong> Change anything: your copy is private to you and resets in{" "}
-            <strong data-testid="demo-countdown" style={{ fontVariantNumeric: "tabular-nums" }}>{formatCountdown(left)}</strong>.
+            <strong data-testid="demo-countdown" style={{ fontVariantNumeric: "tabular-nums" }}>{formatCountdown(left)}</strong>.{" "}
+            The public showcase is fixed, so changing or publishing here won&apos;t update it.
           </span>
           <Button size="sm" variant="outline" onClick={startOver} disabled={resetting} style={{ marginLeft: "auto" }}>
             <RotateCcw data-icon="inline-start" /> {resetting ? "Resetting…" : "Reset now"}

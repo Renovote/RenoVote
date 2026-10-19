@@ -16,6 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, FieldLabel, FieldGroup } from "@/components/ui/field";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+import { DEMO_PUBLISHED_TOAST, DemoPublishNotice } from "@/components/DemoPublishNotice";
 import { Loader2 } from "lucide-react";
 
 interface PublishDialogProps {
@@ -29,6 +31,7 @@ interface ChangesSummary { totalChanges: number; }
 export function PublishDialog({ projectId, open, onOpenChange }: PublishDialogProps) {
   const [description, setDescription] = useState("");
   const { toast } = useToast();
+  const { features } = useAuth();
 
   const { data: changes, isLoading: loadingChanges } = useQuery<ChangesSummary>({
     queryKey: ["/api/projects", projectId, "changes-summary"],
@@ -45,10 +48,12 @@ export function PublishDialog({ projectId, open, onOpenChange }: PublishDialogPr
     },
     onSuccess: async () => {
       await refreshPublishedShowcase(projectId);
-      toast({
-        title: "Published successfully",
-        description: "Your changes are now live on the public showcase.",
-      });
+      // In the demo nothing a visitor publishes reaches the public showcase.
+      toast(
+        features.demo
+          ? DEMO_PUBLISHED_TOAST
+          : { title: "Published successfully", description: "Your changes are now live on the public showcase." },
+      );
       setDescription("");
       onOpenChange(false);
     },
@@ -78,6 +83,7 @@ export function PublishDialog({ projectId, open, onOpenChange }: PublishDialogPr
         </DialogHeader>
 
         <div className="flex flex-col gap-4">
+          {features.demo && <DemoPublishNotice />}
           <div className="h-[55dvh] overflow-y-auto rounded-md border" data-testid="publish-showcase-preview">
             <PreviewModeContext.Provider value={{ inPreviewMode: true, embeddedPreview: true }}>
               <LandingPage projectId={projectId} />
