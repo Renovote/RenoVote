@@ -1,7 +1,9 @@
 import { buildBudgetSummary } from "../../services/budget-summary";
 import { purchaseTimestamps } from "../../services/purchases";
 import { Hono } from "hono";
-import { eq, and } from "drizzle-orm";
+import { eq, and, notLike } from "drizzle-orm";
+import { isDemoProfile } from "../../config/runtime";
+import { SANDBOX_PREFIX } from "../../config/demo-sandbox-policy";
 import { db } from "../../db";
 import { storage } from "../../storage";
 import { projects, publishedVersions, addresses, insertFeaturedItemSchema } from "@database/schema";
@@ -72,7 +74,14 @@ showcasePublicRoutes.get("/api/public-projects", async (c) => {
       })
       .from(publishedVersions)
       .innerJoin(projects, eq(publishedVersions.projectId, projects.id))
-      .where(and(eq(publishedVersions.isLatestPublished, true), eq(projects.isPublic, true)));
+      .where(
+        and(
+          eq(publishedVersions.isLatestPublished, true),
+          eq(projects.isPublic, true),
+          // See getPublicAddresses: visitors' own public copies are not listed.
+          isDemoProfile ? notLike(projects.ownerId, `${SANDBOX_PREFIX}%`) : undefined,
+        ),
+      );
 
     return c.json(
       publishedProjects.flatMap((row: any) => {

@@ -4,6 +4,7 @@ import {
   addresses,
   floorplanAssets,
   projectMembers,
+  projectVisibilitySettings,
   projects,
   users,
 } from "@database/schema";
@@ -23,8 +24,13 @@ import { buildAddressScope, buildProjectScope } from "../server/rbac";
  * someone to talk to. The copy is deleted whole, by deleting the user: every
  * table below cascades from it.
  *
- * Deliberately not published: the shared demo's public showcase is its own,
- * and a copy nobody has chosen to publish should not be on the internet.
+ * Private and unpublished, on purpose. The public side of the demo is the one
+ * shared showcase, which is static: nothing a visitor does reaches it, and a
+ * visitor's edits are seen only by that visitor. Their own Public preview shows
+ * them what publishing would look like, because the showcase settings below are
+ * all on, as in the shared demo, but nothing is published until they choose to.
+ * If one does, it still stays out of the gallery (see getPublicAddresses in
+ * server/storage.ts): only the shared demo is listed.
  */
 export interface SandboxSeedOptions {
   db: any;
@@ -95,5 +101,24 @@ export async function seedDemoSandbox({ db, userId, collaboratorUserId }: Sandbo
   ]);
 
   await seedSampleProjectContent({ db, projectId, addressId, ownerUserId: userId, collaboratorUserId });
+
+  // The same showcase settings the shared demo has: everything on, so the
+  // visitor's own preview of the public page shows the whole renovation.
+  await db.insert(projectVisibilitySettings).values({
+    id: randomUUID(),
+    projectId,
+    defaultNewItemsPublic: false,
+    showPricesPublic: true,
+    showProgressPublic: true,
+    showDatesPublic: true,
+    showPhasesPublic: true,
+    showTasksPublic: true,
+    showIdeasPublic: true,
+    showVendorsPublic: true,
+    showCostItemsPublic: true,
+    showFloorplanPublic: true,
+    showFooterPublic: true,
+    heroDisplayMode: "gallery",
+  });
   return { addressId, projectId };
 }

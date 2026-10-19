@@ -90,7 +90,9 @@ import {
   authAccounts,
 } from "@database/schema";
 import { db } from "./db";
-import { eq, and, desc, inArray, isNull, sql } from "drizzle-orm";
+import { eq, and, desc, inArray, isNull, notLike, sql } from "drizzle-orm";
+import { isDemoProfile } from "./config/runtime";
+import { SANDBOX_PREFIX } from "./config/demo-sandbox-policy";
 import { buildAddressScope, buildProjectScope } from "./rbac";
 
 function computeDisplayName(
@@ -1535,6 +1537,9 @@ export class DatabaseStorage implements IStorage {
         eq(addresses.isPublic, true),
         eq(addresses.isArchived, false),
         eq(publishedVersions.isLatestPublished, true),
+        // In the demo every visitor has a public copy of their own. They stay
+        // out of the gallery: the one listed is the shared demo's.
+        isDemoProfile ? notLike(projects.ownerId, `${SANDBOX_PREFIX}%`) : undefined,
       ))
       .orderBy(desc(publishedVersions.createdAt));
     return groupPublicAddresses(rows, getEntitlements().showcaseVideo);

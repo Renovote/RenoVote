@@ -64,6 +64,22 @@ async function firstProject(v: ReturnType<typeof visitor>) {
   return (json as any[])[0];
 }
 
+/**
+ * A visitor who has been given a copy directly, for tests that are not about
+ * the front door. Earlier tests have used up this minute's quota, and a visitor
+ * turned away at the door is shown the shared demo, which would make a test
+ * about "their copy" quietly test the wrong thing.
+ */
+async function visitorWithCopy() {
+  const room = { maxActive: 10_000, maxPerMinute: 10_000, lifetimeMs: policy.SANDBOX_LIFETIME_MS };
+  const created = await sandbox.createSandbox(Date.now(), room);
+  if (!created.ok) throw new Error("no copy");
+  const v = visitor(`rv_demo=${created.token}`);
+  const project = await firstProject(v);
+  expect(String(project.ownerId).startsWith("dv-"), "this must be a visitor's own copy").toBe(true);
+  return { v, project, userId: created.userId };
+}
+
 describe("arriving at the demo", () => {
   it("gives a new visitor their own copy, already signed in, with no login", async () => {
     const v = visitor();
@@ -322,6 +338,65 @@ describe("caps", () => {
     expect(status.json.authenticated).toBe(true);
     expect(status.json.user.id).toBe("demo-user");
     spy.mockRestore();
+  });
+});
+
+describe("the public side of the demo", () => {
+  it("keeps a visitor's copy private and unpublished: the public side is the one static showcase", async () => {
+    const { project } = await visitorWithCopy();
+    expect(Boolean(project.isPublic)).toBe(false);
+    const [address] = await dbm.db.select().from(schema.addresses).where(eq(schema.addresses.id, project.addressId));
+    expect(Boolean(address.isPublic)).toBe(false);
+    const published = await dbm.db.select().from(schema.publishedVersions).where(eq(schema.publishedVersions.projectId, project.id));
+    expect(published).toHaveLength(0);
+  });
+
+  it("has the showcase settings on, so the visitor's own preview shows everything", async () => {
+    const { project } = await visitorWithCopy();
+    const settings = await dbm.db.select().from(schema.projectVisibilitySettings).where(eq(schema.projectVisibilitySettings.projectId, project.id));
+    expect(settings).toHaveLength(1);
+    for (const flag of ["showTasksPublic", "showIdeasPublic", "showPhasesPublic", "showPricesPublic", "showFloorplanPublic"] as const) {
+      expect(Boolean((settings[0] as any)[flag]), flag).toBe(true);
+    }
+  });
+
+  it("never lets a visitor's edits reach what the public sees", async () => {
+    const { v, project: mine } = await visitorWithCopy();
+    expect((await v.call("PATCH", `/api/projects/${mine.id}`, { name: "Alex's secret kitchen" })).status).toBe(200);
+
+    const anyone = visitor();
+    // Nothing of theirs is public: no page by their id, nothing in either listing.
+    expect((await anyone.call("GET", `/api/showcase/${mine.id}`)).status).toBe(404);
+    const listed = JSON.stringify([(await anyone.call("GET", "/api/public-addresses")).json, (await anyone.call("GET", "/api/public-projects")).json]);
+    expect(listed).not.toContain("Alex's secret kitchen");
+    expect(listed).not.toContain(mine.id);
+  });
+
+  it("still shows the shared demo, unchanged, to everyone", async () => {
+    const anyone = visitor();
+    const shared = (await dbm.db.select().from(schema.projects).where(eq(schema.projects.ownerId, "demo-user")))[0];
+    expect(Boolean(shared.isPublic)).toBe(true);
+    const projects = (await anyone.call("GET", "/api/public-projects")).json as any[];
+    expect(projects.map((p) => p.id)).toContain(shared.id);
+    expect((await anyone.call("GET", `/api/showcase/${shared.id}`)).status).toBe(200);
+  });
+
+  // If a visitor does publish their copy, it must not turn up in the gallery.
+  it("keeps even a published copy out of the public listings", async () => {
+    const { v, project: mine, userId } = await visitorWithCopy();
+    const { publishProjectVersion } = await import("../../server/services/project-publish");
+    await dbm.db.update(schema.addresses).set({ isPublic: true }).where(eq(schema.addresses.id, mine.addressId));
+    await dbm.db.update(schema.projects).set({ isPublic: true }).where(eq(schema.projects.id, mine.id));
+    await publishProjectVersion(mine.id, userId, "Published by the visitor");
+
+    const anyone = visitor();
+    // Their page opens by its link ...
+    expect((await anyone.call("GET", `/api/showcase/${mine.id}`)).status).toBe(200);
+    // ... and is in neither listing.
+    const addresses = (await anyone.call("GET", "/api/public-addresses")).json as any[];
+    expect(addresses.flatMap((a) => (a.projects ?? []).map((p: any) => p.id))).not.toContain(mine.id);
+    expect(((await anyone.call("GET", "/api/public-projects")).json as any[]).map((p) => p.id)).not.toContain(mine.id);
+    void v;
   });
 });
 
