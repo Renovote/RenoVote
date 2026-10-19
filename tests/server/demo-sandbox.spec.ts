@@ -324,3 +324,31 @@ describe("caps", () => {
     spy.mockRestore();
   });
 });
+
+describe("plan limits", () => {
+  it("does not run out of projects however many copies exist", async () => {
+    const { getEntitlements, DEMO_ENTITLEMENTS, countActiveProjects } = await import("../../server/entitlements");
+    const { ENTITLEMENT_LIMITS } = await import("../../contracts/entitlements");
+    expect(getEntitlements()).toBe(DEMO_ENTITLEMENTS);
+    expect(getEntitlements().maxActiveProjects).toBe(Infinity);
+    // Bounded where it matters: uploads and the size of a single project.
+    expect(Number.isFinite(getEntitlements().storageBytes)).toBe(true);
+    expect(Number.isFinite(getEntitlements().maxItemsPerProject)).toBe(true);
+
+    // More copies than even the top plan allows projects in a workspace.
+    const room = { maxActive: 10_000, maxPerMinute: 10_000, lifetimeMs: policy.SANDBOX_LIFETIME_MS };
+    const target = ENTITLEMENT_LIMITS.business.maxActiveProjects + 5;
+    while ((await countActiveProjects()) <= target) {
+      expect((await sandbox.createSandbox(Date.now(), room)).ok).toBe(true);
+    }
+
+    // The caps are doing their job after fifty-odd copies in one minute, so
+    // this visitor is handed theirs directly rather than through the front door.
+    const own = await sandbox.createSandbox(Date.now(), room);
+    if (!own.ok) throw new Error("no copy");
+    const v = visitor(`rv_demo=${own.token}`);
+    const mine = await firstProject(v);
+    const created = await v.call("POST", "/api/projects", { name: "My second project", addressId: mine.addressId });
+    expect(created.status, JSON.stringify(created.json)).toBeLessThan(300);
+  });
+});

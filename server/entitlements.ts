@@ -1,7 +1,7 @@
 import { and, count, countDistinct, eq, sum } from "drizzle-orm";
 import { db } from "./db";
 import { assetMetadata, featuredItems, ideas, projectMembers, projects, tasks } from "@database/schema";
-import { runtimeConfig } from "./config/runtime";
+import { isDemoProfile, runtimeConfig } from "./config/runtime";
 import { ENTITLEMENT_LIMITS, UNLIMITED_ENTITLEMENTS, type EntitlementLimits } from "../contracts/entitlements";
 
 /**
@@ -39,7 +39,27 @@ export function withEntitlementLock<T>(fn: () => Promise<T>): Promise<T> {
  * openstarterkit.dev exists, this is the seam to replace with a live call to
  * that service instead.
  */
+const GB = 1024 ** 3;
+
+/**
+ * The public demo. Every feature is on, and the counts that normally cap a
+ * workspace are lifted, because they are workspace-wide and the demo holds one
+ * copy of the sample renovation for every visitor at once: a plan that allows
+ * 50 projects would refuse everyone's own the moment 50 people had arrived.
+ * What visitors can add is still bounded, by a finite bucket and a ceiling on
+ * items per project, and the number of copies is capped separately (see
+ * server/config/demo-sandbox-policy.ts).
+ */
+export const DEMO_ENTITLEMENTS: EntitlementLimits = {
+  ...UNLIMITED_ENTITLEMENTS,
+  storageBytes: 5 * GB,
+  maxItemsPerProject: 500,
+};
+
 export function getEntitlements(): EntitlementLimits {
+  if (isDemoProfile) {
+    return DEMO_ENTITLEMENTS;
+  }
   if (runtimeConfig.deploymentMode === "selfhost") {
     return UNLIMITED_ENTITLEMENTS;
   }
