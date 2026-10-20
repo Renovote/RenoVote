@@ -10,8 +10,8 @@
     "suggestedHelpProfile": {
       "read": 67,
       "write": 64,
-      "write-twice": 29,
-      "denied": 28
+      "write-twice": 13,
+      "denied": 44
     }
   },
   "byDomain": {
@@ -1563,7 +1563,8 @@
       "descriptionChars": 30,
       "schemaChars": 297,
       "approxTokens": 98,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "create_phase",
@@ -1694,7 +1695,8 @@
       "descriptionChars": 49,
       "schemaChars": 184,
       "approxTokens": 72,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "set_phase_visibility",
@@ -1928,7 +1930,8 @@
       "descriptionChars": 47,
       "schemaChars": 180,
       "approxTokens": 71,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "set_task_visibility",
@@ -2078,7 +2081,8 @@
       "descriptionChars": 28,
       "schemaChars": 179,
       "approxTokens": 67,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "link_task_room",
@@ -2175,7 +2179,8 @@
       "descriptionChars": 20,
       "schemaChars": 170,
       "approxTokens": 63,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "create_idea",
@@ -2299,7 +2304,8 @@
       "descriptionChars": 48,
       "schemaChars": 180,
       "approxTokens": 71,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "set_idea_visibility",
@@ -2585,7 +2591,8 @@
       "descriptionChars": 26,
       "schemaChars": 191,
       "approxTokens": 70,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "create_vendor",
@@ -2670,7 +2677,8 @@
       "descriptionChars": 16,
       "schemaChars": 173,
       "approxTokens": 62,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "create_category",
@@ -2744,7 +2752,8 @@
       "descriptionChars": 18,
       "schemaChars": 179,
       "approxTokens": 64,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "create_cost_item",
@@ -2822,7 +2831,8 @@
       "descriptionChars": 19,
       "schemaChars": 179,
       "approxTokens": 65,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "create_floorplan_room",
@@ -2905,7 +2915,8 @@
       "descriptionChars": 33,
       "schemaChars": 167,
       "approxTokens": 66,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "delete_floorplan_asset",
@@ -2928,7 +2939,8 @@
       "descriptionChars": 35,
       "schemaChars": 170,
       "approxTokens": 68,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "create_decision",
@@ -3006,7 +3018,8 @@
       "descriptionChars": 18,
       "schemaChars": 196,
       "approxTokens": 68,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "add_decision_slot",
@@ -3083,7 +3096,8 @@
       "descriptionChars": 30,
       "schemaChars": 289,
       "approxTokens": 96,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "set_slot_ideas",
@@ -3480,7 +3494,8 @@
       "descriptionChars": 29,
       "schemaChars": 289,
       "approxTokens": 97,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "get_me",
@@ -4689,7 +4704,8 @@
       "descriptionChars": 47,
       "schemaChars": 353,
       "approxTokens": 117,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "upload_floorplan",
