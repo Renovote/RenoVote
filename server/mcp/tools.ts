@@ -46,10 +46,14 @@ export interface McpToolSpec {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   /** The route, with `:name` placeholders filled from the tool's arguments. */
   path: string;
+  /** Only a self-hosted workspace has this route; elsewhere the tool is not offered. */
+  selfHostOnly?: boolean;
   /** Some routes read a multipart form rather than JSON. */
   encoding?: "json" | "form";
   /** Describes the JSON body to the model. */
   body?: ZodTypeAny;
+  /** Cuts a bulky response down before it reaches the model. */
+  summarize?: (data: unknown) => unknown;
   /** Ends or removes something; clients may ask before running it. */
   destructive?: boolean;
   /** Irreversible: the call is refused unless it carries `confirm: true`, which a model should only send after asking the person. */
@@ -98,6 +102,31 @@ const ID_NOTES: Record<string, string> = {
 
 const t = (spec: McpToolSpec): McpToolSpec => spec;
 
+/** A published version carries a full copy of the showcase; the model needs the version, not the copy. */
+function versionSummary(data: unknown): unknown {
+  const one = (version: unknown) => {
+    if (!version || typeof version !== "object" || Array.isArray(version)) return version;
+    const out: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(version)) {
+      // On SQLite and D1 a JSON column can arrive as text; count it the same way.
+      let listed: unknown = value;
+      if (typeof value === "string" && value.length > 300 && /^[\[{]/.test(value)) {
+        try {
+          listed = JSON.parse(value);
+        } catch {
+          listed = value;
+        }
+      }
+      if (Array.isArray(listed)) out[`${key}Count`] = listed.length;
+      else if (listed && typeof listed === "object") continue;
+      else if (typeof listed === "string" && listed.length > 300) continue;
+      else out[key] = listed;
+    }
+    return out;
+  };
+  return Array.isArray(data) ? data.map(one) : one(data);
+}
+
 export const MCP_TOOLS: McpToolSpec[] = [
   // ============================ Reads ===========================================
   t({ name: "list_addresses", description: "The addresses (properties) you can open.", method: "GET", path: "/api/addresses" }),
@@ -105,8 +134,8 @@ export const MCP_TOOLS: McpToolSpec[] = [
   t({ name: "list_projects", description: "List the renovation projects you can open. Start here to find a project id.", method: "GET", path: "/api/projects" }),
   t({ name: "get_project", description: "One project's details.", method: "GET", path: "/api/projects/:projectId" }),
   t({ name: "get_visibility_settings", description: "A project's showcase visibility settings.", method: "GET", path: "/api/projects/:projectId/visibility-settings" }),
-  t({ name: "list_published_versions", description: "The versions of the project's public showcase that have been published.", method: "GET", path: "/api/projects/:projectId/published-versions" }),
-  t({ name: "get_latest_published_version", description: "The showcase version that is live now.", method: "GET", path: "/api/projects/:projectId/published-versions/latest" }),
+  t({ name: "list_published_versions", description: "The versions of the project's public showcase that have been published, as a summary (counts, not the full copy).", method: "GET", path: "/api/projects/:projectId/published-versions", summarize: versionSummary }),
+  t({ name: "get_latest_published_version", description: "The showcase version that is live now, as a summary (counts, not the full copy).", method: "GET", path: "/api/projects/:projectId/published-versions/latest", summarize: versionSummary }),
   t({ name: "get_changes_summary", description: "What has changed since the showcase was last published.", method: "GET", path: "/api/projects/:projectId/changes-summary" }),
   t({ name: "list_draft_snapshots", description: "Saved draft snapshots of the project.", method: "GET", path: "/api/projects/:projectId/draft-snapshots" }),
   t({ name: "list_room_uses", description: "What each room is for, or where the conversation about it stands.", method: "GET", path: "/api/projects/:projectId/room-uses" }),
@@ -285,10 +314,10 @@ export const MCP_TOOLS: McpToolSpec[] = [
   t({ name: "decline_invitation", description: "Decline an invitation addressed to you, using its token.", method: "POST", path: "/api/invitations/:token/decline" }),
 
   // ---- Email templates (self-hosted workspaces)
-  t({ name: "list_email_templates", description: "The emails the app sends, with any custom wording.", method: "GET", path: "/api/email-templates" }),
-  t({ name: "preview_email_template", description: "A rendered preview of one email with sample data. Nothing is sent.", method: "GET", path: "/api/email-templates/:key/preview" }),
-  t({ name: "set_email_template", description: "Customize the wording of one email.", method: "PUT", path: "/api/email-templates/:key", body: emailTemplateBody }),
-  t({ name: "reset_email_template", description: "Put one email back to its default wording.", method: "DELETE", path: "/api/email-templates/:key", destructive: true }),
+  t({ name: "list_email_templates", description: "The emails the app sends, with any custom wording.", method: "GET", path: "/api/email-templates", selfHostOnly: true }),
+  t({ name: "preview_email_template", description: "A rendered preview of one email with sample data. Nothing is sent.", method: "GET", path: "/api/email-templates/:key/preview", selfHostOnly: true }),
+  t({ name: "set_email_template", description: "Customize the wording of one email.", method: "PUT", path: "/api/email-templates/:key", body: emailTemplateBody, selfHostOnly: true }),
+  t({ name: "reset_email_template", description: "Put one email back to its default wording.", method: "DELETE", path: "/api/email-templates/:key", destructive: true, selfHostOnly: true }),
 
   // ---- Plan and usage
   t({ name: "get_plan_features", description: "Which plan features this workspace has.", method: "GET", path: "/api/entitlements/features" }),

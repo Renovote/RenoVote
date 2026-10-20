@@ -74,11 +74,13 @@ export async function seedExampleAddress({ db, userId }: ExampleOptions): Promis
 
   // Phases and what they cost.
   const phaseIds: Record<string, string> = {};
+  // The budget screen adds a phase's own estimate to its cost items' estimates. The example keeps its numbers on the
+  // cost items below, so the phase estimates are left at zero; setting both counted every amount twice.
   const phaseSamples: Array<{ name: string; label?: string; description: string; status: string; progress: number; estimatedCost: string; start: number; end: number }> = [
-    { name: "Demo", label: "Demo and prep", description: "The old cabinets and counters are out and the walls are patched and primed. Phases are the big stages of a project, and a finished one shows 100%.", status: "completed", progress: 100, estimatedCost: "200", start: -22, end: -9 },
-    { name: "Plan", description: "You are here. This phase is where you choose what to do and what to buy, and today falls inside its dates.", status: "in_progress", progress: 40, estimatedCost: "300", start: -8, end: 10 },
-    { name: "Build", description: "Each phase has its own tasks, budget and dates. The Projects page shows them side by side.", status: "pending", progress: 0, estimatedCost: "9000", start: 11, end: 35 },
-    { name: "Finish", description: "Mark a phase complete when its tasks are done and the progress bar fills itself in.", status: "pending", progress: 0, estimatedCost: "1800", start: 36, end: 50 },
+    { name: "Demo", label: "Demo and prep", description: "The old cabinets and counters are out and the walls are patched and primed. Phases are the big stages of a project, and a finished one shows 100%.", status: "completed", progress: 100, estimatedCost: "0", start: -22, end: -9 },
+    { name: "Plan", description: "You are here. This phase is where you choose what to do and what to buy, and today falls inside its dates.", status: "in_progress", progress: 40, estimatedCost: "0", start: -8, end: 10 },
+    { name: "Build", description: "Each phase has its own tasks, budget and dates. The Projects page shows them side by side.", status: "pending", progress: 0, estimatedCost: "0", start: 11, end: 35 },
+    { name: "Finish", description: "Mark a phase complete when its tasks are done and the progress bar fills itself in.", status: "pending", progress: 0, estimatedCost: "0", start: 36, end: 50 },
   ];
   for (const [index, sample] of phaseSamples.entries()) {
     const id = randomUUID();

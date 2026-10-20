@@ -218,7 +218,17 @@ describe("publishing", () => {
     const published = await run("publish_project", { projectId, body: { description: "First" } });
     expect(published.status ?? 0, published.raw.slice(0, 300)).toBeLessThan(500);
     await ok("create_snapshot", { projectId, body: { description: "Checkpoint" } });
-    await ok("list_published_versions", { projectId });
+    const versions = await ok("list_published_versions", { projectId });
+    expect(versions.length).toBeGreaterThan(0);
+    // A summary: the version's own facts and counts, not the full copy of the showcase.
+    for (const version of versions) {
+      expect(version.id).toBeDefined();
+      expect(version.versionNumber).toBeDefined();
+      expect(version.phasesCount).toBeGreaterThanOrEqual(0);
+      for (const bulky of ["phases", "tasks", "ideas", "visibilitySettings", "projectSnapshot", "costItems"]) expect(version).not.toHaveProperty(bulky);
+    }
+    expect(JSON.stringify(versions).length).toBeLessThan(5000);
+    await ok("get_latest_published_version", { projectId });
     await ok("get_changes_summary", { projectId });
     await ok("get_visibility_settings", { projectId });
     const draft = await ok("create_draft_snapshot", { projectId, body: { name: "Before changes" } });
@@ -279,8 +289,7 @@ describe("people, access and email", () => {
   it("reads, customizes and resets an email template", async () => {
     const list = await ok("list_email_templates");
     const key = list.templates[0].key;
-    // The preview renders React in the route; vitest's JSX setup cannot, so only require that the call reaches the route.
-    expect((await run("preview_email_template", { key })).status).toBeDefined();
+    expect((await run("preview_email_template", { key })).status).toBe(200);
     expect((await ok("set_email_template", { key, body: { subject: "Hello from MCP" } })).subject).toBe("Hello from MCP");
     await ok("reset_email_template", { key });
   });

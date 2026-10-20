@@ -80,5 +80,6 @@ export async function dispatchTool(spec: McpToolSpec, args: Record<string, unkno
   } catch {
     // Not JSON (a plain error page); the shaper treats it as text.
   }
+  if (response.ok && spec.summarize) parsed = spec.summarize(parsed);
   return { ok: response.ok, status: response.status, result: shapeResult(response.status, parsed), method: spec.method, path };
 }

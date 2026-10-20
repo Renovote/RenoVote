@@ -104,6 +104,21 @@ describe("the example address", () => {
   });
 });
 
+describe("the example's budget", () => {
+  it("counts each amount once: a phase's estimate is its cost items', not that plus a copy", async () => {
+    await freshUser("budget-reader");
+    const { projectId } = await example.seedExampleAddress({ db: h.db, userId: "budget-reader" });
+    const { buildBudgetSummary } = await import("../../server/services/budget-summary");
+    const summary = await buildBudgetSummary(projectId);
+    const build = summary.phases.find((phase) => phase.name === "Build")!;
+    expect(build.totals.phaseEstimate).toBe(0);
+    expect(build.totals.estimated).toBe(9000);
+    expect(summary.phases.reduce((sum, phase) => sum + phase.totals.estimated, 0)).toBe(11300);
+    // Nothing is over budget in the example.
+    expect(summary.phases.every((phase) => phase.totals.variance <= 0)).toBe(true);
+  });
+});
+
 describe("the example's pictures", () => {
   it("only point at images that exist, and tell the story the photos show", async () => {
     const { readFile } = await import("node:fs/promises");

@@ -2,12 +2,14 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import type { AuthenticatedUser } from "../auth";
 import { dispatchTool, type DispatchContext } from "./dispatch";
+import { isSelfHost } from "../config/runtime";
 import { roleAllowsMethod, type McpRole } from "./roles";
 import { inputSchemaFor, MCP_TOOLS, pathParams } from "./tools";
 import { tokenStore } from "./token-store";
 
-export function toolsForRole(role: McpRole) {
-  return MCP_TOOLS.filter((tool) => roleAllowsMethod(role, tool.method));
+/** The tools a token may see: its role's methods, and only routes this deployment actually has. */
+export function toolsForRole(role: McpRole, options: { selfHost?: boolean } = { selfHost: isSelfHost }) {
+  return MCP_TOOLS.filter((tool) => roleAllowsMethod(role, tool.method) && (!tool.selfHostOnly || options.selfHost));
 }
 
 const text = (value: string, isError = false) => ({ isError, content: [{ type: "text" as const, text: value }] });

@@ -84,6 +84,20 @@ describe("MCP coverage", () => {
     expect(excluded.join("\n")).not.toMatch(/members|memberships|invitations\/:p\/accept|email-templates|entitlements|mcp-tokens|upload|scrape|DELETE \/api\/(projects|addresses)\/:p$/);
   });
 
+  it("offers the email tools only where their routes exist", () => {
+    const emailTools = MCP_TOOLS.filter((tool) => tool.path.startsWith("/api/email-templates")).map((tool) => tool.name).sort();
+    expect(emailTools).toHaveLength(4);
+    expect(MCP_TOOLS.filter((tool) => tool.selfHostOnly).map((tool) => tool.name).sort()).toEqual(emailTools);
+    for (const role of ["read_only", "contributor"] as const) {
+      expect(toolsForRole(role, { selfHost: false }).some((tool) => tool.selfHostOnly)).toBe(false);
+    }
+    // Reading templates is a read; a read-only token on a self-hosted workspace still sees it.
+    expect(toolsForRole("read_only", { selfHost: true }).map((tool) => tool.name)).toEqual(expect.arrayContaining(["list_email_templates", "preview_email_template"]));
+    expect(toolsForRole("read_only", { selfHost: true }).map((tool) => tool.name)).not.toContain("set_email_template");
+    expect(toolsForRole("contributor", { selfHost: true }).length).toBe(MCP_TOOLS.length);
+    expect(toolsForRole("contributor", { selfHost: false }).length).toBe(MCP_TOOLS.length - 4);
+  });
+
   it("makes the two permanent deletes ask for confirmation", () => {
     const confirming = MCP_TOOLS.filter((tool) => tool.requireConfirm).map((tool) => tool.name).sort();
     expect(confirming).toEqual(["delete_address", "delete_project"]);
