@@ -54,6 +54,8 @@ export const DEMO_ENTITLEMENTS: EntitlementLimits = {
   ...UNLIMITED_ENTITLEMENTS,
   storageBytes: 5 * GB,
   maxItemsPerProject: 500,
+  // A public demo hands strangers a private copy; they get no API tokens.
+  mcpAccess: false,
 };
 
 export function getEntitlements(): EntitlementLimits {

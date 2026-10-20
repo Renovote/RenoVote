@@ -35,6 +35,8 @@ export default defineConfig({
     proxy: {
       "/api": `http://127.0.0.1:${process.env.API_PORT ?? "5001"}`,
       "/assets": `http://127.0.0.1:${process.env.API_PORT ?? "5001"}`,
+      // The MCP endpoint sits outside /api (its own token auth), so it needs its own proxy.
+      "/mcp": `http://127.0.0.1:${process.env.API_PORT ?? "5001"}`,
     },
   },
   optimizeDeps: {

@@ -493,7 +493,7 @@ describe("Better Auth email flow", () => {
     const theme = { palette: "ocean", font: "modern" };
     try {
       Object.assign(runtimeConfig, { deploymentMode: "commercial", planTier: "free" });
-      expect((await httpRequest<any>("GET", "/api/entitlements/features")).json).toEqual({ showcaseNotes: false, showcasePersonalization: false, showcaseVideo: false, affiliateControl: "renovote" });
+      expect((await httpRequest<any>("GET", "/api/entitlements/features")).json).toEqual({ showcaseNotes: false, showcasePersonalization: false, showcaseVideo: false, affiliateControl: "renovote", mcpAccess: false });
       const video = { url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", autoplay: false, muted: true, loop: false, controls: true };
       expect((await httpRequest("PATCH", `/api/projects/${defaultProjectId}`, { showcaseCopy: { videos: { "section:hero": video } } })).response.status).toBe(403);
       expect((await httpRequest("POST", `/api/projects/${defaultProjectId}/videos`, {})).response.status).toBe(403);
@@ -525,7 +525,7 @@ describe("Better Auth email flow", () => {
       expect(downgraded.showcaseCopy.stories["section:hero"]).toBe("Auto-published story");
       expect((await storage.getProject(defaultProjectId))?.showcaseCopy?.notes).toEqual(notes);
       Object.assign(runtimeConfig, { deploymentMode: "selfhost" });
-      expect((await httpRequest<any>("GET", "/api/entitlements/features")).json).toEqual({ showcaseNotes: true, showcasePersonalization: true, showcaseVideo: true, affiliateControl: "creator" });
+      expect((await httpRequest<any>("GET", "/api/entitlements/features")).json).toEqual({ showcaseNotes: true, showcasePersonalization: true, showcaseVideo: true, affiliateControl: "creator", mcpAccess: true });
     } finally {
       Object.assign(runtimeConfig, modes);
       await storage.updateProject(defaultProjectId, { showcaseCopy: original!.showcaseCopy, autoPublish: original!.autoPublish, isPublic: original!.isPublic });

@@ -1105,3 +1105,32 @@ export const upsertEmailTemplateOverrideSchema = createInsertSchema(emailTemplat
 
 export type UpsertEmailTemplateOverride = z.infer<typeof upsertEmailTemplateOverrideSchema>;
 export type EmailTemplateOverride = typeof emailTemplateOverrides.$inferSelect;
+
+// API tokens for MCP clients. Only a hash of the secret is kept; `role` caps what the
+// token may do on top of what its owner may do (see server/mcp/roles.ts).
+export const mcpTokens = pgTable("mcp_tokens", {
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 100 }).notNull(),
+  role: varchar("role", { length: 20 }).notNull().default("read_only"),
+  tokenHash: varchar("token_hash", { length: 64 }).notNull().unique(),
+  tokenPrefix: varchar("token_prefix", { length: 16 }).notNull(),
+  expiresAt: timestamp("expires_at"),
+  lastUsedAt: timestamp("last_used_at"),
+  revokedAt: timestamp("revoked_at"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+});
+
+export type McpToken = typeof mcpTokens.$inferSelect;
+
+// One row per change an MCP client made.
+export const mcpAuditLog = pgTable("mcp_audit_log", {
+  id: varchar("id").$defaultFn(generateId).primaryKey(),
+  tokenId: varchar("token_id"),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  tool: varchar("tool", { length: 100 }).notNull(),
+  method: varchar("method", { length: 10 }).notNull(),
+  path: text("path").notNull(),
+  status: integer("status").notNull(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+});

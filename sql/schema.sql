@@ -427,6 +427,7 @@ CREATE TABLE IF NOT EXISTS draft_snapshots (
   id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
   project_id TEXT NOT NULL,
   name TEXT NOT NULL,
+  description TEXT,
   snapshot TEXT NOT NULL,
   saved_by TEXT NOT NULL,
   created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
@@ -503,3 +504,36 @@ CREATE TABLE IF NOT EXISTS email_template_overrides (
   updated_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
 );
+
+-- API tokens for MCP clients (Claude Code, MCP Inspector). Only a SHA-256 hash of
+-- the secret is stored; the secret itself is shown once, when the token is made.
+CREATE TABLE IF NOT EXISTS mcp_tokens (
+  id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+  user_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'read_only',
+  token_hash TEXT NOT NULL UNIQUE,
+  token_prefix TEXT NOT NULL,
+  expires_at TEXT,
+  last_used_at TEXT,
+  revoked_at TEXT,
+  created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_mcp_tokens_user ON mcp_tokens(user_id);
+
+-- What an MCP client changed: one row per write.
+CREATE TABLE IF NOT EXISTS mcp_audit_log (
+  id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+  token_id TEXT,
+  user_id TEXT NOT NULL,
+  tool TEXT NOT NULL,
+  method TEXT NOT NULL,
+  path TEXT NOT NULL,
+  status INTEGER NOT NULL,
+  created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_mcp_audit_user ON mcp_audit_log(user_id, created_at);

@@ -24,6 +24,7 @@ import { Pencil } from "lucide-react";
 import { z } from "zod";
 import { AddressesCard } from "@/components/profile/AddressesCard";
 import { PlanUsageCard } from "@/components/profile/PlanUsageCard";
+import { McpAccessCard } from "@/components/profile/McpAccessCard";
 import { PageChecklist } from "@/components/PageChecklist";
 import { PAGE_CHECKLISTS } from "@/pageChecklistData";
 
@@ -273,6 +274,8 @@ export default function ProfilePage() {
         )}
 
         {features.billing && <PlanUsageCard />}
+
+        {!features.demo && <McpAccessCard billingUrl={features.billingUrl || undefined} />}
 
         <AddressesCard user={user} />
       </div>

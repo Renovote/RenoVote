@@ -58,6 +58,8 @@ export interface EntitlementLimits {
   /** Whether the workspace can answer on a domain the owner brings
    *  themselves, via CNAME. Same caveat as customSubdomain above. */
   customDomain: boolean;
+  /** MCP access: API tokens that let an AI client read and change the workspace. */
+  mcpAccess: boolean;
 }
 
 const MB = 1024 * 1024;
@@ -80,6 +82,7 @@ export const ENTITLEMENT_LIMITS: Record<PlanTier, EntitlementLimits> = {
     showcaseVideo: false,
     showcasePersonalization: false,
     customDomain: false,
+    mcpAccess: false,
   },
   plus: {
     maxActiveProjects: 3,
@@ -97,6 +100,7 @@ export const ENTITLEMENT_LIMITS: Record<PlanTier, EntitlementLimits> = {
     showcaseVideo: true,
     showcasePersonalization: true,
     customDomain: false,
+    mcpAccess: false,
   },
   pro: {
     maxActiveProjects: 15,
@@ -114,6 +118,7 @@ export const ENTITLEMENT_LIMITS: Record<PlanTier, EntitlementLimits> = {
     showcaseVideo: true,
     showcasePersonalization: true,
     customDomain: false,
+    mcpAccess: true,
   },
   business: {
     maxActiveProjects: 50,
@@ -131,6 +136,7 @@ export const ENTITLEMENT_LIMITS: Record<PlanTier, EntitlementLimits> = {
     showcaseVideo: true,
     showcasePersonalization: true,
     customDomain: true,
+    mcpAccess: true,
   },
 };
 
@@ -151,6 +157,7 @@ export const UNLIMITED_ENTITLEMENTS: EntitlementLimits = {
   showcaseVideo: true,
   showcasePersonalization: true,
   customDomain: true,
+  mcpAccess: true,
 };
 
 export type ShowcaseFeatures = Pick<EntitlementLimits, "showcaseNotes" | "showcasePersonalization"> & { showcaseVideo?: boolean; affiliateControl?: AffiliateControl };

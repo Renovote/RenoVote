@@ -1032,8 +1032,12 @@ export function handleTestRequest({ method, url, payload }: TestRequest): Respon
     return jsonResponse([]);
   }
 
+  if (method === "GET" && pathname === "/api/mcp-tokens") {
+    return jsonResponse({ tokens: [] });
+  }
+
   if (method === "GET" && pathname === "/api/entitlements/features") {
-    return jsonResponse({ showcaseNotes: true, showcasePersonalization: true, showcaseVideo: true });
+    return jsonResponse({ showcaseNotes: true, showcasePersonalization: true, showcaseVideo: true, mcpAccess: true });
   }
 
   if (method === "GET" && pathname === "/api/entitlements/usage") {

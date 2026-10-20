@@ -109,7 +109,7 @@ function resolveFallbackUser(headers: Headers): AuthenticatedUser | null {
 const SHARED_USER_CACHE_MS = 30_000;
 let sharedUserCache: { user: AuthenticatedUser; at: number } | null = null;
 
-function toAuthenticatedUser(row: { id: string; email?: string | null; name?: string | null; firstName?: string | null; lastName?: string | null; profileImageUrl?: string | null }, headers: Headers): AuthenticatedUser {
+export function toAuthenticatedUser(row: { id: string; email?: string | null; name?: string | null; firstName?: string | null; lastName?: string | null; profileImageUrl?: string | null }, headers: Headers): AuthenticatedUser {
   const tenantId = resolveTenantId(headers, { id: row.id });
   return {
     id: row.id,
@@ -179,11 +179,29 @@ function appendSetCookies(c: Context, headers: Headers | undefined): void {
 }
 
 /**
+ * Requests the server makes to itself on someone's behalf (the MCP route running a
+ * tool as the token's owner). Keyed by the Request object, so nothing arriving over
+ * the network can claim to be one: only code in this process can add to it.
+ */
+const internalIdentities = new WeakMap<Request, AuthenticatedUser>();
+
+export function runAsUser(request: Request, user: AuthenticatedUser): Request {
+  internalIdentities.set(request, user);
+  return request;
+}
+
+/**
  * Runs on every request outside AUTH_BASE_PATH to populate c.var.user before
  * route handlers run — the Hono equivalent of server/auth.ts's global
  * hydrateRequestWithSession middleware.
  */
 export const hydrateSession: MiddlewareHandler<{ Variables: AuthVariables }> = async (c, next) => {
+  const internal = internalIdentities.get(c.req.raw);
+  if (internal) {
+    c.set("user", internal);
+    await next();
+    return;
+  }
   if (isDemoProfile) {
     // No sessions exist in the demo, so there is nothing to look up and a
     // stray cookie from anywhere must not be believed.

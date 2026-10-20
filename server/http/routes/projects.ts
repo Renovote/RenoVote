@@ -438,13 +438,28 @@ projectsRoutes.get("/api/projects/:projectId/visibility-settings", requireAuth, 
   }
 });
 
+/**
+ * SQLite and D1 return a boolean column as 0 or 1, which the insert schema (booleans
+ * only) refuses, so merging a saved row into a new save failed on those engines
+ * whenever settings already existed. Turn the schema's boolean fields back into booleans.
+ */
+function booleansFromRow(row: object | undefined): Record<string, unknown> {
+  const merged: Record<string, unknown> = { ...(row ?? {}) };
+  for (const [key, field] of Object.entries(insertProjectVisibilitySettingsSchema.shape)) {
+    let inner: { _def: { typeName?: string; innerType?: unknown } } = field as never;
+    while (inner._def.innerType) inner = inner._def.innerType as never;
+    if (inner._def.typeName === "ZodBoolean" && typeof merged[key] === "number") merged[key] = Boolean(merged[key]);
+  }
+  return merged;
+}
+
 projectsRoutes.put("/api/projects/:projectId/visibility-settings", requireAuth, async (c) => {
   try {
     const projectId = c.req.param("projectId");
     const current = await storage.getVisibilitySettings(projectId);
     const body = await readJsonBody(c);
     const data = insertProjectVisibilitySettingsSchema.parse({
-      ...(current ?? {}),
+      ...booleansFromRow(current),
       projectId,
       ...body,
     });
