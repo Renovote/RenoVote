@@ -207,6 +207,7 @@ export interface IStorage {
   // Task room operations
   getTaskRooms(taskId: string): Promise<TaskRoom[]>;
   createTaskRoom(taskRoom: InsertTaskRoom): Promise<TaskRoom>;
+  getTaskRoom(id: string): Promise<TaskRoom | undefined>;
   deleteTaskRoom(id: string): Promise<void>;
   deleteTaskRoomsByTaskId(taskId: string): Promise<void>;
 
@@ -950,6 +951,11 @@ export class DatabaseStorage implements IStorage {
   async createTaskRoom(taskRoomData: InsertTaskRoom): Promise<TaskRoom> {
     const [taskRoom] = await db.insert(taskRooms).values(taskRoomData).returning();
     return taskRoom;
+  }
+
+  async getTaskRoom(id: string): Promise<TaskRoom | undefined> {
+    const [room] = await db.select().from(taskRooms).where(eq(taskRooms.id, id));
+    return room;
   }
 
   async deleteTaskRoom(id: string): Promise<void> {

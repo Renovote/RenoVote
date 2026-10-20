@@ -17,6 +17,8 @@ interface AuthFeatureFlags {
 
 interface AuthStatusResponse {
   authenticated: boolean;
+  /** Demo only: "shared" means no copy of their own yet. */
+  demoMode?: "sandbox" | "shared";
   features?: AuthFeatureFlags;
 }
 
@@ -27,7 +29,14 @@ export function useAuth() {
     retry: false,
     queryFn: async () => {
       const res = await apiRequest("GET", "/api/session/status");
-      return (await res.json()) as AuthStatusResponse;
+      const body = (await res.json()) as AuthStatusResponse;
+      // Reading the status never makes anything. In the demo, a visitor with no copy
+      // asks for one (once; if the demo is full they stay on the shared view).
+      if (body.features?.demo && body.demoMode === "shared") {
+        const started = await apiRequest("POST", "/api/demo/start").catch(() => null);
+        if (started?.ok) return (await (await apiRequest("GET", "/api/session/status")).json()) as AuthStatusResponse;
+      }
+      return body;
     },
   });
 

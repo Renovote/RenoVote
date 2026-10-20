@@ -41,7 +41,7 @@ describe("help on a selfhost instance", () => {
   });
 
   it("answers 404 on the token route", async () => {
-    const response = await app.request("/api/help/token");
+    const response = await app.request("/api/help/token", { method: "POST" });
     expect(response.status).toBe(404);
     expect(await response.text()).not.toContain("token");
   });

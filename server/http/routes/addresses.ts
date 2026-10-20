@@ -10,6 +10,7 @@ import {
   resolveAddressRole,
   roleHasPermission,
 } from "../../rbac";
+import { canAccessAddress } from "../../services/project-access";
 import { fetchLinkMetadata, linkMetadataErrorMessage } from "../../adapters/link-metadata";
 import { collectOwnedAssetKeys, purgeAssetKeys } from "../../services/assets";
 import { archiveAddress, NotFoundError, unarchiveAddress } from "../../services/archive";
@@ -165,6 +166,9 @@ addressesRoutes.get("/api/addresses/:addressId/floorplans", requireAuth, async (
     const address = await storage.getAddress(addressId);
     if (!address) {
       return c.json({ message: "Address not found" }, 404);
+    }
+    if (!(await canAccessAddress(addressId, c.get("user")!.claims.sub))) {
+      return c.json({ message: "Unauthorized to view this address's floorplans" }, 403);
     }
 
     const assets = await storage.getFloorplanAssetsByAddress(addressId);

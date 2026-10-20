@@ -29,7 +29,7 @@ function currentTheme(): HelpTheme {
 
 async function fetchHelpToken(): Promise<string | undefined> {
   try {
-    const response = await apiRequest("GET", "/api/help/token");
+    const response = await apiRequest("POST", "/api/help/token");
     const body = (await response.json()) as { token?: string };
     return body.token;
   } catch {

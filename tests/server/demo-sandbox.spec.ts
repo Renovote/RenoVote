@@ -86,31 +86,50 @@ async function visitorWithCopy() {
 describe("arriving at the demo", () => {
   it("gives a new visitor their own copy, already signed in, with no login", async () => {
     const v = visitor();
+    const start = await v.call("POST", "/api/demo/start");
+    expect(start.status).toBe(200);
+    expect(start.json.mode).toBe("sandbox");
     const status = await v.call("GET", "/api/session/status");
     expect(status.status).toBe(200);
     expect(status.json.authenticated).toBe(true);
+    expect(status.json.demoMode).toBe("sandbox");
     expect(status.json.user.id.startsWith("dv-")).toBe(true);
     expect(status.json.features.demo).toBe(true);
     expect(status.json.features.billing).toBe(false);
-    expect(status.setCookie.some((c) => c.startsWith("rv_demo="))).toBe(true);
-    expect(status.setCookie.join(";")).toContain("Secure");
-    expect(status.setCookie.join(";")).toContain("HttpOnly");
+    expect(start.setCookie.some((c) => c.startsWith("rv_demo="))).toBe(true);
+    expect(start.setCookie.join(";")).toContain("Secure");
+    expect(start.setCookie.join(";")).toContain("HttpOnly");
 
     const project = await firstProject(v);
     expect(project.name).toBe("Maple Street Kitchen Remodel");
   });
 
+  it("reading the status makes no copy: a GET changes nothing", async () => {
+    const before = await sandbox.countSandboxes(Date.now());
+    const v = visitor();
+    const status = await v.call("GET", "/api/session/status");
+    expect(status.json.user.id).toBe("demo-user");
+    expect(status.json.demoMode).toBe("shared");
+    expect(status.setCookie).toEqual([]);
+    expect((await sandbox.countSandboxes(Date.now())).active).toBe(before.active);
+  });
+
   it("is the same copy on the next request", async () => {
     const v = visitor();
+    await v.call("POST", "/api/demo/start");
     const first = await v.call("GET", "/api/session/status");
     const second = await v.call("GET", "/api/session/status");
     expect(second.json.user.id).toBe(first.json.user.id);
     expect(second.setCookie).toEqual([]);
+    // Asking again does not make another copy.
+    const again = await v.call("POST", "/api/demo/start");
+    expect(again.setCookie).toEqual([]);
+    expect((await v.call("GET", "/api/session/status")).json.user.id).toBe(first.json.user.id);
   });
 
   it("gets none of the beginner starter", async () => {
     const v = visitor();
-    await v.call("GET", "/api/session/status");
+    await v.call("POST", "/api/demo/start");
     const user = await v.call("GET", "/api/auth/user");
     expect(user.status).toBe(200);
     const addresses = await dbm.db.select().from(schema.addresses);
@@ -119,7 +138,7 @@ describe("arriving at the demo", () => {
 
   it("tells the visitor when their copy ends", async () => {
     const v = visitor();
-    await v.call("GET", "/api/session/status");
+    await v.call("POST", "/api/demo/start");
     const { json } = await v.call("GET", "/api/demo/session");
     expect(json.mode).toBe("sandbox");
     expect(json.lifetimeMs).toBe(policy.SANDBOX_LIFETIME_MS);
@@ -132,8 +151,8 @@ describe("changes stay private", () => {
   it("lets a visitor change their copy and shows nobody else", async () => {
     const a = visitor();
     const b = visitor();
-    await a.call("GET", "/api/session/status");
-    await b.call("GET", "/api/session/status");
+    await a.call("POST", "/api/demo/start");
+    await b.call("POST", "/api/demo/start");
     const projectA = await firstProject(a);
     const projectB = await firstProject(b);
     expect(projectA.id).not.toBe(projectB.id);
@@ -152,7 +171,7 @@ describe("changes stay private", () => {
 
   it("never changes the shared demo", async () => {
     const a = visitor();
-    await a.call("GET", "/api/session/status");
+    await a.call("POST", "/api/demo/start");
     const projectA = await firstProject(a);
     await a.call("PATCH", `/api/projects/${projectA.id}`, { name: "Alex's kitchen" });
 
@@ -222,7 +241,7 @@ describe("the shared view, for anything that arrives without a copy", () => {
 describe("what stays off, even in a private copy", () => {
   async function inCopy() {
     const v = visitor();
-    await v.call("GET", "/api/session/status");
+    await v.call("POST", "/api/demo/start");
     return { v, project: await firstProject(v) };
   }
 
@@ -265,7 +284,7 @@ describe("starting over", () => {
 
   it("makes a brand-new copy wait a few seconds, so resets cannot be looped", async () => {
     const v = visitor();
-    await v.call("GET", "/api/session/status");
+    await v.call("POST", "/api/demo/start");
     const tooSoon = await v.call("POST", "/api/demo/reset");
     expect(tooSoon.status).toBe(429);
     expect(tooSoon.json.retryAfterMs).toBeGreaterThan(0);
@@ -275,6 +294,7 @@ describe("starting over", () => {
 
   it("replaces a visitor's copy with a fresh one and removes the old", async () => {
     const v = await settledVisitor();
+    await v.call("POST", "/api/demo/start");
     const first = await v.call("GET", "/api/session/status");
     const oldId = first.json.user.id as string;
     const project = await firstProject(v);
@@ -358,9 +378,11 @@ describe("caps", () => {
     const real = await import("../../server/services/demo-sandbox");
     const spy = vi.spyOn(real, "createSandbox").mockResolvedValue({ ok: false, reason: "capacity" });
     const v = visitor();
+    await v.call("POST", "/api/demo/start");
     const status = await v.call("GET", "/api/session/status");
     expect(status.json.authenticated).toBe(true);
     expect(status.json.user.id).toBe("demo-user");
+    expect(status.json.demoMode).toBe("shared");
     spy.mockRestore();
   });
 });

@@ -138,10 +138,11 @@ async function resolveSharedDemoUser(headers: Headers): Promise<AuthenticatedUse
  * The public demo has no login. Who a visitor is comes from their cookie:
  *
  * 1. A valid, unexpired cookie for a copy that still exists: that copy's owner.
- * 2. No such cookie, and this is the app asking who it is talking to for the
- *    first time (GET /api/session/status): make them a copy and set the cookie.
- *    Only here, so a crawler fetching a data route gets the shared view and
- *    does not cost a copy per request. The caps in createSandbox bound the rest.
+ * 2. No such cookie, and the visitor is asking for a copy (POST /api/demo/start,
+ *    which the app calls when the status read says it has none): make them a
+ *    copy and set the cookie. Only here, so a crawler fetching a data route gets
+ *    the shared view and does not cost a copy per request, and a GET never
+ *    changes anything. The caps in createSandbox bound the rest.
  *    A known crawler or agent (config/bot-agents.ts) is never given a copy, even
  *    here: it would use up the capped copies real visitors need.
  * 3. Otherwise, or when a cap is hit: the shared demo account, read-only.
@@ -156,7 +157,7 @@ async function resolveDemoViewer(c: Context): Promise<AuthenticatedUser | null> 
     if (row) return toAuthenticatedUser(row, headers);
   }
 
-  if (c.req.method === "GET" && new URL(c.req.url).pathname === "/api/session/status" && !isBotUserAgent(headers.get("user-agent"))) {
+  if (c.req.method === "POST" && new URL(c.req.url).pathname === "/api/demo/start" && !isBotUserAgent(headers.get("user-agent"))) {
     const created = await createSandbox(now);
     if (created.ok) {
       const row = await storage.getUser(created.userId);

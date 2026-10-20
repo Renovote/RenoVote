@@ -46,7 +46,7 @@ function withUser(user?: Record<string, unknown>) {
 
 describe("help token name", () => {
   it("leaves the name out when the person never set one", async () => {
-    const response = await withUser({ id: "user-2", email: "new@example.com", name: "User" }).request("/api/help/token");
+    const response = await withUser({ id: "user-2", email: "new@example.com", name: "User" }).request("/api/help/token", { method: "POST" });
     const { token } = await response.json();
     const payload = JSON.parse(Buffer.from(token.split(".")[0], "base64url").toString("utf8"));
     expect(payload).not.toHaveProperty("name");
@@ -63,13 +63,13 @@ describe("help on a commercial instance", () => {
   });
 
   it("requires a signed-in user for the token", async () => {
-    const response = await withUser().request("/api/help/token");
+    const response = await withUser().request("/api/help/token", { method: "POST" });
     expect(response.status).toBe(401);
   });
 
   it("mints a token for the signed-in user from the session and runtime config", async () => {
     const app = withUser({ id: "user-1", email: "ada@example.com", name: "Ada" });
-    const response = await app.request("/api/help/token");
+    const response = await app.request("/api/help/token", { method: "POST" });
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
 

@@ -37,6 +37,7 @@ import {
 import { projectPublicSettings } from "../../services/public-projection";
 import { capturePublicSnapshotSources, ensureAddressPublic, publishProjectVersion } from "../../services/project-publish";
 import { archiveProject, NotFoundError, unarchiveProject } from "../../services/archive";
+import { canAccessProject, hasProjectRole } from "../../services/project-access";
 import { requireAuth, type AuthVariables } from "../middleware/auth";
 
 async function readJsonBody(c: import("hono").Context): Promise<any> {
@@ -321,6 +322,7 @@ projectsRoutes.post("/api/projects/:id/set-default", requireAuth, async (c) => {
 projectsRoutes.delete("/api/projects/:id", requireAuth, async (c) => {
   try {
     const id = c.req.param("id");
+    if (!(await hasProjectRole(id, c.get("user")!.claims.sub, "owner"))) return c.json({ message: "Only the project owner can delete it" }, 403);
     // Collected first: once the project is gone nothing records whose the files were.
     const keys = await collectOwnedAssetKeys({ projectIds: [id] });
     await storage.deleteProject(id);
@@ -339,6 +341,7 @@ projectsRoutes.post("/api/projects/:id/archive", requireAuth, async (c) => {
     if (!project) {
       return c.json({ message: "Project not found" }, 404);
     }
+    if (!(await hasProjectRole(id, c.get("user")!.claims.sub, "manager"))) return c.json({ message: "Only an owner or manager can archive a project" }, 403);
     await archiveProject(id);
     return c.json(await storage.getProject(id));
   } catch (error) {
@@ -350,6 +353,7 @@ projectsRoutes.post("/api/projects/:id/archive", requireAuth, async (c) => {
 projectsRoutes.post("/api/projects/:id/unarchive", requireAuth, async (c) => {
   try {
     const id = c.req.param("id");
+    if (!(await hasProjectRole(id, c.get("user")!.claims.sub, "manager"))) return c.json({ message: "Only an owner or manager can unarchive a project" }, 403);
     await unarchiveProject(id);
     return c.json(await storage.getProject(id));
   } catch (error) {
@@ -498,6 +502,22 @@ projectsRoutes.get("/api/showcase/:projectId/vendors", async (c) => {
     console.error("Error fetching public vendors:", error);
     return c.json({ message: "Failed to fetch public vendors" }, 500);
   }
+});
+
+// These routes are keyed by a phase, idea or task id, so the app-wide project
+// middleware never sees them. Resolve the item's project here, for all three kinds
+// and all three methods: reading needs read access, setting or clearing needs write.
+projectsRoutes.use("/api/:kind{phases|ideas|tasks}/:itemId/visibility-override", async (c, next) => {
+  const user = c.get("user");
+  if (!user) return c.json({ message: "Unauthorized" }, 401);
+  const kind = c.req.param("kind");
+  const itemId = c.req.param("itemId");
+  const item = kind === "phases" ? await storage.getPhase(itemId) : kind === "ideas" ? await storage.getIdea(itemId) : await storage.getTask(itemId);
+  const write = c.req.method !== "GET";
+  if (!item || !(await canAccessProject(item.projectId, user.claims.sub, write))) {
+    return c.json({ message: "Visibility access denied" }, 403);
+  }
+  await next();
 });
 
 // Phase visibility override routes

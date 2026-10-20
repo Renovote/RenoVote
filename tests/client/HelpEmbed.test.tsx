@@ -82,7 +82,7 @@ describe("HelpEmbed", () => {
   it("answers ready with init, targeting only the help origin", async () => {
     render(<HelpEmbed />);
     const post = await openAndGetReady();
-    expect(apiRequest).toHaveBeenCalledWith("GET", "/api/help/token");
+    expect(apiRequest).toHaveBeenCalledWith("POST", "/api/help/token");
     expect(post).toHaveBeenCalledTimes(1);
     const [message, targetOrigin] = post.mock.calls[0];
     expect(targetOrigin).toBe(ORIGIN);

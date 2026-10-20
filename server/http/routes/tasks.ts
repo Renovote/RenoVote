@@ -248,6 +248,9 @@ tasksRoutes.post("/api/tasks/:taskId/rooms", requireAuth, async (c) => {
 
 tasksRoutes.delete("/api/task-rooms/:id", requireAuth, async (c) => {
   try {
+    const link = await storage.getTaskRoom(c.req.param("id"));
+    const task = link ? await storage.getTask(link.taskId) : undefined;
+    if (!(await canUseProject(c, task?.projectId, true))) return taskDenied(c);
     await storage.deleteTaskRoom(c.req.param("id"));
     return c.json({ success: true });
   } catch (error) {

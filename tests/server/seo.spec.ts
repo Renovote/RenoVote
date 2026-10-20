@@ -47,6 +47,10 @@ afterAll(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
+function startCopy(userAgent: string) {
+  return Promise.resolve(app.request(`${ORIGIN}/api/demo/start`, { method: "POST", headers: { "user-agent": userAgent } }));
+}
+
 function get(url: string, userAgent = BROWSER) {
   return Promise.resolve(app.request(`${ORIGIN}${url}`, { headers: { "user-agent": userAgent } }));
 }
@@ -237,20 +241,27 @@ describe("tags in the served page", () => {
 describe("bots and the visitor copies", () => {
   it("gives a crawler the shared read-only view and no copy", async () => {
     const before = await sandbox.countSandboxes(Date.now());
+    // Neither reading the status nor asking for a copy gives a crawler one.
     const response = await get("/api/session/status", GPTBOT);
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.user.id).toBe("demo-user");
     expect(response.headers.get("set-cookie")).toBeNull();
+    expect((await startCopy(GPTBOT)).headers.get("set-cookie")).toBeNull();
     expect((await sandbox.countSandboxes(Date.now())).active).toBe(before.active);
   });
 
   it("still gives a normal browser its own copy", async () => {
     const before = await sandbox.countSandboxes(Date.now());
-    const response = await get("/api/session/status", BROWSER);
-    const body = await response.json();
-    expect(body.user.id.startsWith("dv-")).toBe(true);
+    // Reading the status changes nothing; asking for a copy makes one.
+    expect((await get("/api/session/status", BROWSER)).headers.get("set-cookie")).toBeNull();
+    expect((await sandbox.countSandboxes(Date.now())).active).toBe(before.active);
+    const response = await startCopy(BROWSER);
     expect(response.headers.get("set-cookie")).toContain("rv_demo=");
+    const cookie = response.headers.get("set-cookie")!.split(";")[0];
+    const status = await Promise.resolve(app.request(`${ORIGIN}/api/session/status`, { headers: { "user-agent": BROWSER, cookie } }));
+    const body = await status.json();
+    expect(body.user.id.startsWith("dv-")).toBe(true);
     expect((await sandbox.countSandboxes(Date.now())).active).toBe(before.active + 1);
     // Leave no copy behind: later tests count copies against the real limits.
     await sandbox.deleteSandbox(body.user.id);

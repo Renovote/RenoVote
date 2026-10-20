@@ -23,6 +23,15 @@ demoRoutes.get("/api/demo/session", (c) => {
   return c.json(describe(c.get("user")?.id));
 });
 
+// The app calls this when the status read shows the visitor has no copy yet. The
+// session middleware makes the copy (and sets the cookie) for exactly this request;
+// someone who already has one just gets it described again, and a crawler or a hit
+// cap leaves them on the shared, read-only view.
+demoRoutes.post("/api/demo/start", (c) => {
+  if (!isDemoProfile) return c.json({ message: "Not found" }, 404);
+  return c.json(describe(c.get("user")?.id));
+});
+
 demoRoutes.post("/api/demo/reset", async (c) => {
   if (!isDemoProfile) return c.json({ message: "Not found" }, 404);
   const now = Date.now();

@@ -6,6 +6,7 @@ import { auth } from "../../auth";
 import { db } from "../../db";
 import { storage } from "../../storage";
 import { isDemoProfile, isSelfHost, nonEmpty, runtimeConfig } from "../../config/runtime";
+import { isSandboxUserId } from "../../config/demo-sandbox-policy";
 import { seedExampleAddress, shouldSeedExampleAddress } from "../../exampleProject";
 import { getEntitlements } from "../../entitlements";
 import {
@@ -180,6 +181,9 @@ authSessionRoutes.get("/api/session/status", (c) => {
 
   return c.json({
     authenticated: true,
+    // In the demo: whether this visitor has a copy of their own or is looking at the
+    // shared one, in which case the app asks for a copy with POST /api/demo/start.
+    ...(isDemoProfile ? { demoMode: isSandboxUserId(user.id) ? "sandbox" : "shared" } : {}),
     user: {
       id: user.id,
       email: user.email,

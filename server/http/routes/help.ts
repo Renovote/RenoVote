@@ -13,9 +13,9 @@ const requireHelpEnabled: MiddlewareHandler<{ Variables: AuthVariables }> = asyn
   await next();
 };
 
-// A fresh token per request: it expires in minutes, so the client asks each time the
+// A POST because it mints something: a fresh token per request: it expires in minutes, so the client asks each time the
 // panel opens and never caches it.
-helpRoutes.get("/api/help/token", requireHelpEnabled, requireAuth, async (c) => {
+helpRoutes.post("/api/help/token", requireHelpEnabled, requireAuth, async (c) => {
   c.header("Cache-Control", "no-store");
   const user = c.get("user")!;
   const key = runtimeConfig.help.tenantKey;
