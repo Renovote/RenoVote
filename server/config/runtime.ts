@@ -1,6 +1,6 @@
 import path from "node:path";
 import { PLAN_TIERS, isPlanTier, type PlanTier } from "../../contracts/entitlements";
-import { resolveHelpConfig } from "./help";
+import { resolveHelpConfig, resolveHelpMcpConfig } from "./help";
 
 export type DatabaseProvider = "libsql" | "postgres" | "d1";
 export type AssetStorageProvider = "local" | "s3" | "r2";
@@ -134,6 +134,14 @@ export const appBaseUrl =
   nonEmpty(process.env.APP_BASE_URL) ??
   `http://localhost:${nonEmpty(process.env.PORT) ?? "5000"}`;
 
+const helpMcp = resolveHelpMcpConfig({
+  deploymentMode,
+  tenantKey: nonEmpty(process.env.HELP_MCP_TENANT_KEY),
+  tenantId: oauth.tenantId,
+  baseUrl: appBaseUrl,
+  extraAudiences: nonEmpty(process.env.HELP_MCP_AUDIENCES),
+});
+
 export const runtimeConfig = {
   deploymentMode,
   seedProfile,
@@ -143,6 +151,7 @@ export const runtimeConfig = {
   oauthConfigured,
   systemBackupToken,
   help,
+  helpMcp,
   seedAdmin: {
     email: nonEmpty(process.env.SEED_ADMIN_EMAIL) ?? "admin@example.com",
     password: nonEmpty(process.env.SEED_ADMIN_PASSWORD),

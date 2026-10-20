@@ -16,6 +16,10 @@ process.env.NODE_ENV = "development";
 process.env.DB_FORCE_RESEED = "false";
 process.env.BASE_URL = "http://localhost:5001";
 process.env.BETTER_AUTH_URL = "http://localhost:5001";
+process.env.OAUTH_TENANT_ID = "tenant_test";
+process.env.OAUTH_CLIENT_ID = "client-test";
+process.env.OAUTH_CLIENT_SECRET = "client-secret-test";
+process.env.HELP_MCP_TENANT_KEY = "a-test-key-not-for-use";
 
 afterAll(async () => {
   const { connections } = await import("../../server/db");
@@ -39,7 +43,10 @@ async function appFor(mode: "commercial" | "selfhost", tier?: string) {
   });
   tokens.route("/", tokenRoutes);
   const post = () => createApp().request("http://localhost:5001/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
-  return { post, listTokens: () => tokens.request("/api/mcp-tokens") };
+  // A delegation the help chat could have sent; the key is wrong on purpose, since the plan gate answers first.
+  const postDelegation = () =>
+    createApp().request("http://localhost:5001/mcp", { method: "POST", headers: { "content-type": "application/json", authorization: "RVHelp e30.e30" }, body: "{}" });
+  return { post, postDelegation, listTokens: () => tokens.request("/api/mcp-tokens") };
 }
 
 describe("plan table", () => {
@@ -61,10 +68,14 @@ describe("plan table", () => {
 describe("gating on a running workspace", () => {
   for (const tier of ["free", "plus"]) {
     it(`${tier}: /mcp and the token routes say it isn't in the plan`, async () => {
-      const { post, listTokens } = await appFor("commercial", tier);
+      const { post, postDelegation, listTokens } = await appFor("commercial", tier);
       const response = await post();
       expect(response.status).toBe(403);
       expect((await response.json()).code).toBe("plan_limit");
+      // The help chat's signed requests are turned away at the same gate, before anything is verified.
+      const delegated = await postDelegation();
+      expect(delegated.status).toBe(403);
+      expect((await delegated.json()).code).toBe("plan_limit");
       const tokens = await listTokens();
       expect(tokens.status).toBe(403);
       expect((await tokens.json()).message).toMatch(/Upgrade to Pro/);
@@ -79,9 +90,12 @@ describe("gating on a running workspace", () => {
     });
   }
 
-  it("self-hosted: always available", async () => {
-    const { post, listTokens } = await appFor("selfhost");
+  it("self-hosted: always available, but it has no help chat, so it does not know RVHelp", async () => {
+    const { post, postDelegation, listTokens } = await appFor("selfhost");
     expect((await post()).status).toBe(401);
     expect((await listTokens()).status).toBe(200);
+    const delegated = await postDelegation();
+    expect(delegated.status).toBe(401);
+    expect(delegated.headers.get("www-authenticate")).toMatch(/^RVHelp/);
   });
 });

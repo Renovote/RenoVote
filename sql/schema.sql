@@ -532,8 +532,15 @@ CREATE TABLE IF NOT EXISTS mcp_audit_log (
   method TEXT NOT NULL,
   path TEXT NOT NULL,
   status INTEGER NOT NULL,
+  source TEXT NOT NULL DEFAULT 'token',
   created_at TEXT DEFAULT (CURRENT_TIMESTAMP),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
 CREATE INDEX IF NOT EXISTS idx_mcp_audit_user ON mcp_audit_log(user_id, created_at);
+
+-- Ids of signed help-chat requests that made a change, so a replay inside the request's short life is refused.
+CREATE TABLE IF NOT EXISTS mcp_delegation_jtis (
+  jti TEXT PRIMARY KEY,
+  expires_at TEXT NOT NULL
+);

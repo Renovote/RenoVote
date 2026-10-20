@@ -1,0 +1,4848 @@
+{
+  "about": "Every MCP tool the RenoVote tenant app offers. Generated from server/mcp/tools.ts; do not edit by hand (bun run scripts/mcp-manifest.ts).",
+  "counts": {
+    "total": 192,
+    "commercial": 188,
+    "selfHostOnly": 4,
+    "commercialReads": 69,
+    "commercialWrites": 119,
+    "commercialApproxTokens": 19676,
+    "suggestedHelpProfile": {
+      "read": 67,
+      "write": 64,
+      "write-twice": 29,
+      "denied": 28
+    }
+  },
+  "byDomain": {
+    "addresses": {
+      "tools": 7,
+      "reads": 1,
+      "writes": 6,
+      "approxTokens": 871
+    },
+    "floorplan": {
+      "tools": 8,
+      "reads": 3,
+      "writes": 5,
+      "approxTokens": 876
+    },
+    "projects": {
+      "tools": 9,
+      "reads": 2,
+      "writes": 7,
+      "approxTokens": 1154
+    },
+    "showcase": {
+      "tools": 45,
+      "reads": 26,
+      "writes": 19,
+      "approxTokens": 4087
+    },
+    "decisions": {
+      "tools": 29,
+      "reads": 6,
+      "writes": 23,
+      "approxTokens": 3111
+    },
+    "ideas": {
+      "tools": 16,
+      "reads": 5,
+      "writes": 11,
+      "approxTokens": 2275
+    },
+    "tasks": {
+      "tools": 21,
+      "reads": 7,
+      "writes": 14,
+      "approxTokens": 2212
+    },
+    "budget": {
+      "tools": 7,
+      "reads": 4,
+      "writes": 3,
+      "approxTokens": 608
+    },
+    "phases": {
+      "tools": 6,
+      "reads": 1,
+      "writes": 5,
+      "approxTokens": 703
+    },
+    "categories": {
+      "tools": 5,
+      "reads": 1,
+      "writes": 4,
+      "approxTokens": 495
+    },
+    "vendors": {
+      "tools": 6,
+      "reads": 2,
+      "writes": 4,
+      "approxTokens": 711
+    },
+    "purchases": {
+      "tools": 1,
+      "reads": 1,
+      "writes": 0,
+      "approxTokens": 68
+    },
+    "account": {
+      "tools": 2,
+      "reads": 1,
+      "writes": 1,
+      "approxTokens": 198
+    },
+    "people": {
+      "tools": 17,
+      "reads": 4,
+      "writes": 13,
+      "approxTokens": 1725
+    },
+    "plan": {
+      "tools": 4,
+      "reads": 3,
+      "writes": 1,
+      "approxTokens": 219
+    },
+    "tokens": {
+      "tools": 4,
+      "reads": 2,
+      "writes": 2,
+      "approxTokens": 280
+    },
+    "links": {
+      "tools": 1,
+      "reads": 0,
+      "writes": 1,
+      "approxTokens": 83
+    }
+  },
+  "baseTools": [
+    "list_projects",
+    "get_project",
+    "get_me",
+    "list_phases"
+  ],
+  "pageDomains": {
+    "/projects": [
+      "projects",
+      "phases",
+      "addresses"
+    ],
+    "/tasks": [
+      "tasks",
+      "phases",
+      "floorplan"
+    ],
+    "/ideas": [
+      "ideas",
+      "categories",
+      "vendors",
+      "floorplan"
+    ],
+    "/decisions": [
+      "decisions",
+      "ideas",
+      "floorplan"
+    ],
+    "/budget": [
+      "budget",
+      "tasks",
+      "phases",
+      "vendors",
+      "purchases"
+    ],
+    "/purchases": [
+      "purchases",
+      "ideas",
+      "vendors"
+    ],
+    "/vendors": [
+      "vendors",
+      "budget"
+    ],
+    "/floorplan": [
+      "floorplan",
+      "tasks",
+      "decisions"
+    ],
+    "/showcase": [
+      "showcase",
+      "projects"
+    ]
+  },
+  "notes": [
+    "approxTokens is characters / 4 of the tool's name, description and input schema as sent in tools/list.",
+    "selfHostOnly tools are not offered on commercial tenants.",
+    "suggestedHelpProfile is a proposal for what an AI chat should be limited to; it is not enforced until the tenant adds a delegation profile.",
+    "A tool whose domain is not on a page's list can still be needed (for example list_ideas on a decision); add by name."
+  ],
+  "tools": [
+    {
+      "name": "list_addresses",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/addresses",
+      "domain": "addresses",
+      "pathParams": [],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 40,
+      "schemaChars": 76,
+      "approxTokens": 44,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_address_floorplans",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/addresses/:addressId/floorplans",
+      "domain": "floorplan",
+      "pathParams": [
+        "addressId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 45,
+      "schemaChars": 193,
+      "approxTokens": 76,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_projects",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects",
+      "domain": "projects",
+      "pathParams": [],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 75,
+      "schemaChars": 76,
+      "approxTokens": 52,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_project",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId",
+      "domain": "projects",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 22,
+      "schemaChars": 192,
+      "approxTokens": 67,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_visibility_settings",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId/visibility-settings",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 41,
+      "schemaChars": 192,
+      "approxTokens": 75,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_published_versions",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId/published-versions",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 113,
+      "schemaChars": 192,
+      "approxTokens": 93,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_latest_published_version",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId/published-versions/latest",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 80,
+      "schemaChars": 192,
+      "approxTokens": 86,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_changes_summary",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId/changes-summary",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 55,
+      "schemaChars": 192,
+      "approxTokens": 78,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_draft_snapshots",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId/draft-snapshots",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 37,
+      "schemaChars": 192,
+      "approxTokens": 73,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_room_uses",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId/room-uses",
+      "domain": "decisions",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 65,
+      "schemaChars": 192,
+      "approxTokens": 79,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_featured_items",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId/featured-items",
+      "domain": "ideas",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 47,
+      "schemaChars": 192,
+      "approxTokens": 76,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_project_task_photos",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId/task-photos",
+      "domain": "tasks",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 29,
+      "schemaChars": 192,
+      "approxTokens": 72,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_project_cost_items",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId/cost-items",
+      "domain": "budget",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 28,
+      "schemaChars": 192,
+      "approxTokens": 72,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_floorplan_background",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId/floorplan-background",
+      "domain": "floorplan",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 45,
+      "schemaChars": 192,
+      "approxTokens": 76,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_phases",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId/phases",
+      "domain": "phases",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 29,
+      "schemaChars": 192,
+      "approxTokens": 69,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_phase_tasks",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/phases/:phaseId/tasks",
+      "domain": "tasks",
+      "pathParams": [
+        "phaseId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 23,
+      "schemaChars": 184,
+      "approxTokens": 67,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_phase_ideas",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/phases/:phaseId/ideas",
+      "domain": "ideas",
+      "pathParams": [
+        "phaseId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 32,
+      "schemaChars": 184,
+      "approxTokens": 69,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_phase_cost_items",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/phases/:phaseId/cost-items",
+      "domain": "budget",
+      "pathParams": [
+        "phaseId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 28,
+      "schemaChars": 184,
+      "approxTokens": 69,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_tasks",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId/tasks",
+      "domain": "tasks",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 76,
+      "schemaChars": 192,
+      "approxTokens": 81,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_task",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/tasks/:taskId",
+      "domain": "tasks",
+      "pathParams": [
+        "taskId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 9,
+      "schemaChars": 180,
+      "approxTokens": 60,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_task_costs",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/tasks/:taskId/costs",
+      "domain": "tasks",
+      "pathParams": [
+        "taskId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 34,
+      "schemaChars": 180,
+      "approxTokens": 68,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_task_photos",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/tasks/:taskId/photos",
+      "domain": "tasks",
+      "pathParams": [
+        "taskId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 16,
+      "schemaChars": 180,
+      "approxTokens": 64,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_task_rooms",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/tasks/:taskId/rooms",
+      "domain": "tasks",
+      "pathParams": [
+        "taskId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 40,
+      "schemaChars": 180,
+      "approxTokens": 70,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_task_ideas",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/tasks/:taskId/ideas",
+      "domain": "ideas",
+      "pathParams": [
+        "taskId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 42,
+      "schemaChars": 180,
+      "approxTokens": 70,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_ideas",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId/ideas",
+      "domain": "ideas",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 91,
+      "schemaChars": 192,
+      "approxTokens": 84,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_verified_ideas",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId/verified-ideas",
+      "domain": "ideas",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 37,
+      "schemaChars": 192,
+      "approxTokens": 73,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_categories",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId/categories",
+      "domain": "categories",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 28,
+      "schemaChars": 192,
+      "approxTokens": 70,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_vendors",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId/vendors",
+      "domain": "vendors",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 20,
+      "schemaChars": 192,
+      "approxTokens": 67,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_vendor_costs",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/vendors/:vendorId/costs",
+      "domain": "vendors",
+      "pathParams": [
+        "vendorId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 29,
+      "schemaChars": 173,
+      "approxTokens": 66,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_purchases",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId/purchases",
+      "domain": "purchases",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 22,
+      "schemaChars": 192,
+      "approxTokens": 68,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_budget_summary",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId/budget-summary",
+      "domain": "budget",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 63,
+      "schemaChars": 192,
+      "approxTokens": 79,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_budget_health",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId/budget-health",
+      "domain": "budget",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 49,
+      "schemaChars": 192,
+      "approxTokens": 76,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_floorplan_rooms",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId/floorplan-rooms",
+      "domain": "floorplan",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 41,
+      "schemaChars": 192,
+      "approxTokens": 74,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_phase_visibility_overrides",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId/phase-visibility-overrides",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 69,
+      "schemaChars": 192,
+      "approxTokens": 84,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_idea_visibility_overrides",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId/idea-visibility-overrides",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 68,
+      "schemaChars": 192,
+      "approxTokens": 84,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_task_visibility_overrides",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId/task-visibility-overrides",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 68,
+      "schemaChars": 192,
+      "approxTokens": 84,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_phase_visibility_override",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/phases/:phaseId/visibility-override",
+      "domain": "showcase",
+      "pathParams": [
+        "phaseId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 41,
+      "schemaChars": 184,
+      "approxTokens": 75,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_idea_visibility_override",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/ideas/:ideaId/visibility-override",
+      "domain": "showcase",
+      "pathParams": [
+        "ideaId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 40,
+      "schemaChars": 180,
+      "approxTokens": 73,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_task_visibility_override",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/tasks/:taskId/visibility-override",
+      "domain": "showcase",
+      "pathParams": [
+        "taskId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 40,
+      "schemaChars": 180,
+      "approxTokens": 73,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_decisions",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId/decisions",
+      "domain": "decisions",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 38,
+      "schemaChars": 192,
+      "approxTokens": 72,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_decision",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/decisions/:decisionId",
+      "domain": "decisions",
+      "pathParams": [
+        "decisionId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 48,
+      "schemaChars": 196,
+      "approxTokens": 75,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_decision_events",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/decisions/:decisionId/events",
+      "domain": "decisions",
+      "pathParams": [
+        "decisionId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 49,
+      "schemaChars": 196,
+      "approxTokens": 77,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_decision_ballot",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/decisions/:decisionId/ballot",
+      "domain": "decisions",
+      "pathParams": [
+        "decisionId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 31,
+      "schemaChars": 196,
+      "approxTokens": 73,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_decision_results",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/decisions/:decisionId/results",
+      "domain": "decisions",
+      "pathParams": [
+        "decisionId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 35,
+      "schemaChars": 196,
+      "approxTokens": 74,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "create_address",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/addresses",
+      "domain": "addresses",
+      "pathParams": [],
+      "bodyFields": [
+        "name",
+        "street",
+        "city",
+        "state",
+        "zipCode",
+        "country",
+        "isDefault",
+        "isPublic",
+        "showNamePublic",
+        "showStreetPublic",
+        "showCityPublic",
+        "showStatePublic",
+        "showZipCodePublic",
+        "showCountryPublic",
+        "floorplanUrl"
+      ],
+      "requiredBodyFields": [
+        "name",
+        "street",
+        "city"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 26,
+      "schemaChars": 824,
+      "approxTokens": 227,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "update_address",
+      "kind": "write",
+      "method": "PATCH",
+      "path": "/api/addresses/:addressId",
+      "domain": "addresses",
+      "pathParams": [
+        "addressId"
+      ],
+      "bodyFields": [
+        "name",
+        "street",
+        "city",
+        "state",
+        "zipCode",
+        "country",
+        "isDefault",
+        "isPublic",
+        "showNamePublic",
+        "showStreetPublic",
+        "showCityPublic",
+        "showStatePublic",
+        "showZipCodePublic",
+        "showCountryPublic",
+        "floorplanUrl"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 26,
+      "schemaChars": 900,
+      "approxTokens": 246,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "archive_address",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/addresses/:addressId/archive",
+      "domain": "addresses",
+      "pathParams": [
+        "addressId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 46,
+      "schemaChars": 193,
+      "approxTokens": 75,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "unarchive_address",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/addresses/:addressId/unarchive",
+      "domain": "addresses",
+      "pathParams": [
+        "addressId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 28,
+      "schemaChars": 193,
+      "approxTokens": 71,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "set_default_address",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/addresses/:addressId/set-default",
+      "domain": "addresses",
+      "pathParams": [
+        "addressId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 29,
+      "schemaChars": 193,
+      "approxTokens": 71,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "create_project",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/projects",
+      "domain": "projects",
+      "pathParams": [],
+      "bodyFields": [
+        "addressId",
+        "name",
+        "description",
+        "featuredImageUrl",
+        "startingImageUrl",
+        "estimatedBudget",
+        "actualBudget",
+        "contingencyPercent",
+        "isExample",
+        "showcaseCopy",
+        "floorplanUrl",
+        "useAddressFloorplan",
+        "isDefault",
+        "isPublic",
+        "autoPublish"
+      ],
+      "requiredBodyFields": [
+        "addressId",
+        "name"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 31,
+      "schemaChars": 921,
+      "approxTokens": 253,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "update_project",
+      "kind": "write",
+      "method": "PATCH",
+      "path": "/api/projects/:projectId",
+      "domain": "projects",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [
+        "name",
+        "description",
+        "featuredImageUrl",
+        "startingImageUrl",
+        "estimatedBudget",
+        "actualBudget",
+        "contingencyPercent",
+        "isExample",
+        "showcaseCopy",
+        "floorplanUrl",
+        "useAddressFloorplan",
+        "isDefault",
+        "isPublic",
+        "autoPublish"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 62,
+      "schemaChars": 970,
+      "approxTokens": 273,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "archive_project",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/projects/:projectId/archive",
+      "domain": "projects",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 59,
+      "schemaChars": 192,
+      "approxTokens": 78,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "unarchive_project",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/projects/:projectId/unarchive",
+      "domain": "projects",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 47,
+      "schemaChars": 192,
+      "approxTokens": 75,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "set_default_project",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/projects/:projectId/set-default",
+      "domain": "projects",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 43,
+      "schemaChars": 192,
+      "approxTokens": 75,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "set_project_visibility",
+      "kind": "write",
+      "method": "PATCH",
+      "path": "/api/projects/:projectId/visibility",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [
+        "isPublic"
+      ],
+      "requiredBodyFields": [
+        "isPublic"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "public-facing"
+      ],
+      "descriptionChars": 51,
+      "schemaChars": 315,
+      "approxTokens": 108,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "update_visibility_settings",
+      "kind": "write",
+      "method": "PUT",
+      "path": "/api/projects/:projectId/visibility-settings",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [
+        "defaultNewItemsPublic",
+        "showPricesPublic",
+        "showProgressPublic",
+        "showDatesPublic",
+        "showPhasesPublic",
+        "showTasksPublic",
+        "showIdeasPublic",
+        "showVendorsPublic",
+        "showCostItemsPublic",
+        "showFloorplanPublic",
+        "showFooterPublic",
+        "heroDisplayMode",
+        "footerContactEmail",
+        "footerInstagramUrl",
+        "footerPinterestUrl",
+        "showRenovoteCredit"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 48,
+      "schemaChars": 1030,
+      "approxTokens": 287,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "publish_project",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/projects/:projectId/publish",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [
+        "description"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "public-facing"
+      ],
+      "descriptionChars": 48,
+      "schemaChars": 309,
+      "approxTokens": 104,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "create_snapshot",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/projects/:projectId/snapshot",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [
+        "description"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 44,
+      "schemaChars": 309,
+      "approxTokens": 103,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "rollback_to_version",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/projects/:projectId/rollback/:versionId",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId",
+        "versionId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive",
+        "public-facing"
+      ],
+      "descriptionChars": 55,
+      "schemaChars": 294,
+      "approxTokens": 103,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "create_draft_snapshot",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/projects/:projectId/draft-snapshots",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [
+        "name",
+        "description"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 38,
+      "schemaChars": 349,
+      "approxTokens": 113,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "delete_draft_snapshot",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/projects/:projectId/draft-snapshots/:snapshotId",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId",
+        "snapshotId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 30,
+      "schemaChars": 297,
+      "approxTokens": 98,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "create_phase",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/phases",
+      "domain": "phases",
+      "pathParams": [],
+      "bodyFields": [
+        "projectId",
+        "name",
+        "description",
+        "status",
+        "progress",
+        "estimatedCost",
+        "order",
+        "startDate",
+        "endDate",
+        "isPublic"
+      ],
+      "requiredBodyFields": [
+        "projectId",
+        "name"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 25,
+      "schemaChars": 745,
+      "approxTokens": 207,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "update_phase",
+      "kind": "write",
+      "method": "PATCH",
+      "path": "/api/phases/:phaseId",
+      "domain": "phases",
+      "pathParams": [
+        "phaseId"
+      ],
+      "bodyFields": [
+        "name",
+        "description",
+        "status",
+        "progress",
+        "estimatedCost",
+        "order",
+        "startDate",
+        "endDate",
+        "isPublic"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 54,
+      "schemaChars": 786,
+      "approxTokens": 224,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "archive_phase",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/phases/:phaseId/archive",
+      "domain": "phases",
+      "pathParams": [
+        "phaseId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 16,
+      "schemaChars": 184,
+      "approxTokens": 64,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "unarchive_phase",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/phases/:phaseId/unarchive",
+      "domain": "phases",
+      "pathParams": [
+        "phaseId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 26,
+      "schemaChars": 184,
+      "approxTokens": 67,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "delete_phase",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/phases/:phaseId",
+      "domain": "phases",
+      "pathParams": [
+        "phaseId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 49,
+      "schemaChars": 184,
+      "approxTokens": 72,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "set_phase_visibility",
+      "kind": "write",
+      "method": "PATCH",
+      "path": "/api/phases/:phaseId/visibility",
+      "domain": "showcase",
+      "pathParams": [
+        "phaseId"
+      ],
+      "bodyFields": [
+        "isPublic"
+      ],
+      "requiredBodyFields": [
+        "isPublic"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 44,
+      "schemaChars": 307,
+      "approxTokens": 104,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "set_phase_visibility_override",
+      "kind": "write",
+      "method": "PUT",
+      "path": "/api/phases/:phaseId/visibility-override",
+      "domain": "showcase",
+      "pathParams": [
+        "phaseId"
+      ],
+      "bodyFields": [
+        "showPrice",
+        "showProgress",
+        "showDates"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 44,
+      "schemaChars": 376,
+      "approxTokens": 123,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "clear_phase_visibility_override",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/phases/:phaseId/visibility-override",
+      "domain": "showcase",
+      "pathParams": [
+        "phaseId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 47,
+      "schemaChars": 184,
+      "approxTokens": 77,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "bulk_set_idea_visibility",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/phases/:phaseId/ideas/bulk-visibility",
+      "domain": "showcase",
+      "pathParams": [
+        "phaseId"
+      ],
+      "bodyFields": [
+        "isPublic"
+      ],
+      "requiredBodyFields": [
+        "isPublic"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 58,
+      "schemaChars": 314,
+      "approxTokens": 110,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "create_task",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/tasks",
+      "domain": "tasks",
+      "pathParams": [],
+      "bodyFields": [
+        "projectId",
+        "phaseId",
+        "name",
+        "description",
+        "status",
+        "progress",
+        "featuredPhotoUrl",
+        "isDiy",
+        "diySavings",
+        "startDate",
+        "endDate",
+        "isPublic"
+      ],
+      "requiredBodyFields": [
+        "projectId",
+        "phaseId",
+        "name"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 22,
+      "schemaChars": 783,
+      "approxTokens": 215,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "update_task",
+      "kind": "write",
+      "method": "PATCH",
+      "path": "/api/tasks/:taskId",
+      "domain": "tasks",
+      "pathParams": [
+        "taskId"
+      ],
+      "bodyFields": [
+        "phaseId",
+        "name",
+        "description",
+        "status",
+        "progress",
+        "featuredPhotoUrl",
+        "isDiy",
+        "diySavings",
+        "startDate",
+        "endDate",
+        "isPublic"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 61,
+      "schemaChars": 810,
+      "approxTokens": 232,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "archive_task",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/tasks/:taskId/archive",
+      "domain": "tasks",
+      "pathParams": [
+        "taskId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 38,
+      "schemaChars": 180,
+      "approxTokens": 69,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "unarchive_task",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/tasks/:taskId/unarchive",
+      "domain": "tasks",
+      "pathParams": [
+        "taskId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 25,
+      "schemaChars": 180,
+      "approxTokens": 66,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "delete_task",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/tasks/:taskId",
+      "domain": "tasks",
+      "pathParams": [
+        "taskId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 47,
+      "schemaChars": 180,
+      "approxTokens": 71,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "set_task_visibility",
+      "kind": "write",
+      "method": "PATCH",
+      "path": "/api/tasks/:taskId/visibility",
+      "domain": "showcase",
+      "pathParams": [
+        "taskId"
+      ],
+      "bodyFields": [
+        "isPublic"
+      ],
+      "requiredBodyFields": [
+        "isPublic"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 43,
+      "schemaChars": 303,
+      "approxTokens": 102,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "set_task_visibility_override",
+      "kind": "write",
+      "method": "PUT",
+      "path": "/api/tasks/:taskId/visibility-override",
+      "domain": "showcase",
+      "pathParams": [
+        "taskId"
+      ],
+      "bodyFields": [
+        "showPrice",
+        "showProgress",
+        "showDates"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 43,
+      "schemaChars": 372,
+      "approxTokens": 122,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "clear_task_visibility_override",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/tasks/:taskId/visibility-override",
+      "domain": "showcase",
+      "pathParams": [
+        "taskId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 46,
+      "schemaChars": 180,
+      "approxTokens": 75,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "add_task_cost",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/tasks/:taskId/costs",
+      "domain": "tasks",
+      "pathParams": [
+        "taskId"
+      ],
+      "bodyFields": [
+        "amount",
+        "description",
+        "vendorId",
+        "paidDate"
+      ],
+      "requiredBodyFields": [
+        "amount"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 29,
+      "schemaChars": 485,
+      "approxTokens": 143,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "update_task_cost",
+      "kind": "write",
+      "method": "PATCH",
+      "path": "/api/task-costs/:taskCostId",
+      "domain": "tasks",
+      "pathParams": [
+        "taskCostId"
+      ],
+      "bodyFields": [
+        "amount",
+        "description",
+        "vendorId",
+        "paidDate"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 28,
+      "schemaChars": 455,
+      "approxTokens": 136,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "delete_task_cost",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/task-costs/:taskCostId",
+      "domain": "tasks",
+      "pathParams": [
+        "taskCostId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 28,
+      "schemaChars": 179,
+      "approxTokens": 67,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "link_task_room",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/tasks/:taskId/rooms",
+      "domain": "tasks",
+      "pathParams": [
+        "taskId"
+      ],
+      "bodyFields": [
+        "roomId"
+      ],
+      "requiredBodyFields": [
+        "roomId"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 32,
+      "schemaChars": 385,
+      "approxTokens": 119,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "unlink_task_room",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/task-rooms/:taskRoomId",
+      "domain": "tasks",
+      "pathParams": [
+        "taskRoomId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 40,
+      "schemaChars": 179,
+      "approxTokens": 70,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "update_task_photo",
+      "kind": "write",
+      "method": "PATCH",
+      "path": "/api/task-photos/:photoId",
+      "domain": "tasks",
+      "pathParams": [
+        "photoId"
+      ],
+      "bodyFields": [
+        "photoUrl",
+        "caption",
+        "photoType",
+        "order"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 39,
+      "schemaChars": 482,
+      "approxTokens": 146,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "delete_task_photo",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/task-photos/:photoId",
+      "domain": "tasks",
+      "pathParams": [
+        "photoId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 20,
+      "schemaChars": 170,
+      "approxTokens": 63,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "create_idea",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/ideas",
+      "domain": "ideas",
+      "pathParams": [],
+      "bodyFields": [
+        "projectId",
+        "title",
+        "description",
+        "estimatedCost",
+        "imageUrl",
+        "isPublic"
+      ],
+      "requiredBodyFields": [
+        "projectId",
+        "title"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 25,
+      "schemaChars": 576,
+      "approxTokens": 164,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "update_idea",
+      "kind": "write",
+      "method": "PATCH",
+      "path": "/api/ideas/:ideaId",
+      "domain": "ideas",
+      "pathParams": [
+        "ideaId"
+      ],
+      "bodyFields": [
+        "title",
+        "description",
+        "estimatedCost",
+        "actualCost",
+        "verified",
+        "isPublic"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 69,
+      "schemaChars": 642,
+      "approxTokens": 192,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "archive_idea",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/ideas/:ideaId/archive",
+      "domain": "ideas",
+      "pathParams": [
+        "ideaId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 16,
+      "schemaChars": 180,
+      "approxTokens": 63,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "unarchive_idea",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/ideas/:ideaId/unarchive",
+      "domain": "ideas",
+      "pathParams": [
+        "ideaId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 25,
+      "schemaChars": 180,
+      "approxTokens": 66,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "delete_idea",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/ideas/:ideaId",
+      "domain": "ideas",
+      "pathParams": [
+        "ideaId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 48,
+      "schemaChars": 180,
+      "approxTokens": 71,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "set_idea_visibility",
+      "kind": "write",
+      "method": "PATCH",
+      "path": "/api/ideas/:ideaId/visibility",
+      "domain": "showcase",
+      "pathParams": [
+        "ideaId"
+      ],
+      "bodyFields": [
+        "isPublic"
+      ],
+      "requiredBodyFields": [
+        "isPublic"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 44,
+      "schemaChars": 303,
+      "approxTokens": 103,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "set_idea_score",
+      "kind": "write",
+      "method": "PUT",
+      "path": "/api/ideas/:ideaId/score",
+      "domain": "ideas",
+      "pathParams": [
+        "ideaId"
+      ],
+      "bodyFields": [
+        "score"
+      ],
+      "requiredBodyFields": [
+        "score"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 60,
+      "schemaChars": 322,
+      "approxTokens": 110,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "clear_idea_score",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/ideas/:ideaId/score",
+      "domain": "ideas",
+      "pathParams": [
+        "ideaId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 35,
+      "schemaChars": 180,
+      "approxTokens": 69,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "set_idea_categories",
+      "kind": "write",
+      "method": "PUT",
+      "path": "/api/ideas/:ideaId/categories",
+      "domain": "categories",
+      "pathParams": [
+        "ideaId"
+      ],
+      "bodyFields": [
+        "categoryIds"
+      ],
+      "requiredBodyFields": [
+        "categoryIds"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 42,
+      "schemaChars": 362,
+      "approxTokens": 117,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "set_idea_rooms",
+      "kind": "write",
+      "method": "PUT",
+      "path": "/api/ideas/:ideaId/rooms",
+      "domain": "ideas",
+      "pathParams": [
+        "ideaId"
+      ],
+      "bodyFields": [
+        "roomIds"
+      ],
+      "requiredBodyFields": [
+        "roomIds"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 47,
+      "schemaChars": 354,
+      "approxTokens": 115,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "set_idea_visibility_override",
+      "kind": "write",
+      "method": "PUT",
+      "path": "/api/ideas/:ideaId/visibility-override",
+      "domain": "showcase",
+      "pathParams": [
+        "ideaId"
+      ],
+      "bodyFields": [
+        "showPrice",
+        "showDates"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 44,
+      "schemaChars": 329,
+      "approxTokens": 111,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "clear_idea_visibility_override",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/ideas/:ideaId/visibility-override",
+      "domain": "showcase",
+      "pathParams": [
+        "ideaId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 47,
+      "schemaChars": 180,
+      "approxTokens": 75,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "add_featured_item",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/ideas/:ideaId/featured-items",
+      "domain": "ideas",
+      "pathParams": [
+        "ideaId"
+      ],
+      "bodyFields": [
+        "sourceUrl",
+        "name",
+        "description",
+        "imageUrl",
+        "retailerName",
+        "observedPrice",
+        "purchasedPrice",
+        "purchaseStatus",
+        "orderedAt",
+        "deliveredAt",
+        "installedAt",
+        "leadTimeDays",
+        "dimensions",
+        "finish",
+        "material",
+        "warrantyNote",
+        "returnPolicy",
+        "batchNote",
+        "spareQuantity",
+        "receiptUrl",
+        "currency",
+        "isPublic",
+        "scrapedAt"
+      ],
+      "requiredBodyFields": [
+        "name"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 29,
+      "schemaChars": 1867,
+      "approxTokens": 489,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "update_featured_item",
+      "kind": "write",
+      "method": "PATCH",
+      "path": "/api/featured-items/:featuredItemId",
+      "domain": "ideas",
+      "pathParams": [
+        "featuredItemId"
+      ],
+      "bodyFields": [
+        "taskId",
+        "sourceUrl",
+        "name",
+        "description",
+        "imageUrl",
+        "retailerName",
+        "observedPrice",
+        "purchasedPrice",
+        "purchaseStatus",
+        "orderedAt",
+        "deliveredAt",
+        "installedAt",
+        "leadTimeDays",
+        "dimensions",
+        "finish",
+        "material",
+        "warrantyNote",
+        "returnPolicy",
+        "batchNote",
+        "spareQuantity",
+        "receiptUrl",
+        "currency",
+        "isPublic",
+        "scrapedAt"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 26,
+      "schemaChars": 1887,
+      "approxTokens": 494,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "delete_featured_item",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/featured-items/:featuredItemId",
+      "domain": "ideas",
+      "pathParams": [
+        "featuredItemId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 26,
+      "schemaChars": 191,
+      "approxTokens": 70,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "create_vendor",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/vendors",
+      "domain": "vendors",
+      "pathParams": [],
+      "bodyFields": [
+        "projectId",
+        "businessName",
+        "contactName",
+        "email",
+        "phone",
+        "website",
+        "logoUrl",
+        "description",
+        "showPricePublic"
+      ],
+      "requiredBodyFields": [
+        "projectId",
+        "businessName"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 26,
+      "schemaChars": 671,
+      "approxTokens": 189,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "update_vendor",
+      "kind": "write",
+      "method": "PATCH",
+      "path": "/api/vendors/:vendorId",
+      "domain": "vendors",
+      "pathParams": [
+        "vendorId"
+      ],
+      "bodyFields": [
+        "businessName",
+        "contactName",
+        "email",
+        "phone",
+        "website",
+        "logoUrl",
+        "description",
+        "showPricePublic"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 26,
+      "schemaChars": 693,
+      "approxTokens": 194,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "delete_vendor",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/vendors/:vendorId",
+      "domain": "vendors",
+      "pathParams": [
+        "vendorId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 16,
+      "schemaChars": 173,
+      "approxTokens": 62,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "create_category",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/projects/:projectId/categories",
+      "domain": "categories",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [
+        "name",
+        "sortOrder",
+        "createdById"
+      ],
+      "requiredBodyFields": [
+        "name"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 34,
+      "schemaChars": 458,
+      "approxTokens": 138,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "update_category",
+      "kind": "write",
+      "method": "PATCH",
+      "path": "/api/categories/:categoryId",
+      "domain": "categories",
+      "pathParams": [
+        "categoryId"
+      ],
+      "bodyFields": [
+        "name",
+        "sortOrder"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 29,
+      "schemaChars": 334,
+      "approxTokens": 106,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "delete_category",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/categories/:categoryId",
+      "domain": "categories",
+      "pathParams": [
+        "categoryId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 18,
+      "schemaChars": 179,
+      "approxTokens": 64,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "create_cost_item",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/cost-items",
+      "domain": "budget",
+      "pathParams": [],
+      "bodyFields": [
+        "phaseId",
+        "category",
+        "description",
+        "estimatedCost",
+        "actualCost"
+      ],
+      "requiredBodyFields": [
+        "phaseId",
+        "category",
+        "estimatedCost"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 51,
+      "schemaChars": 388,
+      "approxTokens": 125,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "update_cost_item",
+      "kind": "write",
+      "method": "PATCH",
+      "path": "/api/cost-items/:costItemId",
+      "domain": "budget",
+      "pathParams": [
+        "costItemId"
+      ],
+      "bodyFields": [
+        "category",
+        "description",
+        "estimatedCost",
+        "actualCost"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 19,
+      "schemaChars": 408,
+      "approxTokens": 122,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "delete_cost_item",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/cost-items/:costItemId",
+      "domain": "budget",
+      "pathParams": [
+        "costItemId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 19,
+      "schemaChars": 179,
+      "approxTokens": 65,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "create_floorplan_room",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/floorplan-rooms",
+      "domain": "floorplan",
+      "pathParams": [],
+      "bodyFields": [
+        "addressId",
+        "projectId",
+        "name",
+        "x",
+        "y",
+        "polygon",
+        "color",
+        "phaseId"
+      ],
+      "requiredBodyFields": [
+        "addressId",
+        "name",
+        "x",
+        "y"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 29,
+      "schemaChars": 607,
+      "approxTokens": 175,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "update_floorplan_room",
+      "kind": "write",
+      "method": "PATCH",
+      "path": "/api/floorplan-rooms/:roomId",
+      "domain": "floorplan",
+      "pathParams": [
+        "roomId"
+      ],
+      "bodyFields": [
+        "name",
+        "x",
+        "y",
+        "polygon",
+        "color"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 48,
+      "schemaChars": 547,
+      "approxTokens": 165,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "delete_floorplan_room",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/floorplan-rooms/:roomId",
+      "domain": "floorplan",
+      "pathParams": [
+        "roomId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 33,
+      "schemaChars": 167,
+      "approxTokens": 66,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "delete_floorplan_asset",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/floorplan-assets/:assetId",
+      "domain": "floorplan",
+      "pathParams": [
+        "assetId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 35,
+      "schemaChars": 170,
+      "approxTokens": 68,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "create_decision",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/projects/:projectId/decisions",
+      "domain": "decisions",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [
+        "title",
+        "description",
+        "settings",
+        "dueAt",
+        "slots"
+      ],
+      "requiredBodyFields": [
+        "title"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 68,
+      "schemaChars": 803,
+      "approxTokens": 233,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "update_decision",
+      "kind": "write",
+      "method": "PATCH",
+      "path": "/api/decisions/:decisionId",
+      "domain": "decisions",
+      "pathParams": [
+        "decisionId"
+      ],
+      "bodyFields": [
+        "title",
+        "description",
+        "settings",
+        "dueAt"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 61,
+      "schemaChars": 528,
+      "approxTokens": 162,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "delete_decision",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/decisions/:decisionId",
+      "domain": "decisions",
+      "pathParams": [
+        "decisionId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 18,
+      "schemaChars": 196,
+      "approxTokens": 68,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "add_decision_slot",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/decisions/:decisionId/slots",
+      "domain": "decisions",
+      "pathParams": [
+        "decisionId"
+      ],
+      "bodyFields": [
+        "name",
+        "weight",
+        "sortOrder"
+      ],
+      "requiredBodyFields": [
+        "name"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 48,
+      "schemaChars": 432,
+      "approxTokens": 135,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "update_decision_slot",
+      "kind": "write",
+      "method": "PATCH",
+      "path": "/api/decisions/:decisionId/slots/:slotId",
+      "domain": "decisions",
+      "pathParams": [
+        "decisionId",
+        "slotId"
+      ],
+      "bodyFields": [
+        "name",
+        "weight",
+        "sortOrder"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 35,
+      "schemaChars": 498,
+      "approxTokens": 149,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "remove_decision_slot",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/decisions/:decisionId/slots/:slotId",
+      "domain": "decisions",
+      "pathParams": [
+        "decisionId",
+        "slotId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 30,
+      "schemaChars": 289,
+      "approxTokens": 96,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "set_slot_ideas",
+      "kind": "write",
+      "method": "PUT",
+      "path": "/api/decisions/:decisionId/slots/:slotId/ideas",
+      "domain": "decisions",
+      "pathParams": [
+        "decisionId",
+        "slotId"
+      ],
+      "bodyFields": [
+        "ideaIds"
+      ],
+      "requiredBodyFields": [
+        "ideaIds"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 44,
+      "schemaChars": 448,
+      "approxTokens": 138,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "open_decision",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/decisions/:decisionId/open",
+      "domain": "decisions",
+      "pathParams": [
+        "decisionId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 27,
+      "schemaChars": 196,
+      "approxTokens": 70,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "close_decision_round",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/decisions/:decisionId/rounds/current/close",
+      "domain": "decisions",
+      "pathParams": [
+        "decisionId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 35,
+      "schemaChars": 196,
+      "approxTokens": 74,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "mark_ready_for_next_round",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/decisions/:decisionId/ready",
+      "domain": "decisions",
+      "pathParams": [
+        "decisionId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 41,
+      "schemaChars": 196,
+      "approxTokens": 77,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "force_revote",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/decisions/:decisionId/revote",
+      "domain": "decisions",
+      "pathParams": [
+        "decisionId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 27,
+      "schemaChars": 196,
+      "approxTokens": 70,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "restore_decision_candidate",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/decisions/:decisionId/restore",
+      "domain": "decisions",
+      "pathParams": [
+        "decisionId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 39,
+      "schemaChars": 265,
+      "approxTokens": 94,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "set_decision_winner",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/decisions/:decisionId/winner",
+      "domain": "decisions",
+      "pathParams": [
+        "decisionId"
+      ],
+      "bodyFields": [
+        "slotIdeaIds",
+        "reason"
+      ],
+      "requiredBodyFields": [
+        "slotIdeaIds"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 38,
+      "schemaChars": 427,
+      "approxTokens": 132,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "send_to_drawing_board",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/decisions/:decisionId/drawing-board",
+      "domain": "decisions",
+      "pathParams": [
+        "decisionId"
+      ],
+      "bodyFields": [
+        "reason"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 42,
+      "schemaChars": 308,
+      "approxTokens": 104,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "reopen_decision",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/decisions/:decisionId/reopen",
+      "domain": "decisions",
+      "pathParams": [
+        "decisionId"
+      ],
+      "bodyFields": [
+        "reason"
+      ],
+      "requiredBodyFields": [
+        "reason"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 41,
+      "schemaChars": 352,
+      "approxTokens": 113,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "promote_decision",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/decisions/:decisionId/promote",
+      "domain": "decisions",
+      "pathParams": [
+        "decisionId"
+      ],
+      "bodyFields": [
+        "taskId",
+        "create"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 54,
+      "schemaChars": 469,
+      "approxTokens": 146,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "detach_decision_promotion",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/decisions/:decisionId/promotions/:promotionId/task",
+      "domain": "decisions",
+      "pathParams": [
+        "decisionId",
+        "promotionId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 41,
+      "schemaChars": 304,
+      "approxTokens": 104,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "detach_promotion",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/promotions/:promotionId/task",
+      "domain": "decisions",
+      "pathParams": [
+        "promotionId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 33,
+      "schemaChars": 182,
+      "approxTokens": 69,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "save_ballot",
+      "kind": "write",
+      "method": "PUT",
+      "path": "/api/decisions/:decisionId/ballot",
+      "domain": "decisions",
+      "pathParams": [
+        "decisionId"
+      ],
+      "bodyFields": [
+        "values"
+      ],
+      "requiredBodyFields": [
+        "values"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 60,
+      "schemaChars": 512,
+      "approxTokens": 157,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "submit_ballot",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/decisions/:decisionId/ballot/submit",
+      "domain": "decisions",
+      "pathParams": [
+        "decisionId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 34,
+      "schemaChars": 196,
+      "approxTokens": 72,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "start_room_use_decision",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/projects/:projectId/rooms/:roomId/use-decision",
+      "domain": "decisions",
+      "pathParams": [
+        "projectId",
+        "roomId"
+      ],
+      "bodyFields": [
+        "proposalsPerPerson",
+        "participantUserIds",
+        "pickCount"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 46,
+      "schemaChars": 636,
+      "approxTokens": 187,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "propose_room_use",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/decisions/:decisionId/proposals",
+      "domain": "decisions",
+      "pathParams": [
+        "decisionId"
+      ],
+      "bodyFields": [
+        "title"
+      ],
+      "requiredBodyFields": [
+        "title"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 48,
+      "schemaChars": 349,
+      "approxTokens": 114,
+      "suggestedHelpProfile": "write"
+    },
+    {
+      "name": "withdraw_room_use_proposal",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/decisions/:decisionId/proposals/:linkId",
+      "domain": "decisions",
+      "pathParams": [
+        "decisionId",
+        "linkId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 29,
+      "schemaChars": 289,
+      "approxTokens": 97,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "get_me",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/auth/user",
+      "domain": "account",
+      "pathParams": [],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "account"
+      ],
+      "descriptionChars": 17,
+      "schemaChars": 76,
+      "approxTokens": 36,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "update_me",
+      "kind": "write",
+      "method": "PATCH",
+      "path": "/api/auth/user",
+      "domain": "account",
+      "pathParams": [],
+      "bodyFields": [
+        "name",
+        "firstName",
+        "lastName",
+        "profileImageUrl",
+        "preferredCurrency",
+        "imageCompression"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "account"
+      ],
+      "descriptionChars": 56,
+      "schemaChars": 540,
+      "approxTokens": 162,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Profile changes are for the user to make"
+    },
+    {
+      "name": "list_project_members",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId/members",
+      "domain": "people",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "people"
+      ],
+      "descriptionChars": 40,
+      "schemaChars": 192,
+      "approxTokens": 74,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "set_project_member_role",
+      "kind": "write",
+      "method": "PATCH",
+      "path": "/api/projects/:projectId/members/:memberId/role",
+      "domain": "people",
+      "pathParams": [
+        "projectId",
+        "memberId"
+      ],
+      "bodyFields": [
+        "role"
+      ],
+      "requiredBodyFields": [
+        "role"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "people"
+      ],
+      "descriptionChars": 31,
+      "schemaChars": 456,
+      "approxTokens": 139,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Changes who has access, and invitations send email"
+    },
+    {
+      "name": "remove_project_member",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/projects/:projectId/members/:memberId",
+      "domain": "people",
+      "pathParams": [
+        "projectId",
+        "memberId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "people",
+        "destructive"
+      ],
+      "descriptionChars": 30,
+      "schemaChars": 291,
+      "approxTokens": 97,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Changes who has access, and invitations send email"
+    },
+    {
+      "name": "list_project_invitations",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/projects/:projectId/invitations",
+      "domain": "people",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "people"
+      ],
+      "descriptionChars": 33,
+      "schemaChars": 192,
+      "approxTokens": 73,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "invite_to_project",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/projects/:projectId/invitations",
+      "domain": "people",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [
+        "email",
+        "role"
+      ],
+      "requiredBodyFields": [
+        "email"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "people",
+        "sends-email"
+      ],
+      "descriptionChars": 63,
+      "schemaChars": 408,
+      "approxTokens": 133,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Changes who has access, and invitations send email"
+    },
+    {
+      "name": "cancel_project_invitation",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/projects/:projectId/invitations/:invitationId",
+      "domain": "people",
+      "pathParams": [
+        "projectId",
+        "invitationId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "people",
+        "destructive"
+      ],
+      "descriptionChars": 36,
+      "schemaChars": 303,
+      "approxTokens": 102,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Changes who has access, and invitations send email"
+    },
+    {
+      "name": "resend_project_invitation",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/projects/:projectId/invitations/:invitationId/resend",
+      "domain": "people",
+      "pathParams": [
+        "projectId",
+        "invitationId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "people",
+        "sends-email"
+      ],
+      "descriptionChars": 38,
+      "schemaChars": 303,
+      "approxTokens": 103,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Changes who has access, and invitations send email"
+    },
+    {
+      "name": "list_address_members",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/addresses/:addressId/memberships",
+      "domain": "people",
+      "pathParams": [
+        "addressId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "people"
+      ],
+      "descriptionChars": 53,
+      "schemaChars": 193,
+      "approxTokens": 78,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "add_address_member",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/addresses/:addressId/memberships",
+      "domain": "people",
+      "pathParams": [
+        "addressId"
+      ],
+      "bodyFields": [
+        "userId",
+        "role"
+      ],
+      "requiredBodyFields": [
+        "userId"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "people"
+      ],
+      "descriptionChars": 43,
+      "schemaChars": 423,
+      "approxTokens": 132,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Changes who has access, and invitations send email"
+    },
+    {
+      "name": "set_address_member_role",
+      "kind": "write",
+      "method": "PATCH",
+      "path": "/api/addresses/:addressId/memberships/:memberId/role",
+      "domain": "people",
+      "pathParams": [
+        "addressId",
+        "memberId"
+      ],
+      "bodyFields": [
+        "role"
+      ],
+      "requiredBodyFields": [
+        "role"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "people"
+      ],
+      "descriptionChars": 36,
+      "schemaChars": 457,
+      "approxTokens": 140,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Changes who has access, and invitations send email"
+    },
+    {
+      "name": "remove_address_member",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/addresses/:addressId/memberships/:memberId",
+      "domain": "people",
+      "pathParams": [
+        "addressId",
+        "memberId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "people",
+        "destructive"
+      ],
+      "descriptionChars": 38,
+      "schemaChars": 292,
+      "approxTokens": 99,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Changes who has access, and invitations send email"
+    },
+    {
+      "name": "list_address_invitations",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/addresses/:addressId/invitations",
+      "domain": "people",
+      "pathParams": [
+        "addressId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "people"
+      ],
+      "descriptionChars": 34,
+      "schemaChars": 193,
+      "approxTokens": 74,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "invite_to_address",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/addresses/:addressId/invitations",
+      "domain": "people",
+      "pathParams": [
+        "addressId"
+      ],
+      "bodyFields": [
+        "email",
+        "role"
+      ],
+      "requiredBodyFields": [
+        "email"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "people",
+        "sends-email"
+      ],
+      "descriptionChars": 64,
+      "schemaChars": 409,
+      "approxTokens": 134,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Changes who has access, and invitations send email"
+    },
+    {
+      "name": "cancel_address_invitation",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/addresses/:addressId/invitations/:invitationId",
+      "domain": "people",
+      "pathParams": [
+        "addressId",
+        "invitationId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "people",
+        "destructive"
+      ],
+      "descriptionChars": 36,
+      "schemaChars": 304,
+      "approxTokens": 102,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Changes who has access, and invitations send email"
+    },
+    {
+      "name": "resend_address_invitation",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/addresses/:addressId/invitations/:invitationId/resend",
+      "domain": "people",
+      "pathParams": [
+        "addressId",
+        "invitationId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "people",
+        "sends-email"
+      ],
+      "descriptionChars": 39,
+      "schemaChars": 304,
+      "approxTokens": 103,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Changes who has access, and invitations send email"
+    },
+    {
+      "name": "accept_invitation",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/invitations/:token/accept",
+      "domain": "people",
+      "pathParams": [
+        "token"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "people"
+      ],
+      "descriptionChars": 55,
+      "schemaChars": 166,
+      "approxTokens": 71,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Changes who has access, and invitations send email"
+    },
+    {
+      "name": "decline_invitation",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/invitations/:token/decline",
+      "domain": "people",
+      "pathParams": [
+        "token"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "people"
+      ],
+      "descriptionChars": 56,
+      "schemaChars": 166,
+      "approxTokens": 71,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Changes who has access, and invitations send email"
+    },
+    {
+      "name": "list_email_templates",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/email-templates",
+      "domain": "email",
+      "pathParams": [],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": true,
+      "risks": [
+        "sends-or-edits-email"
+      ],
+      "descriptionChars": 50,
+      "schemaChars": 76,
+      "approxTokens": 48,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "preview_email_template",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/email-templates/:key/preview",
+      "domain": "email",
+      "pathParams": [
+        "key"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": true,
+      "risks": [
+        "sends-or-edits-email"
+      ],
+      "descriptionChars": 66,
+      "schemaChars": 160,
+      "approxTokens": 73,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "set_email_template",
+      "kind": "write",
+      "method": "PUT",
+      "path": "/api/email-templates/:key",
+      "domain": "email",
+      "pathParams": [
+        "key"
+      ],
+      "bodyFields": [
+        "subject",
+        "heading",
+        "bodyText",
+        "ctaLabel"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": true,
+      "risks": [
+        "sends-or-edits-email"
+      ],
+      "descriptionChars": 35,
+      "schemaChars": 359,
+      "approxTokens": 114,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Edits what the app sends in the user's name"
+    },
+    {
+      "name": "reset_email_template",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/email-templates/:key",
+      "domain": "email",
+      "pathParams": [
+        "key"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": true,
+      "risks": [
+        "sends-or-edits-email",
+        "destructive"
+      ],
+      "descriptionChars": 42,
+      "schemaChars": 160,
+      "approxTokens": 67,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Edits what the app sends in the user's name"
+    },
+    {
+      "name": "get_plan_features",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/entitlements/features",
+      "domain": "plan",
+      "pathParams": [],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "billing"
+      ],
+      "descriptionChars": 39,
+      "schemaChars": 76,
+      "approxTokens": 44,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_plan_usage",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/entitlements/usage",
+      "domain": "plan",
+      "pathParams": [],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "billing"
+      ],
+      "descriptionChars": 71,
+      "schemaChars": 76,
+      "approxTokens": 51,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_plan_reconciliation_events",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/entitlements/reconciliation-events",
+      "domain": "plan",
+      "pathParams": [],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "billing"
+      ],
+      "descriptionChars": 66,
+      "schemaChars": 76,
+      "approxTokens": 54,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "acknowledge_plan_reconciliation_event",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/entitlements/reconciliation-events/:eventId/acknowledge",
+      "domain": "plan",
+      "pathParams": [
+        "eventId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "billing"
+      ],
+      "descriptionChars": 29,
+      "schemaChars": 170,
+      "approxTokens": 70,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Plan notices are for the user to dismiss"
+    },
+    {
+      "name": "list_mcp_tokens",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/mcp-tokens",
+      "domain": "tokens",
+      "pathParams": [],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "credentials"
+      ],
+      "descriptionChars": 42,
+      "schemaChars": 76,
+      "approxTokens": 44,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "A chat must never read or mint credentials"
+    },
+    {
+      "name": "create_mcp_token",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/mcp-tokens",
+      "domain": "tokens",
+      "pathParams": [],
+      "bodyFields": [
+        "name",
+        "role",
+        "expiresInDays"
+      ],
+      "requiredBodyFields": [
+        "name"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "credentials"
+      ],
+      "descriptionChars": 59,
+      "schemaChars": 374,
+      "approxTokens": 123,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "A chat must never read or mint credentials"
+    },
+    {
+      "name": "revoke_mcp_token",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/mcp-tokens/:tokenId",
+      "domain": "tokens",
+      "pathParams": [
+        "tokenId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "credentials",
+        "destructive"
+      ],
+      "descriptionChars": 24,
+      "schemaChars": 170,
+      "approxTokens": 64,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "A chat must never read or mint credentials"
+    },
+    {
+      "name": "list_mcp_activity",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/mcp-tokens/activity",
+      "domain": "tokens",
+      "pathParams": [],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "credentials"
+      ],
+      "descriptionChars": 57,
+      "schemaChars": 76,
+      "approxTokens": 49,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "A chat must never read or mint credentials"
+    },
+    {
+      "name": "list_public_addresses",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/public-addresses",
+      "domain": "showcase",
+      "pathParams": [],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 33,
+      "schemaChars": 76,
+      "approxTokens": 44,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "list_public_projects",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/public-projects",
+      "domain": "showcase",
+      "pathParams": [],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 32,
+      "schemaChars": 76,
+      "approxTokens": 43,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_public_branding",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/public/branding",
+      "domain": "showcase",
+      "pathParams": [],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [],
+      "descriptionChars": 35,
+      "schemaChars": 76,
+      "approxTokens": 44,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_public_showcase",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/showcase/:projectId",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "public-view"
+      ],
+      "descriptionChars": 50,
+      "schemaChars": 192,
+      "approxTokens": 76,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_public_showcase_phases",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/showcase/:projectId/phases",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "public-view"
+      ],
+      "descriptionChars": 26,
+      "schemaChars": 192,
+      "approxTokens": 72,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_public_showcase_tasks",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/showcase/:projectId/tasks",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "public-view"
+      ],
+      "descriptionChars": 25,
+      "schemaChars": 192,
+      "approxTokens": 72,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_public_showcase_ideas",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/showcase/:projectId/ideas",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "public-view"
+      ],
+      "descriptionChars": 25,
+      "schemaChars": 192,
+      "approxTokens": 72,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_public_showcase_vendors",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/showcase/:projectId/vendors",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "public-view"
+      ],
+      "descriptionChars": 27,
+      "schemaChars": 192,
+      "approxTokens": 73,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_public_showcase_cost_items",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/showcase/:projectId/cost-items",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "public-view"
+      ],
+      "descriptionChars": 30,
+      "schemaChars": 192,
+      "approxTokens": 74,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_public_showcase_task_costs",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/showcase/:projectId/task-costs",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "public-view"
+      ],
+      "descriptionChars": 30,
+      "schemaChars": 192,
+      "approxTokens": 74,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_public_showcase_featured_items",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/showcase/:projectId/featured-items",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "public-view"
+      ],
+      "descriptionChars": 37,
+      "schemaChars": 192,
+      "approxTokens": 77,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_public_showcase_task_photos",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/showcase/:projectId/task-photos",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "public-view"
+      ],
+      "descriptionChars": 31,
+      "schemaChars": 192,
+      "approxTokens": 75,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_public_showcase_floorplan_rooms",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/showcase/:projectId/floorplan-rooms",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "public-view"
+      ],
+      "descriptionChars": 35,
+      "schemaChars": 192,
+      "approxTokens": 77,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_public_showcase_floorplan_background",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/showcase/:projectId/floorplan-background",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "public-view"
+      ],
+      "descriptionChars": 35,
+      "schemaChars": 192,
+      "approxTokens": 78,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "get_public_showcase_visibility_settings",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/showcase/:projectId/visibility-settings",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "public-view"
+      ],
+      "descriptionChars": 41,
+      "schemaChars": 192,
+      "approxTokens": 79,
+      "suggestedHelpProfile": "read"
+    },
+    {
+      "name": "scrape_url",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/scrape-url",
+      "domain": "links",
+      "pathParams": [],
+      "bodyFields": [
+        "url"
+      ],
+      "requiredBodyFields": [
+        "url"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "fetches-web-address"
+      ],
+      "descriptionChars": 69,
+      "schemaChars": 208,
+      "approxTokens": 83,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Makes the server fetch an address the user or a document supplied"
+    },
+    {
+      "name": "upload_project_media",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/projects/:projectId/media",
+      "domain": "projects",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": true,
+      "selfHostOnly": false,
+      "risks": [
+        "upload"
+      ],
+      "descriptionChars": 39,
+      "schemaChars": 467,
+      "approxTokens": 143,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Files do not belong in a chat message"
+    },
+    {
+      "name": "upload_showcase_video",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/projects/:projectId/videos",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": true,
+      "selfHostOnly": false,
+      "risks": [
+        "upload"
+      ],
+      "descriptionChars": 42,
+      "schemaChars": 467,
+      "approxTokens": 144,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Files do not belong in a chat message"
+    },
+    {
+      "name": "cleanup_showcase_videos",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/projects/:projectId/videos/cleanup",
+      "domain": "showcase",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [
+        "urls"
+      ],
+      "requiredBodyFields": [
+        "urls"
+      ],
+      "destructive": true,
+      "requiresConfirm": false,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "destructive"
+      ],
+      "descriptionChars": 47,
+      "schemaChars": 353,
+      "approxTokens": 117,
+      "suggestedHelpProfile": "write-twice"
+    },
+    {
+      "name": "upload_floorplan",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/upload/floorplan",
+      "domain": "floorplan",
+      "pathParams": [],
+      "bodyFields": [
+        "addressId",
+        "projectId",
+        "label"
+      ],
+      "requiredBodyFields": [
+        "addressId"
+      ],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": true,
+      "selfHostOnly": false,
+      "risks": [
+        "upload"
+      ],
+      "descriptionChars": 40,
+      "schemaChars": 603,
+      "approxTokens": 176,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Files do not belong in a chat message"
+    },
+    {
+      "name": "upload_vendor_logo",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/vendors/:vendorId/logo",
+      "domain": "vendors",
+      "pathParams": [
+        "vendorId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": true,
+      "selfHostOnly": false,
+      "risks": [
+        "upload"
+      ],
+      "descriptionChars": 20,
+      "schemaChars": 448,
+      "approxTokens": 133,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Files do not belong in a chat message"
+    },
+    {
+      "name": "add_task_photo",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/tasks/:taskId/photos",
+      "domain": "tasks",
+      "pathParams": [
+        "taskId"
+      ],
+      "bodyFields": [
+        "photoUrl",
+        "caption",
+        "photoType",
+        "order"
+      ],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": true,
+      "selfHostOnly": false,
+      "risks": [
+        "upload"
+      ],
+      "descriptionChars": 46,
+      "schemaChars": 677,
+      "approxTokens": 195,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Files do not belong in a chat message"
+    },
+    {
+      "name": "set_task_featured_photo",
+      "kind": "write",
+      "method": "POST",
+      "path": "/api/tasks/:taskId/featured-photo",
+      "domain": "tasks",
+      "pathParams": [
+        "taskId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": false,
+      "requiresConfirm": false,
+      "upload": true,
+      "selfHostOnly": false,
+      "risks": [
+        "upload"
+      ],
+      "descriptionChars": 28,
+      "schemaChars": 455,
+      "approxTokens": 138,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Files do not belong in a chat message"
+    },
+    {
+      "name": "delete_project",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/projects/:projectId",
+      "domain": "projects",
+      "pathParams": [
+        "projectId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": true,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "permanent-delete"
+      ],
+      "descriptionChars": 129,
+      "schemaChars": 363,
+      "approxTokens": 138,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Permanent deletion of a whole project or address: the app only"
+    },
+    {
+      "name": "delete_address",
+      "kind": "write",
+      "method": "DELETE",
+      "path": "/api/addresses/:addressId",
+      "domain": "addresses",
+      "pathParams": [
+        "addressId"
+      ],
+      "bodyFields": [],
+      "requiredBodyFields": [],
+      "destructive": true,
+      "requiresConfirm": true,
+      "upload": false,
+      "selfHostOnly": false,
+      "risks": [
+        "permanent-delete"
+      ],
+      "descriptionChars": 124,
+      "schemaChars": 364,
+      "approxTokens": 137,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Permanent deletion of a whole project or address: the app only"
+    }
+  ]
+}

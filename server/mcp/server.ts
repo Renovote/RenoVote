@@ -4,12 +4,28 @@ import type { AuthenticatedUser } from "../auth";
 import { dispatchTool, type DispatchContext } from "./dispatch";
 import { isSelfHost } from "../config/runtime";
 import { roleAllowsMethod, type McpRole } from "./roles";
-import { inputSchemaFor, MCP_TOOLS, pathParams } from "./tools";
+import { helpProfileOf } from "./manifest";
+import { inputSchemaFor, MCP_TOOLS, pathParams, type McpToolSpec } from "./tools";
 import { tokenStore } from "./token-store";
 
 /** The tools a token may see: its role's methods, and only routes this deployment actually has. */
 export function toolsForRole(role: McpRole, options: { selfHost?: boolean } = { selfHost: isSelfHost }) {
   return MCP_TOOLS.filter((tool) => roleAllowsMethod(role, tool.method) && (!tool.selfHostOnly || options.selfHost));
+}
+
+/**
+ * What the help chat may use, whatever it asks for: the manifest's help profile. A read-only
+ * delegation gets the reads; a contributor one also gets the writes; the denied tools (credentials,
+ * people and invitations, email, profile and plan changes, uploads, URL scraping, whole-project and
+ * address deletion) are never offered, so a leaked signing secret still cannot reach them.
+ */
+export function toolsForDelegation(role: McpRole): McpToolSpec[] {
+  return MCP_TOOLS.filter((tool) => {
+    if (tool.selfHostOnly) return false;
+    const { profile } = helpProfileOf(tool);
+    if (profile === "denied") return false;
+    return profile === "read" || role === "contributor";
+  });
 }
 
 const text = (value: string, isError = false) => ({ isError, content: [{ type: "text" as const, text: value }] });
@@ -20,9 +36,19 @@ const text = (value: string, isError = false) => ({ isError, content: [{ type: "
  * if it guessed their names. Arguments are not validated here beyond their shape:
  * the route behind each tool is the one validator, so there is one set of rules.
  */
-export function createMcpServer(options: { role: McpRole; tokenId: string; user: AuthenticatedUser; fetchApp: DispatchContext["fetchApp"]; origin: string }) {
+export function createMcpServer(options: {
+  role: McpRole;
+  /** The API token making the call; null for the help chat. */
+  tokenId: string | null;
+  user: AuthenticatedUser;
+  fetchApp: DispatchContext["fetchApp"];
+  origin: string;
+  /** Overrides the tools for the role, for callers with a narrower set. */
+  tools?: McpToolSpec[];
+  source?: "token" | "help-chat";
+}) {
   const server = new Server({ name: "renovote", version: "1.0.0" }, { capabilities: { tools: {} } });
-  const tools = toolsForRole(options.role);
+  const tools = options.tools ?? toolsForRole(options.role);
   const byName = new Map(tools.map((tool) => [tool.name, tool]));
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
@@ -48,7 +74,7 @@ export function createMcpServer(options: { role: McpRole; tokenId: string; user:
       const outcome = await dispatchTool(spec, args, { fetchApp: options.fetchApp, origin: options.origin, user: options.user });
       if (spec.method !== "GET") {
         await tokenStore
-          .audit({ tokenId: options.tokenId, userId: options.user.id, tool: spec.name, method: outcome.method, path: outcome.path, status: outcome.status })
+          .audit({ tokenId: options.tokenId, userId: options.user.id, tool: spec.name, method: outcome.method, path: outcome.path, status: outcome.status, source: options.source ?? "token" })
           .catch((error) => console.error("[mcp] audit write failed:", error));
       }
       return text(JSON.stringify(outcome.result), !outcome.ok);

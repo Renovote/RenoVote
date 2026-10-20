@@ -15,6 +15,7 @@ export interface HelpDraft {
 
 export type HelpFrameMessage =
   | { type: "ready" }
+  | { type: "token-request" }
   | { type: "close" }
   | { type: "resize"; height: number }
   | { type: "open-link"; href: string };
@@ -56,6 +57,7 @@ export function parseHelpMessage(
 
   switch (data.type) {
     case "ready":
+    case "token-request":
     case "close":
       return { type: data.type };
     case "resize":
@@ -161,6 +163,15 @@ export function buildOpenMessage(view?: HelpView, draft?: HelpDraft) {
     ...(view ? { view } : {}),
     ...(draft ? { draft } : {}),
   };
+}
+
+/**
+ * The answer to `token-request`: a fresh help token and nothing else. Unlike `init` it does not
+ * reset the view or the draft, so a chat in progress is left alone. With no token (the instance
+ * cannot sign) the frame treats the user as unverified.
+ */
+export function buildTokenMessage(token?: string) {
+  return { source: HELP_SOURCE, version: HELP_VERSION, type: "token" as const, ...(token ? { token } : {}) };
 }
 
 export function buildThemeMessage(theme: HelpTheme) {

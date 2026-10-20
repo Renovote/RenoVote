@@ -1,6 +1,6 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, lt } from "drizzle-orm";
 import { db } from "../db";
-import { mcpAuditLog, mcpTokens, type McpToken } from "@database/schema";
+import { mcpAuditLog, mcpDelegationJtis, mcpTokens, type McpToken } from "@database/schema";
 import type { McpRole } from "./roles";
 
 /** Token and audit-log persistence. Domain rules live in ./tokens.ts. */
@@ -32,8 +32,16 @@ export const tokenStore = {
     await db.update(mcpTokens).set({ lastUsedAt: new Date() }).where(eq(mcpTokens.id, id));
   },
 
-  async audit(entry: { tokenId: string | null; userId: string; tool: string; method: string; path: string; status: number }): Promise<void> {
+  async audit(entry: { tokenId: string | null; userId: string; tool: string; method: string; path: string; status: number; source?: "token" | "help-chat" }): Promise<void> {
     await db.insert(mcpAuditLog).values(entry);
+  },
+
+  /** Remembers a signed request's id. False when it was already used, which is a replay. */
+  async rememberDelegation(jti: string, expiresAt: Date): Promise<boolean> {
+    // Expired ids are no use to anyone; clear them now and then rather than on every call.
+    if (Math.random() < 0.1) await db.delete(mcpDelegationJtis).where(lt(mcpDelegationJtis.expiresAt, new Date()));
+    const rows = await db.insert(mcpDelegationJtis).values({ jti, expiresAt }).onConflictDoNothing().returning({ jti: mcpDelegationJtis.jti });
+    return rows.length > 0;
   },
 
   async recentAudit(userId: string, limit = 50) {

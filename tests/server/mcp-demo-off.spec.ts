@@ -77,6 +77,18 @@ describe("MCP in the public demo", () => {
     expect((await call("POST", "/mcp", { ...headers, authorization: "Bearer rvmcp_anything" }, rpc)).status).toBe(403);
   });
 
+  it("turns the help chat's signed requests away too", async () => {
+    const headers = { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: "RVHelp e30.e30" };
+    expect((await call("POST", "/mcp", headers, { jsonrpc: "2.0", id: 1, method: "tools/list" })).status).toBe(403);
+    const { Hono } = await import("hono");
+    const { registerMcpRoute } = await import("../../server/mcp/route");
+    const bare = new Hono();
+    registerMcpRoute(bare as never);
+    const response = await bare.request(`${ORIGIN}/mcp`, { method: "POST", headers, body: "{}" });
+    expect(response.status).toBe(403);
+    expect((await response.json()).code).toBe("plan_limit");
+  });
+
   it("refuses even a real, valid token, and the plan gate alone is enough to do it", async () => {
     // Made directly, as if one had existed before the workspace became a demo.
     const { createToken } = await import("../../server/mcp/tokens");

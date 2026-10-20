@@ -11,6 +11,7 @@ import {
   helpPagePath,
   helpPanelLayout,
   parseHelpMessage,
+  buildTokenMessage,
   parseHelpOpenDetail,
 } from "../../client/src/lib/helpEmbed";
 
@@ -30,6 +31,19 @@ describe("help frame messages", () => {
     expect(parseHelpMessage(message(envelope({ type: "close" })), frame, ORIGIN)).toEqual({ type: "close" });
     expect(parseHelpMessage(message(envelope({ type: "resize", height: 320 })), frame, ORIGIN)).toEqual({ type: "resize", height: 320 });
     expect(parseHelpMessage(message(envelope({ type: "open-link", href: "/docs" })), frame, ORIGIN)).toEqual({ type: "open-link", href: "/docs" });
+  });
+
+  it("accepts a token request from the frame, and nothing else it might carry", () => {
+    expect(parseHelpMessage(message(envelope({ type: "token-request" })), frame, ORIGIN)).toEqual({ type: "token-request" });
+    expect(parseHelpMessage(message(envelope({ type: "token-request", token: "x" })), frame, ORIGIN)).toEqual({ type: "token-request" });
+    expect(parseHelpMessage(message(envelope({ type: "token-request" }), { origin: "https://evil.example.test" }), frame, ORIGIN)).toBeNull();
+  });
+
+  it("builds the token answer with only the token, so it cannot reset the view", () => {
+    expect(buildTokenMessage("abc")).toEqual({ source: "renovote-help", version: 1, type: "token", token: "abc" });
+    expect(buildTokenMessage()).toEqual({ source: "renovote-help", version: 1, type: "token" });
+    expect(buildTokenMessage("abc")).not.toHaveProperty("view");
+    expect(buildTokenMessage("abc")).not.toHaveProperty("draft");
   });
 
   it("ignores a message that did not come from the frame's own window", () => {

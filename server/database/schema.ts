@@ -1132,5 +1132,13 @@ export const mcpAuditLog = pgTable("mcp_audit_log", {
   method: varchar("method", { length: 10 }).notNull(),
   path: text("path").notNull(),
   status: integer("status").notNull(),
+  // "token" for an API token, "help-chat" for the help chat's signed requests.
+  source: varchar("source", { length: 20 }).notNull().default("token"),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`),
+});
+
+// Ids of signed help-chat requests that made a change, so a replay inside the request's short life is refused.
+export const mcpDelegationJtis = pgTable("mcp_delegation_jtis", {
+  jti: varchar("jti", { length: 128 }).primaryKey(),
+  expiresAt: timestamp("expires_at").notNull(),
 });

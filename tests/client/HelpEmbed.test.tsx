@@ -116,6 +116,41 @@ describe("HelpEmbed", () => {
     expect(post.mock.calls[0][0]).not.toHaveProperty("token");
   });
 
+  it("answers a token request with a fresh token and nothing that resets the panel", async () => {
+    render(<HelpEmbed />);
+    const post = await openAndGetReady();
+    apiRequest.mockResolvedValue({ json: async () => ({ token: "fresh-token" }) });
+    post.mockClear();
+    apiRequest.mockClear();
+    fromFrame(envelope({ type: "token-request" }));
+    await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    expect(apiRequest).toHaveBeenCalledWith("POST", "/api/help/token");
+    const [message, targetOrigin] = post.mock.calls[0];
+    expect(targetOrigin).toBe(ORIGIN);
+    expect(message).toEqual({ source: "renovote-help", version: 1, type: "token", token: "fresh-token" });
+  });
+
+  it("answers a token request without a token when none can be minted", async () => {
+    render(<HelpEmbed />);
+    const post = await openAndGetReady();
+    apiRequest.mockRejectedValue(new Error("offline"));
+    post.mockClear();
+    fromFrame(envelope({ type: "token-request" }));
+    await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    expect(post.mock.calls[0][0]).toEqual({ source: "renovote-help", version: 1, type: "token" });
+  });
+
+  it("ignores a token request from the wrong origin", async () => {
+    render(<HelpEmbed />);
+    const post = await openAndGetReady();
+    post.mockClear();
+    apiRequest.mockClear();
+    fromFrame(envelope({ type: "token-request" }), "https://evil.example.test");
+    await act(async () => {});
+    expect(post).not.toHaveBeenCalled();
+    expect(apiRequest).not.toHaveBeenCalled();
+  });
+
   it("ignores messages from the wrong origin, the wrong window or the wrong version", async () => {
     render(<HelpEmbed />);
     fireEvent.click(screen.getByRole("button", { name: "Help" }));

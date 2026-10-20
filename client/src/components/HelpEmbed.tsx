@@ -10,6 +10,7 @@ import {
   buildInitMessage,
   buildOpenMessage,
   buildThemeMessage,
+  buildTokenMessage,
   helpBottomOffset,
   helpFrameSrc,
   helpOrigin,
@@ -92,6 +93,12 @@ function HelpPanel({ origin }: { origin: string }) {
     );
   }, [post]);
 
+  // The help chat asks for a new token when its own has expired (they live ten minutes), and
+  // must be answered without disturbing what it is showing.
+  const sendToken = useCallback(async () => {
+    post(buildTokenMessage(await fetchHelpToken()));
+  }, [post]);
+
   const openPanel = useCallback(
     (request?: HelpOpenRequest) => {
       const wasOpen = openRef.current;
@@ -136,6 +143,9 @@ function HelpPanel({ origin }: { origin: string }) {
           readyRef.current = true;
           void sendInit();
           break;
+        case "token-request":
+          void sendToken();
+          break;
         case "close":
           closePanel();
           break;
@@ -151,7 +161,7 @@ function HelpPanel({ origin }: { origin: string }) {
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [frameSrc, origin, sendInit, closePanel]);
+  }, [frameSrc, origin, sendInit, sendToken, closePanel]);
 
   // Other parts of the app (and the control plane's own code) can ask for the panel.
   useEffect(() => {

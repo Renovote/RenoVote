@@ -506,6 +506,7 @@ async function applySchema(state?: BootstrapState) {
     "ALTER TABLE published_versions ADD COLUMN description TEXT",
     // The draft-snapshot routes have always written a description; the SQLite table never had the column.
     "ALTER TABLE draft_snapshots ADD COLUMN description TEXT",
+    "ALTER TABLE mcp_audit_log ADD COLUMN source TEXT NOT NULL DEFAULT 'token'",
     "ALTER TABLE users ADD COLUMN name TEXT NOT NULL DEFAULT 'User'",
     "ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE project_invitations ADD COLUMN role TEXT NOT NULL DEFAULT 'viewer'",

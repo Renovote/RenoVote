@@ -50,3 +50,47 @@ export function resolveHelpConfig(input: {
   });
   return config;
 }
+
+export interface HelpMcpConfig {
+  /** Whether this workspace accepts the help chat's signed requests on /mcp. */
+  enabled: boolean;
+  /** This workspace's id as the control plane knows it (OAUTH_TENANT_ID). */
+  tenantId: string | null;
+  /** The public origins a delegation may name as its audience: BASE_URL's, plus any HELP_MCP_AUDIENCES. */
+  audiences: string[];
+  /** Verification key for delegations. Not enumerable, so it never shows up in a log or a JSON dump. */
+  readonly tenantKey: string | null;
+}
+
+/** An https origin (http only for localhost), or null. */
+function originOf(value: string): string | null {
+  try {
+    const url = new URL(value.trim());
+    const secure = url.protocol === "https:";
+    const local = url.protocol === "http:" && LOCAL_HOSTS.has(url.hostname);
+    return secure || local ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The help chat reaches /mcp with a request the control plane signs (server/mcp/delegation.ts). That is on
+ * only for commercial deployments that were given HELP_MCP_TENANT_KEY and know their own tenant id, so
+ * a self-hosted workspace, or one without the key, refuses it outright.
+ */
+export function resolveHelpMcpConfig(input: {
+  deploymentMode: "commercial" | "selfhost";
+  tenantKey: string | undefined;
+  tenantId: string | undefined;
+  baseUrl: string | undefined;
+  extraAudiences?: string | undefined;
+}): HelpMcpConfig {
+  const audiences = [input.baseUrl, ...(input.extraAudiences ?? "").split(",")]
+    .map((value) => (value ? originOf(value) : null))
+    .filter((origin, index, all): origin is string => origin !== null && all.indexOf(origin) === index);
+  const enabled = input.deploymentMode === "commercial" && Boolean(input.tenantKey) && Boolean(input.tenantId) && audiences.length > 0;
+  const config = { enabled, tenantId: enabled ? input.tenantId ?? null : null, audiences: enabled ? audiences : [] } as HelpMcpConfig;
+  Object.defineProperty(config, "tenantKey", { value: enabled ? input.tenantKey ?? null : null, enumerable: false });
+  return config;
+}
