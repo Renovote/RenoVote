@@ -202,7 +202,9 @@ describe("POST /mcp with RVHelp", () => {
       expect(denied, name).toContain(name);
       expect(contributor, name).not.toContain(name);
     }
-    expect(contributor).toEqual(expect.arrayContaining(["create_idea", "update_task", "archive_task", "create_decision"]));
+    expect(contributor).toEqual(expect.arrayContaining(["create_idea", "update_task", "archive_task", "unarchive_task", "create_decision"]));
+    // The chat can archive; permanent deletes are for the person, in the app.
+    for (const name of ["delete_task", "delete_idea", "delete_phase", "delete_vendor", "delete_decision", "cleanup_showcase_videos"]) expect(contributor, name).not.toContain(name);
   });
 
   it("refuses a write from a read-only delegation, and a denied tool from a contributor one", async () => {
@@ -216,6 +218,17 @@ describe("POST /mcp with RVHelp", () => {
     const invited = await call("invite_to_project", { projectId: ids.project, body: { email: "x@example.com" } }, "contributor");
     expect(invited.json.result.isError).toBe(true);
     expect((await storage.getIdeasByProjectId(ids.project)).length).toBe(before);
+  });
+
+  it("will not delete for good even when a contributor delegation asks, and keeps the task", async () => {
+    const task = await storage.createTask({ projectId: ids.project, phaseId: ids.phase, name: "Keep me", status: "pending" } as never);
+    const refused = await call("delete_task", { taskId: task.id });
+    expect(refused.json.result.isError).toBe(true);
+    expect(refused.json.result.content[0].text).toMatch(/Unknown tool/);
+    expect(await storage.getTask(task.id)).toBeDefined();
+    // Archiving it is allowed, and can be undone.
+    expect(data(await call("archive_task", { taskId: task.id })).status).toBe(200);
+    expect(data(await call("unarchive_task", { taskId: task.id })).status).toBe(200);
   });
 
   it("runs a write as the user, applies their project role, and records it as the help chat", async () => {
