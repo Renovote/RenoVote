@@ -12,8 +12,20 @@ export type ToolDomain =
   | "projects" | "addresses" | "phases" | "tasks" | "ideas" | "categories" | "vendors" | "budget" | "purchases"
   | "floorplan" | "decisions" | "showcase" | "people" | "email" | "plan" | "tokens" | "account" | "links";
 
-/** Which part of the app a tool belongs to, from its route. */
-export function domainOf(spec: McpToolSpec): ToolDomain {
+/** The first part of a route that names a thing: /api/warranties/:id gives "warranties". */
+function firstSegment(path: string): string {
+  const segments = path.split("/").filter((segment) => segment && segment !== "api" && !segment.startsWith(":"));
+  // A route nested under a project belongs to what it adds (/api/projects/:projectId/warranties), not to "projects".
+  return (segments[0] === "projects" && segments[1]) || segments[0] || "other";
+}
+
+/**
+ * Which part of the app a tool belongs to, from its route: one of the known domains, or, for a route
+ * none of the rules below recognises, its own first path segment. It is also the tool's `area` in
+ * tools/list, which the control plane builds its on-demand tool groups from, so a new endpoint lands
+ * in a group of its own with no change anywhere else.
+ */
+export function domainOf(spec: McpToolSpec): ToolDomain | (string & {}) {
   const p = spec.path;
   if (/\/(members|memberships|invitations)/.test(p)) return "people";
   if (p.startsWith("/api/email-templates")) return "email";
@@ -32,7 +44,8 @@ export function domainOf(spec: McpToolSpec): ToolDomain {
   if (/^\/api\/(tasks|task-costs|task-photos|task-rooms)|\/tasks$|\/rooms$|\/costs$|task-photos/.test(p)) return "tasks";
   if (/^\/api\/phases|\/phases$/.test(p)) return "phases";
   if (/^\/api\/addresses/.test(p)) return "addresses";
-  return "projects";
+  if (/^\/api\/projects(\/:projectId)?(\/(archive|unarchive|set-default|media))?$/.test(p)) return "projects";
+  return firstSegment(p);
 }
 
 /** Sensitive things a tool can do, for anyone deciding what a chat may reach. */
@@ -47,7 +60,7 @@ export function risksOf(spec: McpToolSpec): string[] {
   if (spec.name === "invite_to_project" || spec.name === "invite_to_address" || spec.name.startsWith("resend_")) risks.push("sends-email");
   if (spec.upload) risks.push("upload");
   if (spec.name === "scrape_url") risks.push("fetches-web-address");
-  if (spec.requireConfirm) risks.push("permanent-delete");
+  if (spec.requireConfirm || spec.permanent) risks.push("permanent-delete");
   else if (spec.destructive) risks.push("destructive");
   if (spec.name === "publish_project" || spec.name === "rollback_to_version" || spec.name === "set_project_visibility") risks.push("public-facing");
   if (domain === "showcase" && spec.method === "GET" && spec.path.startsWith("/api/showcase")) risks.push("public-view");
@@ -71,6 +84,7 @@ export function helpProfileOf(spec: McpToolSpec): { profile: HelpProfile; reason
   if (spec.upload) return { profile: "denied", reason: "Files do not belong in a chat message" };
   if (spec.name === "scrape_url") return { profile: "denied", reason: "Makes the server fetch an address the user or a document supplied" };
   if (spec.requireConfirm) return { profile: "denied", reason: "Permanent deletion of a whole project or address: the app only" };
+  if (spec.permanent) return { profile: "denied", reason: "Permanent deletion: archive instead, and delete in the app" };
   if (spec.method === "GET") return { profile: "read" };
   if (spec.destructive) return { profile: "write-twice" };
   return { profile: "write" };
@@ -99,9 +113,10 @@ export const BASE_TOOLS = ["list_projects", "get_project", "get_me", "list_phase
 
 export function buildManifest() {
   const tools = MCP_TOOLS.map((spec) => {
-    const schema = inputSchemaFor(spec);
+    const schema = inputSchemaFor(spec, { compact: true });
     const fields = bodyFields(spec);
     const definition = JSON.stringify({ name: spec.name, description: spec.description, inputSchema: schema });
+    const standard = JSON.stringify({ name: spec.name, description: spec.description, inputSchema: inputSchemaFor(spec) });
     const help = helpProfileOf(spec);
     return {
       name: spec.name,
@@ -120,6 +135,7 @@ export function buildManifest() {
       descriptionChars: spec.description.length,
       schemaChars: JSON.stringify(schema).length,
       approxTokens: Math.ceil(definition.length / 4),
+      standardApproxTokens: Math.ceil(standard.length / 4),
       suggestedHelpProfile: help.profile,
       ...(help.reason ? { helpProfileReason: help.reason } : {}),
     };
@@ -143,6 +159,7 @@ export function buildManifest() {
       commercialReads: commercial.filter((tool) => tool.kind === "read").length,
       commercialWrites: commercial.filter((tool) => tool.kind === "write").length,
       commercialApproxTokens: sum(commercial),
+      commercialStandardApproxTokens: commercial.reduce((total, tool) => total + tool.standardApproxTokens, 0),
       suggestedHelpProfile: Object.fromEntries(
         (["read", "write", "write-twice", "denied"] as const).map((profile) => [profile, commercial.filter((tool) => tool.suggestedHelpProfile === profile).length]),
       ),
@@ -151,7 +168,8 @@ export function buildManifest() {
     baseTools: BASE_TOOLS,
     pageDomains: PAGE_DOMAINS,
     notes: [
-      "approxTokens is characters / 4 of the tool's name, description and input schema as sent in tools/list.",
+      "approxTokens is characters / 4 of the tool's name, description and compact input schema, which is what the help chat is sent in tools/list; standardApproxTokens is the same for the complete schema every other client gets.",
+      "domain is also the tool's area in tools/list (_meta.area). A route no rule recognises gets its own first path segment as its domain, never 'projects'.",
       "selfHostOnly tools are not offered on commercial tenants.",
       "suggestedHelpProfile is a proposal for what an AI chat should be limited to; it is not enforced until the tenant adds a delegation profile.",
       "A tool whose domain is not on a page's list can still be needed (for example list_ideas on a decision); add by name.",

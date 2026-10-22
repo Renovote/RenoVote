@@ -1,5 +1,6 @@
 import { z, ZodEffects, ZodObject, type ZodTypeAny } from "zod";
 import { zodToJsonSchema } from "zod-to-json-schema";
+import { isListTool } from "./brief";
 import {
   insertAddressSchema,
   insertCategorySchema,
@@ -54,8 +55,12 @@ export interface McpToolSpec {
   body?: ZodTypeAny;
   /** Cuts a bulky response down before it reaches the model. */
   summarize?: (data: unknown) => unknown;
+  /** The fields a brief list row keeps, in order, when the generic rule (drop audit stamps, image links and nested data) is not enough. */
+  brief?: { keep: string[] };
   /** Ends or removes something; clients may ask before running it. */
   destructive?: boolean;
+  /** Removes the thing for good although an archive tool exists for it; the help chat may not call it. */
+  permanent?: boolean;
   /** Irreversible: the call is refused unless it carries `confirm: true`, which a model should only send after asking the person. */
   requireConfirm?: boolean;
   /** A file upload: the file arrives as base64 in `file` and is sent to the route as this multipart field; `body` holds the other fields. */
@@ -129,50 +134,50 @@ function versionSummary(data: unknown): unknown {
 
 export const MCP_TOOLS: McpToolSpec[] = [
   // ============================ Reads ===========================================
-  t({ name: "list_addresses", description: "The addresses (properties) you can open.", method: "GET", path: "/api/addresses" }),
-  t({ name: "list_address_floorplans", description: "The floorplan images uploaded for an address.", method: "GET", path: "/api/addresses/:addressId/floorplans" }),
-  t({ name: "list_projects", description: "List the renovation projects you can open. Start here to find a project id.", method: "GET", path: "/api/projects" }),
+  t({ name: "list_addresses", description: "Addresses (properties) you can open.", method: "GET", path: "/api/addresses" }),
+  t({ name: "list_address_floorplans", description: "Floorplan images uploaded for an address.", method: "GET", path: "/api/addresses/:addressId/floorplans" }),
+  t({ name: "list_projects", description: "Your projects; start here for a project id.", method: "GET", path: "/api/projects", brief: { keep: ["id","addressId","name","description","estimatedBudget","actualBudget","contingencyPercent","isDefault","isPublic","isArchived"] } }),
   t({ name: "get_project", description: "One project's details.", method: "GET", path: "/api/projects/:projectId" }),
-  t({ name: "get_visibility_settings", description: "A project's showcase visibility settings.", method: "GET", path: "/api/projects/:projectId/visibility-settings" }),
-  t({ name: "list_published_versions", description: "The versions of the project's public showcase that have been published, as a summary (counts, not the full copy).", method: "GET", path: "/api/projects/:projectId/published-versions", summarize: versionSummary }),
-  t({ name: "get_latest_published_version", description: "The showcase version that is live now, as a summary (counts, not the full copy).", method: "GET", path: "/api/projects/:projectId/published-versions/latest", summarize: versionSummary }),
-  t({ name: "get_changes_summary", description: "What has changed since the showcase was last published.", method: "GET", path: "/api/projects/:projectId/changes-summary" }),
+  t({ name: "get_visibility_settings", description: "Project's showcase visibility settings.", method: "GET", path: "/api/projects/:projectId/visibility-settings" }),
+  t({ name: "list_published_versions", description: "Published showcase versions, as counts only.", method: "GET", path: "/api/projects/:projectId/published-versions", summarize: versionSummary }),
+  t({ name: "get_latest_published_version", description: "Live showcase version, as counts only.", method: "GET", path: "/api/projects/:projectId/published-versions/latest", summarize: versionSummary }),
+  t({ name: "get_changes_summary", description: "Changes since the last publish.", method: "GET", path: "/api/projects/:projectId/changes-summary" }),
   t({ name: "list_draft_snapshots", description: "Saved draft snapshots of the project.", method: "GET", path: "/api/projects/:projectId/draft-snapshots" }),
-  t({ name: "list_room_uses", description: "What each room is for, or where the conversation about it stands.", method: "GET", path: "/api/projects/:projectId/room-uses" }),
-  t({ name: "list_featured_items", description: "The products featured across a project's ideas.", method: "GET", path: "/api/projects/:projectId/featured-items" }),
+  t({ name: "list_room_uses", description: "What each room is for, or its open vote.", method: "GET", path: "/api/projects/:projectId/room-uses" }),
+  t({ name: "list_featured_items", description: "Products featured across a project's ideas.", method: "GET", path: "/api/projects/:projectId/featured-items" }),
   t({ name: "list_project_task_photos", description: "All task photos in a project.", method: "GET", path: "/api/projects/:projectId/task-photos" }),
   t({ name: "list_project_cost_items", description: "All cost items in a project.", method: "GET", path: "/api/projects/:projectId/cost-items" }),
-  t({ name: "get_floorplan_background", description: "The floorplan background image for a project.", method: "GET", path: "/api/projects/:projectId/floorplan-background" }),
-  t({ name: "list_phases", description: "A project's phases, in order.", method: "GET", path: "/api/projects/:projectId/phases" }),
-  t({ name: "list_phase_tasks", description: "The tasks in one phase.", method: "GET", path: "/api/phases/:phaseId/tasks" }),
-  t({ name: "list_phase_ideas", description: "The ideas attached to one phase.", method: "GET", path: "/api/phases/:phaseId/ideas" }),
-  t({ name: "list_phase_cost_items", description: "The cost items in one phase.", method: "GET", path: "/api/phases/:phaseId/cost-items" }),
-  t({ name: "list_tasks", description: "All tasks in a project, with the phase each belongs to, status and progress.", method: "GET", path: "/api/projects/:projectId/tasks" }),
+  t({ name: "get_floorplan_background", description: "Floorplan background image for a project.", method: "GET", path: "/api/projects/:projectId/floorplan-background" }),
+  t({ name: "list_phases", description: "Project's phases, in order.", method: "GET", path: "/api/projects/:projectId/phases" }),
+  t({ name: "list_phase_tasks", description: "Tasks in one phase.", method: "GET", path: "/api/phases/:phaseId/tasks" }),
+  t({ name: "list_phase_ideas", description: "Ideas attached to one phase.", method: "GET", path: "/api/phases/:phaseId/ideas" }),
+  t({ name: "list_phase_cost_items", description: "Cost items in one phase.", method: "GET", path: "/api/phases/:phaseId/cost-items" }),
+  t({ name: "list_tasks", description: "Project's tasks with phase, status and progress.", method: "GET", path: "/api/projects/:projectId/tasks", brief: { keep: ["id","phaseId","name","description","status","progress","startDate","endDate","isDiy","diySavings","isPublic","isArchived"] } }),
   t({ name: "get_task", description: "One task.", method: "GET", path: "/api/tasks/:taskId" }),
-  t({ name: "list_task_costs", description: "The costs recorded against a task.", method: "GET", path: "/api/tasks/:taskId/costs" }),
-  t({ name: "list_task_photos", description: "A task's photos.", method: "GET", path: "/api/tasks/:taskId/photos" }),
-  t({ name: "list_task_rooms", description: "The floorplan rooms a task is linked to.", method: "GET", path: "/api/tasks/:taskId/rooms" }),
-  t({ name: "list_task_ideas", description: "The ideas a decision promoted onto a task.", method: "GET", path: "/api/tasks/:taskId/ideas" }),
-  t({ name: "list_ideas", description: "A project's ideas with the group's score, your own score, verified flag and estimated cost.", method: "GET", path: "/api/projects/:projectId/ideas" }),
+  t({ name: "list_task_costs", description: "Costs recorded against a task.", method: "GET", path: "/api/tasks/:taskId/costs" }),
+  t({ name: "list_task_photos", description: "Task's photos.", method: "GET", path: "/api/tasks/:taskId/photos" }),
+  t({ name: "list_task_rooms", description: "Floorplan rooms a task is linked to.", method: "GET", path: "/api/tasks/:taskId/rooms" }),
+  t({ name: "list_task_ideas", description: "Ideas a decision promoted onto a task.", method: "GET", path: "/api/tasks/:taskId/ideas" }),
+  t({ name: "list_ideas", description: "Project's ideas with scores, verified flag and cost.", method: "GET", path: "/api/projects/:projectId/ideas", brief: { keep: ["id","title","description","kind","status","verified","estimatedCost","actualCost","plannedDate","taskIds","myScore","scoreAverage","scoreCount","categoryIds","roomIds","isPublic","isArchived"] } }),
   t({ name: "list_verified_ideas", description: "Only the verified ideas in a project.", method: "GET", path: "/api/projects/:projectId/verified-ideas" }),
-  t({ name: "list_categories", description: "A project's idea categories.", method: "GET", path: "/api/projects/:projectId/categories" }),
-  t({ name: "list_vendors", description: "A project's vendors.", method: "GET", path: "/api/projects/:projectId/vendors" }),
-  t({ name: "list_vendor_costs", description: "The costs paid to one vendor.", method: "GET", path: "/api/vendors/:vendorId/costs" }),
-  t({ name: "list_purchases", description: "A project's purchases.", method: "GET", path: "/api/projects/:projectId/purchases" }),
-  t({ name: "get_budget_summary", description: "Budget by phase: estimated, actual and variance, plus a ledger.", method: "GET", path: "/api/projects/:projectId/budget-summary" }),
-  t({ name: "get_budget_health", description: "Is the project on budget? A short health summary.", method: "GET", path: "/api/projects/:projectId/budget-health" }),
-  t({ name: "list_floorplan_rooms", description: "The rooms drawn on a project's floorplan.", method: "GET", path: "/api/projects/:projectId/floorplan-rooms" }),
-  t({ name: "list_phase_visibility_overrides", description: "Which phases are individually shown or hidden on the public showcase.", method: "GET", path: "/api/projects/:projectId/phase-visibility-overrides" }),
-  t({ name: "list_idea_visibility_overrides", description: "Which ideas are individually shown or hidden on the public showcase.", method: "GET", path: "/api/projects/:projectId/idea-visibility-overrides" }),
-  t({ name: "list_task_visibility_overrides", description: "Which tasks are individually shown or hidden on the public showcase.", method: "GET", path: "/api/projects/:projectId/task-visibility-overrides" }),
+  t({ name: "list_categories", description: "Project's idea categories.", method: "GET", path: "/api/projects/:projectId/categories" }),
+  t({ name: "list_vendors", description: "Project's vendors.", method: "GET", path: "/api/projects/:projectId/vendors" }),
+  t({ name: "list_vendor_costs", description: "Costs paid to one vendor.", method: "GET", path: "/api/vendors/:vendorId/costs" }),
+  t({ name: "list_purchases", description: "Project's purchases.", method: "GET", path: "/api/projects/:projectId/purchases", brief: { keep: ["id","ideaId","ideaTitle","name","retailerName","currency","observedPrice","purchasedPrice","purchaseStatus","orderedAt","deliveredAt","installedAt","leadTimeDays","taskId","taskName","taskStart","orderBy","urgency"] } }),
+  t({ name: "get_budget_summary", description: "Budget by phase: estimated, actual, variance.", method: "GET", path: "/api/projects/:projectId/budget-summary" }),
+  t({ name: "get_budget_health", description: "Whether the project is on budget.", method: "GET", path: "/api/projects/:projectId/budget-health" }),
+  t({ name: "list_floorplan_rooms", description: "Rooms drawn on a project's floorplan.", method: "GET", path: "/api/projects/:projectId/floorplan-rooms" }),
+  t({ name: "list_phase_visibility_overrides", description: "Per-phase showcase visibility overrides.", method: "GET", path: "/api/projects/:projectId/phase-visibility-overrides" }),
+  t({ name: "list_idea_visibility_overrides", description: "Per-idea showcase visibility overrides.", method: "GET", path: "/api/projects/:projectId/idea-visibility-overrides" }),
+  t({ name: "list_task_visibility_overrides", description: "Per-task showcase visibility overrides.", method: "GET", path: "/api/projects/:projectId/task-visibility-overrides" }),
   t({ name: "get_phase_visibility_override", description: "One phase's showcase visibility override.", method: "GET", path: "/api/phases/:phaseId/visibility-override" }),
   t({ name: "get_idea_visibility_override", description: "One idea's showcase visibility override.", method: "GET", path: "/api/ideas/:ideaId/visibility-override" }),
   t({ name: "get_task_visibility_override", description: "One task's showcase visibility override.", method: "GET", path: "/api/tasks/:taskId/visibility-override" }),
-  t({ name: "list_decisions", description: "A project's decisions and their state.", method: "GET", path: "/api/projects/:projectId/decisions" }),
+  t({ name: "list_decisions", description: "Project's decisions and their state.", method: "GET", path: "/api/projects/:projectId/decisions", brief: { keep: ["id","kind","roomId","title","status","currentRound","dueAt","outcomeMode","decidedAt","slotCount","candidateCount"] } }),
   t({ name: "get_decision", description: "One decision with its slots and candidate ideas.", method: "GET", path: "/api/decisions/:decisionId" }),
-  t({ name: "list_decision_events", description: "The history of a decision: who did what and when.", method: "GET", path: "/api/decisions/:decisionId/events" }),
+  t({ name: "list_decision_events", description: "Decision's history.", method: "GET", path: "/api/decisions/:decisionId/events" }),
   t({ name: "get_decision_ballot", description: "Your own ballot for a decision.", method: "GET", path: "/api/decisions/:decisionId/ballot" }),
-  t({ name: "get_decision_results", description: "The results of a decision's voting.", method: "GET", path: "/api/decisions/:decisionId/results" }),
+  t({ name: "get_decision_results", description: "Results of a decision's voting.", method: "GET", path: "/api/decisions/:decisionId/results" }),
 
   // ===================== Writes (contributor role) ===============================
   // ---- Addresses
@@ -184,43 +189,43 @@ export const MCP_TOOLS: McpToolSpec[] = [
 
   // ---- Projects
   t({ name: "create_project", description: "Create a project at an address.", method: "POST", path: "/api/projects", body: doc(insertProjectSchema, { omit: ["ownerId"] }) }),
-  t({ name: "update_project", description: "Change a project's name, description, budget or other details.", method: "PATCH", path: "/api/projects/:projectId", body: doc(insertProjectSchema, { omit: ["ownerId", "addressId"], partial: true }) }),
-  t({ name: "archive_project", description: "Archive a project (owner or manager). It can be unarchived.", method: "POST", path: "/api/projects/:projectId/archive", destructive: true }),
+  t({ name: "update_project", description: "Change a project's details.", method: "PATCH", path: "/api/projects/:projectId", body: doc(insertProjectSchema, { omit: ["ownerId", "addressId"], partial: true }) }),
+  t({ name: "archive_project", description: "Archive a project (owner or manager).", method: "POST", path: "/api/projects/:projectId/archive", destructive: true }),
   t({ name: "unarchive_project", description: "Restore an archived project (owner or manager).", method: "POST", path: "/api/projects/:projectId/unarchive" }),
   t({ name: "set_default_project", description: "Make a project the default for its address.", method: "POST", path: "/api/projects/:projectId/set-default" }),
-  t({ name: "set_project_visibility", description: "Make a project's public showcase visible or hidden.", method: "PATCH", path: "/api/projects/:projectId/visibility", body: isPublicBody }),
+  t({ name: "set_project_visibility", description: "Show or hide a project's public showcase.", method: "PATCH", path: "/api/projects/:projectId/visibility", body: isPublicBody }),
   t({ name: "update_visibility_settings", description: "Change a project's showcase visibility settings.", method: "PUT", path: "/api/projects/:projectId/visibility-settings", body: doc(insertProjectVisibilitySettingsSchema, { omit: ["projectId"], partial: true }) }),
   t({ name: "publish_project", description: "Publish the project's showcase as a new version.", method: "POST", path: "/api/projects/:projectId/publish", body: z.object({ description: z.string().max(500).optional() }) }),
   t({ name: "create_snapshot", description: "Save a snapshot of the project as it is now.", method: "POST", path: "/api/projects/:projectId/snapshot", body: z.object({ description: z.string().max(500).optional() }) }),
-  t({ name: "rollback_to_version", description: "Roll the showcase back to an earlier published version.", method: "POST", path: "/api/projects/:projectId/rollback/:versionId", destructive: true }),
+  t({ name: "rollback_to_version", description: "Roll the showcase back to a published version.", method: "POST", path: "/api/projects/:projectId/rollback/:versionId", destructive: true }),
   t({ name: "create_draft_snapshot", description: "Save a draft snapshot to come back to.", method: "POST", path: "/api/projects/:projectId/draft-snapshots", body: z.object({ name: z.string().max(200).optional(), description: z.string().max(500).optional() }).passthrough() }),
   t({ name: "delete_draft_snapshot", description: "Delete a saved draft snapshot.", method: "DELETE", path: "/api/projects/:projectId/draft-snapshots/:snapshotId", destructive: true }),
 
   // ---- Phases
   t({ name: "create_phase", description: "Add a phase to a project.", method: "POST", path: "/api/phases", body: doc(insertPhaseSchema) }),
-  t({ name: "update_phase", description: "Change a phase's name, description, dates or estimate.", method: "PATCH", path: "/api/phases/:phaseId", body: doc(insertPhaseSchema, { omit: ["projectId"], partial: true }) }),
+  t({ name: "update_phase", description: "Change a phase's details.", method: "PATCH", path: "/api/phases/:phaseId", body: doc(insertPhaseSchema, { omit: ["projectId"], partial: true }) }),
   t({ name: "archive_phase", description: "Archive a phase.", method: "POST", path: "/api/phases/:phaseId/archive", destructive: true }),
   t({ name: "unarchive_phase", description: "Restore an archived phase.", method: "POST", path: "/api/phases/:phaseId/unarchive" }),
-  t({ name: "delete_phase", description: "Permanently delete a phase. Prefer archive_phase.", method: "DELETE", path: "/api/phases/:phaseId", destructive: true }),
-  t({ name: "set_phase_visibility", description: "Show or hide a phase on the public showcase.", method: "PATCH", path: "/api/phases/:phaseId/visibility", body: isPublicBody }),
-  t({ name: "set_phase_visibility_override", description: "Set a phase's own showcase visibility rules.", method: "PUT", path: "/api/phases/:phaseId/visibility-override", body: doc(insertPhaseVisibilityOverrideSchema, { omit: ["phaseId"], partial: true }) }),
-  t({ name: "clear_phase_visibility_override", description: "Remove a phase's own showcase visibility rules.", method: "DELETE", path: "/api/phases/:phaseId/visibility-override", destructive: true }),
-  t({ name: "bulk_set_idea_visibility", description: "Show or hide every idea in a phase on the public showcase.", method: "POST", path: "/api/phases/:phaseId/ideas/bulk-visibility", body: isPublicBody }),
+  t({ name: "delete_phase", permanent: true, description: "Permanently delete a phase; prefer archive_phase.", method: "DELETE", path: "/api/phases/:phaseId", destructive: true }),
+  t({ name: "set_phase_visibility", description: "Show or hide a phase publicly.", method: "PATCH", path: "/api/phases/:phaseId/visibility", body: isPublicBody }),
+  t({ name: "set_phase_visibility_override", description: "Set a phase's own visibility rules.", method: "PUT", path: "/api/phases/:phaseId/visibility-override", body: doc(insertPhaseVisibilityOverrideSchema, { omit: ["phaseId"], partial: true }) }),
+  t({ name: "clear_phase_visibility_override", description: "Clear a phase's own visibility rules.", method: "DELETE", path: "/api/phases/:phaseId/visibility-override", destructive: true }),
+  t({ name: "bulk_set_idea_visibility", description: "Show or hide all of a phase's ideas publicly.", method: "POST", path: "/api/phases/:phaseId/ideas/bulk-visibility", body: isPublicBody }),
 
   // ---- Tasks
   t({ name: "create_task", description: "Add a task to a phase.", method: "POST", path: "/api/tasks", body: doc(insertTaskSchema) }),
-  t({ name: "update_task", description: "Change a task's name, description, status, progress or dates.", method: "PATCH", path: "/api/tasks/:taskId", body: doc(insertTaskSchema, { omit: ["projectId"], partial: true }) }),
+  t({ name: "update_task", description: "Change a task's details.", method: "PATCH", path: "/api/tasks/:taskId", body: doc(insertTaskSchema, { omit: ["projectId"], partial: true }) }),
   t({ name: "archive_task", description: "Archive a task (it can be unarchived).", method: "POST", path: "/api/tasks/:taskId/archive", destructive: true }),
   t({ name: "unarchive_task", description: "Restore an archived task.", method: "POST", path: "/api/tasks/:taskId/unarchive" }),
-  t({ name: "delete_task", description: "Permanently delete a task. Prefer archive_task.", method: "DELETE", path: "/api/tasks/:taskId", destructive: true }),
-  t({ name: "set_task_visibility", description: "Show or hide a task on the public showcase.", method: "PATCH", path: "/api/tasks/:taskId/visibility", body: isPublicBody }),
-  t({ name: "set_task_visibility_override", description: "Set a task's own showcase visibility rules.", method: "PUT", path: "/api/tasks/:taskId/visibility-override", body: doc(insertTaskVisibilityOverrideSchema, { omit: ["taskId"], partial: true }) }),
-  t({ name: "clear_task_visibility_override", description: "Remove a task's own showcase visibility rules.", method: "DELETE", path: "/api/tasks/:taskId/visibility-override", destructive: true }),
+  t({ name: "delete_task", permanent: true, description: "Permanently delete a task. Prefer archive_task.", method: "DELETE", path: "/api/tasks/:taskId", destructive: true }),
+  t({ name: "set_task_visibility", description: "Show or hide a task publicly.", method: "PATCH", path: "/api/tasks/:taskId/visibility", body: isPublicBody }),
+  t({ name: "set_task_visibility_override", description: "Set a task's own visibility rules.", method: "PUT", path: "/api/tasks/:taskId/visibility-override", body: doc(insertTaskVisibilityOverrideSchema, { omit: ["taskId"], partial: true }) }),
+  t({ name: "clear_task_visibility_override", description: "Clear a task's own visibility rules.", method: "DELETE", path: "/api/tasks/:taskId/visibility-override", destructive: true }),
   t({ name: "add_task_cost", description: "Record a cost against a task.", method: "POST", path: "/api/tasks/:taskId/costs", body: doc(insertTaskCostSchema, { omit: ["taskId"] }) }),
-  t({ name: "update_task_cost", description: "Change a recorded task cost.", method: "PATCH", path: "/api/task-costs/:taskCostId", body: doc(insertTaskCostSchema, { omit: ["taskId"], partial: true }) }),
-  t({ name: "delete_task_cost", description: "Delete a recorded task cost.", method: "DELETE", path: "/api/task-costs/:taskCostId", destructive: true }),
+  t({ name: "update_task_cost", description: "Change a task cost.", method: "PATCH", path: "/api/task-costs/:taskCostId", body: doc(insertTaskCostSchema, { omit: ["taskId"], partial: true }) }),
+  t({ name: "delete_task_cost", description: "Delete a task cost.", method: "DELETE", path: "/api/task-costs/:taskCostId", destructive: true }),
   t({ name: "link_task_room", description: "Link a task to a floorplan room.", method: "POST", path: "/api/tasks/:taskId/rooms", body: z.object({ roomId: id.describe("Room id, from list_floorplan_rooms") }) }),
-  t({ name: "unlink_task_room", description: "Remove a link between a task and a room.", method: "DELETE", path: "/api/task-rooms/:taskRoomId", destructive: true }),
+  t({ name: "unlink_task_room", description: "Clear a link between a task and a room.", method: "DELETE", path: "/api/task-rooms/:taskRoomId", destructive: true }),
   t({ name: "update_task_photo", description: "Change a task photo's caption or flags.", method: "PATCH", path: "/api/task-photos/:photoId", body: doc(insertTaskPhotoSchema, { omit: ["taskId"], partial: true }) }),
   t({ name: "delete_task_photo", description: "Delete a task photo.", method: "DELETE", path: "/api/task-photos/:photoId", destructive: true }),
 
@@ -230,22 +235,22 @@ export const MCP_TOOLS: McpToolSpec[] = [
     body: z.object({ projectId: id, title: z.string().min(1).max(255), description: z.string().max(5000).optional(), estimatedCost: money.optional(), imageUrl: z.string().url().optional().describe("A photo link to attach"), isPublic: z.boolean().optional() }),
   }),
   t({
-    name: "update_idea", description: "Change an idea's title, description, estimated cost or other details.", method: "PATCH", path: "/api/ideas/:ideaId",
+    name: "update_idea", description: "Change an idea's details.", method: "PATCH", path: "/api/ideas/:ideaId",
     body: z.object({ title: z.string().min(1).max(255), description: z.string().max(5000), estimatedCost: money, actualCost: money, verified: z.boolean(), isPublic: z.boolean() }).partial().passthrough(),
   }),
   t({ name: "archive_idea", description: "Archive an idea.", method: "POST", path: "/api/ideas/:ideaId/archive", destructive: true }),
   t({ name: "unarchive_idea", description: "Restore an archived idea.", method: "POST", path: "/api/ideas/:ideaId/unarchive" }),
-  t({ name: "delete_idea", description: "Permanently delete an idea. Prefer archive_idea.", method: "DELETE", path: "/api/ideas/:ideaId", destructive: true }),
-  t({ name: "set_idea_visibility", description: "Show or hide an idea on the public showcase.", method: "PATCH", path: "/api/ideas/:ideaId/visibility", body: isPublicBody }),
-  t({ name: "set_idea_score", description: "Set your own score for an idea, a whole number from 1 to 10.", method: "PUT", path: "/api/ideas/:ideaId/score", body: z.object({ score: z.number().int().min(1).max(10) }) }),
+  t({ name: "delete_idea", permanent: true, description: "Permanently delete an idea. Prefer archive_idea.", method: "DELETE", path: "/api/ideas/:ideaId", destructive: true }),
+  t({ name: "set_idea_visibility", description: "Show or hide an idea publicly.", method: "PATCH", path: "/api/ideas/:ideaId/visibility", body: isPublicBody }),
+  t({ name: "set_idea_score", description: "Set your own score for an idea (1 to 10).", method: "PUT", path: "/api/ideas/:ideaId/score", body: z.object({ score: z.number().int().min(1).max(10) }) }),
   t({ name: "clear_idea_score", description: "Remove your own score from an idea.", method: "DELETE", path: "/api/ideas/:ideaId/score", destructive: true }),
   t({ name: "set_idea_categories", description: "Replace the categories an idea belongs to.", method: "PUT", path: "/api/ideas/:ideaId/categories", body: z.object({ categoryIds: z.array(id) }) }),
   t({ name: "set_idea_rooms", description: "Replace the floorplan rooms an idea applies to.", method: "PUT", path: "/api/ideas/:ideaId/rooms", body: z.object({ roomIds: z.array(id) }) }),
-  t({ name: "set_idea_visibility_override", description: "Set an idea's own showcase visibility rules.", method: "PUT", path: "/api/ideas/:ideaId/visibility-override", body: doc(insertIdeaVisibilityOverrideSchema, { omit: ["ideaId"], partial: true }) }),
-  t({ name: "clear_idea_visibility_override", description: "Remove an idea's own showcase visibility rules.", method: "DELETE", path: "/api/ideas/:ideaId/visibility-override", destructive: true }),
+  t({ name: "set_idea_visibility_override", description: "Set an idea's own visibility rules.", method: "PUT", path: "/api/ideas/:ideaId/visibility-override", body: doc(insertIdeaVisibilityOverrideSchema, { omit: ["ideaId"], partial: true }) }),
+  t({ name: "clear_idea_visibility_override", description: "Remove an idea's own visibility rules.", method: "DELETE", path: "/api/ideas/:ideaId/visibility-override", destructive: true }),
   t({ name: "add_featured_item", description: "Feature a product on an idea.", method: "POST", path: "/api/ideas/:ideaId/featured-items", body: doc(insertFeaturedItemSchema, { omit: ["ideaId", "taskId"] }) }),
   t({ name: "update_featured_item", description: "Change a featured product.", method: "PATCH", path: "/api/featured-items/:featuredItemId", body: doc(insertFeaturedItemSchema, { omit: ["ideaId"], partial: true }) }),
-  t({ name: "delete_featured_item", description: "Remove a featured product.", method: "DELETE", path: "/api/featured-items/:featuredItemId", destructive: true }),
+  t({ name: "delete_featured_item", description: "Clear a featured product.", method: "DELETE", path: "/api/featured-items/:featuredItemId", destructive: true }),
 
   // ---- Vendors, categories, cost items
   t({ name: "create_vendor", description: "Add a vendor to a project.", method: "POST", path: "/api/vendors", body: doc(insertVendorSchema, { omit: ["userId"] }) }),
@@ -254,7 +259,7 @@ export const MCP_TOOLS: McpToolSpec[] = [
   t({ name: "create_category", description: "Add an idea category to a project.", method: "POST", path: "/api/projects/:projectId/categories", body: doc(insertCategorySchema, { omit: ["projectId"] }) }),
   t({ name: "update_category", description: "Rename or reorder a category.", method: "PATCH", path: "/api/categories/:categoryId", body: z.object({ name: z.string().min(1).max(100), sortOrder: z.number().int() }).partial() }),
   t({ name: "delete_category", description: "Delete a category.", method: "DELETE", path: "/api/categories/:categoryId", destructive: true }),
-  t({ name: "create_cost_item", description: "Add a cost item (an estimate or actual) to a phase.", method: "POST", path: "/api/cost-items", body: doc(insertCostItemSchema) }),
+  t({ name: "create_cost_item", description: "Add a cost item to a phase.", method: "POST", path: "/api/cost-items", body: doc(insertCostItemSchema) }),
   t({ name: "update_cost_item", description: "Change a cost item.", method: "PATCH", path: "/api/cost-items/:costItemId", body: doc(insertCostItemSchema, { omit: ["phaseId"], partial: true }) }),
   t({ name: "delete_cost_item", description: "Delete a cost item.", method: "DELETE", path: "/api/cost-items/:costItemId", destructive: true }),
 
@@ -265,12 +270,12 @@ export const MCP_TOOLS: McpToolSpec[] = [
   t({ name: "delete_floorplan_asset", description: "Delete an uploaded floorplan image.", method: "DELETE", path: "/api/floorplan-assets/:assetId", destructive: true }),
 
   // ---- Decisions
-  t({ name: "create_decision", description: "Start a decision for a project: a question, its slots and who votes.", method: "POST", path: "/api/projects/:projectId/decisions", body: createDecisionSchema }),
-  t({ name: "update_decision", description: "Change a decision's title, description, settings or deadline.", method: "PATCH", path: "/api/decisions/:decisionId", body: updateDecisionSchema }),
+  t({ name: "create_decision", description: "Start a decision with its slots.", method: "POST", path: "/api/projects/:projectId/decisions", body: createDecisionSchema }),
+  t({ name: "update_decision", description: "Change a decision's details.", method: "PATCH", path: "/api/decisions/:decisionId", body: updateDecisionSchema }),
   t({ name: "delete_decision", description: "Delete a decision.", method: "DELETE", path: "/api/decisions/:decisionId", destructive: true }),
   t({ name: "add_decision_slot", description: "Add a slot (a thing being chosen) to a decision.", method: "POST", path: "/api/decisions/:decisionId/slots", body: slotSchema }),
   t({ name: "update_decision_slot", description: "Rename or reweight a decision slot.", method: "PATCH", path: "/api/decisions/:decisionId/slots/:slotId", body: slotSchema.partial() }),
-  t({ name: "remove_decision_slot", description: "Remove a slot from a decision.", method: "DELETE", path: "/api/decisions/:decisionId/slots/:slotId", destructive: true }),
+  t({ name: "remove_decision_slot", description: "Clear a slot from a decision.", method: "DELETE", path: "/api/decisions/:decisionId/slots/:slotId", destructive: true }),
   t({ name: "set_slot_ideas", description: "Set the candidate ideas for a decision slot.", method: "PUT", path: "/api/decisions/:decisionId/slots/:slotId/ideas", body: setSlotIdeasSchema }),
   t({ name: "open_decision", description: "Open a decision for voting.", method: "POST", path: "/api/decisions/:decisionId/open" }),
   t({ name: "close_decision_round", description: "Close the current voting round now.", method: "POST", path: "/api/decisions/:decisionId/rounds/current/close" }),
@@ -280,10 +285,10 @@ export const MCP_TOOLS: McpToolSpec[] = [
   t({ name: "set_decision_winner", description: "Choose the winning idea for each slot.", method: "POST", path: "/api/decisions/:decisionId/winner", body: setWinnerSchema }),
   t({ name: "send_to_drawing_board", description: "Send a decision back to the drawing board.", method: "POST", path: "/api/decisions/:decisionId/drawing-board", body: z.object({ reason }).passthrough() }),
   t({ name: "reopen_decision", description: "Reopen a decided decision, with a reason.", method: "POST", path: "/api/decisions/:decisionId/reopen", body: reopenSchema }),
-  t({ name: "promote_decision", description: "Turn a decision's winner into a task, new or existing.", method: "POST", path: "/api/decisions/:decisionId/promote", body: promoteSchema }),
+  t({ name: "promote_decision", description: "Turn a decision's winner into a task.", method: "POST", path: "/api/decisions/:decisionId/promote", body: promoteSchema }),
   t({ name: "detach_decision_promotion", description: "Detach a promoted decision from its task.", method: "DELETE", path: "/api/decisions/:decisionId/promotions/:promotionId/task", destructive: true }),
   t({ name: "detach_promotion", description: "Detach a promotion from its task.", method: "DELETE", path: "/api/promotions/:promotionId/task", destructive: true }),
-  t({ name: "save_ballot", description: "Save your ballot for a decision (not final until submitted).", method: "PUT", path: "/api/decisions/:decisionId/ballot", body: saveBallotSchema }),
+  t({ name: "save_ballot", description: "Save your ballot (not final until submitted).", method: "PUT", path: "/api/decisions/:decisionId/ballot", body: saveBallotSchema }),
   t({ name: "submit_ballot", description: "Submit your ballot for a decision.", method: "POST", path: "/api/decisions/:decisionId/ballot/submit" }),
   t({ name: "start_room_use_decision", description: "Start a conversation about what a room is for.", method: "POST", path: "/api/projects/:projectId/rooms/:roomId/use-decision", body: roomUseSchema }),
   t({ name: "propose_room_use", description: "Propose a use for a room in a room-use decision.", method: "POST", path: "/api/decisions/:decisionId/proposals", body: z.object({ title: z.string().min(1).max(255) }) }),
@@ -292,64 +297,64 @@ export const MCP_TOOLS: McpToolSpec[] = [
   // ======================= The rest of the app ===================================
   // ---- Your account
   t({ name: "get_me", description: "Your own profile.", method: "GET", path: "/api/auth/user" }),
-  t({ name: "update_me", description: "Change your own profile: name, currency, photo settings.", method: "PATCH", path: "/api/auth/user", body: profileBody }),
+  t({ name: "update_me", description: "Change your own profile.", method: "PATCH", path: "/api/auth/user", body: profileBody }),
 
   // ---- People and access (the routes only allow owners and managers)
-  t({ name: "list_project_members", description: "The people on a project and their roles.", method: "GET", path: "/api/projects/:projectId/members" }),
+  t({ name: "list_project_members", description: "People on a project and their roles.", method: "GET", path: "/api/projects/:projectId/members" }),
   t({ name: "set_project_member_role", description: "Change a project member's role.", method: "PATCH", path: "/api/projects/:projectId/members/:memberId/role", body: z.object({ role: memberRole }) }),
   t({ name: "remove_project_member", description: "Remove someone from a project.", method: "DELETE", path: "/api/projects/:projectId/members/:memberId", destructive: true }),
   t({ name: "list_project_invitations", description: "Pending invitations to a project.", method: "GET", path: "/api/projects/:projectId/invitations" }),
-  t({ name: "invite_to_project", description: "Invite someone to a project by email. This sends them an email.", method: "POST", path: "/api/projects/:projectId/invitations", body: invitationBody }),
+  t({ name: "invite_to_project", description: "Invite someone to a project; sends an email.", method: "POST", path: "/api/projects/:projectId/invitations", body: invitationBody }),
   t({ name: "cancel_project_invitation", description: "Cancel a pending project invitation.", method: "DELETE", path: "/api/projects/:projectId/invitations/:invitationId", destructive: true }),
   t({ name: "resend_project_invitation", description: "Send a project invitation email again.", method: "POST", path: "/api/projects/:projectId/invitations/:invitationId/resend" }),
-  t({ name: "list_address_members", description: "The people with access to an address and their roles.", method: "GET", path: "/api/addresses/:addressId/memberships" }),
+  t({ name: "list_address_members", description: "People with access to an address.", method: "GET", path: "/api/addresses/:addressId/memberships" }),
   t({ name: "add_address_member", description: "Give an existing user access to an address.", method: "POST", path: "/api/addresses/:addressId/memberships", body: z.object({ userId: id, role: memberRole.optional() }) }),
   t({ name: "set_address_member_role", description: "Change someone's role on an address.", method: "PATCH", path: "/api/addresses/:addressId/memberships/:memberId/role", body: z.object({ role: memberRole }) }),
   t({ name: "remove_address_member", description: "Remove someone's access to an address.", method: "DELETE", path: "/api/addresses/:addressId/memberships/:memberId", destructive: true }),
   t({ name: "list_address_invitations", description: "Pending invitations to an address.", method: "GET", path: "/api/addresses/:addressId/invitations" }),
-  t({ name: "invite_to_address", description: "Invite someone to an address by email. This sends them an email.", method: "POST", path: "/api/addresses/:addressId/invitations", body: invitationBody }),
+  t({ name: "invite_to_address", description: "Invite someone to an address; sends an email.", method: "POST", path: "/api/addresses/:addressId/invitations", body: invitationBody }),
   t({ name: "cancel_address_invitation", description: "Cancel a pending address invitation.", method: "DELETE", path: "/api/addresses/:addressId/invitations/:invitationId", destructive: true }),
   t({ name: "resend_address_invitation", description: "Send an address invitation email again.", method: "POST", path: "/api/addresses/:addressId/invitations/:invitationId/resend" }),
-  t({ name: "accept_invitation", description: "Accept an invitation addressed to you, using its token.", method: "POST", path: "/api/invitations/:token/accept" }),
-  t({ name: "decline_invitation", description: "Decline an invitation addressed to you, using its token.", method: "POST", path: "/api/invitations/:token/decline" }),
+  t({ name: "accept_invitation", description: "Accept your invitation by token.", method: "POST", path: "/api/invitations/:token/accept" }),
+  t({ name: "decline_invitation", description: "Decline your invitation by token.", method: "POST", path: "/api/invitations/:token/decline" }),
 
   // ---- Email templates (self-hosted workspaces)
-  t({ name: "list_email_templates", description: "The emails the app sends, with any custom wording.", method: "GET", path: "/api/email-templates", selfHostOnly: true }),
-  t({ name: "preview_email_template", description: "A rendered preview of one email with sample data. Nothing is sent.", method: "GET", path: "/api/email-templates/:key/preview", selfHostOnly: true }),
+  t({ name: "list_email_templates", description: "App's emails and custom wording.", method: "GET", path: "/api/email-templates", selfHostOnly: true }),
+  t({ name: "preview_email_template", description: "Preview one email; nothing is sent.", method: "GET", path: "/api/email-templates/:key/preview", selfHostOnly: true }),
   t({ name: "set_email_template", description: "Customize the wording of one email.", method: "PUT", path: "/api/email-templates/:key", body: emailTemplateBody, selfHostOnly: true }),
   t({ name: "reset_email_template", description: "Put one email back to its default wording.", method: "DELETE", path: "/api/email-templates/:key", destructive: true, selfHostOnly: true }),
 
   // ---- Plan and usage
   t({ name: "get_plan_features", description: "Which plan features this workspace has.", method: "GET", path: "/api/entitlements/features" }),
-  t({ name: "get_plan_usage", description: "Usage against plan limits: projects, showcases, collaborators, storage.", method: "GET", path: "/api/entitlements/usage" }),
-  t({ name: "list_plan_reconciliation_events", description: "Changes a plan downgrade made automatically, not yet acknowledged.", method: "GET", path: "/api/entitlements/reconciliation-events" }),
+  t({ name: "get_plan_usage", description: "Usage against plan limits.", method: "GET", path: "/api/entitlements/usage" }),
+  t({ name: "list_plan_reconciliation_events", description: "Unacknowledged plan-downgrade changes.", method: "GET", path: "/api/entitlements/reconciliation-events" }),
   t({ name: "acknowledge_plan_reconciliation_event", description: "Dismiss a plan-change notice.", method: "POST", path: "/api/entitlements/reconciliation-events/:eventId/acknowledge" }),
 
   // ---- API tokens
   t({ name: "list_mcp_tokens", description: "Your MCP API tokens (never their secrets).", method: "GET", path: "/api/mcp-tokens" }),
-  t({ name: "create_mcp_token", description: "Create an MCP API token. The secret is returned once, here.", method: "POST", path: "/api/mcp-tokens", body: z.object({ name: z.string().min(1).max(100), role: z.enum(["read_only", "contributor"]).optional(), expiresInDays: z.number().int().min(1).max(365).nullable().optional() }) }),
+  t({ name: "create_mcp_token", description: "Create an MCP token; the secret is shown once.", method: "POST", path: "/api/mcp-tokens", body: z.object({ name: z.string().min(1).max(100), role: z.enum(["read_only", "contributor"]).optional(), expiresInDays: z.number().int().min(1).max(365).nullable().optional() }) }),
   t({ name: "revoke_mcp_token", description: "Revoke an MCP API token.", method: "DELETE", path: "/api/mcp-tokens/:tokenId", destructive: true }),
-  t({ name: "list_mcp_activity", description: "What MCP clients changed in your workspace, newest first.", method: "GET", path: "/api/mcp-tokens/activity" }),
+  t({ name: "list_mcp_activity", description: "Recent changes made by MCP clients.", method: "GET", path: "/api/mcp-tokens/activity" }),
 
   // ---- Public showcase (the signed-out view)
   t({ name: "list_public_addresses", description: "Addresses with a public showcase.", method: "GET", path: "/api/public-addresses" }),
   t({ name: "list_public_projects", description: "Projects with a public showcase.", method: "GET", path: "/api/public-projects" }),
-  t({ name: "get_public_branding", description: "The branding shown on public pages.", method: "GET", path: "/api/public/branding" }),
-  t({ name: "get_public_showcase", description: "A project's public showcase, as a visitor sees it.", method: "GET", path: "/api/showcase/:projectId" }),
-  t({ name: "get_public_showcase_phases", description: "The phases shown publicly.", method: "GET", path: "/api/showcase/:projectId/phases" }),
-  t({ name: "get_public_showcase_tasks", description: "The tasks shown publicly.", method: "GET", path: "/api/showcase/:projectId/tasks" }),
-  t({ name: "get_public_showcase_ideas", description: "The ideas shown publicly.", method: "GET", path: "/api/showcase/:projectId/ideas" }),
-  t({ name: "get_public_showcase_vendors", description: "The vendors shown publicly.", method: "GET", path: "/api/showcase/:projectId/vendors" }),
-  t({ name: "get_public_showcase_cost_items", description: "The cost items shown publicly.", method: "GET", path: "/api/showcase/:projectId/cost-items" }),
-  t({ name: "get_public_showcase_task_costs", description: "The task costs shown publicly.", method: "GET", path: "/api/showcase/:projectId/task-costs" }),
-  t({ name: "get_public_showcase_featured_items", description: "The featured products shown publicly.", method: "GET", path: "/api/showcase/:projectId/featured-items" }),
-  t({ name: "get_public_showcase_task_photos", description: "The task photos shown publicly.", method: "GET", path: "/api/showcase/:projectId/task-photos" }),
-  t({ name: "get_public_showcase_floorplan_rooms", description: "The floorplan rooms shown publicly.", method: "GET", path: "/api/showcase/:projectId/floorplan-rooms" }),
-  t({ name: "get_public_showcase_floorplan_background", description: "The floorplan image shown publicly.", method: "GET", path: "/api/showcase/:projectId/floorplan-background" }),
+  t({ name: "get_public_branding", description: "Branding shown on public pages.", method: "GET", path: "/api/public/branding" }),
+  t({ name: "get_public_showcase", description: "Project's public showcase.", method: "GET", path: "/api/showcase/:projectId" }),
+  t({ name: "get_public_showcase_phases", description: "Phases shown publicly.", method: "GET", path: "/api/showcase/:projectId/phases" }),
+  t({ name: "get_public_showcase_tasks", description: "Tasks shown publicly.", method: "GET", path: "/api/showcase/:projectId/tasks" }),
+  t({ name: "get_public_showcase_ideas", description: "Ideas shown publicly.", method: "GET", path: "/api/showcase/:projectId/ideas" }),
+  t({ name: "get_public_showcase_vendors", description: "Vendors shown publicly.", method: "GET", path: "/api/showcase/:projectId/vendors" }),
+  t({ name: "get_public_showcase_cost_items", description: "Cost items shown publicly.", method: "GET", path: "/api/showcase/:projectId/cost-items" }),
+  t({ name: "get_public_showcase_task_costs", description: "Task costs shown publicly.", method: "GET", path: "/api/showcase/:projectId/task-costs" }),
+  t({ name: "get_public_showcase_featured_items", description: "Featured products shown publicly.", method: "GET", path: "/api/showcase/:projectId/featured-items" }),
+  t({ name: "get_public_showcase_task_photos", description: "Task photos shown publicly.", method: "GET", path: "/api/showcase/:projectId/task-photos" }),
+  t({ name: "get_public_showcase_floorplan_rooms", description: "Floorplan rooms shown publicly.", method: "GET", path: "/api/showcase/:projectId/floorplan-rooms" }),
+  t({ name: "get_public_showcase_floorplan_background", description: "Floorplan image shown publicly.", method: "GET", path: "/api/showcase/:projectId/floorplan-background" }),
   t({ name: "get_public_showcase_visibility_settings", description: "What the public showcase shows and hides.", method: "GET", path: "/api/showcase/:projectId/visibility-settings" }),
 
   // ---- Fetching a web page
-  t({ name: "scrape_url", description: "Read a product or web page's title, image and price from its address.", method: "POST", path: "/api/scrape-url", body: z.object({ url: z.string().url() }) }),
+  t({ name: "scrape_url", description: "Read a web page's title, image and price.", method: "POST", path: "/api/scrape-url", body: z.object({ url: z.string().url() }) }),
 
   // ---- Files (sent as base64, up to 8 MB)
   t({ name: "upload_project_media", description: "Upload an image or video for a project.", method: "POST", path: "/api/projects/:projectId/media", upload: { field: "media" } }),
@@ -361,8 +366,8 @@ export const MCP_TOOLS: McpToolSpec[] = [
   t({ name: "set_task_featured_photo", description: "Set a task's featured photo.", method: "POST", path: "/api/tasks/:taskId/featured-photo", upload: { field: "photo" } }),
 
   // ---- Deleting a whole project or address for good
-  t({ name: "delete_project", description: "Permanently delete a whole project and everything in it (owner only). Cannot be undone; archive_project is the reversible choice.", method: "DELETE", path: "/api/projects/:projectId", destructive: true, requireConfirm: true }),
-  t({ name: "delete_address", description: "Permanently delete an address and all its projects (owner only). Cannot be undone; archive_address is the reversible choice.", method: "DELETE", path: "/api/addresses/:addressId", destructive: true, requireConfirm: true }),
+  t({ name: "delete_project", description: "Permanently delete a project and everything in it (owner only); archive_project is reversible.", method: "DELETE", path: "/api/projects/:projectId", destructive: true, requireConfirm: true }),
+  t({ name: "delete_address", description: "Permanently delete an address and its projects (owner only); archive_address is reversible.", method: "DELETE", path: "/api/addresses/:addressId", destructive: true, requireConfirm: true }),
 ];
 
 /**
@@ -384,31 +389,140 @@ export function pathParams(path: string): string[] {
   return [...path.matchAll(/:([A-Za-z]+)/g)].map((match) => match[1]);
 }
 
-/** JSON Schema for a tool's arguments: the path's ids, and a `body` when it takes one. */
-export function inputSchemaFor(spec: McpToolSpec): { type: "object"; properties: Record<string, unknown>; required: string[]; additionalProperties: false } {
+type Json = Record<string, unknown>;
+
+/** Keywords the route enforces anyway (it is the one validator), so the model does not need them spelled out. */
+const SCHEMA_NOISE = ["$schema", "additionalProperties", "default", "format", "pattern", "minLength", "maxLength", "minimum", "maximum", "minItems", "maxItems", "examples"];
+
+/**
+ * Slims what zod-to-json-schema produces without changing what may be sent: drops the keywords above,
+ * folds `anyOf: [X, null]` into `type: [X, "null"]`, removes zod's `not: {}` placeholders, and keeps
+ * every property, `required` and `enum`. Bounds go too: the route reports them, and a description states the one that matters (a score is 1 to 10).
+ */
+export function slimSchema(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(slimSchema);
+  if (!node || typeof node !== "object") return node;
+  const input = node as Json;
+  const out: Json = {};
+  for (const [key, value] of Object.entries(input)) {
+    if (SCHEMA_NOISE.includes(key)) continue;
+    if (key === "properties" && value && typeof value === "object") {
+      out.properties = Object.fromEntries(Object.entries(value as Json).map(([name, child]) => [name, slimSchema(child)]));
+    } else if (key === "enum" || key === "required") {
+      out[key] = value;
+    } else {
+      out[key] = slimSchema(value);
+    }
+  }
+  if (Array.isArray(out.anyOf)) {
+    // Zod nests alternatives (`anyOf` inside `anyOf`) and marks "nothing allowed" as `not: {}`; flatten and drop those.
+    const flat = (list: Json[]): Json[] => list.flatMap((member) => (Object.keys(member).length === 1 && Array.isArray(member.anyOf) ? flat(member.anyOf as Json[]) : [member]));
+    const members = flat(out.anyOf as Json[]).filter((member) => !(Object.keys(member).length === 1 && "not" in member));
+    // Text, number, flag, object and list all allowed (z.any or z.unknown): no constraint to describe.
+    const kinds = new Set(members.flatMap((member) => (Array.isArray(member.type) ? member.type : [member.type])));
+    if (["string", "object", "array"].every((kind) => kinds.has(kind))) return typeof out.description === "string" ? { description: out.description } : {};
+    const nullable = members.some((member) => member.type === "null" && Object.keys(member).length === 1);
+    const rest = members.filter((member) => !(member.type === "null" && Object.keys(member).length === 1));
+    if (rest.length === 1 && !("type" in out)) {
+      const { anyOf: _drop, ...others } = out;
+      const only = rest[0];
+      const merged: Json = { ...only, ...others };
+      if (nullable) merged.type = typeof only.type === "string" ? [only.type, "null"] : Array.isArray(only.type) ? Array.from(new Set([...(only.type as string[]), "null"])) : merged.type;
+      return nullable && !merged.type ? { anyOf: [only, { type: "null" }] } : merged;
+    }
+    // One alternative is "anything": the field takes any value.
+    if (members.some((member) => Object.keys(member).length === 0)) return typeof out.description === "string" ? { description: out.description } : {};
+    out.anyOf = members;
+  }
+  if (out.properties && Object.keys(out.properties as Json).length === 0) delete out.properties;
+  return out;
+}
+
+/** Optional fields of a body that are a bare string, number or flag, folded into one line by `foldPlainFields`. */
+const PLAIN_TYPES: Record<string, string> = { string: "text", boolean: "flag", integer: "int", number: "number" };
+
+/**
+ * A body with many ordinary fields spends most of its tokens on `"name":{"type":"string"}` over and
+ * over. The optional fields that are just text, a number or a flag are named in one description
+ * instead, grouped by type; they are still accepted, and the route still validates them.
+ */
+function foldPlainFields(body: unknown): unknown {
+  if (!body || typeof body !== "object") return body;
+  const schema = body as { type?: unknown; properties?: Record<string, Json>; required?: string[]; description?: string };
+  if (schema.type !== "object" || !schema.properties || Object.keys(schema.properties).length < 4) return body;
+  const groups: Record<string, string[]> = {};
+  const kept: Record<string, Json> = {};
+  for (const [name, field] of Object.entries(schema.properties)) {
+    const types = (Array.isArray(field.type) ? field.type : [field.type]).filter((type) => type !== "null");
+    const plain = types.length === 1 && typeof types[0] === "string" && PLAIN_TYPES[types[0]] && Object.keys(field).every((key) => key === "type" || key === "description") && !schema.required?.includes(name);
+    // A field's own hint ("Amount like 1250") names its group, so it is said once rather than per field.
+    if (plain) (groups[typeof field.description === "string" ? field.description : PLAIN_TYPES[types[0] as string]] ??= []).push(name);
+    else kept[name] = field;
+  }
+  const folded = Object.values(groups).reduce((total, names) => total + names.length, 0);
+  if (folded < 3) return body;
+  const also = Object.entries(groups).map(([type, names]) => `${type}: ${names.join(", ")}`).join("; ");
+  return { ...schema, properties: kept, description: `Optional, ${also}${schema.description ? `. ${schema.description}` : ""}` };
+}
+
+/**
+ * What a list tool accepts beyond its ids: its pages, and the brief or full view. The help chat is
+ * told only about `offset` (a page of 25 is fixed for it, each result gives the next `nextOffset`, and
+ * one item in full is a get_* call), which saves it tokens; the server still honours the others.
+ */
+const LIST_ARGUMENTS = {
+  detail: { enum: ["brief", "full"] },
+  limit: { type: "integer" },
+  offset: { type: "integer" },
+};
+const COMPACT_LIST_ARGUMENTS = { offset: LIST_ARGUMENTS.offset };
+
+export interface InputSchema {
+  type: "object";
+  properties: Record<string, unknown>;
+  required?: string[];
+  additionalProperties?: false;
+}
+
+/**
+ * JSON Schema for a tool's arguments: the path's ids, and a `body` when it takes one. The compact form
+ * is what the help chat is sent, because it pays for every definition on every turn; other clients get
+ * the complete form, unchanged apart from the list arguments (`detail`, `limit`, `offset`) they may use.
+ */
+export function inputSchemaFor(spec: McpToolSpec, options: { compact?: boolean } = {}): InputSchema {
+  const compact = Boolean(options.compact);
   const properties: Record<string, unknown> = {};
   const required: string[] = [];
   for (const name of pathParams(spec.path)) {
-    properties[name] = { type: "string", minLength: 1, maxLength: 64, description: ID_NOTES[name] ?? `The ${name.replace(/Id$/, "")} id` };
+    properties[name] = compact
+      ? { type: "string" }
+      : { type: "string", minLength: 1, maxLength: 64, description: ID_NOTES[name] ?? `The ${name.replace(/Id$/, "")} id` };
     required.push(name);
   }
   if (spec.upload) {
-    properties.file = {
-      type: "object",
-      description: `The file, base64-encoded, up to ${MAX_UPLOAD_BYTES / 1024 / 1024} MB`,
-      properties: { filename: { type: "string" }, contentType: { type: "string", description: "e.g. image/jpeg" }, dataBase64: { type: "string" } },
-      required: ["filename", "contentType", "dataBase64"],
-    };
+    properties.file = compact
+      ? { type: "object", description: `{filename, contentType, dataBase64}, up to ${MAX_UPLOAD_BYTES / 1024 / 1024} MB` }
+      : {
+          type: "object",
+          description: `The file, base64-encoded, up to ${MAX_UPLOAD_BYTES / 1024 / 1024} MB`,
+          properties: { filename: { type: "string" }, contentType: { type: "string", description: "e.g. image/jpeg" }, dataBase64: { type: "string" } },
+          required: ["filename", "contentType", "dataBase64"],
+        };
     if (!spec.upload.optional) required.push("file");
   }
   if (spec.requireConfirm) {
-    properties.confirm = { type: "boolean", description: "Must be true. Only send it after the person has said, in this conversation, that they want this permanent deletion." };
+    properties.confirm = {
+      type: "boolean",
+      description: compact ? "true only after the person confirms" : "Must be true. Only send it after the person has said, in this conversation, that they want this permanent deletion.",
+    };
     required.push("confirm");
   }
   if (spec.body) {
     const { $schema: _ignored, ...schema } = zodToJsonSchema(spec.body, { target: "jsonSchema7", $refStrategy: "none" }) as Record<string, unknown>;
-    properties.body = schema;
+    properties.body = compact ? foldPlainFields(slimSchema(schema)) : schema;
     if (spec.method !== "PATCH" && spec.method !== "PUT" && !spec.upload && !(spec.body instanceof z.ZodObject && Object.values((spec.body as z.ZodObject<any>).shape).every((field: any) => field.isOptional()))) required.push("body");
   }
+  if (isListTool(spec)) Object.assign(properties, compact ? COMPACT_LIST_ARGUMENTS : LIST_ARGUMENTS);
+  if (compact) return { type: "object", properties, ...(required.length ? { required } : {}) };
   return { type: "object", properties, required, additionalProperties: false };
 }

@@ -1,13 +1,16 @@
 import { runAsUser } from "../http/middleware/auth";
 import type { AuthenticatedUser } from "../auth";
 import { MAX_UPLOAD_BYTES, pathParams, type McpToolSpec } from "./tools";
-import { shapeResult } from "./shape";
+import { briefPage, isListTool, readListView } from "./brief";
+import { shapeResult, type ResultSource } from "./shape";
 
 export interface DispatchContext {
   /** The app itself: tools are internal requests to its own routes. */
   fetchApp: (request: Request) => Response | Promise<Response>;
   origin: string;
   user: AuthenticatedUser;
+  /** Who is calling: the help chat gets lists in brief by default, and a lighter result envelope. */
+  source?: ResultSource;
 }
 
 export interface DispatchResult {
@@ -81,5 +84,13 @@ export async function dispatchTool(spec: McpToolSpec, args: Record<string, unkno
     // Not JSON (a plain error page); the shaper treats it as text.
   }
   if (response.ok && spec.summarize) parsed = spec.summarize(parsed);
-  return { ok: response.ok, status: response.status, result: shapeResult(response.status, parsed), method: spec.method, path };
+  const source = ctx.source ?? "token";
+  if (response.ok && isListTool(spec) && Array.isArray(parsed)) {
+    const view = readListView(args, source);
+    if (view.detail === "brief") {
+      const page = briefPage(spec, parsed, view);
+      return { ok: true, status: response.status, result: shapeResult(response.status, page.rows, { source, page: { total: page.total, offset: page.offset } }), method: spec.method, path };
+    }
+  }
+  return { ok: response.ok, status: response.status, result: shapeResult(response.status, parsed, { source }), method: spec.method, path };
 }

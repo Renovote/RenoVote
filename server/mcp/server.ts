@@ -4,7 +4,7 @@ import type { AuthenticatedUser } from "../auth";
 import { dispatchTool, type DispatchContext } from "./dispatch";
 import { isSelfHost } from "../config/runtime";
 import { roleAllowsMethod, type McpRole } from "./roles";
-import { helpProfileOf } from "./manifest";
+import { domainOf, helpProfileOf } from "./manifest";
 import { inputSchemaFor, MCP_TOOLS, pathParams, type McpToolSpec } from "./tools";
 import { tokenStore } from "./token-store";
 
@@ -51,12 +51,17 @@ export function createMcpServer(options: {
   const tools = options.tools ?? toolsForRole(options.role);
   const byName = new Map(tools.map((tool) => [tool.name, tool]));
 
+  // The help chat pays for every definition on every turn, so it is sent the compact schemas; any other
+  // client gets the complete ones. `_meta.area` says which part of the app a tool is in, for clients that
+  // group tools (the control plane builds its on-demand groups from it).
+  const compact = options.source === "help-chat";
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: tools.map((spec) => ({
       name: spec.name,
       description: spec.description,
-      inputSchema: inputSchemaFor(spec),
+      inputSchema: inputSchemaFor(spec, { compact }),
       annotations: { readOnlyHint: spec.method === "GET", destructiveHint: Boolean(spec.destructive), openWorldHint: false },
+      _meta: { area: domainOf(spec) },
     })),
   }));
 
@@ -71,7 +76,7 @@ export function createMcpServer(options: {
     }
     if (args.body !== undefined && (typeof args.body !== "object" || args.body === null || Array.isArray(args.body))) return text("`body` must be an object", true);
     try {
-      const outcome = await dispatchTool(spec, args, { fetchApp: options.fetchApp, origin: options.origin, user: options.user });
+      const outcome = await dispatchTool(spec, args, { fetchApp: options.fetchApp, origin: options.origin, user: options.user, source: options.source });
       if (spec.method !== "GET") {
         await tokenStore
           .audit({ tokenId: options.tokenId, userId: options.user.id, tool: spec.name, method: outcome.method, path: outcome.path, status: outcome.status, source: options.source ?? "token" })

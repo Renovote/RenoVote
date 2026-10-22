@@ -6,12 +6,13 @@
     "selfHostOnly": 4,
     "commercialReads": 69,
     "commercialWrites": 119,
-    "commercialApproxTokens": 19676,
+    "commercialApproxTokens": 11834,
+    "commercialStandardApproxTokens": 20417,
     "suggestedHelpProfile": {
       "read": 67,
       "write": 64,
-      "write-twice": 29,
-      "denied": 28
+      "write-twice": 26,
+      "denied": 31
     }
   },
   "byDomain": {
@@ -19,103 +20,103 @@
       "tools": 7,
       "reads": 1,
       "writes": 6,
-      "approxTokens": 871
+      "approxTokens": 490
     },
     "floorplan": {
       "tools": 8,
       "reads": 3,
       "writes": 5,
-      "approxTokens": 876
+      "approxTokens": 535
     },
     "projects": {
       "tools": 9,
       "reads": 2,
       "writes": 7,
-      "approxTokens": 1154
+      "approxTokens": 651
     },
     "showcase": {
       "tools": 45,
       "reads": 26,
       "writes": 19,
-      "approxTokens": 4087
+      "approxTokens": 2679
     },
     "decisions": {
       "tools": 29,
       "reads": 6,
       "writes": 23,
-      "approxTokens": 3111
+      "approxTokens": 1912
     },
     "ideas": {
       "tools": 16,
       "reads": 5,
       "writes": 11,
-      "approxTokens": 2275
+      "approxTokens": 1135
     },
     "tasks": {
       "tools": 21,
       "reads": 7,
       "writes": 14,
-      "approxTokens": 2212
+      "approxTokens": 1282
     },
     "budget": {
       "tools": 7,
       "reads": 4,
       "writes": 3,
-      "approxTokens": 608
+      "approxTokens": 412
     },
     "phases": {
       "tools": 6,
       "reads": 1,
       "writes": 5,
-      "approxTokens": 703
+      "approxTokens": 357
     },
     "categories": {
       "tools": 5,
       "reads": 1,
       "writes": 4,
-      "approxTokens": 495
+      "approxTokens": 324
     },
     "vendors": {
       "tools": 6,
       "reads": 2,
       "writes": 4,
-      "approxTokens": 711
+      "approxTokens": 385
     },
     "purchases": {
       "tools": 1,
       "reads": 1,
       "writes": 0,
-      "approxTokens": 68
+      "approxTokens": 48
     },
     "account": {
       "tools": 2,
       "reads": 1,
       "writes": 1,
-      "approxTokens": 198
+      "approxTokens": 92
     },
     "people": {
       "tools": 17,
       "reads": 4,
       "writes": 13,
-      "approxTokens": 1725
+      "approxTokens": 1113
     },
     "plan": {
       "tools": 4,
       "reads": 3,
       "writes": 1,
-      "approxTokens": 219
+      "approxTokens": 153
     },
     "tokens": {
       "tools": 4,
       "reads": 2,
       "writes": 2,
-      "approxTokens": 280
+      "approxTokens": 208
     },
     "links": {
       "tools": 1,
       "reads": 0,
       "writes": 1,
-      "approxTokens": 83
+      "approxTokens": 58
     }
   },
   "baseTools": [
@@ -173,7 +174,8 @@
     ]
   },
   "notes": [
-    "approxTokens is characters / 4 of the tool's name, description and input schema as sent in tools/list.",
+    "approxTokens is characters / 4 of the tool's name, description and compact input schema, which is what the help chat is sent in tools/list; standardApproxTokens is the same for the complete schema every other client gets.",
+    "domain is also the tool's area in tools/list (_meta.area). A route no rule recognises gets its own first path segment as its domain, never 'projects'.",
     "selfHostOnly tools are not offered on commercial tenants.",
     "suggestedHelpProfile is a proposal for what an AI chat should be limited to; it is not enforced until the tenant adds a delegation profile.",
     "A tool whose domain is not on a page's list can still be needed (for example list_ideas on a decision); add by name."
@@ -193,9 +195,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 40,
-      "schemaChars": 76,
-      "approxTokens": 44,
+      "descriptionChars": 36,
+      "schemaChars": 60,
+      "approxTokens": 39,
+      "standardApproxTokens": 65,
       "suggestedHelpProfile": "read"
     },
     {
@@ -214,9 +217,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 45,
-      "schemaChars": 193,
-      "approxTokens": 76,
+      "descriptionChars": 41,
+      "schemaChars": 115,
+      "approxTokens": 56,
+      "standardApproxTokens": 98,
       "suggestedHelpProfile": "read"
     },
     {
@@ -233,9 +237,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 75,
-      "schemaChars": 76,
-      "approxTokens": 52,
+      "descriptionChars": 43,
+      "schemaChars": 60,
+      "approxTokens": 40,
+      "standardApproxTokens": 66,
       "suggestedHelpProfile": "read"
     },
     {
@@ -255,8 +260,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 22,
-      "schemaChars": 192,
-      "approxTokens": 67,
+      "schemaChars": 87,
+      "approxTokens": 41,
+      "standardApproxTokens": 67,
       "suggestedHelpProfile": "read"
     },
     {
@@ -275,9 +281,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 41,
-      "schemaChars": 192,
-      "approxTokens": 75,
+      "descriptionChars": 39,
+      "schemaChars": 87,
+      "approxTokens": 48,
+      "standardApproxTokens": 75,
       "suggestedHelpProfile": "read"
     },
     {
@@ -296,9 +303,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 113,
-      "schemaChars": 192,
-      "approxTokens": 93,
+      "descriptionChars": 44,
+      "schemaChars": 115,
+      "approxTokens": 57,
+      "standardApproxTokens": 98,
       "suggestedHelpProfile": "read"
     },
     {
@@ -317,9 +325,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 80,
-      "schemaChars": 192,
-      "approxTokens": 86,
+      "descriptionChars": 38,
+      "schemaChars": 87,
+      "approxTokens": 49,
+      "standardApproxTokens": 76,
       "suggestedHelpProfile": "read"
     },
     {
@@ -338,9 +347,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 55,
-      "schemaChars": 192,
-      "approxTokens": 78,
+      "descriptionChars": 31,
+      "schemaChars": 87,
+      "approxTokens": 45,
+      "standardApproxTokens": 72,
       "suggestedHelpProfile": "read"
     },
     {
@@ -360,8 +370,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 37,
-      "schemaChars": 192,
-      "approxTokens": 73,
+      "schemaChars": 115,
+      "approxTokens": 54,
+      "standardApproxTokens": 96,
       "suggestedHelpProfile": "read"
     },
     {
@@ -380,9 +391,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 65,
-      "schemaChars": 192,
-      "approxTokens": 79,
+      "descriptionChars": 40,
+      "schemaChars": 115,
+      "approxTokens": 53,
+      "standardApproxTokens": 95,
       "suggestedHelpProfile": "read"
     },
     {
@@ -401,9 +413,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 47,
-      "schemaChars": 192,
-      "approxTokens": 76,
+      "descriptionChars": 43,
+      "schemaChars": 115,
+      "approxTokens": 55,
+      "standardApproxTokens": 97,
       "suggestedHelpProfile": "read"
     },
     {
@@ -423,8 +436,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 29,
-      "schemaChars": 192,
-      "approxTokens": 72,
+      "schemaChars": 115,
+      "approxTokens": 53,
+      "standardApproxTokens": 95,
       "suggestedHelpProfile": "read"
     },
     {
@@ -444,8 +458,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 28,
-      "schemaChars": 192,
-      "approxTokens": 72,
+      "schemaChars": 115,
+      "approxTokens": 53,
+      "standardApproxTokens": 94,
       "suggestedHelpProfile": "read"
     },
     {
@@ -464,9 +479,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 45,
-      "schemaChars": 192,
-      "approxTokens": 76,
+      "descriptionChars": 41,
+      "schemaChars": 87,
+      "approxTokens": 49,
+      "standardApproxTokens": 75,
       "suggestedHelpProfile": "read"
     },
     {
@@ -485,9 +501,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 29,
-      "schemaChars": 192,
-      "approxTokens": 69,
+      "descriptionChars": 27,
+      "schemaChars": 115,
+      "approxTokens": 49,
+      "standardApproxTokens": 91,
       "suggestedHelpProfile": "read"
     },
     {
@@ -506,9 +523,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 23,
-      "schemaChars": 184,
-      "approxTokens": 67,
+      "descriptionChars": 19,
+      "schemaChars": 111,
+      "approxTokens": 48,
+      "standardApproxTokens": 88,
       "suggestedHelpProfile": "read"
     },
     {
@@ -527,9 +545,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 32,
-      "schemaChars": 184,
-      "approxTokens": 69,
+      "descriptionChars": 28,
+      "schemaChars": 111,
+      "approxTokens": 50,
+      "standardApproxTokens": 91,
       "suggestedHelpProfile": "read"
     },
     {
@@ -548,9 +567,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 28,
-      "schemaChars": 184,
-      "approxTokens": 69,
+      "descriptionChars": 24,
+      "schemaChars": 111,
+      "approxTokens": 50,
+      "standardApproxTokens": 91,
       "suggestedHelpProfile": "read"
     },
     {
@@ -569,9 +589,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 76,
-      "schemaChars": 192,
-      "approxTokens": 81,
+      "descriptionChars": 48,
+      "schemaChars": 115,
+      "approxTokens": 54,
+      "standardApproxTokens": 96,
       "suggestedHelpProfile": "read"
     },
     {
@@ -591,8 +612,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 9,
-      "schemaChars": 180,
-      "approxTokens": 60,
+      "schemaChars": 81,
+      "approxTokens": 36,
+      "standardApproxTokens": 60,
       "suggestedHelpProfile": "read"
     },
     {
@@ -611,9 +633,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 34,
-      "schemaChars": 180,
-      "approxTokens": 68,
+      "descriptionChars": 30,
+      "schemaChars": 109,
+      "approxTokens": 50,
+      "standardApproxTokens": 90,
       "suggestedHelpProfile": "read"
     },
     {
@@ -632,9 +655,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 16,
-      "schemaChars": 180,
-      "approxTokens": 64,
+      "descriptionChars": 14,
+      "schemaChars": 109,
+      "approxTokens": 46,
+      "standardApproxTokens": 86,
       "suggestedHelpProfile": "read"
     },
     {
@@ -653,9 +677,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 40,
-      "schemaChars": 180,
-      "approxTokens": 70,
+      "descriptionChars": 36,
+      "schemaChars": 109,
+      "approxTokens": 51,
+      "standardApproxTokens": 91,
       "suggestedHelpProfile": "read"
     },
     {
@@ -674,9 +699,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 42,
-      "schemaChars": 180,
-      "approxTokens": 70,
+      "descriptionChars": 38,
+      "schemaChars": 109,
+      "approxTokens": 52,
+      "standardApproxTokens": 92,
       "suggestedHelpProfile": "read"
     },
     {
@@ -695,9 +721,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 91,
-      "schemaChars": 192,
-      "approxTokens": 84,
+      "descriptionChars": 52,
+      "schemaChars": 115,
+      "approxTokens": 55,
+      "standardApproxTokens": 97,
       "suggestedHelpProfile": "read"
     },
     {
@@ -717,8 +744,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 37,
-      "schemaChars": 192,
-      "approxTokens": 73,
+      "schemaChars": 115,
+      "approxTokens": 54,
+      "standardApproxTokens": 96,
       "suggestedHelpProfile": "read"
     },
     {
@@ -737,9 +765,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 28,
-      "schemaChars": 192,
-      "approxTokens": 70,
+      "descriptionChars": 26,
+      "schemaChars": 115,
+      "approxTokens": 50,
+      "standardApproxTokens": 92,
       "suggestedHelpProfile": "read"
     },
     {
@@ -758,9 +787,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 20,
-      "schemaChars": 192,
-      "approxTokens": 67,
+      "descriptionChars": 18,
+      "schemaChars": 115,
+      "approxTokens": 47,
+      "standardApproxTokens": 89,
       "suggestedHelpProfile": "read"
     },
     {
@@ -779,9 +809,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 29,
-      "schemaChars": 173,
-      "approxTokens": 66,
+      "descriptionChars": 25,
+      "schemaChars": 113,
+      "approxTokens": 50,
+      "standardApproxTokens": 87,
       "suggestedHelpProfile": "read"
     },
     {
@@ -800,9 +831,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 22,
-      "schemaChars": 192,
-      "approxTokens": 68,
+      "descriptionChars": 20,
+      "schemaChars": 115,
+      "approxTokens": 48,
+      "standardApproxTokens": 90,
       "suggestedHelpProfile": "read"
     },
     {
@@ -821,9 +853,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 63,
-      "schemaChars": 192,
-      "approxTokens": 79,
+      "descriptionChars": 45,
+      "schemaChars": 87,
+      "approxTokens": 49,
+      "standardApproxTokens": 75,
       "suggestedHelpProfile": "read"
     },
     {
@@ -842,9 +875,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 49,
-      "schemaChars": 192,
-      "approxTokens": 76,
+      "descriptionChars": 33,
+      "schemaChars": 87,
+      "approxTokens": 45,
+      "standardApproxTokens": 72,
       "suggestedHelpProfile": "read"
     },
     {
@@ -863,9 +897,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 41,
-      "schemaChars": 192,
-      "approxTokens": 74,
+      "descriptionChars": 37,
+      "schemaChars": 115,
+      "approxTokens": 54,
+      "standardApproxTokens": 96,
       "suggestedHelpProfile": "read"
     },
     {
@@ -884,9 +919,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 69,
-      "schemaChars": 192,
-      "approxTokens": 84,
+      "descriptionChars": 40,
+      "schemaChars": 115,
+      "approxTokens": 58,
+      "standardApproxTokens": 99,
       "suggestedHelpProfile": "read"
     },
     {
@@ -905,9 +941,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 68,
-      "schemaChars": 192,
-      "approxTokens": 84,
+      "descriptionChars": 39,
+      "schemaChars": 115,
+      "approxTokens": 57,
+      "standardApproxTokens": 99,
       "suggestedHelpProfile": "read"
     },
     {
@@ -926,9 +963,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 68,
-      "schemaChars": 192,
-      "approxTokens": 84,
+      "descriptionChars": 39,
+      "schemaChars": 115,
+      "approxTokens": 57,
+      "standardApproxTokens": 99,
       "suggestedHelpProfile": "read"
     },
     {
@@ -948,8 +986,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 41,
-      "schemaChars": 184,
-      "approxTokens": 75,
+      "schemaChars": 83,
+      "approxTokens": 49,
+      "standardApproxTokens": 75,
       "suggestedHelpProfile": "read"
     },
     {
@@ -969,8 +1008,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 40,
-      "schemaChars": 180,
-      "approxTokens": 73,
+      "schemaChars": 81,
+      "approxTokens": 48,
+      "standardApproxTokens": 73,
       "suggestedHelpProfile": "read"
     },
     {
@@ -990,8 +1030,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 40,
-      "schemaChars": 180,
-      "approxTokens": 73,
+      "schemaChars": 81,
+      "approxTokens": 48,
+      "standardApproxTokens": 73,
       "suggestedHelpProfile": "read"
     },
     {
@@ -1010,9 +1051,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 38,
-      "schemaChars": 192,
-      "approxTokens": 72,
+      "descriptionChars": 36,
+      "schemaChars": 115,
+      "approxTokens": 52,
+      "standardApproxTokens": 94,
       "suggestedHelpProfile": "read"
     },
     {
@@ -1032,8 +1074,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 48,
-      "schemaChars": 196,
-      "approxTokens": 75,
+      "schemaChars": 89,
+      "approxTokens": 48,
+      "standardApproxTokens": 75,
       "suggestedHelpProfile": "read"
     },
     {
@@ -1052,9 +1095,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 49,
-      "schemaChars": 196,
-      "approxTokens": 77,
+      "descriptionChars": 19,
+      "schemaChars": 117,
+      "approxTokens": 50,
+      "standardApproxTokens": 92,
       "suggestedHelpProfile": "read"
     },
     {
@@ -1074,8 +1118,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 31,
-      "schemaChars": 196,
-      "approxTokens": 73,
+      "schemaChars": 89,
+      "approxTokens": 46,
+      "standardApproxTokens": 73,
       "suggestedHelpProfile": "read"
     },
     {
@@ -1094,9 +1139,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 35,
-      "schemaChars": 196,
-      "approxTokens": 74,
+      "descriptionChars": 31,
+      "schemaChars": 89,
+      "approxTokens": 46,
+      "standardApproxTokens": 73,
       "suggestedHelpProfile": "read"
     },
     {
@@ -1134,8 +1180,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 26,
-      "schemaChars": 824,
-      "approxTokens": 227,
+      "schemaChars": 407,
+      "approxTokens": 123,
+      "standardApproxTokens": 227,
       "suggestedHelpProfile": "write"
     },
     {
@@ -1171,8 +1218,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 26,
-      "schemaChars": 900,
-      "approxTokens": 246,
+      "schemaChars": 350,
+      "approxTokens": 109,
+      "standardApproxTokens": 246,
       "suggestedHelpProfile": "write"
     },
     {
@@ -1194,8 +1242,9 @@
         "destructive"
       ],
       "descriptionChars": 46,
-      "schemaChars": 193,
-      "approxTokens": 75,
+      "schemaChars": 87,
+      "approxTokens": 48,
+      "standardApproxTokens": 75,
       "suggestedHelpProfile": "write-twice"
     },
     {
@@ -1215,8 +1264,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 28,
-      "schemaChars": 193,
-      "approxTokens": 71,
+      "schemaChars": 87,
+      "approxTokens": 44,
+      "standardApproxTokens": 71,
       "suggestedHelpProfile": "write"
     },
     {
@@ -1236,8 +1286,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 29,
-      "schemaChars": 193,
-      "approxTokens": 71,
+      "schemaChars": 87,
+      "approxTokens": 45,
+      "standardApproxTokens": 71,
       "suggestedHelpProfile": "write"
     },
     {
@@ -1274,8 +1325,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 31,
-      "schemaChars": 921,
-      "approxTokens": 253,
+      "schemaChars": 479,
+      "approxTokens": 142,
+      "standardApproxTokens": 253,
       "suggestedHelpProfile": "write"
     },
     {
@@ -1309,9 +1361,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 62,
-      "schemaChars": 970,
-      "approxTokens": 273,
+      "descriptionChars": 27,
+      "schemaChars": 433,
+      "approxTokens": 130,
+      "standardApproxTokens": 264,
       "suggestedHelpProfile": "write"
     },
     {
@@ -1332,9 +1385,10 @@
       "risks": [
         "destructive"
       ],
-      "descriptionChars": 59,
-      "schemaChars": 192,
-      "approxTokens": 78,
+      "descriptionChars": 37,
+      "schemaChars": 87,
+      "approxTokens": 46,
+      "standardApproxTokens": 72,
       "suggestedHelpProfile": "write-twice"
     },
     {
@@ -1354,8 +1408,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 47,
-      "schemaChars": 192,
-      "approxTokens": 75,
+      "schemaChars": 87,
+      "approxTokens": 49,
+      "standardApproxTokens": 75,
       "suggestedHelpProfile": "write"
     },
     {
@@ -1375,8 +1430,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 43,
-      "schemaChars": 192,
-      "approxTokens": 75,
+      "schemaChars": 87,
+      "approxTokens": 48,
+      "standardApproxTokens": 75,
       "suggestedHelpProfile": "write"
     },
     {
@@ -1401,9 +1457,10 @@
       "risks": [
         "public-facing"
       ],
-      "descriptionChars": 51,
-      "schemaChars": 315,
-      "approxTokens": 108,
+      "descriptionChars": 41,
+      "schemaChars": 181,
+      "approxTokens": 72,
+      "standardApproxTokens": 106,
       "suggestedHelpProfile": "write"
     },
     {
@@ -1440,8 +1497,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 48,
-      "schemaChars": 1030,
-      "approxTokens": 287,
+      "schemaChars": 471,
+      "approxTokens": 147,
+      "standardApproxTokens": 287,
       "suggestedHelpProfile": "write"
     },
     {
@@ -1465,8 +1523,9 @@
         "public-facing"
       ],
       "descriptionChars": 48,
-      "schemaChars": 309,
-      "approxTokens": 104,
+      "schemaChars": 159,
+      "approxTokens": 67,
+      "standardApproxTokens": 104,
       "suggestedHelpProfile": "write"
     },
     {
@@ -1488,8 +1547,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 44,
-      "schemaChars": 309,
-      "approxTokens": 103,
+      "schemaChars": 159,
+      "approxTokens": 66,
+      "standardApproxTokens": 103,
       "suggestedHelpProfile": "write"
     },
     {
@@ -1512,9 +1572,10 @@
         "destructive",
         "public-facing"
       ],
-      "descriptionChars": 55,
-      "schemaChars": 294,
-      "approxTokens": 103,
+      "descriptionChars": 46,
+      "schemaChars": 129,
+      "approxTokens": 60,
+      "standardApproxTokens": 101,
       "suggestedHelpProfile": "write-twice"
     },
     {
@@ -1537,8 +1598,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 38,
-      "schemaChars": 349,
-      "approxTokens": 113,
+      "schemaChars": 184,
+      "approxTokens": 72,
+      "standardApproxTokens": 113,
       "suggestedHelpProfile": "write"
     },
     {
@@ -1561,8 +1623,9 @@
         "destructive"
       ],
       "descriptionChars": 30,
-      "schemaChars": 297,
-      "approxTokens": 98,
+      "schemaChars": 131,
+      "approxTokens": 57,
+      "standardApproxTokens": 98,
       "suggestedHelpProfile": "write-twice"
     },
     {
@@ -1594,8 +1657,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 25,
-      "schemaChars": 745,
-      "approxTokens": 207,
+      "schemaChars": 304,
+      "approxTokens": 96,
+      "standardApproxTokens": 207,
       "suggestedHelpProfile": "write"
     },
     {
@@ -1624,9 +1688,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 54,
-      "schemaChars": 786,
-      "approxTokens": 224,
+      "descriptionChars": 25,
+      "schemaChars": 255,
+      "approxTokens": 84,
+      "standardApproxTokens": 217,
       "suggestedHelpProfile": "write"
     },
     {
@@ -1648,8 +1713,9 @@
         "destructive"
       ],
       "descriptionChars": 16,
-      "schemaChars": 184,
-      "approxTokens": 64,
+      "schemaChars": 83,
+      "approxTokens": 39,
+      "standardApproxTokens": 64,
       "suggestedHelpProfile": "write-twice"
     },
     {
@@ -1669,8 +1735,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 26,
-      "schemaChars": 184,
-      "approxTokens": 67,
+      "schemaChars": 83,
+      "approxTokens": 42,
+      "standardApproxTokens": 67,
       "suggestedHelpProfile": "write"
     },
     {
@@ -1689,12 +1756,14 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [
-        "destructive"
+        "permanent-delete"
       ],
       "descriptionChars": 49,
-      "schemaChars": 184,
-      "approxTokens": 72,
-      "suggestedHelpProfile": "write-twice"
+      "schemaChars": 83,
+      "approxTokens": 47,
+      "standardApproxTokens": 72,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Permanent deletion: archive instead, and delete in the app"
     },
     {
       "name": "set_phase_visibility",
@@ -1716,9 +1785,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 44,
-      "schemaChars": 307,
-      "approxTokens": 104,
+      "descriptionChars": 30,
+      "schemaChars": 177,
+      "approxTokens": 68,
+      "standardApproxTokens": 100,
       "suggestedHelpProfile": "write"
     },
     {
@@ -1741,9 +1811,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 44,
-      "schemaChars": 376,
-      "approxTokens": 123,
+      "descriptionChars": 35,
+      "schemaChars": 246,
+      "approxTokens": 89,
+      "standardApproxTokens": 121,
       "suggestedHelpProfile": "write"
     },
     {
@@ -1764,9 +1835,10 @@
       "risks": [
         "destructive"
       ],
-      "descriptionChars": 47,
-      "schemaChars": 184,
-      "approxTokens": 77,
+      "descriptionChars": 37,
+      "schemaChars": 83,
+      "approxTokens": 49,
+      "standardApproxTokens": 74,
       "suggestedHelpProfile": "write-twice"
     },
     {
@@ -1789,9 +1861,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 58,
-      "schemaChars": 314,
-      "approxTokens": 110,
+      "descriptionChars": 45,
+      "schemaChars": 184,
+      "approxTokens": 74,
+      "standardApproxTokens": 107,
       "suggestedHelpProfile": "write"
     },
     {
@@ -1826,8 +1899,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 22,
-      "schemaChars": 783,
-      "approxTokens": 215,
+      "schemaChars": 357,
+      "approxTokens": 109,
+      "standardApproxTokens": 215,
       "suggestedHelpProfile": "write"
     },
     {
@@ -1858,9 +1932,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 61,
-      "schemaChars": 810,
-      "approxTokens": 232,
+      "descriptionChars": 24,
+      "schemaChars": 277,
+      "approxTokens": 89,
+      "standardApproxTokens": 222,
       "suggestedHelpProfile": "write"
     },
     {
@@ -1882,8 +1957,9 @@
         "destructive"
       ],
       "descriptionChars": 38,
-      "schemaChars": 180,
-      "approxTokens": 69,
+      "schemaChars": 81,
+      "approxTokens": 44,
+      "standardApproxTokens": 69,
       "suggestedHelpProfile": "write-twice"
     },
     {
@@ -1903,8 +1979,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 25,
-      "schemaChars": 180,
-      "approxTokens": 66,
+      "schemaChars": 81,
+      "approxTokens": 41,
+      "standardApproxTokens": 66,
       "suggestedHelpProfile": "write"
     },
     {
@@ -1923,12 +2000,14 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [
-        "destructive"
+        "permanent-delete"
       ],
       "descriptionChars": 47,
-      "schemaChars": 180,
-      "approxTokens": 71,
-      "suggestedHelpProfile": "write-twice"
+      "schemaChars": 81,
+      "approxTokens": 46,
+      "standardApproxTokens": 71,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Permanent deletion: archive instead, and delete in the app"
     },
     {
       "name": "set_task_visibility",
@@ -1950,9 +2029,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 43,
-      "schemaChars": 303,
-      "approxTokens": 102,
+      "descriptionChars": 29,
+      "schemaChars": 175,
+      "approxTokens": 67,
+      "standardApproxTokens": 99,
       "suggestedHelpProfile": "write"
     },
     {
@@ -1975,9 +2055,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 43,
-      "schemaChars": 372,
-      "approxTokens": 122,
+      "descriptionChars": 34,
+      "schemaChars": 244,
+      "approxTokens": 88,
+      "standardApproxTokens": 120,
       "suggestedHelpProfile": "write"
     },
     {
@@ -1998,9 +2079,10 @@
       "risks": [
         "destructive"
       ],
-      "descriptionChars": 46,
-      "schemaChars": 180,
-      "approxTokens": 75,
+      "descriptionChars": 36,
+      "schemaChars": 81,
+      "approxTokens": 48,
+      "standardApproxTokens": 73,
       "suggestedHelpProfile": "write-twice"
     },
     {
@@ -2027,8 +2109,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 29,
-      "schemaChars": 485,
-      "approxTokens": 143,
+      "schemaChars": 241,
+      "approxTokens": 82,
+      "standardApproxTokens": 143,
       "suggestedHelpProfile": "write"
     },
     {
@@ -2052,9 +2135,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 28,
-      "schemaChars": 455,
-      "approxTokens": 136,
+      "descriptionChars": 19,
+      "schemaChars": 202,
+      "approxTokens": 70,
+      "standardApproxTokens": 134,
       "suggestedHelpProfile": "write"
     },
     {
@@ -2075,9 +2159,10 @@
       "risks": [
         "destructive"
       ],
-      "descriptionChars": 28,
-      "schemaChars": 179,
-      "approxTokens": 67,
+      "descriptionChars": 19,
+      "schemaChars": 89,
+      "approxTokens": 42,
+      "standardApproxTokens": 65,
       "suggestedHelpProfile": "write-twice"
     },
     {
@@ -2101,8 +2186,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 32,
-      "schemaChars": 385,
-      "approxTokens": 119,
+      "schemaChars": 228,
+      "approxTokens": 80,
+      "standardApproxTokens": 119,
       "suggestedHelpProfile": "write"
     },
     {
@@ -2123,9 +2209,10 @@
       "risks": [
         "destructive"
       ],
-      "descriptionChars": 40,
-      "schemaChars": 179,
-      "approxTokens": 70,
+      "descriptionChars": 39,
+      "schemaChars": 89,
+      "approxTokens": 47,
+      "standardApproxTokens": 70,
       "suggestedHelpProfile": "write-twice"
     },
     {
@@ -2150,8 +2237,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 39,
-      "schemaChars": 482,
-      "approxTokens": 146,
+      "schemaChars": 250,
+      "approxTokens": 88,
+      "standardApproxTokens": 146,
       "suggestedHelpProfile": "write"
     },
     {
@@ -2173,8 +2261,9 @@
         "destructive"
       ],
       "descriptionChars": 20,
-      "schemaChars": 170,
-      "approxTokens": 63,
+      "schemaChars": 83,
+      "approxTokens": 41,
+      "standardApproxTokens": 63,
       "suggestedHelpProfile": "write-twice"
     },
     {
@@ -2202,8 +2291,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 25,
-      "schemaChars": 576,
-      "approxTokens": 164,
+      "schemaChars": 319,
+      "approxTokens": 100,
+      "standardApproxTokens": 164,
       "suggestedHelpProfile": "write"
     },
     {
@@ -2229,9 +2319,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 69,
-      "schemaChars": 642,
-      "approxTokens": 192,
+      "descriptionChars": 25,
+      "schemaChars": 255,
+      "approxTokens": 84,
+      "standardApproxTokens": 181,
       "suggestedHelpProfile": "write"
     },
     {
@@ -2253,8 +2344,9 @@
         "destructive"
       ],
       "descriptionChars": 16,
-      "schemaChars": 180,
-      "approxTokens": 63,
+      "schemaChars": 81,
+      "approxTokens": 38,
+      "standardApproxTokens": 63,
       "suggestedHelpProfile": "write-twice"
     },
     {
@@ -2274,8 +2366,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 25,
-      "schemaChars": 180,
-      "approxTokens": 66,
+      "schemaChars": 81,
+      "approxTokens": 41,
+      "standardApproxTokens": 66,
       "suggestedHelpProfile": "write"
     },
     {
@@ -2294,12 +2387,14 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [
-        "destructive"
+        "permanent-delete"
       ],
       "descriptionChars": 48,
-      "schemaChars": 180,
-      "approxTokens": 71,
-      "suggestedHelpProfile": "write-twice"
+      "schemaChars": 81,
+      "approxTokens": 46,
+      "standardApproxTokens": 71,
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Permanent deletion: archive instead, and delete in the app"
     },
     {
       "name": "set_idea_visibility",
@@ -2321,9 +2416,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 44,
-      "schemaChars": 303,
-      "approxTokens": 103,
+      "descriptionChars": 30,
+      "schemaChars": 175,
+      "approxTokens": 67,
+      "standardApproxTokens": 99,
       "suggestedHelpProfile": "write"
     },
     {
@@ -2346,9 +2442,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 60,
-      "schemaChars": 322,
-      "approxTokens": 110,
+      "descriptionChars": 41,
+      "schemaChars": 169,
+      "approxTokens": 67,
+      "standardApproxTokens": 105,
       "suggestedHelpProfile": "write"
     },
     {
@@ -2370,8 +2467,9 @@
         "destructive"
       ],
       "descriptionChars": 35,
-      "schemaChars": 180,
-      "approxTokens": 69,
+      "schemaChars": 81,
+      "approxTokens": 44,
+      "standardApproxTokens": 69,
       "suggestedHelpProfile": "write-twice"
     },
     {
@@ -2395,8 +2493,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 42,
-      "schemaChars": 362,
-      "approxTokens": 117,
+      "schemaChars": 205,
+      "approxTokens": 78,
+      "standardApproxTokens": 117,
       "suggestedHelpProfile": "write"
     },
     {
@@ -2420,8 +2519,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 47,
-      "schemaChars": 354,
-      "approxTokens": 115,
+      "schemaChars": 197,
+      "approxTokens": 76,
+      "standardApproxTokens": 115,
       "suggestedHelpProfile": "write"
     },
     {
@@ -2443,9 +2543,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 44,
-      "schemaChars": 329,
-      "approxTokens": 111,
+      "descriptionChars": 35,
+      "schemaChars": 201,
+      "approxTokens": 77,
+      "standardApproxTokens": 109,
       "suggestedHelpProfile": "write"
     },
     {
@@ -2466,9 +2567,10 @@
       "risks": [
         "destructive"
       ],
-      "descriptionChars": 47,
-      "schemaChars": 180,
-      "approxTokens": 75,
+      "descriptionChars": 38,
+      "schemaChars": 81,
+      "approxTokens": 48,
+      "standardApproxTokens": 73,
       "suggestedHelpProfile": "write-twice"
     },
     {
@@ -2514,8 +2616,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 29,
-      "schemaChars": 1867,
-      "approxTokens": 489,
+      "schemaChars": 573,
+      "approxTokens": 166,
+      "standardApproxTokens": 489,
       "suggestedHelpProfile": "write"
     },
     {
@@ -2560,8 +2663,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 26,
-      "schemaChars": 1887,
-      "approxTokens": 494,
+      "schemaChars": 551,
+      "approxTokens": 160,
+      "standardApproxTokens": 494,
       "suggestedHelpProfile": "write"
     },
     {
@@ -2582,9 +2686,10 @@
       "risks": [
         "destructive"
       ],
-      "descriptionChars": 26,
-      "schemaChars": 191,
-      "approxTokens": 70,
+      "descriptionChars": 25,
+      "schemaChars": 97,
+      "approxTokens": 47,
+      "standardApproxTokens": 70,
       "suggestedHelpProfile": "write-twice"
     },
     {
@@ -2615,8 +2720,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 26,
-      "schemaChars": 671,
-      "approxTokens": 189,
+      "schemaChars": 307,
+      "approxTokens": 98,
+      "standardApproxTokens": 189,
       "suggestedHelpProfile": "write"
     },
     {
@@ -2645,8 +2751,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 26,
-      "schemaChars": 693,
-      "approxTokens": 194,
+      "schemaChars": 252,
+      "approxTokens": 84,
+      "standardApproxTokens": 194,
       "suggestedHelpProfile": "write"
     },
     {
@@ -2668,8 +2775,9 @@
         "destructive"
       ],
       "descriptionChars": 16,
-      "schemaChars": 173,
-      "approxTokens": 62,
+      "schemaChars": 85,
+      "approxTokens": 40,
+      "standardApproxTokens": 62,
       "suggestedHelpProfile": "write-twice"
     },
     {
@@ -2695,8 +2803,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 34,
-      "schemaChars": 458,
-      "approxTokens": 138,
+      "schemaChars": 251,
+      "approxTokens": 86,
+      "standardApproxTokens": 138,
       "suggestedHelpProfile": "write"
     },
     {
@@ -2719,8 +2828,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 29,
-      "schemaChars": 334,
-      "approxTokens": 106,
+      "schemaChars": 185,
+      "approxTokens": 68,
+      "standardApproxTokens": 106,
       "suggestedHelpProfile": "write"
     },
     {
@@ -2742,8 +2852,9 @@
         "destructive"
       ],
       "descriptionChars": 18,
-      "schemaChars": 179,
-      "approxTokens": 64,
+      "schemaChars": 89,
+      "approxTokens": 42,
+      "standardApproxTokens": 64,
       "suggestedHelpProfile": "write-twice"
     },
     {
@@ -2770,9 +2881,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 51,
-      "schemaChars": 388,
-      "approxTokens": 125,
+      "descriptionChars": 27,
+      "schemaChars": 314,
+      "approxTokens": 100,
+      "standardApproxTokens": 119,
       "suggestedHelpProfile": "write"
     },
     {
@@ -2797,8 +2909,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 19,
-      "schemaChars": 408,
-      "approxTokens": 122,
+      "schemaChars": 211,
+      "approxTokens": 73,
+      "standardApproxTokens": 122,
       "suggestedHelpProfile": "write"
     },
     {
@@ -2820,8 +2933,9 @@
         "destructive"
       ],
       "descriptionChars": 19,
-      "schemaChars": 179,
-      "approxTokens": 65,
+      "schemaChars": 89,
+      "approxTokens": 42,
+      "standardApproxTokens": 65,
       "suggestedHelpProfile": "write-twice"
     },
     {
@@ -2853,8 +2967,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 29,
-      "schemaChars": 607,
-      "approxTokens": 175,
+      "schemaChars": 330,
+      "approxTokens": 106,
+      "standardApproxTokens": 175,
       "suggestedHelpProfile": "write"
     },
     {
@@ -2880,8 +2995,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 48,
-      "schemaChars": 547,
-      "approxTokens": 165,
+      "schemaChars": 212,
+      "approxTokens": 81,
+      "standardApproxTokens": 165,
       "suggestedHelpProfile": "write"
     },
     {
@@ -2903,8 +3019,9 @@
         "destructive"
       ],
       "descriptionChars": 33,
-      "schemaChars": 167,
-      "approxTokens": 66,
+      "schemaChars": 81,
+      "approxTokens": 45,
+      "standardApproxTokens": 66,
       "suggestedHelpProfile": "write-twice"
     },
     {
@@ -2926,8 +3043,9 @@
         "destructive"
       ],
       "descriptionChars": 35,
-      "schemaChars": 170,
-      "approxTokens": 68,
+      "schemaChars": 83,
+      "approxTokens": 46,
+      "standardApproxTokens": 68,
       "suggestedHelpProfile": "write-twice"
     },
     {
@@ -2954,9 +3072,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 68,
-      "schemaChars": 803,
-      "approxTokens": 233,
+      "descriptionChars": 32,
+      "schemaChars": 424,
+      "approxTokens": 129,
+      "standardApproxTokens": 224,
       "suggestedHelpProfile": "write"
     },
     {
@@ -2980,9 +3099,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 61,
-      "schemaChars": 528,
-      "approxTokens": 162,
+      "descriptionChars": 28,
+      "schemaChars": 216,
+      "approxTokens": 76,
+      "standardApproxTokens": 154,
       "suggestedHelpProfile": "write"
     },
     {
@@ -3004,8 +3124,9 @@
         "destructive"
       ],
       "descriptionChars": 18,
-      "schemaChars": 196,
-      "approxTokens": 68,
+      "schemaChars": 89,
+      "approxTokens": 42,
+      "standardApproxTokens": 68,
       "suggestedHelpProfile": "write-twice"
     },
     {
@@ -3031,8 +3152,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 48,
-      "schemaChars": 432,
-      "approxTokens": 135,
+      "schemaChars": 239,
+      "approxTokens": 87,
+      "standardApproxTokens": 135,
       "suggestedHelpProfile": "write"
     },
     {
@@ -3057,8 +3179,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 35,
-      "schemaChars": 498,
-      "approxTokens": 149,
+      "schemaChars": 248,
+      "approxTokens": 87,
+      "standardApproxTokens": 149,
       "suggestedHelpProfile": "write"
     },
     {
@@ -3080,9 +3203,10 @@
       "risks": [
         "destructive"
       ],
-      "descriptionChars": 30,
-      "schemaChars": 289,
-      "approxTokens": 96,
+      "descriptionChars": 29,
+      "schemaChars": 125,
+      "approxTokens": 55,
+      "standardApproxTokens": 96,
       "suggestedHelpProfile": "write-twice"
     },
     {
@@ -3107,8 +3231,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 44,
-      "schemaChars": 448,
-      "approxTokens": 138,
+      "schemaChars": 241,
+      "approxTokens": 86,
+      "standardApproxTokens": 138,
       "suggestedHelpProfile": "write"
     },
     {
@@ -3128,8 +3253,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 27,
-      "schemaChars": 196,
-      "approxTokens": 70,
+      "schemaChars": 89,
+      "approxTokens": 43,
+      "standardApproxTokens": 70,
       "suggestedHelpProfile": "write"
     },
     {
@@ -3149,8 +3275,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 35,
-      "schemaChars": 196,
-      "approxTokens": 74,
+      "schemaChars": 89,
+      "approxTokens": 47,
+      "standardApproxTokens": 74,
       "suggestedHelpProfile": "write"
     },
     {
@@ -3170,8 +3297,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 41,
-      "schemaChars": 196,
-      "approxTokens": 77,
+      "schemaChars": 89,
+      "approxTokens": 50,
+      "standardApproxTokens": 77,
       "suggestedHelpProfile": "write"
     },
     {
@@ -3191,8 +3319,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 27,
-      "schemaChars": 196,
-      "approxTokens": 70,
+      "schemaChars": 89,
+      "approxTokens": 43,
+      "standardApproxTokens": 70,
       "suggestedHelpProfile": "write"
     },
     {
@@ -3212,8 +3341,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 39,
-      "schemaChars": 265,
-      "approxTokens": 94,
+      "schemaChars": 114,
+      "approxTokens": 56,
+      "standardApproxTokens": 94,
       "suggestedHelpProfile": "write"
     },
     {
@@ -3238,8 +3368,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 38,
-      "schemaChars": 427,
-      "approxTokens": 132,
+      "schemaChars": 247,
+      "approxTokens": 87,
+      "standardApproxTokens": 132,
       "suggestedHelpProfile": "write"
     },
     {
@@ -3261,8 +3392,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 42,
-      "schemaChars": 308,
-      "approxTokens": 104,
+      "schemaChars": 156,
+      "approxTokens": 66,
+      "standardApproxTokens": 104,
       "suggestedHelpProfile": "write"
     },
     {
@@ -3286,8 +3418,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 41,
-      "schemaChars": 352,
-      "approxTokens": 113,
+      "schemaChars": 185,
+      "approxTokens": 71,
+      "standardApproxTokens": 113,
       "suggestedHelpProfile": "write"
     },
     {
@@ -3309,9 +3442,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 54,
-      "schemaChars": 469,
-      "approxTokens": 146,
+      "descriptionChars": 37,
+      "schemaChars": 274,
+      "approxTokens": 93,
+      "standardApproxTokens": 142,
       "suggestedHelpProfile": "write"
     },
     {
@@ -3334,8 +3468,9 @@
         "destructive"
       ],
       "descriptionChars": 41,
-      "schemaChars": 304,
-      "approxTokens": 104,
+      "schemaChars": 135,
+      "approxTokens": 61,
+      "standardApproxTokens": 104,
       "suggestedHelpProfile": "write-twice"
     },
     {
@@ -3357,8 +3492,9 @@
         "destructive"
       ],
       "descriptionChars": 33,
-      "schemaChars": 182,
-      "approxTokens": 69,
+      "schemaChars": 91,
+      "approxTokens": 46,
+      "standardApproxTokens": 69,
       "suggestedHelpProfile": "write-twice"
     },
     {
@@ -3381,9 +3517,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 60,
-      "schemaChars": 512,
-      "approxTokens": 157,
+      "descriptionChars": 45,
+      "schemaChars": 332,
+      "approxTokens": 108,
+      "standardApproxTokens": 153,
       "suggestedHelpProfile": "write"
     },
     {
@@ -3403,8 +3540,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 34,
-      "schemaChars": 196,
-      "approxTokens": 72,
+      "schemaChars": 89,
+      "approxTokens": 45,
+      "standardApproxTokens": 72,
       "suggestedHelpProfile": "write"
     },
     {
@@ -3429,8 +3567,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 46,
-      "schemaChars": 636,
-      "approxTokens": 187,
+      "schemaChars": 325,
+      "approxTokens": 110,
+      "standardApproxTokens": 187,
       "suggestedHelpProfile": "write"
     },
     {
@@ -3454,8 +3593,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 48,
-      "schemaChars": 349,
-      "approxTokens": 114,
+      "schemaChars": 183,
+      "approxTokens": 73,
+      "standardApproxTokens": 114,
       "suggestedHelpProfile": "write"
     },
     {
@@ -3478,8 +3618,9 @@
         "destructive"
       ],
       "descriptionChars": 29,
-      "schemaChars": 289,
-      "approxTokens": 97,
+      "schemaChars": 125,
+      "approxTokens": 56,
+      "standardApproxTokens": 97,
       "suggestedHelpProfile": "write-twice"
     },
     {
@@ -3499,8 +3640,9 @@
         "account"
       ],
       "descriptionChars": 17,
-      "schemaChars": 76,
-      "approxTokens": 36,
+      "schemaChars": 33,
+      "approxTokens": 25,
+      "standardApproxTokens": 36,
       "suggestedHelpProfile": "read"
     },
     {
@@ -3526,9 +3668,10 @@
       "risks": [
         "account"
       ],
-      "descriptionChars": 56,
-      "schemaChars": 540,
-      "approxTokens": 162,
+      "descriptionChars": 24,
+      "schemaChars": 191,
+      "approxTokens": 67,
+      "standardApproxTokens": 154,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "Profile changes are for the user to make"
     },
@@ -3550,9 +3693,10 @@
       "risks": [
         "people"
       ],
-      "descriptionChars": 40,
-      "schemaChars": 192,
-      "approxTokens": 74,
+      "descriptionChars": 36,
+      "schemaChars": 115,
+      "approxTokens": 54,
+      "standardApproxTokens": 96,
       "suggestedHelpProfile": "read"
     },
     {
@@ -3579,8 +3723,9 @@
         "people"
       ],
       "descriptionChars": 31,
-      "schemaChars": 456,
-      "approxTokens": 139,
+      "schemaChars": 263,
+      "approxTokens": 90,
+      "standardApproxTokens": 139,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "Changes who has access, and invitations send email"
     },
@@ -3605,8 +3750,9 @@
         "destructive"
       ],
       "descriptionChars": 30,
-      "schemaChars": 291,
-      "approxTokens": 97,
+      "schemaChars": 127,
+      "approxTokens": 56,
+      "standardApproxTokens": 97,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "Changes who has access, and invitations send email"
     },
@@ -3629,8 +3775,9 @@
         "people"
       ],
       "descriptionChars": 33,
-      "schemaChars": 192,
-      "approxTokens": 73,
+      "schemaChars": 115,
+      "approxTokens": 54,
+      "standardApproxTokens": 96,
       "suggestedHelpProfile": "read"
     },
     {
@@ -3657,9 +3804,10 @@
         "people",
         "sends-email"
       ],
-      "descriptionChars": 63,
-      "schemaChars": 408,
-      "approxTokens": 133,
+      "descriptionChars": 44,
+      "schemaChars": 257,
+      "approxTokens": 91,
+      "standardApproxTokens": 128,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "Changes who has access, and invitations send email"
     },
@@ -3684,8 +3832,9 @@
         "destructive"
       ],
       "descriptionChars": 36,
-      "schemaChars": 303,
-      "approxTokens": 102,
+      "schemaChars": 135,
+      "approxTokens": 60,
+      "standardApproxTokens": 102,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "Changes who has access, and invitations send email"
     },
@@ -3710,8 +3859,9 @@
         "sends-email"
       ],
       "descriptionChars": 38,
-      "schemaChars": 303,
-      "approxTokens": 103,
+      "schemaChars": 135,
+      "approxTokens": 61,
+      "standardApproxTokens": 103,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "Changes who has access, and invitations send email"
     },
@@ -3733,9 +3883,10 @@
       "risks": [
         "people"
       ],
-      "descriptionChars": 53,
-      "schemaChars": 193,
-      "approxTokens": 78,
+      "descriptionChars": 33,
+      "schemaChars": 115,
+      "approxTokens": 53,
+      "standardApproxTokens": 95,
       "suggestedHelpProfile": "read"
     },
     {
@@ -3762,8 +3913,9 @@
         "people"
       ],
       "descriptionChars": 43,
-      "schemaChars": 423,
-      "approxTokens": 132,
+      "schemaChars": 259,
+      "approxTokens": 91,
+      "standardApproxTokens": 132,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "Changes who has access, and invitations send email"
     },
@@ -3791,8 +3943,9 @@
         "people"
       ],
       "descriptionChars": 36,
-      "schemaChars": 457,
-      "approxTokens": 140,
+      "schemaChars": 263,
+      "approxTokens": 92,
+      "standardApproxTokens": 140,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "Changes who has access, and invitations send email"
     },
@@ -3817,8 +3970,9 @@
         "destructive"
       ],
       "descriptionChars": 38,
-      "schemaChars": 292,
-      "approxTokens": 99,
+      "schemaChars": 127,
+      "approxTokens": 58,
+      "standardApproxTokens": 99,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "Changes who has access, and invitations send email"
     },
@@ -3841,8 +3995,9 @@
         "people"
       ],
       "descriptionChars": 34,
-      "schemaChars": 193,
-      "approxTokens": 74,
+      "schemaChars": 115,
+      "approxTokens": 54,
+      "standardApproxTokens": 96,
       "suggestedHelpProfile": "read"
     },
     {
@@ -3869,9 +4024,10 @@
         "people",
         "sends-email"
       ],
-      "descriptionChars": 64,
-      "schemaChars": 409,
-      "approxTokens": 134,
+      "descriptionChars": 45,
+      "schemaChars": 257,
+      "approxTokens": 91,
+      "standardApproxTokens": 129,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "Changes who has access, and invitations send email"
     },
@@ -3896,8 +4052,9 @@
         "destructive"
       ],
       "descriptionChars": 36,
-      "schemaChars": 304,
-      "approxTokens": 102,
+      "schemaChars": 135,
+      "approxTokens": 60,
+      "standardApproxTokens": 102,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "Changes who has access, and invitations send email"
     },
@@ -3922,8 +4079,9 @@
         "sends-email"
       ],
       "descriptionChars": 39,
-      "schemaChars": 304,
-      "approxTokens": 103,
+      "schemaChars": 135,
+      "approxTokens": 61,
+      "standardApproxTokens": 103,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "Changes who has access, and invitations send email"
     },
@@ -3945,9 +4103,10 @@
       "risks": [
         "people"
       ],
-      "descriptionChars": 55,
-      "schemaChars": 166,
-      "approxTokens": 71,
+      "descriptionChars": 32,
+      "schemaChars": 79,
+      "approxTokens": 43,
+      "standardApproxTokens": 65,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "Changes who has access, and invitations send email"
     },
@@ -3969,9 +4128,10 @@
       "risks": [
         "people"
       ],
-      "descriptionChars": 56,
-      "schemaChars": 166,
-      "approxTokens": 71,
+      "descriptionChars": 33,
+      "schemaChars": 79,
+      "approxTokens": 44,
+      "standardApproxTokens": 65,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "Changes who has access, and invitations send email"
     },
@@ -3991,9 +4151,10 @@
       "risks": [
         "sends-or-edits-email"
       ],
-      "descriptionChars": 50,
-      "schemaChars": 76,
-      "approxTokens": 48,
+      "descriptionChars": 32,
+      "schemaChars": 60,
+      "approxTokens": 39,
+      "standardApproxTokens": 65,
       "suggestedHelpProfile": "read"
     },
     {
@@ -4014,9 +4175,10 @@
       "risks": [
         "sends-or-edits-email"
       ],
-      "descriptionChars": 66,
-      "schemaChars": 160,
-      "approxTokens": 73,
+      "descriptionChars": 35,
+      "schemaChars": 75,
+      "approxTokens": 44,
+      "standardApproxTokens": 65,
       "suggestedHelpProfile": "read"
     },
     {
@@ -4043,8 +4205,9 @@
         "sends-or-edits-email"
       ],
       "descriptionChars": 35,
-      "schemaChars": 359,
-      "approxTokens": 114,
+      "schemaChars": 185,
+      "approxTokens": 71,
+      "standardApproxTokens": 114,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "Edits what the app sends in the user's name"
     },
@@ -4068,8 +4231,9 @@
         "destructive"
       ],
       "descriptionChars": 42,
-      "schemaChars": 160,
-      "approxTokens": 67,
+      "schemaChars": 75,
+      "approxTokens": 45,
+      "standardApproxTokens": 67,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "Edits what the app sends in the user's name"
     },
@@ -4090,8 +4254,9 @@
         "billing"
       ],
       "descriptionChars": 39,
-      "schemaChars": 76,
-      "approxTokens": 44,
+      "schemaChars": 33,
+      "approxTokens": 33,
+      "standardApproxTokens": 44,
       "suggestedHelpProfile": "read"
     },
     {
@@ -4110,9 +4275,10 @@
       "risks": [
         "billing"
       ],
-      "descriptionChars": 71,
-      "schemaChars": 76,
-      "approxTokens": 51,
+      "descriptionChars": 26,
+      "schemaChars": 33,
+      "approxTokens": 29,
+      "standardApproxTokens": 40,
       "suggestedHelpProfile": "read"
     },
     {
@@ -4131,9 +4297,10 @@
       "risks": [
         "billing"
       ],
-      "descriptionChars": 66,
-      "schemaChars": 76,
-      "approxTokens": 54,
+      "descriptionChars": 38,
+      "schemaChars": 60,
+      "approxTokens": 43,
+      "standardApproxTokens": 70,
       "suggestedHelpProfile": "read"
     },
     {
@@ -4155,8 +4322,9 @@
         "billing"
       ],
       "descriptionChars": 29,
-      "schemaChars": 170,
-      "approxTokens": 70,
+      "schemaChars": 83,
+      "approxTokens": 48,
+      "standardApproxTokens": 70,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "Plan notices are for the user to dismiss"
     },
@@ -4177,8 +4345,9 @@
         "credentials"
       ],
       "descriptionChars": 42,
-      "schemaChars": 76,
-      "approxTokens": 44,
+      "schemaChars": 60,
+      "approxTokens": 40,
+      "standardApproxTokens": 67,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "A chat must never read or mint credentials"
     },
@@ -4204,9 +4373,10 @@
       "risks": [
         "credentials"
       ],
-      "descriptionChars": 59,
-      "schemaChars": 374,
-      "approxTokens": 123,
+      "descriptionChars": 46,
+      "schemaChars": 241,
+      "approxTokens": 87,
+      "standardApproxTokens": 120,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "A chat must never read or mint credentials"
     },
@@ -4230,8 +4400,9 @@
         "destructive"
       ],
       "descriptionChars": 24,
-      "schemaChars": 170,
-      "approxTokens": 64,
+      "schemaChars": 83,
+      "approxTokens": 42,
+      "standardApproxTokens": 64,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "A chat must never read or mint credentials"
     },
@@ -4251,9 +4422,10 @@
       "risks": [
         "credentials"
       ],
-      "descriptionChars": 57,
-      "schemaChars": 76,
-      "approxTokens": 49,
+      "descriptionChars": 35,
+      "schemaChars": 60,
+      "approxTokens": 39,
+      "standardApproxTokens": 65,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "A chat must never read or mint credentials"
     },
@@ -4272,8 +4444,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 33,
-      "schemaChars": 76,
-      "approxTokens": 44,
+      "schemaChars": 60,
+      "approxTokens": 40,
+      "standardApproxTokens": 66,
       "suggestedHelpProfile": "read"
     },
     {
@@ -4291,8 +4464,9 @@
       "selfHostOnly": false,
       "risks": [],
       "descriptionChars": 32,
-      "schemaChars": 76,
-      "approxTokens": 43,
+      "schemaChars": 60,
+      "approxTokens": 39,
+      "standardApproxTokens": 65,
       "suggestedHelpProfile": "read"
     },
     {
@@ -4309,9 +4483,10 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [],
-      "descriptionChars": 35,
-      "schemaChars": 76,
-      "approxTokens": 44,
+      "descriptionChars": 31,
+      "schemaChars": 33,
+      "approxTokens": 32,
+      "standardApproxTokens": 43,
       "suggestedHelpProfile": "read"
     },
     {
@@ -4332,9 +4507,10 @@
       "risks": [
         "public-view"
       ],
-      "descriptionChars": 50,
-      "schemaChars": 192,
-      "approxTokens": 76,
+      "descriptionChars": 26,
+      "schemaChars": 87,
+      "approxTokens": 44,
+      "standardApproxTokens": 70,
       "suggestedHelpProfile": "read"
     },
     {
@@ -4355,9 +4531,10 @@
       "risks": [
         "public-view"
       ],
-      "descriptionChars": 26,
-      "schemaChars": 192,
-      "approxTokens": 72,
+      "descriptionChars": 22,
+      "schemaChars": 115,
+      "approxTokens": 52,
+      "standardApproxTokens": 94,
       "suggestedHelpProfile": "read"
     },
     {
@@ -4378,9 +4555,10 @@
       "risks": [
         "public-view"
       ],
-      "descriptionChars": 25,
-      "schemaChars": 192,
-      "approxTokens": 72,
+      "descriptionChars": 21,
+      "schemaChars": 115,
+      "approxTokens": 51,
+      "standardApproxTokens": 93,
       "suggestedHelpProfile": "read"
     },
     {
@@ -4401,9 +4579,10 @@
       "risks": [
         "public-view"
       ],
-      "descriptionChars": 25,
-      "schemaChars": 192,
-      "approxTokens": 72,
+      "descriptionChars": 21,
+      "schemaChars": 115,
+      "approxTokens": 51,
+      "standardApproxTokens": 93,
       "suggestedHelpProfile": "read"
     },
     {
@@ -4424,9 +4603,10 @@
       "risks": [
         "public-view"
       ],
-      "descriptionChars": 27,
-      "schemaChars": 192,
-      "approxTokens": 73,
+      "descriptionChars": 23,
+      "schemaChars": 115,
+      "approxTokens": 52,
+      "standardApproxTokens": 94,
       "suggestedHelpProfile": "read"
     },
     {
@@ -4447,9 +4627,10 @@
       "risks": [
         "public-view"
       ],
-      "descriptionChars": 30,
-      "schemaChars": 192,
-      "approxTokens": 74,
+      "descriptionChars": 26,
+      "schemaChars": 115,
+      "approxTokens": 54,
+      "standardApproxTokens": 96,
       "suggestedHelpProfile": "read"
     },
     {
@@ -4470,9 +4651,10 @@
       "risks": [
         "public-view"
       ],
-      "descriptionChars": 30,
-      "schemaChars": 192,
-      "approxTokens": 74,
+      "descriptionChars": 26,
+      "schemaChars": 115,
+      "approxTokens": 54,
+      "standardApproxTokens": 96,
       "suggestedHelpProfile": "read"
     },
     {
@@ -4493,9 +4675,10 @@
       "risks": [
         "public-view"
       ],
-      "descriptionChars": 37,
-      "schemaChars": 192,
-      "approxTokens": 77,
+      "descriptionChars": 33,
+      "schemaChars": 115,
+      "approxTokens": 57,
+      "standardApproxTokens": 98,
       "suggestedHelpProfile": "read"
     },
     {
@@ -4516,9 +4699,10 @@
       "risks": [
         "public-view"
       ],
-      "descriptionChars": 31,
-      "schemaChars": 192,
-      "approxTokens": 75,
+      "descriptionChars": 27,
+      "schemaChars": 115,
+      "approxTokens": 54,
+      "standardApproxTokens": 96,
       "suggestedHelpProfile": "read"
     },
     {
@@ -4539,9 +4723,10 @@
       "risks": [
         "public-view"
       ],
-      "descriptionChars": 35,
-      "schemaChars": 192,
-      "approxTokens": 77,
+      "descriptionChars": 31,
+      "schemaChars": 115,
+      "approxTokens": 56,
+      "standardApproxTokens": 98,
       "suggestedHelpProfile": "read"
     },
     {
@@ -4562,9 +4747,10 @@
       "risks": [
         "public-view"
       ],
-      "descriptionChars": 35,
-      "schemaChars": 192,
-      "approxTokens": 78,
+      "descriptionChars": 31,
+      "schemaChars": 87,
+      "approxTokens": 51,
+      "standardApproxTokens": 77,
       "suggestedHelpProfile": "read"
     },
     {
@@ -4586,8 +4772,9 @@
         "public-view"
       ],
       "descriptionChars": 41,
-      "schemaChars": 192,
-      "approxTokens": 79,
+      "schemaChars": 87,
+      "approxTokens": 53,
+      "standardApproxTokens": 79,
       "suggestedHelpProfile": "read"
     },
     {
@@ -4610,9 +4797,10 @@
       "risks": [
         "fetches-web-address"
       ],
-      "descriptionChars": 69,
-      "schemaChars": 208,
-      "approxTokens": 83,
+      "descriptionChars": 41,
+      "schemaChars": 135,
+      "approxTokens": 58,
+      "standardApproxTokens": 76,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "Makes the server fetch an address the user or a document supplied"
     },
@@ -4635,8 +4823,9 @@
         "upload"
       ],
       "descriptionChars": 39,
-      "schemaChars": 467,
-      "approxTokens": 143,
+      "schemaChars": 183,
+      "approxTokens": 72,
+      "standardApproxTokens": 143,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "Files do not belong in a chat message"
     },
@@ -4659,8 +4848,9 @@
         "upload"
       ],
       "descriptionChars": 42,
-      "schemaChars": 467,
-      "approxTokens": 144,
+      "schemaChars": 183,
+      "approxTokens": 73,
+      "standardApproxTokens": 144,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "Files do not belong in a chat message"
     },
@@ -4687,8 +4877,9 @@
         "destructive"
       ],
       "descriptionChars": 47,
-      "schemaChars": 353,
-      "approxTokens": 117,
+      "schemaChars": 204,
+      "approxTokens": 80,
+      "standardApproxTokens": 117,
       "suggestedHelpProfile": "write-twice"
     },
     {
@@ -4714,8 +4905,9 @@
         "upload"
       ],
       "descriptionChars": 40,
-      "schemaChars": 603,
-      "approxTokens": 176,
+      "schemaChars": 292,
+      "approxTokens": 98,
+      "standardApproxTokens": 176,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "Files do not belong in a chat message"
     },
@@ -4738,8 +4930,9 @@
         "upload"
       ],
       "descriptionChars": 20,
-      "schemaChars": 448,
-      "approxTokens": 133,
+      "schemaChars": 181,
+      "approxTokens": 66,
+      "standardApproxTokens": 133,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "Files do not belong in a chat message"
     },
@@ -4767,8 +4960,9 @@
         "upload"
       ],
       "descriptionChars": 46,
-      "schemaChars": 677,
-      "approxTokens": 195,
+      "schemaChars": 284,
+      "approxTokens": 97,
+      "standardApproxTokens": 195,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "Files do not belong in a chat message"
     },
@@ -4791,8 +4985,9 @@
         "upload"
       ],
       "descriptionChars": 28,
-      "schemaChars": 455,
-      "approxTokens": 138,
+      "schemaChars": 177,
+      "approxTokens": 68,
+      "standardApproxTokens": 138,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "Files do not belong in a chat message"
     },
@@ -4814,9 +5009,10 @@
       "risks": [
         "permanent-delete"
       ],
-      "descriptionChars": 129,
-      "schemaChars": 363,
-      "approxTokens": 138,
+      "descriptionChars": 94,
+      "schemaChars": 178,
+      "approxTokens": 83,
+      "standardApproxTokens": 129,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "Permanent deletion of a whole project or address: the app only"
     },
@@ -4838,9 +5034,10 @@
       "risks": [
         "permanent-delete"
       ],
-      "descriptionChars": 124,
-      "schemaChars": 364,
-      "approxTokens": 137,
+      "descriptionChars": 91,
+      "schemaChars": 178,
+      "approxTokens": 82,
+      "standardApproxTokens": 128,
       "suggestedHelpProfile": "denied",
       "helpProfileReason": "Permanent deletion of a whole project or address: the app only"
     }
