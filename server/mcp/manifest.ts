@@ -60,7 +60,7 @@ export function risksOf(spec: McpToolSpec): string[] {
   if (spec.name === "invite_to_project" || spec.name === "invite_to_address" || spec.name.startsWith("resend_")) risks.push("sends-email");
   if (spec.upload) risks.push("upload");
   if (spec.name === "scrape_url") risks.push("fetches-web-address");
-  if (spec.requireConfirm || spec.permanent) risks.push("permanent-delete");
+  if (spec.requireConfirm) risks.push("permanent-delete");
   else if (spec.destructive) risks.push("destructive");
   if (spec.name === "publish_project" || spec.name === "rollback_to_version" || spec.name === "set_project_visibility") risks.push("public-facing");
   if (domain === "showcase" && spec.method === "GET" && spec.path.startsWith("/api/showcase")) risks.push("public-view");
@@ -69,8 +69,9 @@ export function risksOf(spec: McpToolSpec): string[] {
 
 /**
  * A suggested ceiling for an AI chat, to be enforced by the tenant for delegated calls
- * whatever the caller asks for: "read", "write" (needs the user's click), "write-twice" (a
- * destructive write, needs a second, separate confirmation), or "denied".
+ * whatever the caller asks for: "read", "write", "write-twice" (destructive but undoable: archive,
+ * a rollback, removing a link or a setting) or "denied". Anything that deletes for good is "denied":
+ * the chat can archive, and the person deletes in the app.
  */
 export type HelpProfile = "read" | "write" | "write-twice" | "denied";
 
@@ -84,10 +85,27 @@ export function helpProfileOf(spec: McpToolSpec): { profile: HelpProfile; reason
   if (spec.upload) return { profile: "denied", reason: "Files do not belong in a chat message" };
   if (spec.name === "scrape_url") return { profile: "denied", reason: "Makes the server fetch an address the user or a document supplied" };
   if (spec.requireConfirm) return { profile: "denied", reason: "Permanent deletion of a whole project or address: the app only" };
-  if (spec.permanent) return { profile: "denied", reason: "Permanent deletion: archive instead, and delete in the app" };
+  if (removesForGood(spec)) return { profile: "denied", reason: "Deletes for good: the app only. Archiving is the reversible choice" };
   if (spec.method === "GET") return { profile: "read" };
   if (spec.destructive) return { profile: "write-twice" };
   return { profile: "write" };
+}
+
+/** Removals that only undo a link, a score or a setting, and are put back in one step. */
+const EASILY_UNDONE_REMOVALS = new Set([
+  "clear_idea_score",
+  "clear_phase_visibility_override",
+  "clear_task_visibility_override",
+  "clear_idea_visibility_override",
+  "unlink_task_room",
+  "detach_decision_promotion",
+  "detach_promotion",
+]);
+
+/** A tool that deletes content with no way back: every DELETE route except the easily undone ones, and the video cleanup. */
+export function removesForGood(spec: McpToolSpec): boolean {
+  if (spec.name === "cleanup_showcase_videos") return true;
+  return spec.method === "DELETE" && !EASILY_UNDONE_REMOVALS.has(spec.name);
 }
 
 function bodyFields(spec: McpToolSpec): { names: string[]; requiredNames: string[] } {

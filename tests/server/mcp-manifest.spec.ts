@@ -61,6 +61,22 @@ describe("MCP tool manifest", () => {
     for (const path of inProjects) expect(path, path).toMatch(/^\/api\/projects(\/:projectId)?(\/(archive|unarchive|set-default|media))?$/);
   });
 
+  it("lets a chat archive and restore things but never delete them for good", () => {
+    const { tools } = buildManifest();
+    const profile = (name: string) => tools.find((tool) => tool.name === name)!.suggestedHelpProfile;
+    for (const name of ["delete_task", "delete_idea", "delete_phase", "delete_vendor", "delete_category", "delete_cost_item", "delete_task_cost", "delete_task_photo", "delete_featured_item", "delete_floorplan_room", "delete_floorplan_asset", "delete_decision", "remove_decision_slot", "withdraw_room_use_proposal", "delete_draft_snapshot", "cleanup_showcase_videos"]) {
+      expect(profile(name), name).toBe("denied");
+      expect(tools.find((tool) => tool.name === name)!.helpProfileReason).toMatch(/Deletes for good/);
+    }
+    for (const name of ["archive_task", "archive_idea", "archive_phase", "archive_project", "archive_address", "rollback_to_version"]) expect(profile(name), name).toBe("write-twice");
+    for (const name of ["unarchive_task", "unarchive_idea", "unarchive_phase", "unarchive_project", "unarchive_address"]) expect(profile(name), name).toBe("write");
+    // Taking back a link, a score or a setting is easily put back.
+    for (const name of ["clear_idea_score", "unlink_task_room", "clear_task_visibility_override", "detach_promotion"]) expect(profile(name), name).toBe("write-twice");
+    // No DELETE route is left in a chat's hands except those.
+    const leftover = tools.filter((tool) => tool.method === "DELETE" && !tool.selfHostOnly && tool.suggestedHelpProfile !== "denied").map((tool) => tool.name).sort();
+    expect(leftover).toEqual(["clear_idea_score", "clear_idea_visibility_override", "clear_phase_visibility_override", "clear_task_visibility_override", "detach_decision_promotion", "detach_promotion", "unlink_task_room"]);
+  });
+
   it("keeps a chat away from credentials, access, email, uploads, scraping and permanent deletes", () => {
     const { tools } = buildManifest();
     const denied = new Set(tools.filter((tool) => tool.suggestedHelpProfile === "denied").map((tool) => tool.name));

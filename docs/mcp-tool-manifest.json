@@ -11,8 +11,8 @@
     "suggestedHelpProfile": {
       "read": 67,
       "write": 64,
-      "write-twice": 26,
-      "denied": 31
+      "write-twice": 13,
+      "denied": 44
     }
   },
   "byDomain": {
@@ -1626,7 +1626,8 @@
       "schemaChars": 131,
       "approxTokens": 57,
       "standardApproxTokens": 98,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "create_phase",
@@ -1756,14 +1757,14 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [
-        "permanent-delete"
+        "destructive"
       ],
       "descriptionChars": 49,
       "schemaChars": 83,
       "approxTokens": 47,
       "standardApproxTokens": 72,
       "suggestedHelpProfile": "denied",
-      "helpProfileReason": "Permanent deletion: archive instead, and delete in the app"
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "set_phase_visibility",
@@ -2000,14 +2001,14 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [
-        "permanent-delete"
+        "destructive"
       ],
       "descriptionChars": 47,
       "schemaChars": 81,
       "approxTokens": 46,
       "standardApproxTokens": 71,
       "suggestedHelpProfile": "denied",
-      "helpProfileReason": "Permanent deletion: archive instead, and delete in the app"
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "set_task_visibility",
@@ -2163,7 +2164,8 @@
       "schemaChars": 89,
       "approxTokens": 42,
       "standardApproxTokens": 65,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "link_task_room",
@@ -2264,7 +2266,8 @@
       "schemaChars": 83,
       "approxTokens": 41,
       "standardApproxTokens": 63,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "create_idea",
@@ -2387,14 +2390,14 @@
       "upload": false,
       "selfHostOnly": false,
       "risks": [
-        "permanent-delete"
+        "destructive"
       ],
       "descriptionChars": 48,
       "schemaChars": 81,
       "approxTokens": 46,
       "standardApproxTokens": 71,
       "suggestedHelpProfile": "denied",
-      "helpProfileReason": "Permanent deletion: archive instead, and delete in the app"
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "set_idea_visibility",
@@ -2690,7 +2693,8 @@
       "schemaChars": 97,
       "approxTokens": 47,
       "standardApproxTokens": 70,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "create_vendor",
@@ -2778,7 +2782,8 @@
       "schemaChars": 85,
       "approxTokens": 40,
       "standardApproxTokens": 62,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "create_category",
@@ -2855,7 +2860,8 @@
       "schemaChars": 89,
       "approxTokens": 42,
       "standardApproxTokens": 64,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "create_cost_item",
@@ -2936,7 +2942,8 @@
       "schemaChars": 89,
       "approxTokens": 42,
       "standardApproxTokens": 65,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "create_floorplan_room",
@@ -3022,7 +3029,8 @@
       "schemaChars": 81,
       "approxTokens": 45,
       "standardApproxTokens": 66,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "delete_floorplan_asset",
@@ -3046,7 +3054,8 @@
       "schemaChars": 83,
       "approxTokens": 46,
       "standardApproxTokens": 68,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "create_decision",
@@ -3127,7 +3136,8 @@
       "schemaChars": 89,
       "approxTokens": 42,
       "standardApproxTokens": 68,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "add_decision_slot",
@@ -3207,7 +3217,8 @@
       "schemaChars": 125,
       "approxTokens": 55,
       "standardApproxTokens": 96,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "set_slot_ideas",
@@ -3621,7 +3632,8 @@
       "schemaChars": 125,
       "approxTokens": 56,
       "standardApproxTokens": 97,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "get_me",
@@ -4880,7 +4892,8 @@
       "schemaChars": 204,
       "approxTokens": 80,
       "standardApproxTokens": 117,
-      "suggestedHelpProfile": "write-twice"
+      "suggestedHelpProfile": "denied",
+      "helpProfileReason": "Deletes for good: the app only. Archiving is the reversible choice"
     },
     {
       "name": "upload_floorplan",
