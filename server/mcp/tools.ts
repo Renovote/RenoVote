@@ -59,8 +59,6 @@ export interface McpToolSpec {
   brief?: { keep: string[] };
   /** Ends or removes something; clients may ask before running it. */
   destructive?: boolean;
-  /** Removes the thing for good although an archive tool exists for it; the help chat may not call it. */
-  permanent?: boolean;
   /** Irreversible: the call is refused unless it carries `confirm: true`, which a model should only send after asking the person. */
   requireConfirm?: boolean;
   /** A file upload: the file arrives as base64 in `file` and is sent to the route as this multipart field; `body` holds the other fields. */
@@ -206,7 +204,7 @@ export const MCP_TOOLS: McpToolSpec[] = [
   t({ name: "update_phase", description: "Change a phase's details.", method: "PATCH", path: "/api/phases/:phaseId", body: doc(insertPhaseSchema, { omit: ["projectId"], partial: true }) }),
   t({ name: "archive_phase", description: "Archive a phase.", method: "POST", path: "/api/phases/:phaseId/archive", destructive: true }),
   t({ name: "unarchive_phase", description: "Restore an archived phase.", method: "POST", path: "/api/phases/:phaseId/unarchive" }),
-  t({ name: "delete_phase", permanent: true, description: "Permanently delete a phase; prefer archive_phase.", method: "DELETE", path: "/api/phases/:phaseId", destructive: true }),
+  t({ name: "delete_phase", description: "Permanently delete a phase; prefer archive_phase.", method: "DELETE", path: "/api/phases/:phaseId", destructive: true }),
   t({ name: "set_phase_visibility", description: "Show or hide a phase publicly.", method: "PATCH", path: "/api/phases/:phaseId/visibility", body: isPublicBody }),
   t({ name: "set_phase_visibility_override", description: "Set a phase's own visibility rules.", method: "PUT", path: "/api/phases/:phaseId/visibility-override", body: doc(insertPhaseVisibilityOverrideSchema, { omit: ["phaseId"], partial: true }) }),
   t({ name: "clear_phase_visibility_override", description: "Clear a phase's own visibility rules.", method: "DELETE", path: "/api/phases/:phaseId/visibility-override", destructive: true }),
@@ -217,7 +215,7 @@ export const MCP_TOOLS: McpToolSpec[] = [
   t({ name: "update_task", description: "Change a task's details.", method: "PATCH", path: "/api/tasks/:taskId", body: doc(insertTaskSchema, { omit: ["projectId"], partial: true }) }),
   t({ name: "archive_task", description: "Archive a task (it can be unarchived).", method: "POST", path: "/api/tasks/:taskId/archive", destructive: true }),
   t({ name: "unarchive_task", description: "Restore an archived task.", method: "POST", path: "/api/tasks/:taskId/unarchive" }),
-  t({ name: "delete_task", permanent: true, description: "Permanently delete a task. Prefer archive_task.", method: "DELETE", path: "/api/tasks/:taskId", destructive: true }),
+  t({ name: "delete_task", description: "Permanently delete a task. Prefer archive_task.", method: "DELETE", path: "/api/tasks/:taskId", destructive: true }),
   t({ name: "set_task_visibility", description: "Show or hide a task publicly.", method: "PATCH", path: "/api/tasks/:taskId/visibility", body: isPublicBody }),
   t({ name: "set_task_visibility_override", description: "Set a task's own visibility rules.", method: "PUT", path: "/api/tasks/:taskId/visibility-override", body: doc(insertTaskVisibilityOverrideSchema, { omit: ["taskId"], partial: true }) }),
   t({ name: "clear_task_visibility_override", description: "Clear a task's own visibility rules.", method: "DELETE", path: "/api/tasks/:taskId/visibility-override", destructive: true }),
@@ -240,7 +238,7 @@ export const MCP_TOOLS: McpToolSpec[] = [
   }),
   t({ name: "archive_idea", description: "Archive an idea.", method: "POST", path: "/api/ideas/:ideaId/archive", destructive: true }),
   t({ name: "unarchive_idea", description: "Restore an archived idea.", method: "POST", path: "/api/ideas/:ideaId/unarchive" }),
-  t({ name: "delete_idea", permanent: true, description: "Permanently delete an idea. Prefer archive_idea.", method: "DELETE", path: "/api/ideas/:ideaId", destructive: true }),
+  t({ name: "delete_idea", description: "Permanently delete an idea. Prefer archive_idea.", method: "DELETE", path: "/api/ideas/:ideaId", destructive: true }),
   t({ name: "set_idea_visibility", description: "Show or hide an idea publicly.", method: "PATCH", path: "/api/ideas/:ideaId/visibility", body: isPublicBody }),
   t({ name: "set_idea_score", description: "Set your own score for an idea (1 to 10).", method: "PUT", path: "/api/ideas/:ideaId/score", body: z.object({ score: z.number().int().min(1).max(10) }) }),
   t({ name: "clear_idea_score", description: "Remove your own score from an idea.", method: "DELETE", path: "/api/ideas/:ideaId/score", destructive: true }),
